@@ -238,6 +238,10 @@ impl Editing {
         }
         self.mark_end_refusal(&k.from)?;
         self.mark_end_refusal(&k.to)?;
+        let (from, to) = (self.mass(&k.from.mass)?, self.mass(&k.to.mass)?);
+        if let Some(why) = unstacked(&k, &from, &to) {
+            return Err(why);
+        }
         self.put_rows(MARKS, std::slice::from_ref(&k), &[])?;
         Ok(k)
     }
@@ -321,6 +325,12 @@ impl Editing {
             {
                 say.push(format!("its path {path} isn't in the graph"));
             }
+            let find = |id: &str| masses.iter().find(|m| m.id == id);
+            if let (Some(a), Some(b)) = (find(&k.from.mass), find(&k.to.mass))
+                && let Some(why) = unstacked(k, a, b)
+            {
+                say.push(why);
+            }
             if !say.is_empty() {
                 let [x, y, z] = k.from.at;
                 out.push(Found {
@@ -338,4 +348,24 @@ impl Editing {
         }
         out
     }
+}
+
+/// Why marking `k` from `from` to `to` can't be, being stairs or a hole between masses that aren't
+/// one over the other: they go only between a room and one under it.
+pub fn unstacked(k: &Mark, from: &Mass, to: &Mass) -> Option<String> {
+    if !matches!(k.kind, MarkKind::Stairs | MarkKind::Hole) {
+        return None;
+    }
+    let rule = match k.kind {
+        MarkKind::Stairs => "stairs go",
+        _ => "a hole goes",
+    };
+    let names = format!("{} and {}", from.name, to.name);
+    if (from.at[1] - to.at[1]).abs() < 0.01 {
+        return Some(format!(
+            "{rule} between a mass and one under it, and {names} stand at one height"
+        ));
+    }
+    (!crate::floor_draft::overlap(from, to))
+        .then(|| format!("{rule} between a mass and one under it, and {names} aren't one over the other"))
 }

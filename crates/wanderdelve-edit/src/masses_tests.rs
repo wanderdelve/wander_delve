@@ -119,8 +119,8 @@ fn a_marking_joins_points_in_two_masses_for_a_path() {
         .unwrap();
     e.add_mass("Tower", &boxed("tower", [40.0, 0.0, 0.0], [20.0, 20.0]))
         .unwrap();
-    let stairs = MarkChange {
-        kind: Some(MarkKind::Stairs),
+    let door = MarkChange {
+        kind: Some(MarkKind::Door),
         path: Some("hall-tower".into()),
         ..MarkChange::default()
     };
@@ -128,13 +128,23 @@ fn a_marking_joins_points_in_two_masses_for_a_path() {
         .add_mark(
             end("hall", [20.0, 0.0, 0.0]),
             end("tower", [30.0, 0.0, 0.0]),
-            &stairs,
+            &door,
         )
         .unwrap();
     assert_eq!(
         (k.id.as_str(), k.kind, k.path.as_deref()),
-        ("hall-tower", MarkKind::Stairs, Some("hall-tower"))
+        ("hall-tower", MarkKind::Door, Some("hall-tower"))
     );
+    let stairs = MarkChange {
+        kind: Some(MarkKind::Stairs),
+        ..MarkChange::default()
+    };
+    let level = e.change_mark("hall-tower", &stairs).unwrap_err();
+    assert!(
+        level.contains("stairs go between a mass and one under it"),
+        "{level}"
+    );
+    assert!(level.contains("stand at one height"), "{level}");
     let outside = e
         .add_mark(
             end("hall", [25.0, 0.0, 0.0]),
@@ -160,14 +170,24 @@ fn a_marking_joins_points_in_two_masses_for_a_path() {
             .unwrap_err()
             .contains("no path")
     );
-    let hole = MarkChange {
-        kind: Some(MarkKind::Hole),
-        to: Some(end("tower", [40.0, 16.0, 0.0])),
+    e.add_mass("Loft", &boxed("hall", [0.0, 16.0, 0.0], [20.0, 20.0]))
+        .unwrap();
+    e.add_mass("Turret", &boxed("tower", [40.0, 16.0, 0.0], [20.0, 20.0]))
+        .unwrap();
+    let up = |to: &str, at: [f64; 3], kind: MarkKind| MarkChange {
+        kind: Some(kind),
+        to: Some(end(to, at)),
         ..MarkChange::default()
     };
-    let k = e.change_mark("hall-tower", &hole).unwrap();
-    assert_eq!((k.kind, k.to.at), (MarkKind::Hole, [40.0, 16.0, 0.0]));
-    e.remove_mass("tower").unwrap();
+    let aside = e.change_mark("hall-tower", &up("turret", [40.0, 16.0, 0.0], MarkKind::Hole));
+    assert!(aside.unwrap_err().contains(
+        "a hole goes between a mass and one under it, and Hall and Turret aren't one over the other"
+    ));
+    let k = e
+        .change_mark("hall-tower", &up("loft", [5.0, 16.0, 0.0], MarkKind::Hole))
+        .unwrap();
+    assert_eq!((k.kind, k.to.at), (MarkKind::Hole, [5.0, 16.0, 0.0]));
+    e.remove_mass("loft").unwrap();
     assert!(e.marks().unwrap().is_empty(), "its markings go with it");
 }
 
@@ -214,4 +234,45 @@ fn masses_are_ready_when_each_space_has_one_and_each_path_a_marking() {
     e.remove_graph_space("tower").unwrap();
     assert_eq!(whys(&e), is(&[("mass", "tower", "unknown-space")]));
     e.save().unwrap();
+}
+
+#[test]
+fn stairs_left_between_masses_no_longer_one_over_the_other_arent_ready() {
+    let (_dir, mut e) = cellar();
+    e.add_mass("Hall", &boxed("hall", [0.0, 0.0, 0.0], [40.0, 20.0]))
+        .unwrap();
+    e.add_mass("Tower", &boxed("tower", [10.0, 16.0, 0.0], [20.0, 20.0]))
+        .unwrap();
+    let stairs = MarkChange {
+        kind: Some(MarkKind::Stairs),
+        path: Some("hall-tower".into()),
+        ..MarkChange::default()
+    };
+    e.add_mark(
+        end("hall", [-10.0, 0.0, 0.0]),
+        end("tower", [10.0, 16.0, 0.0]),
+        &stairs,
+    )
+    .unwrap();
+    assert_eq!(whys(&e), []);
+    let moved = MassChange {
+        at: Some([60.0, 16.0, 0.0]),
+        ..MassChange::default()
+    };
+    e.change_mass("tower", &moved).unwrap();
+    let to = MarkChange {
+        to: Some(end("tower", [60.0, 16.0, 0.0])),
+        ..MarkChange::default()
+    };
+    assert!(
+        e.change_mark("hall-tower", &to).is_err(),
+        "refused while it's aside"
+    );
+    let found = e.masses_not_ready();
+    assert_eq!(whys(&e), is(&[("mark", "hall-tower", "loose")]));
+    assert!(
+        found[0].say.contains("Hall and Tower aren't one over the other"),
+        "{}",
+        found[0].say
+    );
 }

@@ -549,7 +549,7 @@ fn rooms_of(masses: &[&Mass], unsettled: &mut Vec<Unsettled>) -> Vec<Vec<String>
 }
 
 /// Whether `a` and `b` overlap, by their floors.
-fn overlap(a: &Mass, b: &Mass) -> bool {
+pub(crate) fn overlap(a: &Mass, b: &Mass) -> bool {
     if square(a) && square(b) {
         let ([ax0, az0, ax1, az1], [bx0, bz0, bx1, bz1]) = (rect(a, 0.0), rect(b, 0.0));
         return ax0.max(bx0) < ax1.min(bx1) - NEAR && az0.max(bz0) < az1.min(bz1) - NEAR;

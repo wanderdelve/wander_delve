@@ -51,23 +51,21 @@ fn masses_and_markings_are_added_changed_listed_and_taken_away() {
     ]);
     assert!(bad.is_err());
 
-    let mark = run(&[
-        "mass",
-        "mark",
-        "add",
+    let ends = [
         "--from",
         "hall:20,0,0",
         "--to",
         "tower:30,12,0",
-        "--kind",
-        "stairs",
         "--path",
         "hall-tower",
-    ])
-    .unwrap();
+    ];
+    let add = |kind: &str| run(&[&["mass", "mark", "add"][..], &ends[..], &["--kind", kind][..]].concat());
+    let why = add("stairs").unwrap_err();
+    assert!(why.to_string().contains("aren't one over the other"), "{why}");
+    let mark = add("gap").unwrap();
     assert_eq!(
         mark,
-        json!({"id": "hall-tower", "kind": "stairs", "path": "hall-tower",
+        json!({"id": "hall-tower", "kind": "gap", "path": "hall-tower",
                "from": {"mass": "hall", "at": [20.0, 0.0, 0.0]},
                "to": {"mass": "tower", "at": [30.0, 12.0, 0.0]}})
     );
