@@ -12,7 +12,7 @@
 use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
-use wanderdelve_world::masses::{Mark, MarkKind, Mass, Shape};
+use wanderdelve_world::masses::{Cut, Mark, MarkKind, Mass, Shape};
 
 /// How steeply drafted stairs climb, degrees.
 pub const STAIRS_DEG: f64 = 40.0;
@@ -351,7 +351,7 @@ fn floors_of<'m>(masses: &[&'m Mass]) -> Vec<DraftFloor<'m>> {
 
 /// How far `p` is from the floor of `m`: none inside it.
 fn off_mass(m: &Mass, p: [f64; 2]) -> f64 {
-    if m.shape == Shape::Round {
+    if m.shape == Shape::Round && m.cut.is_none() {
         let r = m.radius.unwrap_or(0.0);
         return ((p[0] - m.at[0]).hypot(p[1] - m.at[2]) - r).max(0.0);
     }
@@ -518,6 +518,23 @@ fn floor_plan(
 
 /// Mass `m`'s floor piece, reaching `half` out past it.
 fn piece(m: &Mass, half: f64) -> Value {
+    if let Some(cut) = m.cut {
+        let grown = Mass {
+            radius: m.radius.map(|r| r + half),
+            size: m.size.map(|[w, d]| [w + 2.0 * half, d + 2.0 * half]),
+            cut: Some(Cut {
+                at: cut.at + half,
+                ..cut
+            }),
+            ..m.clone()
+        };
+        let outline: Vec<[f64; 2]> = grown
+            .outline()
+            .into_iter()
+            .map(|[x, z]| [round(x), round(z)])
+            .collect();
+        return json!({"op": "add", "outline": outline});
+    }
     match m.shape {
         Shape::Round => json!({"op": "add",
             "circle": [round(m.at[0]), round(m.at[2]), round(m.radius.unwrap_or(0.0) + half)]}),
@@ -584,6 +601,9 @@ fn seam(a: &Mass, b: &Mass, wall: f64) -> Seam {
             false => Seam::Line([x0, round((z0 + z1) / 2.0)], [x1, round((z0 + z1) / 2.0)]),
         };
     }
+    if let Some(line) = cut_seam(a, b, half).or_else(|| cut_seam(b, a, half)) {
+        return line;
+    }
     let reach = |m: &Mass| {
         let o = m.outline();
         let xs = o.iter().map(|p| p[0]);
@@ -599,6 +619,49 @@ fn seam(a: &Mass, b: &Mass, wall: f64) -> Seam {
     match ra[0] < rb[2] && rb[0] < ra[2] && ra[1] < rb[3] && rb[1] < ra[3] {
         true => Seam::Unknown,
         false => Seam::Apart,
+    }
+}
+
+/// Where the wall between round `a`, cut, and `b` beyond its cut runs: across the round halfway
+/// over the gap between them, reaching `half` a wall past its edge. None unless `b` is wholly past
+/// the cut and no more than a wall from it.
+fn cut_seam(a: &Mass, b: &Mass, half: f64) -> Option<Seam> {
+    let cut = a.cut?;
+    if a.shape != Shape::Round {
+        return None;
+    }
+    let middle = [a.at[0], a.at[2]];
+    let gap = b
+        .outline()
+        .iter()
+        .map(|&p| cut.past(middle, p))
+        .fold(f64::MAX, f64::min);
+    if !(-NEAR..=2.0 * half + NEAR).contains(&gap) {
+        return None;
+    }
+    // Where the line crosses the round's outer wall, as the wall's drawn.
+    let line = Cut {
+        at: cut.at + gap / 2.0,
+        ..cut
+    };
+    let grown = Mass {
+        radius: a.radius.map(|r| r + half),
+        cut: None,
+        ..a.clone()
+    };
+    let ring = grown.outline();
+    let mut ends = Vec::new();
+    for (i, &p) in ring.iter().enumerate() {
+        let q = ring[(i + 1) % ring.len()];
+        let (dp, dq) = (line.past(middle, p), line.past(middle, q));
+        if (dp <= 0.0) != (dq <= 0.0) {
+            let t = dp / (dp - dq);
+            ends.push([round(p[0] + (q[0] - p[0]) * t), round(p[1] + (q[1] - p[1]) * t)]);
+        }
+    }
+    match ends.as_slice() {
+        [from, to] => Some(Seam::Line(*from, *to)),
+        _ => None,
     }
 }
 
@@ -669,7 +732,16 @@ fn room(masses: &[&Mass], ids: &[String], prints: &BTreeMap<String, String>) -> 
 
 /// What a mass's shape and place are, in a word that changes when they do.
 pub fn fingerprint(m: &Mass) -> String {
-    let shape = json!([m.shape == Shape::Round, m.at, m.size, m.radius, m.height, m.turn]).to_string();
+    let shape = json!([
+        m.shape == Shape::Round,
+        m.at,
+        m.size,
+        m.radius,
+        m.height,
+        m.turn,
+        m.cut
+    ])
+    .to_string();
     // FNV-1a, which stays the same from build to build.
     let hash = shape.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
         (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)

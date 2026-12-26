@@ -18,6 +18,7 @@ fn boxed(id: &str, x: f64, size: [f64; 2]) -> Mass {
         radius: None,
         height: 10.0,
         turn: 0.0,
+        cut: None,
         note: None,
         rest: Map::new(),
     }

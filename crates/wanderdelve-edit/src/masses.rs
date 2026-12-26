@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use serde_json::Map;
-pub use wanderdelve_world::masses::{MARKS, MASSES, Mark, MarkEnd, MarkKind, Mass, Shape};
+pub use wanderdelve_world::masses::{Cut, MARKS, MASSES, Mark, MarkEnd, MarkKind, Mass, Shape};
 
 use crate::Editing;
 use crate::ids::from_name;
@@ -22,6 +22,8 @@ pub struct MassChange {
     pub radius: Option<f64>,
     pub height: Option<f64>,
     pub turn: Option<f64>,
+    /// Some(None) takes its cut away.
+    pub cut: Option<Option<Cut>>,
     pub note: Option<String>,
 }
 
@@ -100,6 +102,7 @@ impl Editing {
             radius: None,
             height,
             turn: 0.0,
+            cut: None,
             note: None,
             rest: Map::new(),
         };
@@ -153,6 +156,9 @@ impl Editing {
         }
         if let Some(turn) = change.turn {
             m.turn = turn;
+        }
+        if let Some(cut) = change.cut {
+            m.cut = cut;
         }
         if let Some(note) = &change.note {
             m.note = given(note);

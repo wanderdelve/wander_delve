@@ -58,10 +58,29 @@ pub struct Mass {
     /// Degrees it's turned about its middle, as a structure's placement turns.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub turn: f64,
+    /// A straight line it's cut along, keeping one side: a round with a strip cut off, or the strip.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cut: Option<Cut>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
     #[serde(flatten)]
     pub rest: Map<String, Value>,
+}
+
+/// A straight cut across a mass: it keeps what's no further than `at` ft from its middle toward
+/// `toward` degrees (0 toward +z, 90 toward +x), so a negative `at` keeps only the far strip.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Cut {
+    pub toward: f64,
+    pub at: f64,
+}
+
+impl Cut {
+    /// How far past the cut point (x, z) is, about `middle`: 0 or less where it's kept.
+    pub fn past(&self, middle: [f64; 2], [x, z]: [f64; 2]) -> f64 {
+        let (sin, cos) = self.toward.to_radians().sin_cos();
+        (x - middle[0]) * sin + (z - middle[1]) * cos - self.at
+    }
 }
 
 fn is_zero(n: &f64) -> bool {
@@ -69,8 +88,18 @@ fn is_zero(n: &f64) -> bool {
 }
 
 impl Mass {
-    /// Its floor's corners, [x, z], going round: a box's four, or a round's many.
+    /// Its floor's corners, [x, z], going round: a box's four, or a round's many, less what its cut
+    /// takes off.
     pub fn outline(&self) -> Vec<[f64; 2]> {
+        let whole = self.whole_outline();
+        match self.cut {
+            Some(cut) => clipped(&whole, |p| cut.past([self.at[0], self.at[2]], p)),
+            None => whole,
+        }
+    }
+
+    /// Its floor's corners as if it weren't cut.
+    fn whole_outline(&self) -> Vec<[f64; 2]> {
         let [x, _, z] = self.at;
         match self.shape {
             Shape::Round => {
@@ -112,6 +141,11 @@ impl Mass {
         if y < floor - TOUCHING_FT || y > floor + self.height + TOUCHING_FT {
             return false;
         }
+        if let Some(cut) = self.cut
+            && cut.past([self.at[0], self.at[2]], [x, z]) > TOUCHING_FT
+        {
+            return false;
+        }
         let [u, v] = self.own(x, z);
         match self.shape {
             Shape::Round => u.hypot(v) <= self.radius.unwrap_or(0.0) + TOUCHING_FT,
@@ -138,6 +172,9 @@ impl Mass {
 
     /// How much floor it has, sq ft, on its own.
     pub fn floor_area(&self) -> f64 {
+        if self.cut.is_some() {
+            return area(&self.outline());
+        }
         match self.shape {
             Shape::Round => std::f64::consts::PI * self.radius.unwrap_or(0.0).powi(2),
             Shape::Box => self.size.map(|[w, d]| w * d).unwrap_or(0.0),
@@ -166,7 +203,50 @@ impl Mass {
                 _ => Some("A round's radius is over 0 ft.".into()),
             },
         }
+        .or_else(|| self.cut_refusal())
     }
+
+    /// Why its cut can't be: it's numbers, and leaves some of it and takes some off.
+    fn cut_refusal(&self) -> Option<String> {
+        let cut = self.cut?;
+        if !cut.toward.is_finite() || !cut.at.is_finite() {
+            return Some("A cut's way and place are numbers.".into());
+        }
+        let (kept, whole) = (area(&self.outline()), area(&self.whole_outline()));
+        if kept < 1.0 {
+            return Some("The cut leaves nothing of it: move it nearer its middle.".into());
+        }
+        (kept > whole - 1.0).then(|| "The cut takes nothing off: move it nearer its middle.".into())
+    }
+}
+
+/// `ring` with what `past` gives over 0 cut away, along the line where it's 0.
+fn clipped(ring: &[[f64; 2]], past: impl Fn([f64; 2]) -> f64) -> Vec<[f64; 2]> {
+    let mut out = Vec::new();
+    for (i, &a) in ring.iter().enumerate() {
+        let b = ring[(i + 1) % ring.len()];
+        let (da, db) = (past(a), past(b));
+        if da <= 0.0 {
+            out.push(a);
+        }
+        if (da <= 0.0) != (db <= 0.0) {
+            let t = da / (da - db);
+            out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+        }
+    }
+    out
+}
+
+/// The area inside `ring`, sq ft.
+fn area(ring: &[[f64; 2]]) -> f64 {
+    let n = ring.len();
+    let twice: f64 = (0..n)
+        .map(|i| {
+            let (a, b) = (ring[i], ring[(i + 1) % n]);
+            a[0] * b[1] - b[0] * a[1]
+        })
+        .sum();
+    twice.abs() / 2.0
 }
 
 /// What a marking stands for.

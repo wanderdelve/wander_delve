@@ -234,3 +234,29 @@ fn masses_split_by_structure_and_floor_and_what_cant_be_settled_is_said() {
     let (_, unsettled) = draft(&masses, &marks, 2.0, "Keep");
     assert_eq!(whys(&unsettled), [("hall", "unwalled"), ("tower-far", "no-wall")]);
 }
+
+#[test]
+fn a_round_cut_in_two_drafts_two_rooms_with_a_straight_wall_between() {
+    let round = |id: &str, toward: f64, at: f64| -> Mass {
+        serde_json::from_value(
+            json!({"id": id, "name": id.to_uppercase(), "space": id, "shape": "round",
+            "at": [0.0, 0.0, 0.0], "radius": 50.0, "height": 16.0, "cut": {"toward": toward, "at": at}}),
+        )
+        .unwrap()
+    };
+    let room = round("room", 180.0, 24.0);
+    let back = round("back", 0.0, -26.0);
+    let door = mark("door", "room", [0.0, 0.0, -24.0], "back", [0.0, 0.0, -26.0]);
+    let (drafts, unsettled) = draft(&[room, back], &[door], 2.0, "Tower");
+    assert_eq!(whys(&unsettled), []);
+    assert_eq!(drafts[0].at[2], 51.0, "anchored on the round's south wall");
+    let plan = &drafts[0].plan;
+    let straight: Vec<Value> = walls(plan, 0)
+        .into_iter()
+        .filter(|w| w["from"][1] == json!(-76) && w["to"][1] == json!(-76))
+        .collect();
+    assert_eq!(straight.len(), 1, "the cut's wall: {:?}", walls(plan, 0));
+    assert_eq!(straight[0]["openings"][0]["kind"], "doorway");
+    let rooms = plan["floors"][0]["rooms"].as_array().unwrap();
+    assert_eq!(rooms.len(), 2);
+}

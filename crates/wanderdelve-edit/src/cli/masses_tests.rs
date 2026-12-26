@@ -335,3 +335,26 @@ fn drafted_rooms_out_of_step_with_their_masses_and_what_wasnt_settled_arent_read
     run(&["mass", "remove"], &["--id", "loft"]).unwrap();
     assert!(whys().contains(&(format!("{plan}/Loft"), "massless".to_string())));
 }
+
+#[test]
+fn a_mass_is_cut_with_toward_and_at_and_the_cut_taken_away_with_nothing() {
+    let dir = hills();
+    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
+    let f = dir.path().to_str().unwrap();
+    let run = |args: &[&str]| delvedit(&[args, &[f, "--dungeon", "cellar"]].concat());
+    let add = [
+        "mass", "add", "--name", "Tower", "--at", "0,0,0", "--radius", "50", "--height", "20",
+    ];
+    run(&[&add[..], &["--cut", "180,24"]].concat()).unwrap();
+    let tower = &run(&["mass", "list"]).unwrap()["masses"][0];
+    assert_eq!(tower["cut"], json!({"toward": 180.0, "at": 24.0}));
+    let back = run(&["mass", "change", "--id", "tower", "--cut", "0,-26"]).unwrap();
+    assert_eq!(back["cut"], json!({"toward": 0.0, "at": -26.0}));
+    assert!(
+        run(&["mass", "change", "--id", "tower", "--cut", "0,80"]).is_err(),
+        "it cuts nothing off"
+    );
+    assert!(run(&["mass", "change", "--id", "tower", "--cut", "north"]).is_err());
+    let whole = run(&["mass", "change", "--id", "tower", "--cut", ""]).unwrap();
+    assert!(whole.get("cut").is_none());
+}

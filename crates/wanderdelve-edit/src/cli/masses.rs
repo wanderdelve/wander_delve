@@ -4,7 +4,7 @@
 
 use super::placing::point;
 use super::{OnLand, Printed, editing, saved};
-use crate::masses::{MarkChange, MarkEnd, MarkKind, MassChange};
+use crate::masses::{Cut, MarkChange, MarkEnd, MarkKind, MassChange};
 use anyhow::Result;
 use clap::Subcommand;
 use serde_json::json;
@@ -156,6 +156,11 @@ pub struct MassSettings {
     /// Degrees it's turned about its middle.
     #[arg(long)]
     turn: Option<f64>,
+    /// A straight cut across it, TOWARD,AT: it keeps what's no further than AT feet from its middle
+    /// toward TOWARD degrees (0 toward +z, 90 toward +x), so a negative AT keeps only the far strip.
+    /// Empty takes it away.
+    #[arg(long, value_parser = cut, allow_hyphen_values = true)]
+    cut: Option<CutArg>,
     /// Empty takes it away.
     #[arg(long)]
     note: Option<String>,
@@ -172,6 +177,7 @@ impl MassSettings {
             radius: self.radius,
             height: self.height,
             turn: self.turn,
+            cut: self.cut.map(|c| c.0),
             note: self.note,
         }
     }
@@ -250,6 +256,24 @@ fn size(text: &str) -> Result<[f64; 2], String> {
     let (w, d) = text.split_once(',').ok_or_else(bad)?;
     let parse = |v: &str| v.trim().parse::<f64>().ok().filter(|v| v.is_finite());
     Ok([parse(w).ok_or_else(bad)?, parse(d).ok_or_else(bad)?])
+}
+
+/// A mass's cut as given, or None to take it away.
+#[derive(Clone, Debug)]
+struct CutArg(Option<Cut>);
+
+/// A mass's cut given as TOWARD,AT, or nothing to take it away.
+fn cut(text: &str) -> Result<CutArg, String> {
+    if text.trim().is_empty() {
+        return Ok(CutArg(None));
+    }
+    let bad = || "give a cut as TOWARD,AT: degrees, and feet from its middle".to_string();
+    let (toward, at) = text.split_once(',').ok_or_else(bad)?;
+    let parse = |v: &str| v.trim().parse::<f64>().ok().filter(|v| v.is_finite());
+    Ok(CutArg(Some(Cut {
+        toward: parse(toward).ok_or_else(bad)?,
+        at: parse(at).ok_or_else(bad)?,
+    })))
 }
 
 /// A marking's end given as MASS:X,Y,Z.

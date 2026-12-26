@@ -248,9 +248,14 @@ pub fn scene(masses: &[Mass], marks: &[Mark]) -> Scene {
         let mut info = vec![
             format!("space: {}", m.space.as_deref().unwrap_or("none, a spare room")),
             format!("{shape}, {} ft high", m.height),
+            match m.cut {
+                Some(c) => format!("cut {} ft from its middle toward {}°", c.at, c.toward),
+                None => String::new(),
+            },
             format!("floor at {} ft", floor),
             format!("floor {} sq ft", crate::scene_page::thousands(m.floor_area())),
         ];
+        info.retain(|line| !line.is_empty());
         let touching: Vec<String> = marks
             .iter()
             .filter(|k| k.from.mass == m.id || k.to.mass == m.id)

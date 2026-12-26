@@ -2,7 +2,7 @@
 
 use serde_json::Map;
 
-use crate::masses::{Mark, MarkEnd, MarkKind, Mass, Shape};
+use crate::masses::{Cut, Mark, MarkEnd, MarkKind, Mass, Shape};
 
 fn mass(shape: Shape, turn: f64) -> Mass {
     Mass {
@@ -16,6 +16,7 @@ fn mass(shape: Shape, turn: f64) -> Mass {
         radius: Some(10.0),
         height: 16.0,
         turn,
+        cut: None,
         note: None,
         rest: Map::new(),
     }
@@ -102,4 +103,28 @@ fn a_marking_has_a_length_and_a_climb_and_kinds_go_by_name() {
             .unwrap_err()
             .contains("door, stairs, hole, gap")
     );
+}
+
+#[test]
+fn a_cut_round_keeps_one_side_of_a_straight_line() {
+    let cut = |toward: f64, at: f64| Mass {
+        shape: Shape::Round,
+        at: [0.0, 0.0, 0.0],
+        radius: Some(10.0),
+        cut: Some(Cut { toward, at }),
+        ..mass(Shape::Round, 0.0)
+    };
+    let room = cut(180.0, 5.0);
+    assert!(room.holds([0.0, 1.0, 9.0]) && room.holds([0.0, 1.0, -5.0]));
+    assert!(!room.holds([0.0, 1.0, -6.0]), "past the cut, toward -z");
+    assert!(room.outline().iter().all(|p| p[1] >= -5.0 - 1e-9));
+    let strip = cut(0.0, -5.0);
+    assert!(strip.holds([0.0, 1.0, -8.0]) && !strip.holds([0.0, 1.0, 0.0]));
+    let whole = std::f64::consts::PI * 100.0;
+    let (a, b) = (room.floor_area(), strip.floor_area());
+    assert!((a + b - whole).abs() < whole * 0.02, "{a} + {b} is the round");
+    assert!(b < a);
+    assert_eq!(room.refusal(), None);
+    assert!(cut(0.0, 20.0).refusal().unwrap().contains("takes nothing off"));
+    assert!(cut(0.0, -20.0).refusal().unwrap().contains("leaves nothing"));
 }
