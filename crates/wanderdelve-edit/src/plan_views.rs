@@ -275,28 +275,26 @@ pub fn stair_lines(s: &PlanStair) -> Vec<([f64; 3], [f64; 3], &'static str, f64)
 }
 
 impl crate::Editing {
+    /// Plan `id`, by its id alone or with this package's slug, where it's this package's own.
+    pub fn own_plan(&self, id: &str) -> Option<Value> {
+        let own = id.strip_prefix(&format!("{}:", self.slug())).unwrap_or(id);
+        let mut records = self.package.records.of("structures");
+        records
+            .find(|(id, _)| *id == own)
+            .map(|(_, r)| Value::Object(r.clone()))
+    }
+
     /// The open dungeon's placed structures as the floor plan view draws them, and the plans it
     /// couldn't read: those of other packages, or missing.
     pub fn dungeon_plans(&self) -> (Plans, Vec<String>) {
         let mut out = Plans::default();
         let mut unread = Vec::new();
         for p in self.structures() {
-            let own = p
-                .structure
-                .strip_prefix(&format!("{}:", self.slug()))
-                .unwrap_or(&p.structure);
-            let Some(plan) = self
-                .package
-                .records
-                .of("structures")
-                .find(|(id, _)| *id == own)
-                .map(|(_, r)| r)
-            else {
+            let Some(plan) = self.own_plan(&p.structure) else {
                 unread.push(p.structure.clone());
                 continue;
             };
-            let plan = Value::Object(plan.clone());
-            let name = plan["name"].as_str().unwrap_or(own).to_string();
+            let name = plan["name"].as_str().unwrap_or(&p.structure).to_string();
             let placed = plans_of(&plan, &name, p.at, p.turn);
             out.floors.extend(placed.floors);
             out.stairs.extend(placed.stairs);

@@ -127,6 +127,24 @@ impl Editing {
         };
         let mut out = Vec::new();
         for s in self.structures() {
+            let plan = self.own_plan(&s.structure);
+            let plan_name = plan
+                .as_ref()
+                .and_then(|p| p["name"].as_str())
+                .unwrap_or(&s.structure)
+                .to_string();
+            let named = plan.map(|p| crate::plan_views::plans_of(&p, &plan_name, s.at, s.turn));
+            let name_at = |[x, y, z]: [f64; 3]| {
+                let floors = named.iter().flat_map(|n| &n.floors);
+                let level = floors.filter(|f| (f.y - y).abs() < 3.0);
+                let room = level
+                    .flat_map(|f| &f.rooms)
+                    .find(|r| crate::outlines::inside(&r.outline, [x, z]));
+                match room {
+                    Some(r) => format!("{} in {plan_name}", r.name),
+                    None => format!("a room in {plan_name}"),
+                }
+            };
             let near = ground.rooms_near(s.at[0], s.at[2], ROUND_FT, SPOTS);
             let rooms = near.map_err(|e| e.to_string())?;
             let own = rooms.into_iter().filter(|r| r.structure == s.id);
@@ -139,7 +157,7 @@ impl Editing {
                 out.push(Found {
                     kind: "room",
                     id: s.id.clone(),
-                    name: format!("a room in {}", s.structure),
+                    name: name_at(room.spots[0]),
                     why: "unreached".into(),
                     say: "you can't walk to it from any way in".into(),
                     fixes: vec!["join it to the rest with a doorway, stairs or a ramp".into()],

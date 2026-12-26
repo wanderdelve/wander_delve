@@ -52,6 +52,26 @@ fn a_room_walled_off_and_the_mobs_in_it_arent() {
 }
 
 #[test]
+fn a_room_walled_off_goes_by_the_name_the_plan_gives_it() {
+    let name = |named: bool| {
+        let (_dir, e) = cellar(|package| {
+            let mut plan = package.records.get("structures", "cellar").unwrap().clone();
+            plan["floors"][0]["walls"][4]["openings"] = serde_json::json!([]);
+            if named {
+                let all = [[-500.0, -500.0], [500.0, -500.0], [500.0, 500.0], [-500.0, 500.0]];
+                plan["floors"][0]["rooms"] = serde_json::json!([{"name": "Store", "outline": all}]);
+            }
+            plan["name"] = serde_json::json!("Cellar");
+            package.records.insert("structures", "cellar", plan).unwrap();
+        });
+        let found = e.checking().not_ready().unwrap();
+        found.into_iter().find(|f| f.kind == "room").unwrap().name
+    };
+    assert_eq!(name(false), "a room in Cellar");
+    assert_eq!(name(true), "Store in Cellar");
+}
+
+#[test]
 fn portals_joined_to_nothing_or_to_too_many_and_a_dungeon_with_no_way_in_arent() {
     let (_dir, mut e) = cellar(|_| {});
     let inside = PortalChange {
