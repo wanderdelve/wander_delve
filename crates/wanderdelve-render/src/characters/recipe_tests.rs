@@ -156,8 +156,8 @@ fn a_trolls_trappings_and_youth_are_kept_only_when_given() {
     let bodies = sample_bodies();
     let mut random = lcg(3);
     let mut resolved = |v: Value| resolve_recipe_value(&v, &bodies, &mut random);
-    let troll = resolved(json!({"trappings": ["moss", "wings", "stone-leg"], "young": true}));
-    assert_eq!(troll["trappings"], json!(["moss", "stone-leg"]));
+    let troll = resolved(json!({"trappings": ["moss", "wings", "stone-leg", "gut"], "young": true}));
+    assert_eq!(troll["trappings"], json!(["moss", "stone-leg", "gut"]));
     assert_eq!(troll["young"], true);
     let plain = resolved(json!({"young": false}));
     assert!(plain.get("trappings").is_none());

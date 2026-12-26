@@ -919,6 +919,45 @@ fn every_trolls_trapping_is_built_on_a_persons_bones() {
 }
 
 #[test]
+fn every_goblins_trapping_is_built_on_a_persons_bones() {
+    use super::look::GOBLIN_TRAPPINGS;
+    let mesh = |v: serde_json::Value| person_mesh(&look(v));
+    let plain = mesh(json!({"body": "goblin"}));
+    for t in GOBLIN_TRAPPINGS {
+        let m = mesh(json!({"body": "goblin", "trappings": [t]}));
+        let n = m.positions.len() / 3;
+        assert!(n > plain.positions.len() / 3, "{t} adds nothing");
+        assert!(n.is_multiple_of(3), "{t}: {n} corners");
+        assert!(m.positions.iter().all(|v| v.is_finite()), "{t}: not finite");
+        assert!(
+            m.skin_index.iter().all(|&b| (b as usize) < m.bones.len()),
+            "{t}: a corner off its bones"
+        );
+    }
+    // The sapper's fuse, the hexer's skull eyes and the warlock's fire glow.
+    for t in ["kegpack", "skull-staff", "witchfire", "spores", "vials"] {
+        assert!(
+            mesh(json!({"body": "goblin", "trappings": [t]}))
+                .glows
+                .iter()
+                .any(|g| *g),
+            "{t}"
+        );
+    }
+    // Poles stand taller than the head.
+    for t in ["skull-staff", "lantern-pole", "hook-pole"] {
+        assert!(
+            top(&mesh(json!({"body": "goblin", "trappings": [t]}))) > top(&plain),
+            "{t}"
+        );
+    }
+    // The right hand holds one thing: the first listed.
+    let both = mesh(json!({"body": "goblin", "trappings": ["fork", "club"]}));
+    let fork = mesh(json!({"body": "goblin", "trappings": ["fork"]}));
+    assert_eq!(both.positions, fork.positions);
+}
+
+#[test]
 fn a_trolls_nose_ears_hands_and_youth_change_its_shape() {
     let mesh = |v: serde_json::Value| person_mesh(&look(v));
     let reach = |m: &BodyMesh, axis: usize| {
@@ -956,6 +995,7 @@ fn only_a_trolls_own_parts_are_built_apart_from_a_persons_model() {
     use super::toon::troll::built_apart;
     for v in [
         json!({"trappings": ["moss"]}),
+        json!({"trappings": ["gut"]}),
         json!({"young": true}),
         json!({"ears": "bat"}),
         json!({"nose": "troll"}),

@@ -21,8 +21,8 @@ use super::bodies::Bodies;
 use super::frames::native_height;
 use super::look::{
     ARMOR_SLOTS, ARMOR_STYLES, ARMOR_TYPES, BEARD, BODY_TYPES, CREST, EARS, EXPRESSIONS, FACE, FLESH, GAIT,
-    HAIR, HANDS, HORNS, JEWELRY, LIPS, LOWER, LOWER_ARMS, Look, MUZZLE, NOSE, OFFHANDS, PERSON_HAIR, TAIL,
-    TRAPPINGS, TUSKS, UNARMED, WEAPON_STYLES, WEAPONS, WINGS, armor_colors, held,
+    GOBLIN_TRAPPINGS, HAIR, HANDS, HORNS, JEWELRY, LIPS, LOWER, LOWER_ARMS, Look, MUZZLE, NOSE, OFFHANDS,
+    PERSON_HAIR, TAIL, TRAPPINGS, TUSKS, UNARMED, WEAPON_STYLES, WEAPONS, WINGS, armor_colors, held,
 };
 use super::math::is_hex;
 
@@ -312,7 +312,10 @@ pub fn resolve_recipe_value(
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .filter(|t| t.as_str().is_some_and(|t| TRAPPINGS.contains(&t)))
+        .filter(|t| {
+            t.as_str()
+                .is_some_and(|t| TRAPPINGS.contains(&t) || GOBLIN_TRAPPINGS.contains(&t))
+        })
         .cloned()
         .collect();
     if !trappings.is_empty() {

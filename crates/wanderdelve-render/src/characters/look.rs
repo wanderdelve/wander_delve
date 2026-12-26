@@ -69,6 +69,35 @@ pub const FLESH: [&str; 20] = [
 /// Hands, a crab's pincers, claws, a frog's webbed hands or a troll's great ones.
 pub const HANDS: [&str; 5] = ["hands", "pincers", "claws", "webbed", "great"];
 /// What a troll grows or carries on a person's body (toon/troll.rs).
+/// The goblins' trappings, which the look's `trappings` lists beside TRAPPINGS.
+pub const GOBLIN_TRAPPINGS: [&str; 25] = [
+    "gut",
+    "brawn",
+    "goggles",
+    "kegpack",
+    "colander",
+    "door",
+    "bonemask",
+    "charms",
+    "mushroom-cap",
+    "spores",
+    "net",
+    "traps",
+    "vials",
+    "grimoire",
+    "witchfire",
+    "tiny-helm",
+    "toolbelt",
+    "gearpack",
+    "fork",
+    "skull-staff",
+    "lantern-pole",
+    "hook-pole",
+    "flask",
+    "club",
+    "wrench",
+];
+
 pub const TRAPPINGS: [&str; 23] = [
     "moss",
     "trees",

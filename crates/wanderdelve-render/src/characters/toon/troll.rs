@@ -109,16 +109,16 @@ pub(super) fn dress(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, c: &C
     b.part = BODY_PART;
 }
 
-/// A body's measures, for putting things on it.
-struct Troll<'a> {
-    j: &'a Joints,
-    shape: &'a Shape,
-    u: f32,
-    h: f32,
+/// A body's measures, for putting things on it (goblin.rs's too).
+pub(super) struct Troll<'a> {
+    pub(super) j: &'a Joints,
+    pub(super) shape: &'a Shape,
+    pub(super) u: f32,
+    pub(super) h: f32,
     /// The middle of the head.
-    hc: Vec3,
+    pub(super) hc: Vec3,
     /// The chest's half-width and half-depth.
-    chest: [f32; 2],
+    pub(super) chest: [f32; 2],
 }
 
 const X: Vec3 = Vec3::X;
@@ -126,7 +126,7 @@ const UP: Vec3 = Vec3::Y;
 const FWD: Vec3 = Vec3::Z;
 
 impl<'a> Troll<'a> {
-    fn of(shape: &'a Shape, j: &'a Joints) -> Self {
+    pub(super) fn of(shape: &'a Shape, j: &'a Joints) -> Self {
         Self {
             j,
             shape,
@@ -138,7 +138,7 @@ impl<'a> Troll<'a> {
     }
 
     /// The bone of the back nearest a height.
-    fn back_bone(&self, y: f32) -> u16 {
+    pub(super) fn back_bone(&self, y: f32) -> u16 {
         let j = self.j;
         match y {
             y if y < j.spine_01.y => bone("pelvis"),
@@ -149,13 +149,13 @@ impl<'a> Troll<'a> {
     }
 
     /// Where a hand holds things, on side `s` (1 the left, -1 the right).
-    fn grip(&self, s: f32) -> Vec3 {
+    pub(super) fn grip(&self, s: f32) -> Vec3 {
         let m = |v: Vec3| Vec3::new(v.x * s, v.y, v.z);
         m(self.j.wrist) + m(self.j.fore) * (self.shape.hand * 0.55)
     }
 
     /// The way a held thing points with the arm hanging: forward and down.
-    fn ahead() -> Vec3 {
+    pub(super) fn ahead() -> Vec3 {
         (FWD * 0.92 - UP * 0.38).normalize()
     }
 
@@ -397,7 +397,7 @@ impl<'a> Troll<'a> {
 
     /// A cluster of rough rocks round `at`, the biggest `size` across, leaning out along `rise`,
     /// with moss in a crack; `seed` varies how they lie.
-    fn outcrop(&self, b: &mut Build, at: Vec3, size: f32, rise: Vec3, on: u16, seed: usize) {
+    pub(super) fn outcrop(&self, b: &mut Build, at: Vec3, size: f32, rise: Vec3, on: u16, seed: usize) {
         let rise = rise.normalize();
         let size = size * 1.35;
         let side = rise.cross(FWD).normalize_or(X);

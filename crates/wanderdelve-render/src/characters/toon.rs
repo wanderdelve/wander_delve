@@ -15,6 +15,7 @@ use super::mesh::{Paint, Wear, dent, worn};
 
 pub mod beast;
 mod extras;
+pub mod goblin;
 pub mod troll;
 pub mod undead;
 
@@ -1199,6 +1200,7 @@ fn parts(shape: &Shape, look: &Look, armor: &Armor, c: &Colors) -> Build {
     }
     undead::dress(&mut b, shape, look, &j, c);
     troll::dress(&mut b, shape, look, &j, c);
+    goblin::dress(&mut b, shape, look, &j, c);
     b
 }
 
