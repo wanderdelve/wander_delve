@@ -102,3 +102,21 @@ fn masses_and_markings_are_added_changed_listed_and_taken_away() {
     let listed = run(&["mass", "list"]).unwrap();
     assert_eq!(listed, json!({"masses": [moved], "marks": []}));
 }
+
+#[test]
+fn a_picture_of_masses_is_of_a_dungeon() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    let out = dir.path().join("view.png");
+    let why = delvedit(&[
+        "mass",
+        "picture",
+        f,
+        "--at",
+        "0,0,0",
+        "--out",
+        out.to_str().unwrap(),
+    ])
+    .unwrap_err();
+    assert!(why.to_string().contains("only a dungeon"), "{why}");
+}

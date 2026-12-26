@@ -48,7 +48,37 @@ pub enum MassCommand {
     /// Markings, each where a door, stairs, a hole or a gap between two masses will go.
     #[command(subcommand)]
     Mark(MarkCommand),
+    /// Draws the dungeon as play does, from behind a person standing at a pin, to see the masses'
+    /// size round someone. Prints the file. Changes nothing.
+    Picture {
+        #[command(flatten)]
+        land: OnLand,
+        /// Where the person stands, X,Y,Z in feet.
+        #[arg(long, value_parser = point, allow_hyphen_values = true)]
+        at: [f64; 3],
+        /// Which way they and the camera face, degrees: 0 looks toward +z, 90 toward +x.
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        yaw: f64,
+        /// How far behind them the camera stands, feet.
+        #[arg(long, default_value_t = BACK_FT)]
+        back: f64,
+        /// The PNG to write.
+        #[arg(long)]
+        out: std::path::PathBuf,
+        /// The picture's size, WIDTHxHEIGHT.
+        #[arg(long, default_value = "1280x720", value_parser = super::size)]
+        size: (u32, u32),
+        /// The installed packages it's drawn among: the newest of each it depends on.
+        #[arg(long, default_value = "packages")]
+        packages: std::path::PathBuf,
+    },
 }
+
+/// How far behind the person a picture's camera stands, and how far over their feet, ft, and how
+/// far it looks down, degrees: about where play's camera starts.
+const BACK_FT: f64 = 18.0;
+const OVER_FT: f64 = 9.0;
+const DOWN_DEG: f32 = 15.0;
 
 /// What to set of a mass.
 #[derive(clap::Args, Debug)]
@@ -208,7 +238,79 @@ pub(super) fn mass(command: MassCommand) -> Result<Printed> {
             saved(editing, json!({ "removed": id }))
         }
         MassCommand::Mark(c) => mark(c),
+        MassCommand::Picture {
+            land,
+            at,
+            yaw,
+            back,
+            out,
+            size,
+            packages,
+        } => picture(&land, at, yaw, back, &out, size, &packages),
     }
+}
+
+/// The view from `back` feet behind a person standing at `at`, facing `yaw` degrees, in the
+/// dungeon `land` opens, drawn into `out`.
+fn picture(
+    land: &OnLand,
+    at: [f64; 3],
+    yaw: f64,
+    back: f64,
+    out: &std::path::Path,
+    size: (u32, u32),
+    packages: &std::path::Path,
+) -> Result<Printed> {
+    use anyhow::Context;
+    use wanderdelve_render::characters::cast::{Cast, Kit, Unit};
+    use wanderdelve_render::views::{Drawing, Shown, View};
+    let editing = editing(land)?;
+    let id = editing
+        .dungeon()
+        .ok_or_else(|| anyhow::anyhow!("only a dungeon has masses: open one with --dungeon"))?
+        .to_string();
+    let world = wanderdelve_world::World::open_among(&land.folder, packages)
+        .with_context(|| format!("couldn't read {}", land.folder.display()))?;
+    let (masses, marks) = wanderdelve_world::masses::masses_in(&world.source, &id);
+    let kit = Kit::read(&world.source.set).context("the packages' models")?;
+    let look = json!({});
+    let person = Unit {
+        id: 1,
+        look: &look,
+        npc: false,
+        variants: 0,
+        at,
+        yaw: yaw.to_radians(),
+        stance: Default::default(),
+        act: None,
+        hidden: false,
+        stealthed: false,
+    };
+    let figures = Cast::default().frame(&kit, &[person], 0.0);
+    let (sin, cos) = yaw.to_radians().sin_cos();
+    let view = View {
+        name: out.file_stem().map(|s| s.to_string_lossy().into_owned()),
+        at: vec![at[0] - sin * back, at[1] + OVER_FT, at[2] - cos * back],
+        above: 0.0,
+        heading: yaw as f32,
+        tilt: -DOWN_DEG,
+        fov: 60.0,
+    };
+    let how = Drawing {
+        size,
+        fogged: false,
+        night: false,
+        settings: Default::default(),
+    };
+    let shown = Shown {
+        figures,
+        shapes: wanderdelve_render::masses::shapes(&masses, &marks),
+    };
+    let gpu = wanderdelve_render::Gpu::headless()?;
+    let dir = out.parent().filter(|d| !d.as_os_str().is_empty());
+    let dir = dir.unwrap_or(std::path::Path::new("."));
+    let drawn = wanderdelve_render::views::draw_shown(&gpu, &world, &id, &[view], dir, how, shown)?;
+    Printed::json(&json!({ "out": drawn[0], "masses": masses.len(), "marks": marks.len() }))
 }
 
 fn mark(command: MarkCommand) -> Result<Printed> {

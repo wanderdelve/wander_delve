@@ -3902,3 +3902,41 @@ fn a_tilted_object_is_drawn_leaning() {
     );
     assert!(leaning_off > 8.0, "and off to the side it leans: {leaning_off}");
 }
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_dungeons_masses_are_seen_through_their_walls_in_the_dark() {
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(Walled));
+    let hall: wanderdelve_world::masses::Mass = serde_json::from_value(serde_json::json!(
+        {"id": "hall", "name": "Hall", "at": [400, 0, 460], "size": [60, 30], "height": 20}
+    ))
+    .unwrap();
+    let camera = Camera {
+        at: Vec3::new(400.0, 10.0, 400.0),
+        heading: 0.0,
+        tilt: 0.0,
+        fov: 70.0,
+        aspect: 320.0 / 180.0,
+    };
+    let mut draw = |shapes: Vec<crate::shapes::Shape>, name: &str| {
+        renderer.shapes = Some(std::sync::Arc::new(std::sync::Mutex::new(shapes)));
+        renderer.settle(&gpu, &camera);
+        let picture = Offscreen::new(&gpu, 320, 180);
+        renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+        let image = picture.read(&gpu);
+        if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+            image.save(format!("{dir}/{name}.png")).unwrap();
+        }
+        image
+    };
+    let empty = draw(Vec::new(), "masses-none");
+    let hall = draw(crate::masses::shapes(&[hall], &[]), "masses-hall");
+    let bright = |p: [u8; 4]| u32::from(p[0]) + u32::from(p[1]) + u32::from(p[2]);
+    let middle = (160, 90);
+    assert!(
+        bright(hall.get_pixel(middle.0, middle.1).0) > bright(empty.get_pixel(middle.0, middle.1).0) + 20,
+        "its near wall tints what's behind it"
+    );
+}

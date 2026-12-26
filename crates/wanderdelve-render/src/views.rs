@@ -174,10 +174,39 @@ pub fn draw_with(
     how: Drawing,
     figures: Vec<crate::characters::figures::Figure>,
 ) -> anyhow::Result<Vec<std::path::PathBuf>> {
+    let shown = Shown {
+        figures,
+        shapes: Vec::new(),
+    };
+    draw_shown(gpu, world, continent, list, out, how, shown)
+}
+
+/// What's drawn in a view besides the place itself.
+#[derive(Default)]
+pub struct Shown {
+    /// The people and creatures standing in it.
+    pub figures: Vec<crate::characters::figures::Figure>,
+    /// Shapes over it, such as a dungeon's masses.
+    pub shapes: Vec<crate::shapes::Shape>,
+}
+
+/// The same, with what `shown` gives drawn in it too.
+pub fn draw_shown(
+    gpu: &crate::Gpu,
+    world: &wanderdelve_world::World,
+    continent: &str,
+    list: &[View],
+    out: &std::path::Path,
+    how: Drawing,
+    shown: Shown,
+) -> anyhow::Result<Vec<std::path::PathBuf>> {
     std::fs::create_dir_all(out)?;
     let mut scene = Scene::new(gpu, world, continent, how)?;
-    if !figures.is_empty() {
-        scene.renderer.figures = Some(std::sync::Arc::new(std::sync::Mutex::new(figures)));
+    if !shown.figures.is_empty() {
+        scene.renderer.figures = Some(std::sync::Arc::new(std::sync::Mutex::new(shown.figures)));
+    }
+    if !shown.shapes.is_empty() {
+        scene.renderer.shapes = Some(std::sync::Arc::new(std::sync::Mutex::new(shown.shapes)));
     }
     let mut written = Vec::new();
     for (n, view) in list.iter().enumerate() {

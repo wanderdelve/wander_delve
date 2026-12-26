@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use glam::Vec3;
-use wanderdelve_world::masses::{Mark, MarkKind, Mass, TOUCHING_FT};
+use wanderdelve_world::masses::{Mark, MarkKind, Mass, ROUND_SIDES, Shape as Footprint, TOUCHING_FT};
 
 use crate::shapes::{Mesh, Shape, ShapeVertex, area};
 
@@ -17,6 +17,8 @@ pub const WALL_OPACITY: f32 = 0.16;
 pub const EDGE_COLOR: [f32; 3] = [0.92, 0.95, 1.0];
 pub const EDGE_OPACITY: f32 = 0.75;
 pub const EDGE_FT: f32 = 0.3;
+/// How many edges go up a round's side.
+pub const ROUND_EDGES: usize = 8;
 /// How long a piece of wall is at most, ft: each piece is left out where it's inside another mass.
 pub const PIECE_FT: f64 = 2.0;
 /// How wide a marking's line is, ft, and how opaque.
@@ -124,7 +126,9 @@ fn add_mass(walls: &mut Mesh, edges: &mut Mesh, m: &Mass, others: &[&Mass]) {
                 add_line(edges, lo, hi, EDGE_FT);
             }
         }
-        if !inside_another(others, [a[0], mid, a[1]], out) {
+        // A round's edges up its side are a few of its corners', not every one.
+        let upright = m.shape == Footprint::Box || i % (ROUND_SIDES / ROUND_EDGES) == 0;
+        if upright && !inside_another(others, [a[0], mid, a[1]], out) {
             let lo = Vec3::new(a[0] as f32, floor as f32, a[1] as f32);
             let hi = Vec3::new(a[0] as f32, top as f32, a[1] as f32);
             add_line(edges, lo, hi, EDGE_FT);
