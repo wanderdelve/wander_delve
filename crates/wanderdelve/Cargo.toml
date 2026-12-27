@@ -57,3 +57,18 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 egui_kittest = { version = "0.38.0", features = ["wgpu", "snapshot"] }
 tempfile = "3.27.0"
 wanderdelve-client = { path = "../wanderdelve-client", features = ["testing"] }
+
+# How `cargo packager` (run by bin/release) wraps the app as a Mac app. bin/release builds the
+# binary first, for both kinds of Mac.
+[package.metadata.packager]
+product-name = "WanderDelve"
+identifier = "com.wanderdelve.client"
+publisher = "WanderDelve"
+category = "RolePlayingGame"
+# The Dock's icon, which scripts/icon.py draws.
+icons = ["icon/dock.png"]
+binaries = [{ path = "wanderdelve", main = true }]
+
+[package.metadata.packager.macos]
+minimum-system-version = "11.0"
+info-plist-path = "packaging/Info.plist"
