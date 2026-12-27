@@ -113,6 +113,13 @@ fn wall_things_keep_behind_the_wall_clear() {
 }
 
 #[test]
+fn the_cliff_stairs_flights_stand_side_by_side_so_neither_runs_under_the_other() {
+    // The footprint is centred on the origin, so it's twice as wide as the stair reaches out.
+    let out = prepared("cliff stair")["footprint"]["rect"][0].as_f64().unwrap() / 2.;
+    assert!(out > 7.5, "the stair reaches out only {out} ft");
+}
+
+#[test]
 fn tall_things_are_tall() {
     assert!(height("treadwheel crane") > 17., "{}", height("treadwheel crane"));
     assert!(height("gibbet cage") > 13., "{}", height("gibbet cage"));

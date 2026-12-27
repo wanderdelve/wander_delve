@@ -1436,10 +1436,11 @@ fn scaffold(s: &mut Steady, k: usize) -> Vec<Piece> {
 /// How high one turn of a cliff stair climbs.
 const STAIR_FT: f64 = 8.;
 
-/// A cliff stair: timber treads zigzagging up a rock face, a flight up and a flight back with a
-/// landing at each turn, carried on stringers and on struts and putlogs driven into the rock,
-/// with rope run through posts along the outer edge. The rock is at x = 0 and it reaches out
-/// along +x; each turn climbs the step above the last.
+/// A cliff stair: timber treads zigzagging up a rock face as a dogleg, a flight up on the
+/// outside and a flight back up beside it against the rock, so neither runs under the other, with
+/// a landing across both at each turn. It's carried on stringers and on struts driven into the
+/// rock, with rope run through posts along each flight's open side. The rock is at x = 0 and it
+/// reaches out along +x; each turn climbs the step above the last.
 fn cliff_stair() -> Made {
     let half = STAIR_FT / 2.;
     let mut treads = vec![];
@@ -1447,52 +1448,60 @@ fn cliff_stair() -> Made {
     let mut posts = vec![];
     let mut rope = vec![];
     let steps = 5;
-    for (y0, z0, dir) in [(0., -4., 1.), (half, 3., -1.)] {
-        let run = 7. / steps as f64;
+    let run = 7. / steps as f64;
+    for (y0, z0, dir, x0, x1) in [(0., -4., 1., 4.2, 7.8), (half, 3., -1., 0.3, 3.9)] {
         for i in 0..steps {
             let y = y0 + (i as f64 + 1.) * half / (steps as f64 + 1.);
             let z = z0 + dir * (i as f64 + 0.5) * run;
-            treads.push(timber([0.3, y, z], [3.9, y + wob(y) * 0.04, z], 0.12));
+            treads.push(timber([x0, y, z], [x1, y + wob(y) * 0.04, z], 0.12));
         }
-        for x in [0.5, 3.7] {
+        for x in [x0 + 0.2, x1 - 0.2] {
             frame.push(timber(
                 [x, y0 - 0.3, z0 - dir * 0.3],
                 [x, y0 + half - 0.4, z0 + dir * 7.3],
                 0.22,
             ));
         }
+        let rail = x1 + 0.1;
         posts.push(pole(
-            [3.8, y0, z0 - dir * 0.2],
-            [3.8, y0 + 3.3, z0 - dir * 0.2],
+            [rail, y0, z0 - dir * 0.2],
+            [rail, y0 + 3.3, z0 - dir * 0.2],
             0.16,
             y0,
         ));
         rope.push(sagging(
-            [3.8, y0 + 3.1, z0 - dir * 0.2],
-            [3.8, y0 + half + 3.1, z0 + dir * 7.2],
+            [rail, y0 + 3.1, z0 - dir * 0.2],
+            [rail, y0 + half + 3.1, z0 + dir * 7.2],
             0.35,
             0.06,
         ));
     }
-    for (y, z) in [(0., -3.8), (half, 3.1)] {
+    for (y, z) in [(0., -3.8_f64), (half, 3.1)] {
         for b in 0..2 {
-            let dz = if z < 0. {
-                -0.6 - b as f64 * 1.1
-            } else {
-                0.6 + b as f64 * 1.1
-            };
+            let dz = z.signum() * (0.6 + b as f64 * 1.1);
             treads.push(timber(
                 [0.3, y + 0.1, z + dz * 0.5],
-                [3.9, y + 0.12, z + dz * 0.5],
+                [7.8, y + 0.12, z + dz * 0.5],
                 0.12,
             ));
         }
         let z = z + z.signum() * 0.6;
-        frame.push(timber([0., y - 0.2, z], [4.1, y - 0.2, z], 0.2));
-        frame.push(timber([0., y - 3., z], [3.6, y - 0.35, z], 0.18));
+        frame.push(timber([0., y - 0.2, z], [8.1, y - 0.2, z], 0.2));
+        if y > 0. {
+            frame.push(timber([0., y - 3.5, z], [7.4, y - 0.35, z], 0.18));
+        }
     }
-    posts.push(pole([3.8, half, 4.4], [3.8, half + 3.3, 4.4], 0.16, 4.));
-    rope.push(sagging([3.8, half + 3.1, 4.4], [3.8, half + 3.1, 3.2], 0.1, 0.06));
+    // The turn's landing railed along its far edge, from the first flight's rail to the second's.
+    for x in [7.9, 4.0] {
+        posts.push(pole([x, half, 4.4], [x, half + 3.3, 4.4], 0.16, x));
+        rope.push(sagging([x, half + 3.1, 4.4], [x, half + 3.1, 3.2], 0.1, 0.06));
+    }
+    rope.push(sagging(
+        [7.9, half + 3.1, 4.4],
+        [4.0, half + 3.1, 4.4],
+        0.25,
+        0.06,
+    ));
     let pieces = vec![
         tubes(&treads, Paint::Weathered, Section::plank(4.6)).each(),
         tubes(&frame, Paint::Wood, Section::plank(1.)).each(),
@@ -1500,11 +1509,17 @@ fn cliff_stair() -> Made {
         tubes(&rope, Paint::Rope, Section::POLE).each(),
         tubes(
             &[
-                timber([0.3, STAIR_FT + 0.1, -4.1], [3.9, STAIR_FT + 0.12, -4.1], 0.12),
-                timber([0.3, STAIR_FT + 0.1, -4.75], [3.9, STAIR_FT + 0.12, -4.75], 0.12),
+                timber([0.3, STAIR_FT + 0.1, -4.1], [7.8, STAIR_FT + 0.12, -4.1], 0.12),
+                timber([0.3, STAIR_FT + 0.1, -4.75], [7.8, STAIR_FT + 0.12, -4.75], 0.12),
             ],
             Paint::Weathered,
             Section::plank(4.6),
+        )
+        .at_end(),
+        tubes(
+            &[pole([4.0, STAIR_FT, -4.2], [4.0, STAIR_FT + 3.3, -4.2], 0.16, 5.)],
+            Paint::Wood,
+            Section::POLE,
         )
         .at_end(),
     ];
@@ -2509,8 +2524,8 @@ fn counting_table() -> Made {
 }
 
 /// A shop front on a bridge house: a dark frame round an open shop, its lower shutter let down on
-/// brackets as a counter and its upper shutter propped out as a hood, the shop's dim back wall
-/// behind. The first sells cloth, bolts on the counter and a length hung over its edge; the
+/// brackets as a counter and its upper shutter propped out as a hood, the shop's boarded back wall
+/// behind with two shelves of more stock. The first sells cloth, bolts on the counter and a length hung over its edge; the
 /// second sells pots and candles, jars on the counter and candles hung by their wicks. The
 /// wall is at x = 0 and it reaches out along +x.
 fn shop_front(k: usize) -> Made {
@@ -2519,7 +2534,9 @@ fn shop_front(k: usize) -> Made {
         cuboid([0.6, 8., 0.6], [0.3, 4., -3.5], Paint::DarkWood),
         cuboid([0.6, 8., 0.6], [0.3, 4., 3.5], Paint::DarkWood),
         cuboid([0.7, 0.7, 7.6], [0.35, 7.6, 0.], Paint::DarkWood),
-        cuboid([0.2, 4.4, 6.4], [0.1, 5.0, 0.], SHADOW),
+        cuboid([0.2, 4.4, 6.4], [0.1, 5.0, 0.], Paint::Wood).wearing(Material::Boards, 1.0),
+        cuboid([0.8, 0.12, 6.2], [0.6, 4.7, 0.], Paint::LightWood),
+        cuboid([0.8, 0.12, 6.2], [0.6, 5.9, 0.], Paint::LightWood),
         cuboid([2.2, 0.3, 6.4], [1.4, 3.0, 0.], Paint::Wood).wearing(Material::Boards, 1.2),
         cuboid([2.6, 0.25, 6.8], [1.25, 7.0, 0.], Paint::Wood)
             .turned([0., 0., -22.])
@@ -2554,12 +2571,39 @@ fn shop_front(k: usize) -> Made {
                 0.,
             ));
         }
+        for (i, z) in [-2.6, -1.7, -0.8, 0.4, 1.3, 2.4].into_iter().enumerate() {
+            let paint = [
+                Paint::Blue,
+                Paint::Red,
+                Paint::Fabric,
+                Paint::Teal,
+                Paint::Plum,
+                Paint::Cloth,
+            ][i];
+            pieces.push(cuboid([0.6, 0.45, 0.7], [0.55, 4.99, z], paint));
+            let paint = [
+                Paint::Cloth,
+                Paint::Plum,
+                Paint::Blue,
+                Paint::Fabric,
+                Paint::Red,
+                Paint::Teal,
+            ][i];
+            pieces.push(cuboid([0.6, 0.4, 0.7], [0.55, 6.16, z + 0.15], paint));
+        }
         pieces.push(cuboid([0.12, 2.2, 1.0], [2.55, 2.0, 0.1], Paint::Plum));
         pieces.push(cuboid([0.1, 0.1, 3.0], [1.8, 3.2, 2.2], Paint::PaleWood).turned([20., 0., 0.]));
         made("shop front 1", pieces).first(&[Paint::Wood, Paint::DarkWood, Paint::Fabric])
     } else {
         for (z, h) in [(-2.4, 1.3), (-1.6, 0.9), (-0.7, 1.5), (0.3, 1.0), (1.2, 0.8)] {
             pieces.push(post(0.8, h, [1.3, 3.15 + h / 2., z], Paint::Clay).tapered(0.7));
+        }
+        for (i, z) in [-2.6, -1.9, -1.1, -0.3, 0.6, 1.5, 2.4].into_iter().enumerate() {
+            let h = 0.5 + (i % 3) as f64 * 0.15;
+            pieces.push(post(0.5, h, [0.55, 4.76 + h / 2., z], Paint::Clay).tapered(0.75));
+            if i % 2 == 0 {
+                pieces.push(post(0.4, 0.4, [0.55, 6.16, z + 0.3], Paint::Clay).tapered(0.8));
+            }
         }
         let candles: Vec<Tube> = (0..8)
             .map(|i| {
