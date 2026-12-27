@@ -3691,16 +3691,18 @@ fn baskets(s: &mut Steady, k: usize) -> Vec<Piece> {
                 Paint::OldStraw,
                 Section::POLE,
             ));
-            let mut cut = vec![];
-            for i in 0..10 {
-                let z = 0.3 + (i as f64 - 4.5) * 0.12;
-                cut.push(vec![
-                    [0.5, 0.4, z, 0.14, 0.],
-                    [1.1, 0.42, z + 0.02, 0.14, 0.],
-                    [1.7, 0.4, z, 0.12, 0.],
-                ]);
-            }
-            pieces.push(leafset(&cut, DRY_REED));
+            let cut: Vec<Tube> = (0..10)
+                .map(|i| {
+                    let z = 0.3 + (i as f64 - 4.5) * 0.12;
+                    let y = 0.42 + (i % 3) as f64 * 0.05;
+                    tube(vec![
+                        [0.5, y, z, 0.05],
+                        [1.1, y + 0.02, z + 0.02, 0.05],
+                        [1.7, y, z, 0.04],
+                    ])
+                })
+                .collect();
+            pieces.push(tubes(&cut, DRY_REED, Section::POLE));
         }
         _ => {
             pieces.extend(basket(1.3, 0.9, [-0.8, 0., -0.3]));
