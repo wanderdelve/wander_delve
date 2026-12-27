@@ -51,6 +51,7 @@
 
 - **Mob:** a creature in play, any unit that isn't a player or an NPC. **NPC:** a unit that talks, sells or guards.
 - **Summon:** a unit an ability brings, which fights on its summoner's side. **Pet:** one that takes orders.
+- **Add:** a creature a mob's summon brings into its fight. It goes when its summoner gives up, and is worth nothing unless the summon says `skipRewards: false`.
 - **Kit:** a named set of abilities any creature can pick from.
 - **Innkeeper:** an NPC a character can make their home. **Rest area:** where resting counts round one.
 - **Graveyard:** where a character goes as a **ghost** after **releasing** their body.
