@@ -457,7 +457,12 @@ impl Shared {
             written: BTreeSet::new(),
             thumbnails: thumbnails::Thumbnails::default(),
             audio: audio::Audio::silent(),
-            published: wanderdelve_game::sources::Sources::built_in(),
+            // Tests read no registry on the internet: each that needs one serves its own.
+            published: if cfg!(test) {
+                wanderdelve_game::sources::Sources::default()
+            } else {
+                wanderdelve_game::sources::Sources::built_in()
+            },
             getting: None,
         }
     }

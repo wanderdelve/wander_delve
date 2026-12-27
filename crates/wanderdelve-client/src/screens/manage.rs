@@ -6,6 +6,7 @@
 use egui::{RichText, Vec2};
 use wanderdelve_game::installed::Installed;
 
+mod downloading;
 mod upgrading;
 
 use super::manage_parts as parts;
@@ -89,6 +90,8 @@ pub struct ManageScreen {
     /// The upgrades: of the picked Game to a newer World or this app's formats, and of old
     /// releases.
     pub(crate) up: upgrading::Upgrades,
+    /// A newer release of a World than any here, from the registries, and its download.
+    pub(crate) down: downloading::Downloads,
     /// The picked remote Game's state as last shown, its World and packages, how many seconds a
     /// stop waits, and a stop or start being asked for.
     remote_state: Option<wanderdelve_protocol::status::GameState>,
@@ -125,6 +128,7 @@ impl Default for ManageScreen {
             export: None,
             unpacking: None,
             up: Default::default(),
+            down: Default::default(),
             remote_state: None,
             remote_packages: Default::default(),
             stop_in: wanderdelve_server::admin::STOP_IN,
@@ -454,6 +458,7 @@ impl ManageScreen {
         // A Game in an older format is upgraded to this app's before it can move to a newer World.
         if !self.format_row(ui, shared, &row) {
             self.upgrade_row(ui, shared, &row);
+            self.download_row(ui, shared, &row);
         }
         let world = row.world().map(|p| p.slug.clone());
         let old: Vec<&str> = row

@@ -12,15 +12,15 @@ use crate::testing::{self, click, fresh, wait_until_shows};
 use crate::{App, Shared};
 
 /// A web server of the files in a folder.
-struct Site {
-    address: String,
+pub(crate) struct Site {
+    pub(crate) address: String,
     /// The path and range of each thing asked for, such as "/ember/0.1.zip bytes=10-".
     asked: Arc<Mutex<Vec<String>>>,
     /// The most of a zip it sends at once before it hangs up, if it does.
     cuts_at: Arc<Mutex<Option<usize>>>,
 }
 
-fn serve(folder: PathBuf) -> Site {
+pub(crate) fn serve(folder: PathBuf) -> Site {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let site = Site {
         address: format!("http://{}/index.json", listener.local_addr().unwrap()),

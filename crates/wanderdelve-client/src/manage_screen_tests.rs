@@ -229,6 +229,41 @@ fn a_newer_world_shows_in_play_and_manage_offers_the_upgrade() {
 }
 
 #[test]
+fn manage_offers_a_newer_world_the_registries_list_and_downloads_it_to_upgrade_to() {
+    let (data, mut shared) = fresh();
+    game_in(data.path(), "mine", "Mine");
+    let elsewhere = tempfile::tempdir().unwrap();
+    wanderdelve_game::testing::newer_small(elsewhere.path(), "0.2", &[]);
+    let out = elsewhere.path().join("site");
+    wanderdelve_game::index::publish(&wanderdelve_game::packages_dir(elsewhere.path()), &out).unwrap();
+    let site = crate::get_worlds_tests::serve(out);
+    shared.published = Sources::at(&site.address, &["small"]);
+    let mut harness = testing::harness(App::new(ManageScreen::default(), shared));
+    harness.get_by_label_contains("Mine ").click();
+    testing::wait_until_shows(&mut harness, "Small 0.2 is out.");
+    assert!(harness.query_by_label("Upgrade…").is_none(), "not till it's here");
+    harness.get_by_label_contains("Download (1 of 1 packages").click();
+    testing::wait_until_shows(&mut harness, "  small 0.1 to 0.2");
+    assert!(
+        harness.query_by_label_contains("is out.").is_none(),
+        "it's here now"
+    );
+    click(&mut harness, "Upgrade…");
+    testing::wait_until_shows(&mut harness, "Upgrading it moves:");
+}
+
+#[test]
+fn manage_says_when_it_couldnt_look_for_newer_releases() {
+    let (data, mut shared) = fresh();
+    game_in(data.path(), "mine", "Mine");
+    shared.published = Sources::at("http://127.0.0.1:1/registry.json", &["small"]);
+    let mut harness = testing::harness(App::new(ManageScreen::default(), shared));
+    harness.get_by_label_contains("Mine ").click();
+    testing::wait_until_shows(&mut harness, "It couldn't look for newer releases");
+    assert!(harness.query_by_label_contains("Download (").is_none());
+}
+
+#[test]
 fn a_games_problem_reports_show_with_their_screenshots_and_are_marked_done() {
     let (data, shared) = fresh();
     game_in(data.path(), "mine", "Mine");
