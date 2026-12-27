@@ -255,3 +255,33 @@ fn a_dungeons_structures_layer_is_its_structures_empty() {
         "but stands on its floor: {floor:?}"
     );
 }
+
+/// An instanced Land whose boundary is the square from (50, 50) to (250, 250), on flat ground.
+#[test]
+fn nobody_walks_out_of_an_instanced_lands_boundary_and_a_land_without_one_is_open() {
+    use wanderdelve_ground::BOUNDARY_EDGE;
+    let ground = |boundary: Option<Value>| {
+        let mut world = testing::fen_world();
+        let fen = world.lands.get_mut(testing::FEN).unwrap();
+        if let Some(points) = boundary {
+            fen.settings["instanced"]["boundary"] = points;
+        }
+        let (dir, _, set) = testing::set_with(&mut world);
+        let world = World::read_package(set, &world.manifest.slug).unwrap();
+        let fen = Ground::of_dungeon(world.source.clone(), &world.dungeons[testing::FEN]).unwrap();
+        (dir, fen)
+    };
+    let (_dir, walled) = ground(Some(json!([[50, 50], [250, 50], [250, 250], [50, 250]])));
+    let (inside, outside) = ([240.0, 20.0, 100.0], [260.0, 20.0, 100.0]);
+    assert_eq!(
+        walled.enters(inside, outside).unwrap().as_deref(),
+        Some(BOUNDARY_EDGE)
+    );
+    assert!(!walled.passes(inside, outside).unwrap());
+    assert_eq!(walled.enters(outside, inside).unwrap(), None, "back in");
+    assert!(walled.passes([100.0, 20.0, 100.0], inside).unwrap());
+    assert_eq!(walled.boundary().unwrap().points.len(), 4);
+    let (_dir, open) = ground(None);
+    assert!(open.boundary().is_none());
+    assert_eq!(open.enters(inside, outside).unwrap(), None);
+}

@@ -40,3 +40,20 @@ fn the_test_dungeon_is_walked_from_its_portal_to_its_far_room_and_not_outside() 
     let released = World::read_package(std::sync::Arc::new(set), &package.manifest.slug).unwrap();
     assert_eq!(released.dungeons, world.dungeons);
 }
+
+#[test]
+fn no_path_goes_out_of_an_instanced_lands_boundary() {
+    let mut package = testing::fen_world();
+    let fen = package.lands.get_mut(testing::FEN).unwrap();
+    fen.settings["instanced"]["boundary"] = serde_json::json!([[50, 50], [250, 50], [250, 250], [50, 250]]);
+    let (_dir, _, set) = testing::set_with(&mut package);
+    let world = World::read_package(set, &package.manifest.slug).unwrap();
+    let g = Ground::of_dungeon(world.source.clone(), &world.dungeons[testing::FEN]).unwrap();
+    let (inside, near, outside) = ([100.0, 20.0, 100.0], [200.0, 20.0, 100.0], [300.0, 20.0, 100.0]);
+    let way = find_path(&g, inside, near, 0.0, PATH_FAR_FT).unwrap_or_default();
+    assert_eq!(way.last(), Some(&near), "a way across it");
+    let way = find_path(&g, inside, outside, 0.0, PATH_FAR_FT).unwrap_or_default();
+    assert_ne!(way.last(), Some(&outside), "a way out of it");
+    let knocked = wanderdelve_nav::stopping_at(&g, near, outside, false);
+    assert!(knocked[0] < 250.0, "a knockback stops at it: {knocked:?}");
+}

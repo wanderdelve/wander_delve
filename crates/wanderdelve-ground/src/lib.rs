@@ -196,6 +196,8 @@ pub struct Ground {
     own_structures: Cache<(), Arc<Vec<PlacedStructure>>>,
     /// The biomes its cells store, read when first asked for.
     biomes: std::sync::OnceLock<Arc<Biomes>>,
+    /// An instanced Land's boundary, read when first asked for.
+    boundary: std::sync::OnceLock<Option<wanderdelve_world::boundary::Boundary>>,
     /// A package Land's slabs by plate, and its placed structures with the tiles they reach.
     land: Cache<(), Arc<LandPlaced>>,
     plates: Cache<(i64, i64), Option<Arc<Plate>>>,
@@ -259,7 +261,25 @@ struct LandPlaced {
     roads: road_cells::RoadCells,
 }
 
+/// What a move out of an instanced Land's boundary runs into (`Ground::enters`).
+pub const BOUNDARY_EDGE: &str = "the boundary";
+
 impl Ground {
+    /// An instanced Land's boundary, which nothing gets past, if it has one.
+    pub fn boundary(&self) -> Option<&wanderdelve_world::boundary::Boundary> {
+        self.boundary
+            .get_or_init(|| {
+                let land = self.source.land(&self.continent)?;
+                wanderdelve_world::boundary::of_land(&land.settings)
+            })
+            .as_ref()
+    }
+
+    /// Whether a move from a to b leaves an instanced Land's boundary.
+    pub(crate) fn leaves_boundary(&self, a: [f64; 3], b: [f64; 3]) -> bool {
+        self.boundary().is_some_and(|edge| edge.leaves(a, b))
+    }
+
     /// The World package's slug, whose own records its Lands name bare.
     pub fn slug(&self) -> &str {
         &self.source.slug
@@ -291,6 +311,7 @@ impl Ground {
             dungeon,
             own_structures: Cache::default(),
             biomes: std::sync::OnceLock::new(),
+            boundary: std::sync::OnceLock::new(),
             land: Cache::default(),
             plates: Cache::default(),
             platters: Cache::default(),
@@ -847,6 +868,9 @@ impl Ground {
         }
         if self.leaves_dungeon(a, b)? {
             return Ok(Some(dungeon::DUNGEON_EDGE.into()));
+        }
+        if self.leaves_boundary(a, b) {
+            return Ok(Some(BOUNDARY_EDGE.into()));
         }
         let mut into = false;
         self.each_slab_near((a[0] + b[0]) / 2.0, (a[2] + b[2]) / 2.0, reach / 2.0, |slab| {
