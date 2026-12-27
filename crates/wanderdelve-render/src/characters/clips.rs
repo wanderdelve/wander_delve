@@ -654,6 +654,32 @@ fn extra_sway<'a>(
     sway
 }
 
+/// The kinds of melee swing an ability can look like, each its own role, and the plain swing a
+/// body plays for one it has no clip for.
+pub const SWINGS: [(&str, &str); 9] = [
+    ("stab", "attack"),
+    ("kick", "attack"),
+    ("spinningKick", "attack"),
+    ("punch", "attack"),
+    ("offhandAttack", "attack"),
+    ("dualAttack", "attack"),
+    ("spinningAttack", "bigAttack"),
+    ("shieldBash", "bigAttack"),
+    ("groundSlam", "bigAttack"),
+];
+
+/// The plain swing `role` is, `attack` or `bigAttack`, or None for a role that's no swing.
+pub fn plain_swing(role: &str) -> Option<&'static str> {
+    match role {
+        "attack" => Some("attack"),
+        "bigAttack" => Some("bigAttack"),
+        _ => SWINGS
+            .iter()
+            .find(|(kind, _)| *kind == role)
+            .map(|(_, plain)| *plain),
+    }
+}
+
 /// What a creature does, each played by one of its clips.
 pub const ROLES: [&str; 16] = [
     "idle",

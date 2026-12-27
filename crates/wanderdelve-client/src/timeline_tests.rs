@@ -95,6 +95,27 @@ fn a_melee_swing_leaves_a_trail_and_a_big_one_shakes() {
     assert!(line.events.iter().any(
         |e| matches!(e.event, Event::Shake { strength } if strength == 0.1) && (e.at - 0.3).abs() < 1e-9
     ));
+    // Each kind of swing does as its plain one: a stab trails and doesn't shake, a slam shakes.
+    let line = |animation| {
+        timeline(
+            &look(json!({"target": "enemy", "range": "melee", "animation": animation})),
+            5.0,
+        )
+    };
+    let shakes = |animation| {
+        line(animation)
+            .events
+            .iter()
+            .any(|e| matches!(e.event, Event::Shake { .. }))
+    };
+    let trails = |animation| {
+        line(animation)
+            .events
+            .iter()
+            .any(|e| matches!(&e.event, Event::Visual { visual, .. } if visual.effect == "ribbon"))
+    };
+    assert!(trails("stab") && !shakes("stab"));
+    assert!(trails("groundSlam") && shakes("groundSlam"));
 }
 
 #[test]
@@ -295,8 +316,9 @@ fn a_body_does_what_each_ability_looks_like() {
         acts.first().map(|a| a.1)
     };
     for (animation, role) in [
-        ("kick", "attack"),
-        ("groundSlam", "bigAttack"),
+        ("attack", "attack"),
+        ("kick", "kick"),
+        ("groundSlam", "groundSlam"),
         ("throw", "shoot"),
         ("castBig", "cast"),
         ("pray", "pray"),
@@ -339,7 +361,7 @@ fn a_cast_or_channel_is_held_till_it_ends_then_let_go() {
     // A channelled flurry keeps punching, and a channelled breath breathing.
     assert_eq!(
         acts(json!({"range": "melee", "animation": "punch", "channel": {"duration": 3}})),
-        [(0.0, "attack", Some(3.0))]
+        [(0.0, "punch", Some(3.0))]
     );
     assert_eq!(
         acts(json!({"range": 30, "animation": "breath", "channel": {"duration": 3}})),

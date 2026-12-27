@@ -121,7 +121,7 @@ pub enum Way {
 pub struct Act {
     /// Which go this is: the same one carries on, and another starts over.
     pub go: u64,
-    /// What it's doing: one of clips.rs's ROLES, or `channel` to hold a spell.
+    /// What it's doing: one of clips.rs's ROLES or SWINGS, or `channel` to hold a spell.
     pub role: &'static str,
     /// How many seconds into its clip it is.
     pub since: f64,
@@ -525,7 +525,10 @@ fn creature_clip(roles: &Roles, stance: &Stance) -> (&'static str, bool) {
 /// first.
 fn nearest(role: &str) -> &'static [&'static str] {
     match role {
-        "bigAttack" => &["attack"],
+        "bigAttack" | "spinningAttack" | "shieldBash" | "groundSlam" => &["bigAttack", "attack"],
+        "spinningKick" => &["kick", "attack"],
+        "offhandAttack" => &["punch", "attack"],
+        "stab" | "kick" | "punch" | "dualAttack" => &["attack"],
         "released" => &["bigAttack", "attack"],
         "shoot" | "pray" | "breath" => &["cast", "battleCry", "attack"],
         "cast" => &["battleCry", "attack"],

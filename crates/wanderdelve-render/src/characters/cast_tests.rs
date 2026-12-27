@@ -1,6 +1,7 @@
 use serde_json::{Value, json};
 
 use super::cast::{Act, Cast, Kit, Stance, Unit, Way, look_seed, mark_seed};
+use super::clips::SWINGS;
 
 /// A package holding the test bodies' orc, a slime, a body on a skeleton no frame builds, and the
 /// sample clips, read as a kit.
@@ -371,6 +372,10 @@ fn creatures_attack_and_do_the_nearest_they_have_to_the_rest() {
     assert_eq!(drawn(Some("cast"), false), drawn(Some("battleCry"), false));
     assert_eq!(drawn(Some("shoot"), false), drawn(Some("battleCry"), false));
     assert_eq!(drawn(Some("released"), false), drawn(Some("bigAttack"), false));
+    // Nor any kind of swing but its plain one.
+    for (kind, plain) in SWINGS {
+        assert_eq!(drawn(Some(kind), false), drawn(Some(plain), false), "{kind}");
+    }
     assert_eq!(drawn(Some("channel"), true), idle);
 }
 

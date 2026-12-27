@@ -5,6 +5,8 @@
 
 use egui::Color32;
 
+use wanderdelve_render::characters::clips::{SWINGS, plain_swing};
+
 use crate::looks::{AbilityLook, Visual, school_colors};
 
 /// How far into its swing a melee hit lands, how far off a melee target stands, and how long the
@@ -59,7 +61,7 @@ pub enum Event {
         around: String,
         colors: [Color32; 2],
     },
-    /// What the caster's body does: `role`, one of clips.rs's ROLES, or `channel` to hold a spell.
+    /// What the caster's body does: `role`, one of clips.rs's ROLES or SWINGS, or `channel` to hold a spell.
     /// It holds one with `until` over and over till then, and plays any other once, `speed` as
     /// fast, its blow landing `strikes` seconds after the event.
     Clip {
@@ -98,13 +100,17 @@ pub struct Timeline {
 }
 
 /// What a body does as an ability's let go, the nearest there is to its `animation`, or None for
-/// one that does nothing. Left out, a melee one's an attack, a physical one that throws
+/// one that does nothing. A kind of swing is its own role, which a body without a clip for it
+/// plays as a plain one. Left out, a melee one's an attack, a physical one that throws
 /// something's a shot, and any other's a spell.
 fn role_of(a: &AbilityLook) -> Option<&'static str> {
+    if let Some((kind, _)) = SWINGS.iter().find(|(kind, _)| *kind == a.animation) {
+        return Some(kind);
+    }
     Some(match a.animation.as_str() {
         "none" => return None,
-        "attack" | "offhandAttack" | "dualAttack" | "stab" | "kick" | "spinningKick" | "punch" => "attack",
-        "bigAttack" | "spinningAttack" | "shieldBash" | "groundSlam" => "bigAttack",
+        "attack" => "attack",
+        "bigAttack" => "bigAttack",
         "shoot" | "aimedShot" | "rapidShot" | "throw" => "shoot",
         "pray" => "pray",
         "shout" => "battleCry",
@@ -115,9 +121,9 @@ fn role_of(a: &AbilityLook) -> Option<&'static str> {
     })
 }
 
-/// The attack an ability is, if it's one.
+/// The plain swing an ability's attack is, `attack` or `bigAttack`, if it's one.
 fn swing_of(a: &AbilityLook) -> Option<&'static str> {
-    role_of(a).filter(|role| matches!(*role, "attack" | "bigAttack"))
+    role_of(a).and_then(plain_swing)
 }
 
 /// The school an ability's of, or its first of several, or empty.
@@ -148,7 +154,7 @@ fn clips(a: &AbilityLook, launch: f64, channel_ends: Option<f64>) -> Vec<Timed> 
     if launch > 0.0 {
         out.push(hold(0.0, if a.melee() { "windup" } else { "channel" }, launch));
     }
-    let swings = a.melee() && matches!(role, "attack" | "bigAttack");
+    let swings = a.melee() && plain_swing(role).is_some();
     if let Some(ends) = channel_ends {
         out.push(hold(launch, if role == "cast" { "channel" } else { role }, ends));
     } else {
