@@ -714,7 +714,8 @@ pub fn attack_group(weapon: &str) -> &'static str {
 
 /// The clip for each role a humanoid's look plays, by role (animations.js's roleClips): its
 /// attacks go with how its weapon attacks, empty-handed with claws it tears, and a shambling one
-/// stands, walks and runs as a zombie does. A role it has no clip for isn't there.
+/// stands, walks and runs as a zombie does. Each kind of swing has its own clip where one fits
+/// what it holds (`swing_clips`). A role it has no clip for isn't there.
 pub fn role_clips(look: &Look) -> HashMap<&'static str, &'static str> {
     let group = attack_group(&look.weapon);
     let (attack, big, shoot) = if group == "unarmed" && look.unarmed == "claw" {
@@ -750,6 +751,9 @@ pub fn role_clips(look: &Look) -> HashMap<&'static str, &'static str> {
     if let Some(shoot) = shoot {
         roles.insert("shoot", shoot);
     }
+    if !(group == "unarmed" && look.unarmed == "claw") {
+        roles.extend(swing_clips(group, &look.offhand));
+    }
     match group {
         "oneHanded" => {
             roles.insert("windup", "Sword_Idle");
@@ -763,6 +767,36 @@ pub fn role_clips(look: &Look) -> HashMap<&'static str, &'static str> {
         _ => {}
     }
     roles
+}
+
+/// The clip for each kind of swing (SWINGS) a person plays with weapons of attack group `group`
+/// and `offhand` in the other hand. A stab thrusts the weapon, a spinning attack spins with it, or
+/// with both weapons in hand, and a slam strikes the ground with it or the right fist. A punch
+/// with a weapon in hand comes from the left fist. Anyone kicks, and one with a shield shoves
+/// with it. A kind without a clip here plays its plain swing.
+fn swing_clips(group: &str, offhand: &str) -> Vec<(&'static str, &'static str)> {
+    let dual = matches!(offhand, "sword" | "axe" | "mace" | "dagger" | "fist");
+    let mut clips = vec![("kick", "Kick_Front")];
+    clips.extend(match group {
+        "oneHanded" => vec![
+            ("stab", "Sword_Stab"),
+            ("spinningAttack", if dual { "Dual_Spin" } else { "Sword_Spin" }),
+            ("groundSlam", "Sword_Slam"),
+            ("punch", "Punch_Offhand"),
+        ],
+        "twoHanded" => vec![
+            ("stab", "TwoHand_Thrust"),
+            ("spinningAttack", "TwoHand_Spin"),
+            ("groundSlam", "TwoHand_Slam"),
+            ("punch", "Punch_Offhand"),
+        ],
+        "unarmed" => vec![("spinningAttack", "Punch_Spin"), ("groundSlam", "Punch_Slam")],
+        _ => vec![],
+    });
+    if offhand == "shield" {
+        clips.push(("shieldBash", "Shield_Shove"));
+    }
+    clips
 }
 
 /// How fast to play a clip that moves along the ground so a character's feet keep pace with it

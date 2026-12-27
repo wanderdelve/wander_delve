@@ -134,3 +134,41 @@ fn an_upright_rig_stands_straight_in_the_idle_and_its_legs_move_as_before() {
         assert!(turn(&a[calf]).angle_between(turn(&b[calf])) < 1e-3, "at {t}");
     }
 }
+
+#[test]
+fn each_kind_of_swing_plays_the_clip_that_fits_what_a_person_holds() {
+    let roles = |look: serde_json::Value| role_clips(&Look::from_value(&look));
+    let sword = roles(serde_json::json!({"weapon": "sword"}));
+    assert_eq!(sword["stab"], "Sword_Stab");
+    assert_eq!(sword["spinningAttack"], "Sword_Spin");
+    assert_eq!(sword["groundSlam"], "Sword_Slam");
+    assert_eq!(sword["punch"], "Punch_Offhand");
+    assert_eq!(sword["kick"], "Kick_Front");
+    assert!(!sword.contains_key("shieldBash"));
+    // A weapon in each hand spins with both, and a shield shoves.
+    assert_eq!(
+        roles(serde_json::json!({"weapon": "axe", "offhand": "dagger"}))["spinningAttack"],
+        "Dual_Spin"
+    );
+    assert_eq!(
+        roles(serde_json::json!({"weapon": "mace", "offhand": "shield"}))["shieldBash"],
+        "Shield_Shove"
+    );
+    let greatsword = roles(serde_json::json!({"weapon": "greatsword"}));
+    assert_eq!(greatsword["attack"], "TwoHand_Strike");
+    assert_eq!(greatsword["stab"], "TwoHand_Thrust");
+    assert_eq!(greatsword["spinningAttack"], "TwoHand_Spin");
+    assert_eq!(greatsword["groundSlam"], "TwoHand_Slam");
+    // Empty-handed, a punch or stab is the jab, as is any plain attack.
+    let bare = roles(serde_json::json!({}));
+    assert_eq!(bare["spinningAttack"], "Punch_Spin");
+    assert_eq!(bare["groundSlam"], "Punch_Slam");
+    assert!(!bare.contains_key("punch") && !bare.contains_key("stab"));
+    // Claws only tear.
+    let claws = roles(serde_json::json!({"unarmed": "claw"}));
+    assert!(
+        super::clips::SWINGS
+            .iter()
+            .all(|(kind, _)| !claws.contains_key(kind))
+    );
+}
