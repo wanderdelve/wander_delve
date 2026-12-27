@@ -76,6 +76,18 @@ It signs with the key in `WD_KEYSTORE`, `~/.config/wanderdelve/android-trial.jks
 
 With Options' Frame rate and Measure on, a line at the top of the screen shows the frame rate, what the slowest frame took and the memory in use. Tapping it shares the log. After a crash, the next start shows what went wrong, with a button to share it. The app has no names in it, so `bin/android-names <out>.names <report>` says what each step of a crash was, with the file `bin/android-apk` left beside that build's APK: keep it as long as the APK's in use. In a World, Measure beside it finds what's slow: for a minute or two it draws the view at a few settings, then without each part in turn, and shares how long a frame took each way. Stand still meanwhile. They show on a desktop too, where the results go to the log, and `WANDERDELVE_READOUT=1` shows them whatever Options says.
 
+## Releasing the app
+
+```sh
+bin/release v<version> [--publish <notes.md>]
+```
+
+It builds the app at the version in `crates/wanderdelve/Cargo.toml` into `target/release-builds/v<version>/`: a `.dmg` with one Mac app for Apple silicon and Intel, signed ad hoc so macOS offers Open Anyway; a `.tar.gz` for x86_64 Linux; and the Android APK. None holds packages: the app downloads what a World needs. Bump the version first.
+
+`bin/linux-app` cross-builds the Linux app on the Mac with `cargo zigbuild`, against glibc 2.35. It links ALSA and libdbus from Ubuntu 22.04's packages, which it fetches once into `target/linux-sysroot` and checks by hash. It needs `zig`, `zstd`, `cargo-zigbuild` and the `x86_64-unknown-linux-gnu` target. The Mac app needs `cargo-packager` and both Mac targets.
+
+`--publish` needs a clean tree. It tags HEAD `v<version>`, pushes the tag, and makes a GitHub pre-release of it with the three builds and the notes. The APK's names, for reading its crashes, stay in `target/release-builds/android-v<version>.names`. Publishing pushes, so ask first.
+
 ## Running the server
 
 Export the characters, import them into a save file, and serve a World package's folder or release, with the packages it needs:

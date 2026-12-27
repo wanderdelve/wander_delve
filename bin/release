@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# Builds the app's release on a Mac: bin/release v0.1.0 [--publish]
+# Builds the app's release on a Mac: bin/release v0.1.0 [--publish <notes.md>]
 # The tag is v and the app's version in crates/wanderdelve/Cargo.toml. Out comes, in
-# target/release-builds/<tag>/, a .dmg holding an app for Apple silicon and Intel, and a .tar.gz
-# of the app for x86_64 Linux, cross-built by bin/linux-app.
-# None carries packages: the app downloads what a World needs.
+# target/release-builds/<tag>/, a .dmg holding an app for Apple silicon and Intel, a .tar.gz of
+# the app for x86_64 Linux, cross-built by bin/linux-app, and an APK for Android phones, built by
+# bin/android-apk. None carries packages: the app downloads what a World needs.
 #
-# Needs: the aarch64-apple-darwin and x86_64-apple-darwin Rust targets, and cargo-packager.
+# --publish needs a clean tree. It tags HEAD if the tag isn't there, pushes the tag, and makes a
+# GitHub pre-release of it with the three builds, its notes from the file given.
+#
+# Needs: the aarch64-apple-darwin and x86_64-apple-darwin Rust targets, cargo-packager, and what
+# bin/linux-app and bin/android-apk need.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -15,7 +19,20 @@ version=$(cargo metadata --format-version 1 --no-deps |
   python3 -c 'import json, sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "wanderdelve"))')
 [[ "$tag" == "v$version" ]] ||
   { echo "bin/release: the app's version is $version, so its tag is v$version" >&2; exit 1; }
-for tool in cargo-packager; do
+notes=""
+if [[ "${2:-}" == --publish ]]; then
+  notes="${3:?usage: bin/release v<version> --publish <notes.md>}"
+  [[ -f "$notes" ]] || { echo "bin/release: there's no $notes" >&2; exit 1; }
+  notes=$(cd "$(dirname "$notes")" && echo "$PWD/$(basename "$notes")")
+  [[ -z "$(git status --porcelain)" ]] || { echo "bin/release: commit or stash your changes first" >&2; exit 1; }
+  if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+    [[ "$(git rev-parse "$tag^{commit}")" == "$(git rev-parse HEAD)" ]] ||
+      { echo "bin/release: $tag is on another commit" >&2; exit 1; }
+  fi
+elif [[ $# -gt 1 ]]; then
+  echo "usage: bin/release v<version> [--publish <notes.md>]" >&2; exit 64
+fi
+for tool in cargo-packager gh; do
   command -v "$tool" >/dev/null || { echo "bin/release: $tool is missing" >&2; exit 1; }
 done
 
@@ -56,4 +73,16 @@ ALSA and libdbus, which desktops have, and Vulkan, Wayland or X11 to draw with.
 README
 tar -czf "$out/$linux.tar.gz" -C "$work/linux" "$linux"
 
+# Android: phones download what they play, like the rest.
+bin/android-apk "$out/WanderDelve-$version-android.apk"
+# Its names and line numbers stay here, to read its crashes with (bin/android-names).
+mv "$out/WanderDelve-$version-android.names" "$work/android-$tag.names"
+
 ls -l "$out"
+
+if [[ -n "$notes" ]]; then
+  git rev-parse -q --verify "refs/tags/$tag" >/dev/null || git tag -a "$tag" -m "WanderDelve $version"
+  git push -q origin "refs/tags/$tag"
+  gh release create "$tag" "$out"/* --prerelease --verify-tag --title "WanderDelve $version" \
+    --notes-file "$notes"
+fi
