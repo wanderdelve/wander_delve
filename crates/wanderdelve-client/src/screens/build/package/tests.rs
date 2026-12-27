@@ -153,6 +153,56 @@ fn a_dungeon_is_added_set_up_opened_and_removed() {
     assert!(read().is_empty());
 }
 
+#[test]
+fn an_instanced_land_is_added_from_a_setup_and_listed_with_the_lands() {
+    let (_dir, shared, at) = page();
+    let mut h = open(shared, &at);
+    press(&mut h, "Instanced Land");
+    assert!(testing::disabled(&h, "Add instanced Land"), "it has no name yet");
+    testing::wait_until(&mut h, "Reading…", "the biomes were read", |h| {
+        h.query_by_label("Reading…").is_none()
+    });
+    retype(&mut h, "Instanced Land's name", "The Fen");
+    retype(&mut h, "Width", "400");
+    retype(&mut h, "Highest level", "6");
+    h.get_by_label("Ground").click();
+    testing::settle(&mut h);
+    click(&mut h, "Basin ringed by hills");
+    h.get_by_label("Way in").click();
+    testing::settle(&mut h);
+    click(&mut h, "In a cavern");
+    retype(&mut h, "Cavern depth", "120");
+    h.get_by_label("Time of day").click();
+    testing::settle(&mut h);
+    click(&mut h, "Dusk");
+    press(&mut h, "Add instanced Land");
+    wait_for(&mut h, "LANDS");
+    h.get_by_role_and_label(Role::Button, "The Fen");
+    assert!(h.query_by_label("Add instanced Land").is_none());
+
+    let land = &Package::read(&at).unwrap().lands["the-fen"];
+    let instanced = &land.settings["instanced"];
+    assert_eq!(instanced["levels"], json!([1, 6]));
+    assert_eq!(instanced["sky"]["time"], "dusk");
+    let xs = instanced["boundary"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p[0].as_f64().unwrap());
+    let wide = xs.clone().fold(f64::MIN, f64::max) - xs.fold(f64::MAX, f64::min);
+    assert!((300.0..=500.0).contains(&wide), "about 400 ft: {wide}");
+    assert!(land.caves.get("the-fen-cave").is_some(), "its first cavern");
+    let portal = land.records.of("portals").next().unwrap().1;
+    assert_eq!(portal["name"], "the-fen");
+
+    press(&mut h, "Instanced Land");
+    retype(&mut h, "Instanced Land's name", "the fen");
+    press(&mut h, "Add instanced Land");
+    wait_for(&mut h, "There's already a Land the-fen.");
+    click(&mut h, "Cancel");
+    assert!(h.query_by_label("Add instanced Land").is_none());
+}
+
 /// Types `text` over what's in the field labelled `label`, and leaves it.
 fn retype(h: &mut Harness<'_, App>, label: &str, text: &str) {
     h.get_by_label(label).click();

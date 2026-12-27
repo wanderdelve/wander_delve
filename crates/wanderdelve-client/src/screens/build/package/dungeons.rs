@@ -47,7 +47,7 @@ impl Default for DungeonForm {
 
 /// Each of `all` with its name as a picker shows it: "pine-mountains" as "Pine mountains", and the
 /// World's own time as "The World's".
-fn named<T: Copy>(all: &[(T, &str)]) -> Vec<(T, String)> {
+pub(super) fn named<T: Copy>(all: &[(T, &str)]) -> Vec<(T, String)> {
     all.iter()
         .map(|(t, name)| {
             let shown = match *name {
@@ -221,7 +221,7 @@ impl PackageScreen {
         });
         if settings.is_some() {
             self.dungeon = settings;
-            self.adding = None;
+            (self.adding, self.instanced) = (None, None);
             open = None;
         }
         if self.dungeon.as_ref().is_some_and(|d| !d.is_new()) {

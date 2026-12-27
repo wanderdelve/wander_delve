@@ -5,6 +5,7 @@
 mod checking;
 mod details;
 mod dungeons;
+mod instanced;
 
 use std::path::{Path, PathBuf};
 
@@ -16,6 +17,7 @@ use wanderdelve_source::manifest::Manifest;
 use self::checking::Checking;
 use self::details::Details;
 use self::dungeons::DungeonForm;
+use self::instanced::InstancedForm;
 use super::Library;
 use super::listing::copy_off_thread;
 use super::parts::{self, Tile};
@@ -100,6 +102,8 @@ pub(super) struct PackageScreen {
     adding: Option<NewLand>,
     /// The dungeon being added, or whose settings are being changed.
     dungeon: Option<DungeonForm>,
+    /// The instanced Land being set up.
+    instanced: Option<InstancedForm>,
     problem: Option<String>,
 }
 
@@ -127,6 +131,7 @@ impl PackageScreen {
             stale: true,
             adding: None,
             dungeon: None,
+            instanced: None,
             problem: None,
         }
     }
@@ -260,11 +265,20 @@ impl PackageScreen {
                     name: String::new(),
                     squares: [2, 2],
                 });
-                self.dungeon = None;
+                (self.dungeon, self.instanced) = (None, None);
+            }
+            if ui
+                .button("Instanced Land")
+                .on_hover_text("A dungeon on ground of its own, played in copies, from a setup")
+                .clicked()
+            {
+                let (folder, packages) = (self.folder.clone(), shared.folders.packages());
+                self.instanced = Some(InstancedForm::new(ui.ctx(), folder, packages));
+                (self.adding, self.dungeon) = (None, None);
             }
             if ui.button("Dungeon").clicked() {
                 self.dungeon = Some(DungeonForm::default());
-                self.adding = None;
+                (self.adding, self.instanced) = (None, None);
             }
             let world = count("world") > 0;
             for (_, title, editor) in hasnt.iter().filter(|(k, ..)| world || *k != ACHIEVEMENTS) {
@@ -277,6 +291,7 @@ impl PackageScreen {
             nav = self.edit(editor, shared);
         }
         self.new_land(ui);
+        self.instanced_form(ui, shared.folders.packages());
         if self.dungeon.as_ref().is_some_and(DungeonForm::is_new) {
             self.dungeon_form(ui);
         }

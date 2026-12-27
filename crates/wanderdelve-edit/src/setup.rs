@@ -365,6 +365,19 @@ fn smoothstep(t: f64) -> f64 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// The biomes a setup can paint for the package in source folder `folder`, among the installed
+/// packages in folders `packages`: those of the packages it depends on, by name, in order.
+pub fn biome_names(folder: &Path, packages: &[PathBuf]) -> Result<Vec<String>, String> {
+    let set = wanderdelve_source::PackageSet::among(folder, packages).map_err(|e| e.to_string())?;
+    let mut names: Vec<String> = wanderdelve_ground::biome_assets::biome_assets(&set)?
+        .into_iter()
+        .map(|a| a.name)
+        .collect();
+    names.sort();
+    names.dedup();
+    Ok(names)
+}
+
 /// A seed for a Land's noise, from its key, so the same setup makes the same Land.
 fn seed_of(key: &str) -> i32 {
     key.bytes().fold(0x811c_9dc5_u32, |h, b| {

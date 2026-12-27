@@ -231,6 +231,8 @@ fn a_setup_paints_its_biome_over_all_its_ground() {
         biome: Some("bio:woods".into()),
         ..Setup::default()
     };
+    let names = biome_names(&at, std::slice::from_ref(&installed)).unwrap();
+    assert_eq!(names, ["bio:crag", "bio:grass", "bio:snow", "bio:woods"]);
     let made = new_instanced_land(&at, "Fen", &setup, std::slice::from_ref(&installed)).unwrap();
     let mut editing = crate::Editing::open(&at, Some("fen")).unwrap();
     editing.read_biomes(std::slice::from_ref(&installed)).unwrap();
