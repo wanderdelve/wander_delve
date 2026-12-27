@@ -164,8 +164,8 @@ pub fn dungeon_world() -> Package {
 }
 
 /// Makes dungeon `id` of World `world` an instanced Land of the same key, its settings under
-/// `instanced` and its records the Land's, on flat ground at 10 ft: `dungeon_world`'s cellar the same
-/// as before, but for the ground under it.
+/// `instanced` and its records the Land's, on flat ground at 10 ft and bounded by its one chunk:
+/// `dungeon_world`'s cellar the same as before, but for the ground under it.
 pub fn as_instanced_land(world: &mut Package, id: &str) {
     use crate::{Chunk, Land};
     let dungeon = world.dungeons.remove(id).expect("its dungeon");
@@ -174,6 +174,8 @@ pub fn as_instanced_land(world: &mut Package, id: &str) {
     if let Some(name) = instanced.remove("name") {
         land.settings.insert("name".into(), name);
     }
+    let edge = serde_json::json!([[0, 0], [4096, 0], [4096, 4096], [0, 4096]]);
+    instanced.insert("boundary".into(), edge);
     land.settings.insert("instanced".into(), instanced.into());
     land.ground.insert(0, 0, Chunk::flat(40));
     let kinds: Vec<String> = dungeon.records.kinds().map(str::to_string).collect();
@@ -192,7 +194,7 @@ pub fn as_instanced_land(world: &mut Package, id: &str) {
 pub const FEN: &str = "fen";
 
 /// A World with an instanced Land for one beside its continent: flat ground at 20 ft, with three
-/// goblins on it.
+/// goblins on it, inside a boundary from (0, 0) to (400, 400).
 pub fn fen_world() -> Package {
     use crate::{Chunk, Land};
     use serde_json::json;
@@ -200,7 +202,8 @@ pub fn fen_world() -> Package {
     let mut world = bare();
     let mut fen = Land::new(FEN).expect("its Land");
     fen.settings = map(json!({"name": "The Fen",
-        "instanced": {"levels": [1, 3], "players": 1, "sight": 600}}));
+        "instanced": {"levels": [1, 3], "players": 1, "sight": 600,
+            "boundary": [[0, 0], [400, 0], [400, 400], [0, 400]]}}));
     fen.ground.insert(0, 0, Chunk::flat(80));
     for (n, at) in [[144, 20, 108], [152, 20, 116], [144, 20, 124]]
         .iter()

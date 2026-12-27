@@ -185,15 +185,13 @@ fn lore_that_isnt_there_or_has_changed_is_listed_and_a_world_needs_origins() {
 }
 
 #[test]
-fn an_instanced_land_without_a_boundary_or_with_one_unusually_big_is_noted() {
+fn an_instanced_land_with_an_unusually_big_boundary_is_noted() {
     let noted = |instanced: serde_json::Value| {
         let mut land = crate::testing::flat(1);
         land.settings = fields(json!({"name": "Fen", "instanced": instanced}));
         let (_dir, mut e) = opened(hills(), land);
         e.noted()
     };
-    let none = noted(json!({"levels": [1, 2], "players": 1}));
-    assert_eq!(whys(&none), [("boundary", "none")]);
     let small = json!([[0, 0], [4000, 0], [4000, 4000], [0, 4000]]);
     assert_eq!(
         noted(json!({"levels": [1, 2], "players": 1, "boundary": small})),

@@ -103,8 +103,7 @@ impl Editing {
     }
 
     /// What on the Land is worth a look but doesn't keep it from being ready: of a dungeon, the
-    /// creatures whose group's tags leave them out; of an instanced Land, a boundary it hasn't got
-    /// or one unusually big.
+    /// creatures whose group's tags leave them out; of an instanced Land, a boundary unusually big.
     pub fn noted(&mut self) -> Vec<Found> {
         match self.dungeon() {
             Some(_) => staged("units", self.groups_noted()).collect(),
@@ -112,36 +111,28 @@ impl Editing {
         }
     }
 
-    /// Of an instanced Land, a boundary it hasn't got, or one wider or deeper than `BIG_FT`.
+    /// Of an instanced Land, a boundary wider or deeper than `BIG_FT`.
     fn boundary_noted(&self) -> Option<Found> {
         let settings = &self.package.lands.get(&self.land)?.settings;
         if !wanderdelve_world::source::is_instanced(settings) {
             return None;
         }
-        let found = |why: &str, say: String| Found {
-            kind: "boundary",
-            id: "boundary".into(),
-            name: "its boundary".into(),
-            why: why.into(),
-            say,
-            ..Found::default()
-        };
-        let Some(boundary) = wanderdelve_world::boundary::of_land(settings) else {
-            let say = "it has no boundary, so nothing stops players short of its ground's edge";
-            return Some(found("none", say.into()));
-        };
+        let boundary = wanderdelve_world::boundary::of_land(settings)?;
         let [x0, z0, x1, z1] = boundary.bounds();
         let (wide, deep) = (x1 - x0, z1 - z0);
         (wide > BIG_FT || deep > BIG_FT).then(|| {
-            let mut f = found(
-                "big",
-                format!("it's {wide:.0} by {deep:.0} ft, bigger than most dungeons need"),
-            );
-            f.at = Some([(x0 + x1) / 2.0, (z0 + z1) / 2.0]);
             let mut ring = boundary.points.clone();
             ring.push(boundary.points[0]);
-            f.lines = vec![ring];
-            f
+            Found {
+                kind: "boundary",
+                id: "boundary".into(),
+                name: "its boundary".into(),
+                why: "big".into(),
+                say: format!("it's {wide:.0} by {deep:.0} ft, bigger than most dungeons need"),
+                at: Some([(x0 + x1) / 2.0, (z0 + z1) / 2.0]),
+                lines: vec![ring],
+                ..Found::default()
+            }
         })
     }
 

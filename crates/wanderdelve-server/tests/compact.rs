@@ -992,7 +992,8 @@ fn instanced_problems(
 
 #[test]
 fn an_instanced_land_with_nothing_wrong_compacts() {
-    let instanced = serde_json::json!({"levels": [18, 20], "players": 1, "sight": 900});
+    let instanced = serde_json::json!({"levels": [18, 20], "players": 1, "sight": 900,
+        "boundary": [[0, 0], [400, 0], [400, 400], [0, 400]]});
     let ends = [("gate", [110.0, 10.0, 130.0], [110.0, 10.0, 110.0])];
     assert_eq!(instanced_problems(instanced, &[], &ends), Vec::<String>::new());
 }
@@ -1013,6 +1014,7 @@ fn whats_wrong_with_an_instanced_land_is_reported_with_where_it_is() {
             "lands/fen/land.json: levels start at 1",
             "lands/fen/land.json: sight has to be over 0 ft",
             "lands/fen/land.json: it has no way in",
+            "lands/fen/land.json: it has no boundary",
             "lands/fen/records/arrivals/a1.json: an instanced Land has no arrivals",
             "lands/fen/records/graveyards/g1.json: an instanced Land has no graveyards",
             "lands/fen/records/zones/z1.json: an instanced Land has no zones",
@@ -1040,7 +1042,8 @@ fn whats_wrong_with_an_instanced_land_is_reported_with_where_it_is() {
 
 #[test]
 fn an_instanced_lands_portal_end_needs_ground_or_a_floor_and_is_reported_in_its_lands_folder() {
-    let instanced = serde_json::json!({"levels": [1, 2], "players": 1});
+    let instanced = serde_json::json!({"levels": [1, 2], "players": 1,
+        "boundary": [[0, 0], [400, 0], [400, 400], [0, 400]]});
     let ends = [
         ("gate", [110.0, 10.0, 130.0], [110.0, 10.0, 110.0]),
         ("far", [120.0, 10.0, 130.0], [90000.0, 10.0, 110.0]),

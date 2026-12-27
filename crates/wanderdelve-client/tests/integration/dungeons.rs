@@ -215,7 +215,8 @@ fn play_testing_an_instanced_land_starts_you_in_a_copy_of_it_on_its_ground_under
     assert!((sight - 120.0).abs() < 1e-6, "{sight}");
 }
 
-/// How far you see play-testing the fen at (100, 100), with `boundary` if it's given one.
+/// How far you see play-testing the fen at (100, 100), with `boundary` in place of its own if it's
+/// given one.
 fn sight_play_testing_the_fen(boundary: Option<serde_json::Value>) -> Option<f64> {
     use wanderdelve_source::testing::FEN;
     let (data, shared) = testing::fresh();

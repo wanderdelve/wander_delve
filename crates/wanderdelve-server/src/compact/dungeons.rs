@@ -41,7 +41,7 @@ pub(crate) fn problems(world: &World, package: &Package) -> Vec<String> {
 const NOT_INSTANCED: [&str; 4] = ["arrivals", "graveyards", "zones", "hubs"];
 
 /// Adds to `out` what's wrong with the instanced Lands `package` holds: settings that don't read
-/// or no one could play, a name an old dungeon has, and records only a continent keeps.
+/// or no one could play, no boundary, a name an old dungeon has, and records only a continent keeps.
 fn instanced_lands(world: &World, package: &Package, out: &mut Vec<String>) {
     for (key, land) in &package.lands {
         let Some(instanced) = land.settings.get(INSTANCED) else {
@@ -56,8 +56,12 @@ fn instanced_lands(world: &World, package: &Package, out: &mut Vec<String>) {
                 if dungeon.ways.is_empty() && !linked(world, &dungeon.id) {
                     say(LAND_SETTINGS, "it has no way in".into());
                 }
-                if dungeon.boundary.is_none() && instanced.get("boundary").is_some() {
-                    say(LAND_SETTINGS, "its boundary needs 3 points or more".into());
+                if dungeon.boundary.is_none() {
+                    let why = match instanced.get("boundary") {
+                        Some(_) => "its boundary needs 3 points or more",
+                        None => "it has no boundary",
+                    };
+                    say(LAND_SETTINGS, why.into());
                 }
             }
             Some(_) => say(LAND_SETTINGS, format!("a dungeon is named {continent} too")),
