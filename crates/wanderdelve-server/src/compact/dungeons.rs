@@ -7,8 +7,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use wanderdelve_ground::Ground;
 use wanderdelve_source::{Dungeon, Package};
 use wanderdelve_world::World;
-use wanderdelve_world::dungeons::{Dungeon as Read, End, Place, PortalEnd, by_name, portal_ends};
+use wanderdelve_world::dungeons::{
+    Dungeon as Read, End, Place, PortalEnd, by_name, instanced_problem, portal_ends,
+};
 use wanderdelve_world::linkstones::{LINKSTONES, linkstones};
+use wanderdelve_world::source::INSTANCED;
 
 /// What's wrong with `package`'s dungeons, as `world` reads them, each saying where. One that
 /// didn't read is left to the warning it gave.
@@ -20,6 +23,7 @@ pub(crate) fn problems(world: &World, package: &Package) -> Vec<String> {
             check(world, package, kept, dungeon, &mut say);
         }
     }
+    instanced_lands(world, package, &mut out);
     portals(world, package, &mut out);
     stones(world, package, &mut out);
     if package.is_world() {
@@ -31,6 +35,41 @@ pub(crate) fn problems(world: &World, package: &Package) -> Vec<String> {
         );
     }
     out
+}
+
+/// The kinds of record an instanced Land refuses, since it's reached by portal and counts as one zone.
+const NOT_INSTANCED: [&str; 4] = ["arrivals", "graveyards", "zones", "hubs"];
+
+/// Adds to `out` what's wrong with the instanced Lands `package` holds: settings that don't read
+/// or no one could play, a name an old dungeon has, and records only a continent keeps.
+fn instanced_lands(world: &World, package: &Package, out: &mut Vec<String>) {
+    for (key, land) in &package.lands {
+        let Some(instanced) = land.settings.get(INSTANCED) else {
+            continue;
+        };
+        let continent = world.source.as_seen(&package.manifest.slug, key);
+        let mut say = |file: &str, why: String| out.push(format!("lands/{key}/{file}: {why}"));
+        match world.dungeons.get(&continent) {
+            _ if !instanced.is_object() => say(LAND_SETTINGS, format!("{INSTANCED} has to be an object")),
+            Some(dungeon) if dungeon.land => settings(dungeon, &mut |why| say(LAND_SETTINGS, why)),
+            Some(_) => say(LAND_SETTINGS, format!("a dungeon is named {continent} too")),
+            None => {
+                let why = instanced_problem(instanced).unwrap_or_default();
+                say(
+                    LAND_SETTINGS,
+                    format!("its {INSTANCED} settings don't read: {why}"),
+                );
+            }
+        }
+        for kind in NOT_INSTANCED {
+            for (id, _) in land.records.of(kind) {
+                say(
+                    &format!("records/{kind}/{id}.json"),
+                    format!("an instanced Land has no {kind}"),
+                );
+            }
+        }
+    }
 }
 
 /// Adds to `out` what's wrong with the Linkstones `package` holds.
@@ -137,15 +176,7 @@ fn check(
     say: &mut dyn FnMut(&str, String),
 ) {
     const SETTINGS: &str = "dungeon.json";
-    if dungeon.players < 1 {
-        say(SETTINGS, "players has to be 1 or more".into());
-    }
-    if dungeon.levels[0] < 1 {
-        say(SETTINGS, "levels start at 1".into());
-    }
-    if dungeon.sight_ft.is_some_and(|ft| ft <= 0.0) {
-        say(SETTINGS, "sight has to be over 0 ft".into());
-    }
+    settings(dungeon, &mut |why| say(SETTINGS, why));
     if dungeon.ways.is_empty() && !linked(world, &dungeon.id) {
         say(SETTINGS, "it has no way in".into());
     }
@@ -177,6 +208,22 @@ fn check(
                 ),
             );
         }
+    }
+}
+
+/// An instanced Land's settings file.
+const LAND_SETTINGS: &str = "land.json";
+
+/// Says what's wrong with `dungeon`'s settings, where no one could play it.
+fn settings(dungeon: &Read, say: &mut dyn FnMut(String)) {
+    if dungeon.players < 1 {
+        say("players has to be 1 or more".into());
+    }
+    if dungeon.levels[0] < 1 {
+        say("levels start at 1".into());
+    }
+    if dungeon.sight_ft.is_some_and(|ft| ft <= 0.0) {
+        say("sight has to be over 0 ft".into());
     }
 }
 

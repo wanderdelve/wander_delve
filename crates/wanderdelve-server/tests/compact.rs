@@ -939,3 +939,76 @@ fn a_dependency_naming_one_releases_version_by_anothers_hash_is_reported() {
     assert!(done.problems.contains(&want), "{want} in {:#?}", done.problems);
     assert!(done.release.is_none());
 }
+
+/// A small World with an instanced Land, `fen`, its `instanced` settings `instanced` and each of
+/// `records` (kind and id) in it, compacted among the stock packages: its problems.
+fn instanced_problems(instanced: serde_json::Value, records: &[(&str, &str)]) -> Vec<String> {
+    use serde_json::json;
+    use wanderdelve_source::{Chunk, land::Land, testing};
+    let dir = tempfile::tempdir().unwrap();
+    let mut world = testing::bare();
+    let mut fen = Land::new("fen").unwrap();
+    fen.settings = json!({"name": "The Fen", "instanced": instanced})
+        .as_object()
+        .unwrap()
+        .clone();
+    fen.ground.insert(0, 0, Chunk::flat(40));
+    for (kind, id) in records {
+        let record = json!({"id": id, "name": id, "at": [10, 10]});
+        fen.records
+            .insert(kind, id, record.as_object().unwrap().clone())
+            .unwrap();
+    }
+    world.lands.insert("fen".into(), fen);
+    let (_kept, path, _) = testing::set_with(&mut world);
+    let packages = dir.path().join("packages");
+    for stock in testing::others() {
+        wanderdelve_source::release::build(&stock)
+            .unwrap()
+            .write_to(&packages)
+            .unwrap();
+    }
+    let mut problems = compact(&path, &packages).problems;
+    problems.retain(|p| p.contains("lands/fen"));
+    problems
+}
+
+#[test]
+fn an_instanced_land_with_nothing_wrong_compacts() {
+    let instanced = serde_json::json!({"levels": [18, 20], "players": 1, "sight": 900});
+    assert_eq!(instanced_problems(instanced, &[]), Vec::<String>::new());
+}
+
+#[test]
+fn whats_wrong_with_an_instanced_land_is_reported_with_where_it_is() {
+    let instanced = serde_json::json!({"levels": [0, 2], "players": 0, "sight": 0});
+    let records = [
+        ("arrivals", "a1"),
+        ("graveyards", "g1"),
+        ("zones", "z1"),
+        ("hubs", "h1"),
+    ];
+    assert_eq!(
+        instanced_problems(instanced, &records),
+        [
+            "lands/fen/land.json: players has to be 1 or more",
+            "lands/fen/land.json: levels start at 1",
+            "lands/fen/land.json: sight has to be over 0 ft",
+            "lands/fen/records/arrivals/a1.json: an instanced Land has no arrivals",
+            "lands/fen/records/graveyards/g1.json: an instanced Land has no graveyards",
+            "lands/fen/records/zones/z1.json: an instanced Land has no zones",
+            "lands/fen/records/hubs/h1.json: an instanced Land has no hubs",
+        ]
+    );
+    let unread = instanced_problems(serde_json::json!({"levels": [1, 2]}), &[]);
+    assert_eq!(unread.len(), 1, "{unread:?}");
+    assert!(
+        unread[0]
+            .starts_with("lands/fen/land.json: its instanced settings don't read: missing field `players`"),
+        "{unread:?}"
+    );
+    assert_eq!(
+        instanced_problems(serde_json::json!(true), &[]),
+        ["lands/fen/land.json: instanced has to be an object"]
+    );
+}
