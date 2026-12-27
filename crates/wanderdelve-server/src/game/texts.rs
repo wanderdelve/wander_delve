@@ -201,14 +201,12 @@ impl Game {
         self.combat.lootable_named(continent, id).is_some()
     }
 
-    /// The name of the zone with an id on any continent, or empty.
-    fn zone_title(&self, id: &str) -> String {
-        self.world
-            .zones
-            .values()
-            .flatten()
-            .find(|z| z.id == id)
-            .map(|z| z.name.clone())
+    /// The name of the zone with an id on any continent, or of the dungeon that's a zone of its
+    /// own by its id, or empty.
+    pub(super) fn zone_title(&self, id: &str) -> String {
+        let zone = self.world.zones.values().flatten().find(|z| z.id == id);
+        zone.map(|z| z.name.clone())
+            .or_else(|| self.world.dungeons.get(id).map(|d| d.name.clone()))
             .unwrap_or_default()
     }
 

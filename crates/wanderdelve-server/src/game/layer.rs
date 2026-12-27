@@ -353,13 +353,18 @@ impl CombatState for Layer {
         continent: &str,
         at: [f64; 3],
     ) {
-        let zone = self
-            .world
-            .zones
-            .get(continent)
-            .and_then(|z| wanderdelve_world::zones::zone_at(z, at[0], at[2]))
-            .map(|z| z.id.clone())
-            .unwrap_or_default();
+        // A dungeon is a zone of its own.
+        let dungeon = place_of(continent);
+        let zone = match dungeon != continent {
+            true => dungeon.to_string(),
+            false => self
+                .world
+                .zones
+                .get(continent)
+                .and_then(|z| wanderdelve_world::zones::zone_at(z, at[0], at[2]))
+                .map(|z| z.id.clone())
+                .unwrap_or_default(),
+        };
         for &id in players {
             self.achievers.deeds.push(Deed::Kill {
                 id,

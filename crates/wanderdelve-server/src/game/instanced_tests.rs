@@ -103,3 +103,32 @@ fn an_instanced_land_is_no_place_to_arrive() {
     let continents: Vec<&str> = fen.game.world.continents.iter().map(|c| c.key.as_str()).collect();
     assert_eq!(continents, ["main"]);
 }
+
+#[test]
+fn a_kill_in_a_copy_of_an_instanced_land_counts_in_its_zone() {
+    use super::achievements::Deed;
+    use wanderdelve_combat::CombatState;
+    let mut fen = fen();
+    let game = &mut fen.game;
+    let key = game.make_copy(FEN, Owner::People([1].into())).unwrap();
+    let goblin = game.world.creature("stock-gameplay:goblin").unwrap().clone();
+    let state = &mut game.combat.state;
+    state.counted_kill(&[1], &goblin, &key, [100.0, 20.0, 100.0]);
+    let zones: Vec<&str> = state
+        .achievers
+        .deeds
+        .iter()
+        .filter_map(|d| match d {
+            Deed::Kill { zone, .. } => Some(zone.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(zones, [FEN]);
+}
+
+#[test]
+fn the_library_titles_an_instanced_lands_zone_by_its_name() {
+    let fen = fen();
+    assert_eq!(fen.game.zone_title(FEN), "The Fen");
+    assert_eq!(fen.game.zone_title("nowhere"), "");
+}
