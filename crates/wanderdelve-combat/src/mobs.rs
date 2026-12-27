@@ -230,7 +230,8 @@ impl<S: CombatState> Combat<S> {
     }
 
     /// A mob dying: it lets go of what it holds, those fighting it stop, and it lies where it fell
-    /// until it's due back. One whose creature yields gives up there instead, and kneels beaten:
+    /// until it's due back. An add's body goes then instead, or after a moment if it's worth
+    /// nothing. One whose creature yields gives up there instead, and kneels beaten:
     /// it counts as a kill all the same, but strikes no last blow. A summon lies dead a moment,
     /// then goes (summons.rs).
     pub(crate) fn dies(&mut self, m: i64, now: Time) {
@@ -283,8 +284,8 @@ impl<S: CombatState> Combat<S> {
             }
         }
         by.sort();
-        if d.npc_damage > unit.max_health / 2.0 {
-            by.clear(); // NPCs did most of the work: no one gets the kill
+        if d.npc_damage > unit.max_health / 2.0 || d.skip_rewards {
+            by.clear(); // NPCs did most of the work, or it's an add worth nothing: no one gets the kill
         }
         self.killed(m, &by, now);
         let still = Move {
@@ -297,7 +298,10 @@ impl<S: CombatState> Combat<S> {
         if let Some(d) = unit.mob.as_mut() {
             d.mind = crate::unit::Mind::default();
         }
-        let back_at = self.back_at_after_death(m, now);
+        let back_at = match self.mob_of(m).filter(|d| d.add.is_some()) {
+            Some(d) if d.skip_rewards => now.add(crate::summons::SUMMON_BODY_LIES),
+            _ => self.back_at_after_death(m, now),
+        };
         let Some(unit) = self.units.get_mut(&m) else {
             return;
         };

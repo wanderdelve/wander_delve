@@ -230,3 +230,52 @@ fn an_add_with_no_one_left_takes_on_its_summoners_foes_again() {
     );
     assert!(f.mind(add).threat.contains_key(&p));
 }
+
+/// Kills an add by a blow from `p`.
+fn kill_add(f: &mut Fight, p: i64, add: i64) {
+    let n = f.cm.get(add).unwrap().health + 1.0;
+    let now = f.now();
+    f.cm.harm(Some(p), add, n, &mut Default::default(), None, now);
+    assert!(f.cm.get(add).unwrap().body.dead, "the add lived");
+}
+
+/// Who the recorder heard got the kill of a mob.
+fn killers(f: &Fight, m: i64) -> Vec<i64> {
+    f.cm.state
+        .killed
+        .iter()
+        .find(|(k, _)| *k == m)
+        .map(|(_, by)| by.clone())
+        .expect("the kill was told")
+}
+
+#[test]
+fn an_add_gives_no_one_the_kill_and_its_body_soon_goes() {
+    let (mut f, p) = add_fight(json!({"type": "summon", "creature": "imp0001"}));
+    pull(&mut f, p);
+    let add = adds(&f)[0];
+    kill_add(&mut f, p, add);
+    assert!(killers(&f, add).is_empty(), "someone got an add's kill");
+    pass(&mut f, 1.0);
+    assert!(f.cm.get(add).is_some(), "the add's body went at once");
+    pass(&mut f, 3.0);
+    assert!(f.cm.get(add).is_none(), "the add's body stayed");
+    assert!(f.cm.state.vanished.contains(&add));
+}
+
+#[test]
+fn an_add_worth_its_kill_lies_as_long_as_any_body_and_never_comes_back() {
+    let (mut f, p) = add_fight(json!({"type": "summon", "creature": "imp0001", "skipRewards": false}));
+    pull(&mut f, p);
+    let add = adds(&f)[0];
+    kill_add(&mut f, p, add);
+    assert_eq!(killers(&f, add), [p]);
+    pass(&mut f, 5.0);
+    assert!(
+        f.cm.get(add).is_some_and(|u| u.body.dead),
+        "its body went before it could be looted"
+    );
+    f.wait(crate::mobs::RESPAWN_SECONDS * 2.0);
+    f.tick();
+    assert!(f.cm.get(add).is_none(), "the add came back or its body stayed");
+}

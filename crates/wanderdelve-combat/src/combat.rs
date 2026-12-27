@@ -651,6 +651,10 @@ impl<S: CombatState> Combat<S> {
             }
             let dead = self.units[&id].body.dead;
             if dead && !now.before(m.back_at) {
+                if m.add.is_some() {
+                    self.take_away(id); // an add never comes back
+                    continue;
+                }
                 self.come_back(id);
             }
             self.think(id, dt, now);
