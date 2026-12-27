@@ -166,6 +166,18 @@ impl Walking {
         }
     }
 
+    /// How far you see, in feet, where the place you're in cuts it short: a dungeon's sight, and an
+    /// instanced Land's fog past its fog line. None where it doesn't.
+    pub fn sight_ft(&self) -> Option<f64> {
+        let own = self.dungeon.as_ref().and_then(|d| d.sight_ft);
+        let [x, _, z] = self.walker.at;
+        let fog = self.ground.boundary().and_then(|b| b.sight_ft(x, z));
+        match (own, fog) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        }
+    }
+
     /// The scenery round the dungeon you're in, under its sky, or None on a Land or where it's dark.
     pub fn backdrop(&self) -> Option<wanderdelve_render::scenery::Backdrop> {
         let dungeon = self.dungeon.as_ref()?;

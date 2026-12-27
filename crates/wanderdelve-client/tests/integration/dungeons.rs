@@ -208,9 +208,21 @@ fn play_testing_a_dungeon_starts_you_in_a_copy_of_it_that_you_can_walk_out_of_an
 
 #[test]
 fn play_testing_an_instanced_land_starts_you_in_a_copy_of_it_on_its_ground_under_its_sight() {
+    assert_eq!(sight_play_testing_the_fen(None), Some(600.0));
+    // 5 ft from its boundary, halfway through the fog band, sight's a tenth of the way up its ramp.
+    let boundary = serde_json::json!([[95, 0], [400, 0], [400, 400], [95, 400]]);
+    let sight = sight_play_testing_the_fen(Some(boundary)).unwrap();
+    assert!((sight - 120.0).abs() < 1e-6, "{sight}");
+}
+
+/// How far you see play-testing the fen at (100, 100), with `boundary` if it's given one.
+fn sight_play_testing_the_fen(boundary: Option<serde_json::Value>) -> Option<f64> {
     use wanderdelve_source::testing::FEN;
     let (data, shared) = testing::fresh();
     let mut package = wanderdelve_source::testing::fen_world();
+    if let Some(points) = boundary {
+        package.lands.get_mut(FEN).unwrap().settings["instanced"]["boundary"] = points;
+    }
     let class = serde_json::json!({"id": "frst0001", "name": "Frost", "primaryStats": ["intellect"],
         "resources": [{"key": "mana", "kind": "mana"}], "abilities": []});
     let class = class.as_object().unwrap().clone();
@@ -228,9 +240,9 @@ fn play_testing_an_instanced_land_starts_you_in_a_copy_of_it_on_its_ground_under
         harness.step();
         std::thread::sleep(Duration::from_millis(5));
     }
-    let view = harness.state().shared().view.as_ref().unwrap();
-    assert_eq!(view.sight_ft, Some(600.0));
+    let sight = harness.state().shared().view.as_ref().unwrap().sight_ft;
     drop(data);
+    sight
 }
 
 #[test]

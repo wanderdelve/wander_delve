@@ -464,7 +464,11 @@ impl Session {
             .chain(bobber.into_iter().flatten())
             .chain(ring)
             .chain(crate::portals::shapes(&walking.portals))
-            .chain(crate::linkstones::shapes(&walking.linkstones, self.scene.now()));
+            .chain(crate::linkstones::shapes(&walking.linkstones, self.scene.now()))
+            .chain(ground.boundary().and_then(|b| {
+                let height = |x: f64, z: f64| ground.height_at(x, z).ok().flatten();
+                crate::fog_line::shapes(b, walking.walker.at, &height, self.scene.now() as f32)
+            }));
         self.stage.shapes.lock().expect("shapes").extend(shapes);
         let marks = crate::quest_view::marks(rect.height(), &self.scene, &self.quests, &standing, &camera);
         self.picture(shared, walking, dt, size, camera, sky, marks);
@@ -957,6 +961,7 @@ impl Session {
             .set(self.objects.shown(&self.crafts.nodes), self.objects.out());
         let timed = wanderdelve_render::timing::part("the world's objects and ground");
         let backdrop = walking.backdrop();
+        let sight_ft = walking.sight_ft();
         let drawn = walking.drawn.get_or_insert_with(|| {
             Arc::new(wanderdelve_render::objects::WithObjects {
                 inner: walking.ground.clone(),
@@ -974,7 +979,7 @@ impl Session {
             camera,
             sky,
             fogged: true,
-            sight_ft: walking.dungeon.as_ref().and_then(|d| d.sight_ft),
+            sight_ft,
             backdrop,
             behind: true,
             within: Default::default(),

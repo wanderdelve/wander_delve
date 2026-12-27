@@ -25,6 +25,7 @@ pub mod cutouts;
 pub mod death;
 #[cfg(feature = "editor")]
 pub mod editor;
+pub mod fog_line;
 pub mod folders;
 pub mod footsteps;
 #[cfg(feature = "editor")]
