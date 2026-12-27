@@ -16,6 +16,9 @@ mod arcane_tests;
 mod bandit;
 #[cfg(test)]
 mod bandit_tests;
+mod bridge_town;
+#[cfg(test)]
+mod bridge_town_tests;
 mod cave_mouths;
 #[cfg(test)]
 mod cave_mouths_tests;
