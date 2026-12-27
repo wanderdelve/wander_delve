@@ -521,6 +521,9 @@ fn creature_clip(roles: &Roles, stance: &Stance) -> (&'static str, bool) {
     (clip.unwrap_or(idle), false)
 }
 
+/// The swings that take the whole body even on the move: kicks and spins.
+const WHOLE_BODY: [&str; 3] = ["kick", "spinningKick", "spinningAttack"];
+
 /// What a body does for a role it has no clip of its own for: the nearest it might have, nearest
 /// first.
 fn nearest(role: &str) -> &'static [&'static str] {
@@ -577,15 +580,16 @@ impl Drawn {
     }
 
     /// Plays on `dt` seconds and gives its bones' pose: how it moves, with `act` over it. A
-    /// person on the move acts above the waist and their legs carry on. One swimming just swims,
-    /// as no clip's made for lying in the water.
+    /// person on the move acts above the waist and their legs carry on, but for a kick or spin,
+    /// which takes all of them. One swimming just swims, as no clip's made for lying in the water.
     fn play(&mut self, kit: &Kit, stance: &Stance, act: Option<Act>, dt: f64) -> Vec<[f32; 16]> {
         let mut stood = self.moved(kit, stance, dt);
         let act = act
             .filter(|_| !stance.dead && (!stance.swimming || self.roles.is_some()))
             .and_then(|act| Some((act, self.act_clip(kit, act)?)));
         let busy = stance.speed > 0.0 || stance.airborne;
-        let whole = self.roles.is_some() || !busy;
+        let whole =
+            self.roles.is_some() || !busy || act.is_some_and(|(act, _)| WHOLE_BODY.contains(&act.role));
         let acting = act.map(|(act, _)| Acting { go: act.go, whole });
         if acting != self.acting {
             let was = self.acting;

@@ -320,6 +320,17 @@ fn people_attack_with_all_of_them_standing_and_above_the_waist_on_the_move() {
     let (run, ran) = (drawn(&running, &[None; 3]), drawn(&running, &swinging));
     assert!(apart(&run, &ran, hand) > 0.5);
     assert_eq!(apart(&run, &ran, legs), 0.0, "the legs run on");
+    // A kick or spin takes the legs too.
+    for role in ["kick", "spinningAttack"] {
+        let act = |since| {
+            Some(Act {
+                role,
+                ..attack(1, since)
+            })
+        };
+        let spun = drawn(&running, &[None, act(0.2), act(0.3)]);
+        assert!(apart(&run, &spun, legs) > 0.05, "{role}");
+    }
 
     // It eases out of the swing once its clip's over, and is back as it was soon after.
     let mut acts = vec![Some(attack(1, 1.0)); 3];
