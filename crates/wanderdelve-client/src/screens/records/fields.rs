@@ -14,11 +14,13 @@ use crate::form::{
 };
 
 /// What a class or an item holds that its parts name, as options.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct Made {
     pub abilities: Opts,
     pub statuses: Opts,
     pub units: Opts,
+    /// The creatures a creature's summon can bring, or none for a class's or an item's.
+    pub creatures: Opts,
     pub specializations: Opts,
     pub resources: Opts,
     /// Its talents, by tier.
@@ -46,6 +48,7 @@ impl Made {
             abilities: listed(holder, "abilities", "id"),
             statuses: listed(holder, "statuses", "id"),
             units: listed(holder, "units", "id"),
+            creatures: Opts::default(),
             specializations: listed(holder, "specializations", "id"),
             resources: listed(holder, "resources", "key"),
             talents: holder
@@ -54,6 +57,13 @@ impl Made {
                 .cloned()
                 .unwrap_or_default(),
         })
+    }
+
+    /// What a creature's kit holds, a summon in it able to bring any of `creatures`.
+    pub fn of_kit(holder: &Obj, creatures: Opts) -> Rc<Made> {
+        let mut made = Rc::unwrap_or_clone(Made::of(holder));
+        made.creatures = creatures;
+        Rc::new(made)
     }
 }
 
@@ -643,6 +653,11 @@ fn spends_stack(m: &Rc<Made>) -> Field {
     )
 }
 
+/// Whether an effect is a summon that brings a creature as adds.
+fn brings_creature(e: &Obj) -> bool {
+    word(e, "type") == "summon" && !word(e, "creature").is_empty()
+}
+
 fn spread(e: &Obj) -> bool {
     matches!(word(e, "affects").as_str(), "enemies" | "allies")
 }
@@ -744,6 +759,7 @@ pub(super) fn effect_fields(m: &Rc<Made>, nested: bool) -> Vec<Field> {
                     word(e, "type").as_str(),
                     "extraTargets" | "castAbility" | "effectArea"
                 )
+                || brings_creature(e)
         }),
         number("lasts")
             .label("lasts s")
@@ -761,10 +777,25 @@ pub(super) fn effect_fields(m: &Rc<Made>, nested: bool) -> Vec<Field> {
                 .show(is(&["effectArea"])),
         );
     }
+    if !m.creatures.is_empty() {
+        f.push(
+            select("creature", m.creatures.clone())
+                .none("pick one")
+                .hint("brought as adds into its fight")
+                .show(is(&["summon"])),
+        );
+        f.push(
+            check("skipRewards")
+                .label("worth nothing")
+                .hint("killing them gives no loot, experience, reputation or quest credit")
+                .default(true)
+                .show(brings_creature),
+        );
+    }
     f.extend([
         select("unit", m.units.clone())
             .none("pick one")
-            .show(is(&["summon"])),
+            .show(|e| word(e, "type") == "summon" && !brings_creature(e)),
         whole("count").min(1.0).show(is(&["summon"])),
         number("lasts")
             .label("lasts s")
@@ -2036,4 +2067,26 @@ pub(super) fn new_status(statuses: &[Obj]) -> Obj {
         .find(|id| !taken.contains(&id.as_str()))
         .expect("a free id");
     obj(json!({"id": id, "name": "", "kind": "buff", "effects": []}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn keys(m: &Rc<Made>) -> Vec<String> {
+        effect_fields(m, false).into_iter().map(|f| f.key).collect()
+    }
+
+    #[test]
+    fn only_a_creatures_summon_can_bring_a_creature() {
+        let creatures = form::owned(vec![("imp".into(), "Imp".into())]);
+        let kit = keys(&Made::of_kit(&Obj::new(), creatures));
+        assert!(kit.contains(&"creature".to_string()));
+        assert!(kit.contains(&"skipRewards".to_string()));
+        let class = keys(&Made::of(&Obj::new()));
+        assert!(
+            !class.contains(&"creature".to_string()),
+            "a class's summon offers creatures"
+        );
+    }
 }

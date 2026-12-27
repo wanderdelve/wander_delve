@@ -109,6 +109,16 @@ fn kit_part_fields(list: &str, made: &std::rc::Rc<Made>) -> Vec<Field> {
 }
 
 impl RecordsScreen {
+    /// The creatures among the packages read, by id and name, for a summon to bring.
+    fn creature_choices(&mut self) -> form::Opts {
+        let named = self
+            .catalog
+            .as_mut()
+            .map(|c| c.nameable("creatures"))
+            .unwrap_or_default();
+        form::owned(named.into_iter().map(|n| (n.id, n.name)).collect())
+    }
+
     pub(super) fn kit_tab(&mut self, ui: &mut egui::Ui, shared: &mut crate::Shared) {
         self.staged_sides(
             ui,
@@ -253,7 +263,7 @@ impl RecordsScreen {
         });
         let (list, _) = KIT_LISTS[self.kits.list];
         let parts: Vec<Value> = k.get(list).and_then(Value::as_array).cloned().unwrap_or_default();
-        let made = Made::of(&k);
+        let made = Made::of_kit(&k, self.creature_choices());
         let mut done = None;
         for part in &parts {
             let pid = part
@@ -345,7 +355,7 @@ impl RecordsScreen {
         ui.label(crate::theme::muted(format!("creatures pick it as {id}")));
         let mut held = a.clone();
         let fid = egui::Id::unique(("creature ability", id.to_string()));
-        let fields = ability_fields(&Made::of(&Map::new()));
+        let fields = ability_fields(&Made::of_kit(&Map::new(), self.creature_choices()));
         if form::draw(ui, fid, &fields, &mut held)
             && let Ok(c) = &mut self.catalog
         {
