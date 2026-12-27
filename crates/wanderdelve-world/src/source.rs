@@ -42,6 +42,22 @@ pub struct LandOf {
     pub records: Arc<Texts>,
 }
 
+impl LandOf {
+    /// Whether it's instanced, played only in copies made per party: its `land.json` has an
+    /// `instanced` object, holding its dungeon settings.
+    pub fn instanced(&self) -> bool {
+        is_instanced(&self.settings)
+    }
+}
+
+/// Whether a Land with settings `settings`, its `land.json`, is instanced.
+pub fn is_instanced(settings: &Map<String, Value>) -> bool {
+    settings.get(INSTANCED).is_some_and(Value::is_object)
+}
+
+/// The field of `land.json` that makes a Land instanced, holding its dungeon settings.
+pub const INSTANCED: &str = "instanced";
+
 /// A dungeon the World has: one of its own, or one a package it needs holds.
 pub struct DungeonOf {
     /// Its id as the World names it: its own by the dungeon's id, else `<slug>:<id>`.
@@ -185,13 +201,15 @@ impl Source {
         Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
     }
 
-    /// The World's settings, its continents the Lands, each with its continent's key.
+    /// The World's settings, its continents the Lands that aren't instanced, each with its
+    /// continent's key.
     pub fn settings(&self) -> Value {
         let mut out = self.settings.clone();
         out.entry("version").or_insert(Value::from(2));
         let continents = self
             .lands
             .iter()
+            .filter(|land| !land.instanced())
             .map(|land| {
                 let mut c = Map::new();
                 c.insert("key".into(), Value::from(land.continent.as_str()));

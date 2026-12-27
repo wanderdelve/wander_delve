@@ -79,6 +79,12 @@ impl TestWorld {
         self
     }
 
+    /// Gives Land `land` the settings `json`, a JSON object, as its `land.json`.
+    pub(crate) fn land_settings(mut self, land: &str, json: &str) -> Self {
+        self.0.lands.get_mut(land).expect("a Land it has").settings = object(json);
+        self
+    }
+
     /// Gives it dungeon `id`, its settings the JSON object `json`.
     pub(crate) fn dungeon(mut self, id: &str, json: &str) -> Self {
         let mut dungeon = wanderdelve_source::Dungeon::new(id).unwrap();

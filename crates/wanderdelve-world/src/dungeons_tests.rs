@@ -333,3 +333,58 @@ fn a_dungeons_copies_can_be_reset_unless_it_says() {
     assert!(resettable(None) && resettable(Some(true)));
     assert!(!resettable(Some(false)));
 }
+
+/// The fen's `land.json`: an instanced Land.
+const FEN: &str = r#"{"name": "The Hydra Fen", "climate": "temperate",
+    "instanced": {"levels": [20, 18], "players": 1, "sight": 900, "sky": {"time": "dusk"},
+        "resettable": false}}"#;
+
+#[test]
+fn an_instanced_land_is_a_dungeon_with_its_lands_name_and_no_continent() {
+    let w = TestWorld::new("{}", &["main", "fen"])
+        .land_settings("fen", FEN)
+        .record("creatures", "gobl0001", r#"{"id": "gobl0001", "name": "Goblin"}"#)
+        .land(
+            "fen",
+            "spawns",
+            r#"[{"id": "m1", "creature": "gobl0001", "at": [12, 4, 8], "levels": 19, "pack": "a"}]"#,
+        )
+        .open();
+    let fen = &w.dungeons["fen"];
+    assert!(fen.land);
+    assert_eq!(fen.name, "The Hydra Fen");
+    assert_eq!(fen.levels, [18, 20], "lowest first");
+    assert_eq!(
+        (fen.players, fen.sight_ft, fen.resettable),
+        (1, Some(900.0), false)
+    );
+    assert_eq!(fen.sky.time, crate::dungeons::SkyTime::Dusk);
+    let placed: Vec<_> = fen.placed.iter().map(|p| (&*p.id, &*p.continent)).collect();
+    assert_eq!(placed, [("m1", "fen")]);
+    assert!(w.placed.is_empty(), "its mobs aren't out in the world");
+    let continents: Vec<&str> = w.continents.iter().map(|c| c.key.as_str()).collect();
+    assert_eq!(continents, ["main"]);
+}
+
+#[test]
+fn a_land_is_instanced_only_by_an_instanced_object_and_one_that_doesnt_read_is_left_out() {
+    let w = TestWorld::new("{}", &["main", "flagged", "odd"])
+        .land_settings("flagged", r#"{"instanced": true}"#)
+        .land_settings("odd", r#"{"instanced": {"levels": [1, 2]}}"#)
+        .open();
+    assert!(w.dungeons.is_empty());
+    let continents: Vec<&str> = w.continents.iter().map(|c| c.key.as_str()).collect();
+    assert_eq!(continents, ["flagged", "main"], "an odd one is still instanced");
+}
+
+#[test]
+fn an_instanced_land_named_as_a_dungeon_is_left_out() {
+    let w = TestWorld::new("{}", &["main", "cellar"])
+        .land_settings("cellar", r#"{"instanced": {"levels": [1, 2], "players": 5}}"#)
+        .dungeon("cellar", CELLAR)
+        .open();
+    assert_eq!(
+        (w.dungeons["cellar"].land, w.dungeons["cellar"].players),
+        (false, 1)
+    );
+}

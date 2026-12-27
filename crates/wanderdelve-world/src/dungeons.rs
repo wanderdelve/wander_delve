@@ -1,12 +1,13 @@
-//! The dungeons a World has: its own and those of the packages it needs. A dungeon is a small space
-//! of its own, not a Land: what's placed in it and nothing else, with no ground, water or sky.
+//! The dungeons a World has: its own and those of the packages it needs. A dungeon is played in
+//! copies made per party. It's an instanced Land, with ground of its own, or an old dungeon: a small
+//! space of what's placed in it and nothing else, with no ground, water or sky.
 
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
 use crate::creatures::{Placed, read_placed};
-use crate::source::Source;
+use crate::source::{INSTANCED, Source};
 
 /// A dungeon, read.
 #[derive(Debug, Clone, PartialEq)]
@@ -28,6 +29,8 @@ pub struct Dungeon {
     pub ways: Vec<Way>,
     /// The mobs and NPCs placed in it, each one's continent the dungeon's id.
     pub placed: Vec<Placed>,
+    /// Whether it's an instanced Land, its id the Land's continent key, rather than an old dungeon.
+    pub land: bool,
 }
 
 /// A way into a dungeon and out of it.
@@ -387,7 +390,8 @@ impl From<String> for SkyTime {
     }
 }
 
-/// A dungeon's `dungeon.json`.
+/// A dungeon's `dungeon.json`, or an instanced Land's `instanced` settings in its `land.json`,
+/// which takes its name from the Land's.
 #[derive(Deserialize)]
 struct Kept {
     #[serde(default)]
@@ -399,6 +403,17 @@ struct Kept {
     sky: DungeonSky,
     #[serde(default = "resettable")]
     resettable: bool,
+}
+
+/// Reads a dungeon's settings, or says why they don't read.
+fn read_kept(settings: serde_json::Map<String, serde_json::Value>) -> Result<Kept, serde_json::Error> {
+    serde_json::from_value(settings.into())
+}
+
+/// Why an instanced Land's `instanced` settings, `settings`, don't read, if they don't.
+pub fn instanced_problem(settings: &serde_json::Value) -> Option<String> {
+    let settings = settings.as_object()?.clone();
+    read_kept(settings).err().map(|e| e.to_string())
 }
 
 /// A dungeon's copies can be reset unless it says.
@@ -572,22 +587,37 @@ pub fn ground_name(id: &str) -> String {
     format!("dungeons/{id}")
 }
 
-/// The World's dungeons, by id, without who stands in them. One that doesn't read is left out, with
-/// a warning. Its ways are the portals joined to it.
+/// The World's dungeons, by id, without who stands in them: its old dungeons and its instanced
+/// Lands. One that doesn't read is left out, with a warning. Its ways are the portals joined to it.
 pub fn dungeons_in(source: &Source) -> BTreeMap<String, Dungeon> {
     let mut out = BTreeMap::new();
-    for of in &source.dungeons {
-        let kept: Kept = match serde_json::from_value(of.settings.clone().into()) {
+    let olds = source
+        .dungeons
+        .iter()
+        .map(|of| (&of.id, of.settings.clone(), false));
+    let lands = source.lands.iter().filter(|l| l.instanced()).map(|l| {
+        let mut settings = l.settings[INSTANCED].as_object().cloned().unwrap_or_default();
+        if let Some(name) = l.settings.get("name") {
+            settings.insert("name".into(), name.clone());
+        }
+        (&l.continent, settings, true)
+    });
+    for (id, settings, land) in olds.chain(lands) {
+        let kept = match read_kept(settings) {
             Ok(kept) => kept,
             Err(e) => {
-                tracing::warn!("worlds: skipping dungeon {}: {e}", of.id);
+                tracing::warn!("worlds: skipping dungeon {id}: {e}");
                 continue;
             }
         };
+        if out.contains_key(id) {
+            tracing::warn!("worlds: skipping instanced Land {id}: a dungeon has its name");
+            continue;
+        }
         out.insert(
-            of.id.clone(),
+            id.clone(),
             Dungeon {
-                id: of.id.clone(),
+                id: id.clone(),
                 name: kept.name,
                 levels: [
                     kept.levels[0].min(kept.levels[1]),
@@ -599,6 +629,7 @@ pub fn dungeons_in(source: &Source) -> BTreeMap<String, Dungeon> {
                 resettable: kept.resettable,
                 ways: Vec::new(),
                 placed: Vec::new(),
+                land,
             },
         );
     }
@@ -618,7 +649,11 @@ pub(crate) fn read_dungeons(
 ) -> BTreeMap<String, Dungeon> {
     let mut out = dungeons_in(source);
     for (id, dungeon) in &mut out {
-        dungeon.placed = read_placed(id, source.dungeon_records(id, "spawns"), creatures, npcs);
+        let spawns = match dungeon.land {
+            true => source.land_records(id, "spawns"),
+            false => source.dungeon_records(id, "spawns"),
+        };
+        dungeon.placed = read_placed(id, spawns, creatures, npcs);
     }
     out
 }
