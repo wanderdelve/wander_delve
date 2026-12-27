@@ -266,6 +266,9 @@ pub fn person() -> &'static Value {
     &LOOK
 }
 
+/// The yaw that turns what faces +x to face +z, toward the front.
+const QUARTER: f64 = -std::f64::consts::FRAC_PI_2;
+
 /// The box round something, feet: its least and greatest x, y and z.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Bounds([f64; 3], [f64; 3]);
@@ -291,6 +294,37 @@ impl Bounds {
 
     fn wide(&self, k: usize) -> f64 {
         self.1[k] - self.0[k]
+    }
+
+    /// How far to raise something that hangs wholly below where it's placed, as things hung from
+    /// a ceiling or a beam do, so all of it stands above the lawn; nothing for what stands on it.
+    fn lift(&self) -> f64 {
+        match self.1[1] <= 0.25 && self.0[1] < -0.25 {
+            true => -self.0[1],
+            false => 0.0,
+        }
+    }
+
+    /// Whether it's a wall thing, its back on a wall at x = 0 and reaching out along +x: nothing
+    /// is behind that wall, and it reaches out less than twice as far as it runs along it.
+    fn on_a_wall(&self) -> bool {
+        self.0[0] >= -0.15 && self.0[2] < -0.3 && self.1[2] > 0.3 && self.wide(0) < self.wide(2) * 2.0
+    }
+
+    /// The same box turned a quarter, so what faced +x faces +z, as `QUARTER` turns it.
+    fn quartered(&self) -> Bounds {
+        Bounds(
+            [-self.1[2], self.0[1], self.0[0]],
+            [-self.0[2], self.1[1], self.1[0]],
+        )
+    }
+
+    /// The same box `up` ft higher.
+    fn raised(&self, up: f64) -> Bounds {
+        Bounds(
+            [self.0[0], self.0[1] + up, self.0[2]],
+            [self.1[0], self.1[1] + up, self.1[2]],
+        )
     }
 
     /// Its corners, `east` ft east of where it is, without what's under the lawn.
@@ -575,17 +609,32 @@ pub fn stand(c: &mut Catalog, subjects: &[Subject], how: &How) -> Result<Shown, 
         let by = unit(&stock, person().clone(), true, Pose::Idle);
         all.insert(0, by.ok_or("the packages have no model for a person")?);
     }
-    let places = row(&all.iter().map(|r| r.bounds).collect::<Vec<_>>());
+    // A thing hung from above is raised into sight, and a wall thing turned to face the front.
+    let posed: Vec<(f64, f64, Bounds)> = all
+        .iter()
+        .map(|r| match r.what {
+            What::Object(..) if r.bounds.on_a_wall() => {
+                let seen = r.bounds.quartered();
+                (seen.lift(), QUARTER, seen)
+            }
+            What::Object(..) => (r.bounds.lift(), 0.0, r.bounds),
+            _ => (0.0, 0.0, r.bounds),
+        })
+        .map(|(up, yaw, seen)| (up, yaw, seen.raised(up)))
+        .collect();
+    let places = row(&posed.iter().map(|p| p.2).collect::<Vec<_>>());
     let mut made = Made::new(c, &stock.catalogue, stock.far);
     let (mut figures, mut points) = (vec![], vec![]);
     // Each unit in the row wears its own shades and marks, as units do in the game; the first
     // as its look has them.
-    for (i, (Ready { what, bounds }, east)) in all.into_iter().zip(places).enumerate() {
-        points.extend(bounds.corners(east));
+    for (i, ((Ready { what, .. }, (up, yaw, seen)), east)) in
+        all.into_iter().zip(posed).zip(places).enumerate()
+    {
+        points.extend(seen.corners(east));
         let at = [east, 0.0, 0.0];
         match what {
             What::Object(kind, record) => {
-                made.object(&kind, &record, at, 0.0, 1.0)?;
+                made.object(&kind, &record, [east, up, 0.0], yaw, 1.0)?;
             }
             What::Structure(plan) => {
                 made.plan(c, &plan, at, 0.0)?;

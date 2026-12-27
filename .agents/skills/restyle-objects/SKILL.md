@@ -120,8 +120,8 @@ needs both: its hero pieces, and about as many small ones that show time and use
 - worn or just-used hand items: chipped, rusted, wax-pooled, half-eaten, still dripping.
 
 Pieces can't be thinner than 0.1 ft, so the tiniest bits are that size and lean on colour and
-count. Sheets show hanging things only by their top and wall things mostly from the back: check
-those by tests, or on a raised or turned copy. Small things vanish beside a person, so look at
+count. Sheets raise a thing that hangs wholly below its place onto the lawn, so all of it shows. They
+show wall things mostly from the back: check those by tests, or on a turned copy. Small things vanish beside a person, so look at
 them close too: `--tilt 35` without `--person`.
 
 ## Usage

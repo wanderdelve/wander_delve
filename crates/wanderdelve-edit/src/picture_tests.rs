@@ -81,6 +81,29 @@ fn bounds(x: f64, y: f64) -> Bounds {
 }
 
 #[test]
+fn what_hangs_below_its_place_is_raised_onto_the_lawn_and_nothing_else_is() {
+    let hung = Bounds([-1.0, -6.0, -1.0], [1.0, 0.0, 1.0]);
+    assert_eq!(hung.lift(), 6.0);
+    assert_eq!(
+        hung.raised(hung.lift()),
+        Bounds([-1.0, 0.0, -1.0], [1.0, 6.0, 1.0])
+    );
+    // A post sunk a little into the ground still stands where it is.
+    assert_eq!(Bounds([-1.0, -0.5, -1.0], [1.0, 4.0, 1.0]).lift(), 0.0);
+    assert_eq!(bounds(2.0, 3.0).lift(), 0.0);
+}
+
+#[test]
+fn a_wall_thing_is_turned_to_face_the_front_and_nothing_else_is() {
+    let sconce = Bounds([0.0, 4.0, -0.5], [1.2, 5.0, 0.5]);
+    assert!(sconce.on_a_wall());
+    assert_eq!(sconce.quartered(), Bounds([-0.5, 4.0, 0.0], [0.5, 5.0, 1.2]));
+    // A barrel stands about its middle, and a fence runs out along x from its start.
+    assert!(!bounds(2.0, 3.0).on_a_wall());
+    assert!(!Bounds([0.0, 0.0, -0.2], [8.0, 3.0, 0.2]).on_a_wall());
+}
+
+#[test]
 fn a_subject_is_a_kind_and_an_id_or_a_look_file() {
     for text in [
         "object:barrel",
