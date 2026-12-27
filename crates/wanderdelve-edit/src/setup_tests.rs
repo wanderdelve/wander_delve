@@ -254,3 +254,47 @@ fn a_setup_paints_its_biome_over_all_its_ground() {
     assert!(refused.contains("bio:moss"), "{refused}");
     assert!(!at.join("lands/bog").exists(), "nothing's left of it");
 }
+
+#[test]
+fn a_cave_way_in_stands_the_first_portal_end_on_a_first_caverns_floor_under_its_middle() {
+    let dir = tempfile::tempdir().unwrap();
+    let at = new_package(dir.path(), "fen", "Fen").unwrap();
+    let setup = Setup {
+        shape: GroundShape::Rolling,
+        way_in: WayIn::Cave { depth: 100.0 },
+        ..Setup::default()
+    };
+    let made = new_instanced_land(&at, "Fen", &setup, &[]).unwrap();
+    let editing = crate::Editing::open(&at, Some("fen")).unwrap();
+    let middle = land_middle(made.squares);
+    let [x, y, z] = made.portal.at;
+    assert_eq!([x, z], middle, "under its middle");
+    let ground = editing.terrain().height_at(x, z).unwrap();
+    assert!((ground - y - 100.0).abs() <= 4.0, "100 ft under {ground}: {y}");
+    let nets = editing.cave_networks();
+    assert_eq!(nets.len(), 1, "{nets:?}");
+    let air = crate::cave_ops::air_of(editing.land_ref(), "fen-cave");
+    let column = |dx: f64| {
+        air.get(&(
+            (((x + dx) / 4.0).floor() * 4.0) as i32,
+            ((z / 4.0).floor() * 4.0) as i32,
+        ))
+    };
+    let spans = column(0.0).expect("air over the portal's foot");
+    assert!(
+        spans
+            .iter()
+            .any(|s| (f64::from(s.lo) - y).abs() <= 4.0 && s.hi - s.lo >= 16),
+        "it stands on the cavern's floor: {y} in {spans:?}"
+    );
+    assert!(column(30.0).is_some(), "with room round it");
+
+    for depth in [20.0, f64::NAN] {
+        let shallow = Setup {
+            way_in: WayIn::Cave { depth },
+            ..Setup::default()
+        };
+        let refused = new_instanced_land(&at, "Bog", &shallow, &[]).unwrap_err();
+        assert!(refused.contains("56 ft"), "{refused}");
+    }
+}

@@ -54,7 +54,26 @@ pub struct Setup {
     pub biome: Option<String>,
     /// What's seen over it and round it: its kind of sky, time of day and scenery.
     pub sky: DungeonSky,
+    /// Where its first portal end stands.
+    pub way_in: WayIn,
 }
+
+/// Where a new instanced Land's first portal end stands. Either can be moved later.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum WayIn {
+    /// On the ground, inside the boundary's south edge.
+    #[default]
+    Surface,
+    /// In a first cavern under its middle, its floor `depth` ft under the ground above it.
+    Cave { depth: f64 },
+}
+
+/// How far under the ground a first cavern's floor is unless a setup says, ft.
+pub const USUAL_DEPTH_FT: f64 = 80.0;
+/// The first cavern's shape and size, width, height and depth, ft.
+const CAVERN: (&str, [f64; 3]) = ("dome", [96.0, 40.0, 80.0]);
+/// The least rock over the first cavern, ft.
+const LEAST_ROOF_FT: f64 = 16.0;
 
 /// The shape of a new instanced Land's ground, made with the ground brushes and seeded by its key,
 /// slopes kept as the landform skill has them.
@@ -86,6 +105,7 @@ impl Default for Setup {
             shape: GroundShape::Flat,
             biome: None,
             sky: DungeonSky::default(),
+            way_in: WayIn::Surface,
         }
     }
 }
@@ -119,6 +139,14 @@ pub fn new_instanced_land(
         return Err(format!(
             "An instanced Land's boundary is from {LEAST_SIZE_FT:.0} to {most:.0} ft each way."
         ));
+    }
+    if let WayIn::Cave { depth } = setup.way_in {
+        let least = CAVERN.1[1] + LEAST_ROOF_FT;
+        if !(depth.is_finite() && depth >= least) {
+            return Err(format!(
+                "A first cavern's floor is {least:.0} ft or more under the ground."
+            ));
+        }
     }
     if setup.players < 1 {
         return Err("An instanced Land is for 1 player or more.".into());
@@ -196,6 +224,9 @@ fn shaped(
         let all = Shape::Area(vec![[x0, z0], [x1, z0], [x1, z1], [x0, z1]]);
         editing.paint_biome(&all, &Only::default(), Some((biome, false)))?;
     }
+    if let WayIn::Cave { depth } = setup.way_in {
+        return first_cavern(&mut editing, key, middle, depth);
+    }
     let inside = match setup.shape {
         GroundShape::Basin => BASIN_PORTAL_IN_FT,
         _ => PORTAL_IN_FT,
@@ -215,6 +246,38 @@ fn shaped(
         ..PortalChange::default()
     };
     let portal = editing.add_portal(key, door, &change)?;
+    editing.save()?;
+    Ok(portal)
+}
+
+/// Carves a first cavern in a network of its own, named for Land `key`, under `middle`, its floor
+/// `depth` ft under the ground there, and stands the Land's first portal end in the middle of it,
+/// facing north. Gives the end, with the Land saved.
+fn first_cavern(
+    editing: &mut crate::Editing,
+    key: &str,
+    middle: [f64; 2],
+    depth: f64,
+) -> Result<Portal, String> {
+    let ground = editing
+        .terrain()
+        .height_at(middle[0], middle[1])
+        .ok_or("it has no ground in its middle")?;
+    // Cave air keeps to 4 ft steps.
+    let floor = ((ground - depth) / 4.0).floor() * 4.0;
+    let (shape, size) = CAVERN;
+    let at = [middle[0], floor, middle[1]];
+    editing.cave_op(
+        &json!({"op": "caveRoughOut", "net": format!("{key}-cave"), "seed": seed_of(key),
+        "density": 0, "caverns": [{"id": "first", "shape": shape, "at": at, "size": size}],
+        "connections": []}),
+    )?;
+    let change = PortalChange {
+        y: Some(floor),
+        yaw: Some(PI),
+        ..PortalChange::default()
+    };
+    let portal = editing.add_portal(key, middle, &change)?;
     editing.save()?;
     Ok(portal)
 }

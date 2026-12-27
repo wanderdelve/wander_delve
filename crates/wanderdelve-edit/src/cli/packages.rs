@@ -6,7 +6,7 @@ use super::{
 };
 use crate::dungeons::{DungeonChange, change_dungeon, dungeons, new_dungeon, remove_dungeon};
 use crate::packages::{SQUARE_FT, change_manifest, depend_on, installed, new_land, new_package, slug_for};
-use crate::setup::{GroundShape, Setup, new_instanced_land};
+use crate::setup::{GroundShape, Setup, USUAL_DEPTH_FT, WayIn, new_instanced_land};
 use anyhow::{Result, anyhow, bail};
 use clap::Subcommand;
 use serde_json::json;
@@ -231,7 +231,25 @@ pub enum LandCommand {
         /// tiny-island or space-rock. Plain unless given.
         #[arg(long, value_parser = named(&Scenery::ALL))]
         scenery: Option<Scenery>,
+        /// Where its first portal end stands: on the surface inside its south edge, or in a first
+        /// cavern under its middle. The surface unless given.
+        #[arg(long, value_enum, default_value_t)]
+        way_in: WayInKind,
+        /// How far under the ground the first cavern's floor is, feet, with --way-in cave: 80 unless
+        /// given, and 56 at least.
+        #[arg(long)]
+        depth: Option<f64>,
     },
+}
+
+/// Where an instanced Land's first portal end stands.
+#[derive(clap::ValueEnum, Clone, Copy, Debug, Default)]
+pub enum WayInKind {
+    /// On the surface inside its south edge.
+    #[default]
+    Surface,
+    /// In a first cavern under its middle.
+    Cave,
 }
 
 /// A size given as WIDTHxDEPTH feet.
@@ -273,6 +291,8 @@ pub(super) fn land(command: LandCommand) -> Result<Printed> {
             sky,
             time,
             scenery,
+            way_in,
+            depth,
         } => {
             let usual = Setup::default();
             let setup = Setup {
@@ -285,6 +305,13 @@ pub(super) fn land(command: LandCommand) -> Result<Printed> {
                     kind: sky.unwrap_or(usual.sky.kind),
                     time: time.unwrap_or(usual.sky.time),
                     scenery: scenery.unwrap_or(usual.sky.scenery),
+                },
+                way_in: match way_in {
+                    WayInKind::Surface if depth.is_some() => bail!("--depth is for --way-in cave"),
+                    WayInKind::Surface => WayIn::Surface,
+                    WayInKind::Cave => WayIn::Cave {
+                        depth: depth.unwrap_or(USUAL_DEPTH_FT),
+                    },
                 },
             };
             let made = new_instanced_land(&folder, &name, &setup, &[packages]).map_err(|e| anyhow!(e))?;

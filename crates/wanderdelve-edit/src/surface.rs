@@ -106,7 +106,7 @@ impl Editing {
             .expect("the Land being edited")
     }
 
-    fn land_ref(&self) -> &Land {
+    pub(crate) fn land_ref(&self) -> &Land {
         &self.package.lands[&self.land]
     }
 
