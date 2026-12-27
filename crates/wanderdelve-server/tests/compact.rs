@@ -941,8 +941,13 @@ fn a_dependency_naming_one_releases_version_by_anothers_hash_is_reported() {
 }
 
 /// A small World with an instanced Land, `fen`, its `instanced` settings `instanced` and each of
-/// `records` (kind and id) in it, compacted among the stock packages: its problems.
-fn instanced_problems(instanced: serde_json::Value, records: &[(&str, &str)]) -> Vec<String> {
+/// `records` (kind and id) in it, compacted among the stock packages: its problems. Each of `ends`
+/// is a portal's two ends, on the World's Land and in the fen, their name and where they stand.
+fn instanced_problems(
+    instanced: serde_json::Value,
+    records: &[(&str, &str)],
+    ends: &[(&str, [f64; 3], [f64; 3])],
+) -> Vec<String> {
     use serde_json::json;
     use wanderdelve_source::{Chunk, land::Land, testing};
     let dir = tempfile::tempdir().unwrap();
@@ -958,6 +963,18 @@ fn instanced_problems(instanced: serde_json::Value, records: &[(&str, &str)]) ->
         fen.records
             .insert(kind, id, record.as_object().unwrap().clone())
             .unwrap();
+    }
+    let main = world.lands.get_mut("main").unwrap();
+    main.ground.insert(0, 0, Chunk::flat(40));
+    for (name, outside, inside) in ends {
+        let end = |at: &[f64; 3]| {
+            json!({"id": name, "name": name, "at": at})
+                .as_object()
+                .unwrap()
+                .clone()
+        };
+        main.records.insert("portals", name, end(outside)).unwrap();
+        fen.records.insert("portals", name, end(inside)).unwrap();
     }
     world.lands.insert("fen".into(), fen);
     let (_kept, path, _) = testing::set_with(&mut world);
@@ -976,7 +993,8 @@ fn instanced_problems(instanced: serde_json::Value, records: &[(&str, &str)]) ->
 #[test]
 fn an_instanced_land_with_nothing_wrong_compacts() {
     let instanced = serde_json::json!({"levels": [18, 20], "players": 1, "sight": 900});
-    assert_eq!(instanced_problems(instanced, &[]), Vec::<String>::new());
+    let ends = [("gate", [110.0, 10.0, 130.0], [110.0, 10.0, 110.0])];
+    assert_eq!(instanced_problems(instanced, &[], &ends), Vec::<String>::new());
 }
 
 #[test]
@@ -989,18 +1007,19 @@ fn whats_wrong_with_an_instanced_land_is_reported_with_where_it_is() {
         ("hubs", "h1"),
     ];
     assert_eq!(
-        instanced_problems(instanced, &records),
+        instanced_problems(instanced, &records, &[]),
         [
             "lands/fen/land.json: players has to be 1 or more",
             "lands/fen/land.json: levels start at 1",
             "lands/fen/land.json: sight has to be over 0 ft",
+            "lands/fen/land.json: it has no way in",
             "lands/fen/records/arrivals/a1.json: an instanced Land has no arrivals",
             "lands/fen/records/graveyards/g1.json: an instanced Land has no graveyards",
             "lands/fen/records/zones/z1.json: an instanced Land has no zones",
             "lands/fen/records/hubs/h1.json: an instanced Land has no hubs",
         ]
     );
-    let unread = instanced_problems(serde_json::json!({"levels": [1, 2]}), &[]);
+    let unread = instanced_problems(serde_json::json!({"levels": [1, 2]}), &[], &[]);
     assert_eq!(unread.len(), 1, "{unread:?}");
     assert!(
         unread[0]
@@ -1008,7 +1027,20 @@ fn whats_wrong_with_an_instanced_land_is_reported_with_where_it_is() {
         "{unread:?}"
     );
     assert_eq!(
-        instanced_problems(serde_json::json!(true), &[]),
+        instanced_problems(serde_json::json!(true), &[], &[]),
         ["lands/fen/land.json: instanced has to be an object"]
+    );
+}
+
+#[test]
+fn an_instanced_lands_portal_end_needs_ground_or_a_floor_and_is_reported_in_its_lands_folder() {
+    let instanced = serde_json::json!({"levels": [1, 2], "players": 1});
+    let ends = [
+        ("gate", [110.0, 10.0, 130.0], [110.0, 10.0, 110.0]),
+        ("far", [120.0, 10.0, 130.0], [90000.0, 10.0, 110.0]),
+    ];
+    assert_eq!(
+        instanced_problems(instanced, &[], &ends),
+        ["lands/fen/records/portals/far.json: it comes out where there's no ground"]
     );
 }

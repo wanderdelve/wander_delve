@@ -51,7 +51,12 @@ fn instanced_lands(world: &World, package: &Package, out: &mut Vec<String>) {
         let mut say = |file: &str, why: String| out.push(format!("lands/{key}/{file}: {why}"));
         match world.dungeons.get(&continent) {
             _ if !instanced.is_object() => say(LAND_SETTINGS, format!("{INSTANCED} has to be an object")),
-            Some(dungeon) if dungeon.land => settings(dungeon, &mut |why| say(LAND_SETTINGS, why)),
+            Some(dungeon) if dungeon.land => {
+                settings(dungeon, &mut |why| say(LAND_SETTINGS, why));
+                if dungeon.ways.is_empty() && !linked(world, &dungeon.id) {
+                    say(LAND_SETTINGS, "it has no way in".into());
+                }
+            }
             Some(_) => say(LAND_SETTINGS, format!("a dungeon is named {continent} too")),
             None => {
                 let why = instanced_problem(instanced).unwrap_or_default();
@@ -76,10 +81,7 @@ fn instanced_lands(world: &World, package: &Package, out: &mut Vec<String>) {
 fn stones(world: &World, package: &Package, out: &mut Vec<String>) {
     let all = linkstones(&world.source);
     for s in all.iter().filter(|s| s.slug == package.manifest.slug) {
-        let file = match &s.place {
-            Place::Land(key) => format!("lands/{key}/records/{LINKSTONES}/{}.json", s.id),
-            Place::Dungeon(key) => format!("dungeons/{key}/records/{LINKSTONES}/{}.json", s.id),
-        };
+        let file = format!("{}/records/{LINKSTONES}/{}.json", folder(world, &s.place), s.id);
         if all.iter().filter(|o| o.name == s.name).count() > 1 {
             out.push(format!("{file}: another Linkstone is named {}", s.name));
         }
@@ -118,10 +120,7 @@ fn portals(world: &World, package: &Package, out: &mut Vec<String>) {
     for end in ends.iter().filter(|e| e.slug == package.manifest.slug) {
         let (Place::Land(key) | Place::Dungeon(key)) = &end.place;
         let on_land = matches!(end.place, Place::Land(_));
-        let file = match on_land {
-            true => format!("lands/{key}/records/portals/{}.json", end.id),
-            false => format!("dungeons/{key}/records/portals/{}.json", end.id),
-        };
+        let file = format!("{}/records/portals/{}.json", folder(world, &end.place), end.id);
         if let Some(why) = not_joined(end, &shared[end.name.as_str()]) {
             out.push(format!("{file}: {why}"));
         }
@@ -132,13 +131,26 @@ fn portals(world: &World, package: &Package, out: &mut Vec<String>) {
                 false => Ground::of_dungeon(world.source.clone(), world.dungeons.get(key)?),
             });
         let Some(ground) = ground else { continue };
-        let stands = match on_land {
-            true => no_ground(ground, &end.end),
-            false => no_floor(ground, &end.end),
+        let instanced = world.dungeons.get(key).is_some_and(|d| d.land);
+        let stands = match (on_land, instanced) {
+            (true, _) => no_ground(ground, &end.end),
+            // On an instanced Land's ground or a floor over it.
+            (false, true) => no_floor(ground, &end.end).and(no_ground(ground, &end.end)),
+            (false, false) => no_floor(ground, &end.end),
         };
         if let Some(why) = stands.or_else(|| no_room(ground, &end.end)) {
             out.push(format!("{file}: it {why}"));
         }
+    }
+}
+
+/// The folder of what stands at `place`: a Land's, an instanced Land's, or an old dungeon's.
+fn folder(world: &World, place: &Place) -> String {
+    match place {
+        Place::Dungeon(key) if !world.dungeons.get(key).is_some_and(|d| d.land) => {
+            format!("dungeons/{key}")
+        }
+        Place::Land(key) | Place::Dungeon(key) => format!("lands/{key}"),
     }
 }
 
