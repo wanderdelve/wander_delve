@@ -269,6 +269,17 @@ impl Editing {
         self.dungeon.as_deref()
     }
 
+    /// Whether what's placed here is played in dungeon copies: an old dungeon, or an instanced
+    /// Land. Units in copies take the dungeon's respawn rather than one of their own.
+    pub fn in_copies(&self) -> bool {
+        self.dungeon.is_some()
+            || self
+                .package
+                .lands
+                .get(&self.land)
+                .is_some_and(|l| wanderdelve_world::source::is_instanced(&l.settings))
+    }
+
     /// Refuses what a dungeon hasn't got, `what`, while one's open.
     pub(crate) fn needs_land(&self, what: &str) -> Result<(), String> {
         match &self.dungeon {

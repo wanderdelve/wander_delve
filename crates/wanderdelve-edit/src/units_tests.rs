@@ -349,3 +349,20 @@ fn an_npc_can_say_the_package_s_dialogues_each_shown_by_its_first_line() {
         vec![("greet".to_string(), "Well met, traveller.".to_string())]
     );
 }
+
+#[test]
+fn a_mob_in_an_instanced_land_takes_its_dungeons_respawn() {
+    let (_dir, mut editing) = open();
+    let boundary = json!([[0, 0], [2000, 0], [2000, 4000], [0, 4000]]);
+    let instanced = json!({"levels": [1, 5], "players": 1, "boundary": boundary});
+    editing
+        .package
+        .lands
+        .get_mut(&editing.land)
+        .unwrap()
+        .settings
+        .insert("instanced".into(), instanced);
+    assert!(editing.in_copies());
+    let placed = editing.place_unit(&wolf(), &[100.0, 200.0], 0.0).unwrap();
+    assert_eq!(placed.settings.get("respawn"), None);
+}

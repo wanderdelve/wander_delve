@@ -308,7 +308,8 @@ impl Editing {
 
     /// Places `who` at `at`, [x, z] on the ground wherever that is or [x, y, z], facing `yaw`
     /// degrees: at the levels its kind suggests, with none of its own, coming back
-    /// DEFAULT_RESPAWN seconds after it dies. Gives it as placed.
+    /// DEFAULT_RESPAWN seconds after it dies, or when its dungeon says in an old dungeon or an
+    /// instanced Land. Gives it as placed.
     pub fn place_unit(&mut self, who: &Who, at: &[f64], yaw: f64) -> Result<Unit, String> {
         self.place_unit_as(None, who, at, yaw)
     }
@@ -335,7 +336,7 @@ impl Editing {
             kind.ok_or_else(|| format!("there's no {}", if npc.is_empty() { &creature } else { &npc }))?;
         let mut settings = Map::new();
         // A dungeon's mobs stay dead as long as its copies say, unless given their own.
-        if self.dungeon().is_none() {
+        if !self.in_copies() {
             settings.insert("respawn".into(), Value::from(DEFAULT_RESPAWN));
         }
         let mut taken = self.taken(KIND);

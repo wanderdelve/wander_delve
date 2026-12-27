@@ -196,3 +196,27 @@ fn an_older_area_takes_its_outline_from_regions_till_its_changed() {
     let bad = fields(json!({"points": [[0, 0], [1, 1]]}));
     assert!(editing.change_spawn_area("old", &bad).is_err());
 }
+
+#[test]
+fn an_instanced_lands_area_mobs_take_its_dungeons_respawn_unless_their_spawn_gives_one() {
+    let (_dir, mut editing) = open();
+    let boundary = json!([[0, 0], [2000, 0], [2000, 4000], [0, 4000]]);
+    let instanced = json!({"levels": [1, 5], "players": 1, "boundary": boundary});
+    let land = editing.package.lands.get_mut(&editing.land).unwrap();
+    land.settings.insert("instanced".into(), instanced);
+    let unset = Spawn {
+        respawn: None,
+        ..wolves(4.0, None)
+    };
+    let (_, mobs) = editing
+        .add_spawn_area("", SQUARE.to_vec(), vec![unset], false, 0)
+        .unwrap();
+    assert!(!mobs.is_empty());
+    assert!(mobs.iter().all(|m| m.settings.get("respawn").is_none()));
+    let far = [[1000.0, 0.0], [1400.0, 0.0], [1400.0, 400.0], [1000.0, 400.0]];
+    let (_, mobs) = editing
+        .add_spawn_area("", far.to_vec(), vec![wolves(4.0, None)], false, 0)
+        .unwrap();
+    assert!(!mobs.is_empty());
+    assert!(mobs.iter().all(|m| m.settings["respawn"] == 60.0));
+}

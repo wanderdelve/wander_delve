@@ -389,6 +389,7 @@ impl Editing {
             h = (h ^ u32::from(b)).wrapping_mul(0x0100_0193);
         }
         let mut random = Mulberry::new(h ^ seed);
+        let in_copies = self.in_copies();
         let old = self.area_mobs(id);
         let mut taken = self.taken(units::KIND);
         let mut packs_taken: BTreeSet<String> = BTreeSet::new();
@@ -519,10 +520,16 @@ impl Editing {
                 let at = [round(at[0]), at[1], round(at[2])];
                 let mut settings = Map::new();
                 settings.insert("levels".into(), s.levels.clone());
-                settings.insert(
-                    "respawn".into(),
-                    Value::from(s.respawn.unwrap_or(DEFAULT_RESPAWN)),
-                );
+                // In dungeon copies a unit takes its dungeon's respawn unless the area gives one.
+                match (s.respawn, in_copies) {
+                    (Some(r), _) => {
+                        settings.insert("respawn".into(), Value::from(r));
+                    }
+                    (None, false) => {
+                        settings.insert("respawn".into(), Value::from(DEFAULT_RESPAWN));
+                    }
+                    (None, true) => {}
+                }
                 if let Some(w) = s.wander {
                     settings.insert("wander".into(), Value::from(w));
                 }
