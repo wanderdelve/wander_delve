@@ -722,7 +722,7 @@ pub fn role_clips(look: &Look) -> HashMap<&'static str, &'static str> {
     } else {
         match group {
             "oneHanded" => ("Sword_Attack", "Sword_Regular_B", None),
-            "twoHanded" => ("TwoHand_Chop", "TwoHand_Sweep", None),
+            "twoHanded" => ("TwoHand_Strike", "TwoHand_Sweep", None),
             "bow" => ("Bow_Shoot", "Bow_Shoot", Some("Bow_Shoot")),
             "firearm" => ("Firearm_Shoot", "Firearm_Shoot", Some("Firearm_Shoot")),
             "thrown" => ("OverhandThrow", "OverhandThrow", Some("OverhandThrow")),

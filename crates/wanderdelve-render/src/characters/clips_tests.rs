@@ -9,6 +9,9 @@ fn sample_clips() -> Baked {
     Baked::parse(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
+/// The old client's clips we no longer make: our own play in their place.
+const REPLACED: [&str; 1] = ["TwoHand_Chop"];
+
 #[test]
 fn clips_pose_bodies_as_the_old_client_plays_them() {
     let baked = sample_clips();
@@ -27,6 +30,9 @@ fn clips_pose_bodies_as_the_old_client_plays_them() {
             .collect();
         assert_eq!(names, want, "{name}");
         for (clip_name, speed) in case["speeds"].as_object().unwrap() {
+            if REPLACED.contains(&clip_name.as_str()) {
+                continue;
+            }
             let clip = rig
                 .clip(&baked, clip_name)
                 .unwrap_or_else(|| panic!("{name}: no {clip_name}"));
@@ -40,6 +46,9 @@ fn clips_pose_bodies_as_the_old_client_plays_them() {
         }
         for pose in case["poses"].as_array().unwrap() {
             let clip_name = pose["clip"].as_str().unwrap();
+            if REPLACED.contains(&clip_name) {
+                continue;
+            }
             let t = pose["t"].as_f64().unwrap();
             let clip = rig.clip(&baked, clip_name).unwrap();
             let got = rig.pose(Some(&clip), t);
@@ -65,7 +74,12 @@ fn clips_pose_bodies_as_the_old_client_plays_them() {
         }
         let roles = role_clips(&look);
         for (role, clip) in case["roles"].as_object().unwrap() {
-            assert_eq!(roles.get(role.as_str()).copied(), clip.as_str(), "{name} {role}");
+            // A two-handed attack is our own key-posed strike, where the old client chopped.
+            let clip = match clip.as_str() {
+                Some("TwoHand_Chop") => Some("TwoHand_Strike"),
+                clip => clip,
+            };
+            assert_eq!(roles.get(role.as_str()).copied(), clip, "{name} {role}");
         }
     }
     assert!(

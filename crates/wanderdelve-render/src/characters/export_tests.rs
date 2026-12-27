@@ -420,7 +420,7 @@ fn an_exported_person_carries_the_clips_posed_by_hand_besides_those_baked() {
     let baked = super::clips::Baked::parse(r#"{"fps": 30, "bones": [], "clips": {}}"#).unwrap();
     let model = export_person("andro", &[], Some(&baked));
     let names: Vec<&str> = model.clips.iter().map(|c| c.name.as_str()).collect();
-    for name in ["TwoHand_Chop", "Run_Fwd_Carry_Loop", "Sneak_Fwd_Loop"] {
+    for name in ["TwoHand_Sweep", "Run_Fwd_Carry_Loop", "Sneak_Fwd_Loop"] {
         assert!(names.contains(&name), "{name}");
     }
     assert_eq!(names.len(), super::posed::POSED.len());

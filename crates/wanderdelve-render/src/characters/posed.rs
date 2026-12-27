@@ -35,7 +35,7 @@ const UP: V3 = [0.0, 1.0, 0.0];
 const IN_HAND: V3 = [0.0, -0.3, 0.02];
 
 /// The names of every hand-posed clip.
-pub const POSED: [&str; 38] = [
+pub const POSED: [&str; 37] = [
     "Run_Fwd_Loop",
     "Run_Left_Loop",
     "Run_Right_Loop",
@@ -58,7 +58,6 @@ pub const POSED: [&str; 38] = [
     "Sit_Ground_Idle_Loop",
     "Sit_Ground_Exit",
     "TwoHand_Idle_Loop",
-    "TwoHand_Chop",
     "TwoHand_Sweep",
     "Bow_Shoot",
     "Firearm_Shoot",
@@ -700,123 +699,6 @@ fn ready(breathing: bool) -> Pose {
     }
 }
 
-/// The shoulders shrugged up by `up`.
-fn shrug(up: f64) -> [(&'static str, V3); 2] {
-    [("clavicle_l", [0.0, 0.0, up]), ("clavicle_r", [0.0, 0.0, -up])]
-}
-
-/// The overhead chop's poses after the ready: crouched, leaning back with the blade over the
-/// right shoulder and the shoulders shrugged up, then rolling the blade up over the head and on
-/// down ahead in one even arc, bending forward from the hips, knees giving, arms out straight,
-/// and on down to the left.
-fn chop() -> Vec<Pose> {
-    let with = |bones: &[(&'static str, V3)], shrugged: Option<f64>| {
-        let mut bones = bones.to_vec();
-        bones.extend(shrugged.map(shrug).into_iter().flatten());
-        bones
-    };
-    vec![
-        two_handed(
-            with(
-                &[
-                    ("pelvis", [-0.08, -0.15, 0.0]),
-                    ("spine_01", [-0.12, -0.3, 0.0]),
-                    ("spine_02", [-0.1, -0.15, 0.0]),
-                    ("head", [0.15, 0.4, 0.0]),
-                ],
-                Some(0.3),
-            ),
-            [-0.4, 5.55, -0.15],
-            [-0.25, 0.25, -0.95],
-            [0.0, 1.0, 0.0],
-            ([-1.0, 0.1, -0.3], [0.6, -0.4, 0.5]),
-            0.15,
-        ),
-        two_handed(
-            with(
-                &[
-                    ("pelvis", [-0.04, 0.0, 0.0]),
-                    ("spine_01", [-0.08, -0.1, 0.0]),
-                    ("spine_02", [-0.05, 0.0, 0.0]),
-                    ("head", [0.1, 0.1, 0.0]),
-                ],
-                Some(0.35),
-            ),
-            [-0.15, 6.05, 0.55],
-            [0.0, 0.55, -0.85],
-            [0.0, 0.85, 0.55],
-            ([-1.0, 0.0, 0.1], [1.0, 0.0, 0.1]),
-            0.05,
-        ),
-        // The blade straight up over the head, then out ahead at shoulder height, its edge
-        // leading.
-        two_handed(
-            with(
-                &[
-                    ("pelvis", [0.04, 0.03, 0.0]),
-                    ("spine_01", [0.06, -0.04, 0.0]),
-                    ("spine_02", [0.03, 0.0, 0.0]),
-                    ("head", [0.0, 0.05, 0.0]),
-                ],
-                Some(0.3),
-            ),
-            [-0.08, 6.15, 1.2],
-            [0.02, 1.0, 0.05],
-            [0.0, -0.05, 1.0],
-            ([-1.0, -0.2, 0.0], [1.0, -0.2, 0.0]),
-            0.1,
-        ),
-        two_handed(
-            with(
-                &[
-                    ("pelvis", [0.12, 0.06, 0.0]),
-                    ("spine_01", [0.22, 0.04, 0.0]),
-                    ("spine_02", [0.14, 0.0, 0.0]),
-                    ("head", [-0.2, 0.0, 0.0]),
-                ],
-                Some(0.12),
-            ),
-            [0.0, 4.8, 2.3],
-            [0.05, 0.4, 0.92],
-            [0.0, -0.92, 0.4],
-            ([-0.8, -0.5, -0.1], [0.8, -0.5, -0.1]),
-            0.25,
-        ),
-        two_handed(
-            with(
-                &[
-                    ("pelvis", [0.2, 0.08, 0.0]),
-                    ("spine_01", [0.35, 0.08, 0.0]),
-                    ("spine_02", [0.22, 0.0, 0.0]),
-                    ("head", [-0.4, 0.0, 0.0]),
-                ],
-                None,
-            ),
-            [0.05, 2.85, 2.7],
-            [0.1, -0.45, 0.9],
-            [0.0, -0.9, -0.45],
-            ARMS_DOWN,
-            0.35,
-        ),
-        two_handed(
-            with(
-                &[
-                    ("pelvis", [0.25, 0.2, 0.0]),
-                    ("spine_01", [0.4, 0.25, 0.0]),
-                    ("spine_02", [0.2, 0.1, 0.0]),
-                    ("head", [-0.45, -0.25, 0.0]),
-                ],
-                None,
-            ),
-            [0.6, 2.0, 2.15],
-            [0.35, -0.85, 0.35],
-            [0.0, -0.5, -0.85],
-            ARMS_DOWN,
-            0.4,
-        ),
-    ]
-}
-
 /// A frame of the sweep: the pelvis's move, the bones' turns, the right hand's grip, the blade's
 /// direction and front and the elbow, the left hand's roll and elbow, then the feet, their yaws
 /// and the knees, left then right.
@@ -1288,13 +1170,6 @@ fn keys(name: &str) -> Option<Vec<(f64, Pose)>> {
         "Sit_Ground_Exit" => vec![(0.0, sitting()), (0.5, crouched()), (1.1, standing())],
         "TwoHand_Idle_Loop" => vec![(0.0, ready(false)), (1.5, ready(true)), (3.0, ready(false))],
         // A melee hit lands 0.3 s in, so each swing gets there by then.
-        "TwoHand_Chop" => then(
-            vec![(0.0, ready(false))],
-            then(
-                through(0.0, 0.44, [vec![ready(false)], chop()].concat()),
-                vec![(1.0, ready(false))],
-            ),
-        ),
         "TwoHand_Sweep" => then(
             vec![(0.0, ready(false))],
             then(
