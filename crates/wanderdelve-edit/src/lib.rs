@@ -118,6 +118,9 @@ pub mod falls;
 mod falls_tests;
 pub mod finds;
 pub mod floor_draft;
+pub mod flows;
+#[cfg(test)]
+mod flows_tests;
 pub mod forces;
 pub mod gather_fill;
 #[cfg(test)]
@@ -343,6 +346,8 @@ pub struct Editing {
     land: String,
     /// The dungeon that's open, by id, when it isn't a Land.
     dungeon: Option<String>,
+    /// The flow being worked in, by id: what a stage's records are read from and written to.
+    flow: Option<String>,
     terrain: Arc<Terrain>,
     history: History,
     /// The stroke a tool is making, kept in the history when it ends.
@@ -402,6 +407,7 @@ impl Editing {
                 None => Terrain::with(ground, placed),
             }),
             dungeon,
+            flow: None,
             history: History::default(),
             stroke: None,
             surface: None,

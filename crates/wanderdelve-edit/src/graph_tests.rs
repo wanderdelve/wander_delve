@@ -20,13 +20,13 @@ fn strings(all: &[&str]) -> Vec<String> {
 }
 
 #[test]
-fn only_a_dungeon_has_a_graph() {
+fn a_land_s_graph_is_in_a_flow() {
     let dir = hills();
     let mut e = Editing::open(dir.path(), Some("main")).unwrap();
     let why = e
         .add_graph_section("Main floor", &SectionChange::default())
         .unwrap_err();
-    assert!(why.contains("only a dungeon"), "{why}");
+    assert!(why.contains("--flow"), "{why}");
     assert!(e.graph().is_err());
 }
 

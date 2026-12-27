@@ -32,6 +32,7 @@ macro_rules! identified {
 
 identified!(
     crate::arrivals::Arrival,
+    crate::flows::Flow,
     crate::building::StructurePlacement,
     crate::gathering::GatherPoint,
     crate::gathering::GatherTarget,
@@ -63,9 +64,18 @@ fn read<T: DeserializeOwned>(id: &str, r: &Map<String, Value>) -> Option<T> {
 }
 
 impl Editing {
-    /// Records as they stand in the open Land, including unsaved edits.
+    /// Records as they stand in the open Land, including unsaved edits. A flow's stages are only
+    /// those of the flow being worked in.
     pub fn land_rows(&self, kind: &str) -> impl Iterator<Item = (&str, &Map<String, Value>)> {
-        self.package.lands[&self.land].records.of(kind)
+        let flow = crate::flows::is_stage(kind).then_some(self.flow.as_deref());
+        let theirs = move |r: &Map<String, Value>| match flow {
+            Some(flow) => r.get(crate::flows::FIELD).and_then(Value::as_str) == flow,
+            None => true,
+        };
+        self.package.lands[&self.land]
+            .records
+            .of(kind)
+            .filter(move |(_, r)| theirs(r))
     }
 
     /// The Land's records of kind `kind`, in id order, leaving out any that can't be read as `T`s.
@@ -73,14 +83,21 @@ impl Editing {
         self.land_rows(kind).filter_map(|(id, r)| read(id, r)).collect()
     }
 
-    /// The Land's record `id` of kind `kind`, or None where there's none that can be read.
+    /// The Land's record `id` of kind `kind`, or None where there's none that can be read, or it's
+    /// a stage of another flow.
     pub(crate) fn row<T: DeserializeOwned>(&self, kind: &str, id: &str) -> Option<T> {
-        read(id, self.package.lands[&self.land].records.get(kind, id)?)
+        let r = self.package.lands[&self.land].records.get(kind, id)?;
+        let flow = r.get(crate::flows::FIELD).and_then(Value::as_str);
+        if crate::flows::is_stage(kind) && flow != self.flow.as_deref() {
+            return None;
+        }
+        read(id, r)
     }
 
-    /// The ids the Land's records of kind `kind` have, which a new one can't.
+    /// The ids the Land's records of kind `kind` have, which a new one can't, in every flow.
     pub(crate) fn taken(&self, kind: &str) -> BTreeSet<String> {
-        self.land_rows(kind).map(|(id, _)| id.to_string()).collect()
+        let records = &self.package.lands[&self.land].records;
+        records.of(kind).map(|(id, _)| id.to_string()).collect()
     }
 
     /// Refuses a spot the Land has no ground at.
@@ -104,9 +121,12 @@ impl Editing {
             .iter()
             .map(|p| (p.id().to_string(), None))
             .chain(now.iter().map(|p| {
-                let Ok(Value::Object(r)) = serde_json::to_value(p) else {
+                let Ok(Value::Object(mut r)) = serde_json::to_value(p) else {
                     unreachable!("a record is an object")
                 };
+                if let Some(flow) = self.flow.as_ref().filter(|_| crate::flows::is_stage(kind)) {
+                    r.insert(crate::flows::FIELD.into(), Value::from(flow.as_str()));
+                }
                 (p.id().to_string(), Some(r))
             }))
             .collect();

@@ -226,12 +226,9 @@ fn named(name: &str, what: &str) -> Result<String, String> {
 }
 
 impl Editing {
-    /// Refuses a graph anywhere but in a dungeon.
+    /// Refuses a graph anywhere but in a flow, or an old dungeon.
     fn graph_here(&self) -> Result<(), String> {
-        match self.dungeon() {
-            Some(_) => Ok(()),
-            None => Err("only a dungeon has a graph: open one with --dungeon".into()),
-        }
+        self.stages_here("a graph")
     }
 
     /// A new id for a record of `kind` from `name`.

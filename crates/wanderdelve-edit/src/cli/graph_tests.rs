@@ -164,5 +164,5 @@ Routes
         json!({"removed": "tower"})
     );
     let why = delvedit(&["graph", "section", "add", f, "--name", "Nowhere"]).unwrap_err();
-    assert!(why.to_string().contains("only a dungeon"), "{why}");
+    assert!(why.to_string().contains("--flow"), "{why}");
 }

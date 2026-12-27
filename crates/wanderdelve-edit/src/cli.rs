@@ -6,6 +6,9 @@ mod clockwise;
 mod definitions;
 #[cfg(test)]
 mod definitions_tests;
+mod dungeon_flows;
+#[cfg(test)]
+mod dungeon_flows_tests;
 mod finds;
 #[cfg(test)]
 mod finds_tests;
@@ -524,9 +527,13 @@ pub enum Command {
     /// lists, changes and removes them.
     #[command(subcommand)]
     Portal(PortalCommand),
+    /// Places a Land's flows, each a dungeon's stages tied to a point in it, and lists, renames,
+    /// moves and removes them. The stage commands work in one with --flow.
+    #[command(subcommand)]
+    Flow(dungeon_flows::FlowCommand),
     /// Designs a dungeon's graph, the first stage of building one: its sections in order, the spaces in
     /// each, the paths that join spaces and the routes drawn through them. Each command needs
-    /// --dungeon.
+    /// --flow, or --dungeon for an old dungeon.
     #[command(subcommand)]
     Graph(GraphCommand),
     /// Roughs out a dungeon's masses, its second stage: boxes and rounds at true scale made from its
@@ -778,6 +785,16 @@ pub struct OnLand {
     /// height, and it has no water, biomes, roads, caves, zones or quests.
     #[arg(long, value_name = "ID", conflicts_with = "key")]
     dungeon: Option<String>,
+}
+
+/// A Land or dungeon, and on a Land the flow to work in: for the commands of a dungeon's stages.
+#[derive(clap::Args, Debug)]
+pub struct InFlow {
+    #[command(flatten)]
+    land: OnLand,
+    /// The Land's flow to work in, by its id: what the graph and the other stages read and change.
+    #[arg(long, value_name = "ID", conflicts_with = "dungeon")]
+    flow: Option<String>,
 }
 
 /// A round brush's place and size.
@@ -1178,6 +1195,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Arrival(c) => arrival(c),
         Command::Dungeon(c) => dungeon(c),
         Command::Portal(c) => portal(c),
+        Command::Flow(c) => dungeon_flows::flow(c),
         Command::Graph(c) => graph::graph(c),
         Command::Mass(c) => masses::mass(c),
         Command::FloorPlan(c) => floor_plans::floor_plan(c),
@@ -1326,6 +1344,15 @@ fn editing(land: &OnLand) -> Result<crate::Editing> {
     }
     let key = land_key(&open(&land.folder)?, land.key.as_deref())?;
     crate::Editing::open(&land.folder, Some(&key)).map_err(anyhow::Error::msg)
+}
+
+/// Opens the Land or dungeon to edit, working in the flow given.
+fn editing_in(at: &InFlow) -> Result<crate::Editing> {
+    let mut editing = editing(&at.land)?;
+    editing
+        .pick_flow(at.flow.as_deref())
+        .map_err(anyhow::Error::msg)?;
+    Ok(editing)
 }
 
 /// Saves the Land and prints `out`.

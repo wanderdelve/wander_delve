@@ -1,7 +1,7 @@
 //! The commands for a dungeon's graph: its sections, spaces, paths and routes, the first stage of
 //! designing a dungeon.
 
-use super::{OnLand, Printed, editing, saved};
+use super::{InFlow, Printed, editing_in, saved};
 use crate::graph::{PathChange, RouteChange, SectionChange, SpaceChange, SpaceKind};
 use anyhow::Result;
 use clap::Subcommand;
@@ -14,7 +14,7 @@ pub enum GraphCommand {
     /// paths from them, and its routes. Changes nothing.
     Show {
         #[command(flatten)]
-        land: OnLand,
+        land: InFlow,
         /// Prints its records as JSON in place of the outline.
         #[arg(long)]
         json: bool,
@@ -24,7 +24,7 @@ pub enum GraphCommand {
     /// each route. Prints where it went and its size. Changes nothing.
     Picture {
         #[command(flatten)]
-        land: OnLand,
+        land: InFlow,
         /// The PNG to write.
         #[arg(long)]
         out: std::path::PathBuf,
@@ -49,7 +49,7 @@ pub enum SectionCommand {
     /// Adds a section after the others, and saves the dungeon. Prints it.
     Add {
         #[command(flatten)]
-        land: OnLand,
+        land: InFlow,
         #[arg(long)]
         name: String,
         #[arg(long)]
@@ -61,7 +61,7 @@ pub enum SectionCommand {
     /// Changes what's given of a section, and saves the dungeon. Prints it as changed.
     Change {
         #[command(flatten)]
-        land: OnLand,
+        land: InFlow,
         #[arg(long)]
         id: String,
         #[arg(long)]
@@ -76,7 +76,7 @@ pub enum SectionCommand {
     /// Takes a section that holds no spaces away, and saves the dungeon.
     Remove {
         #[command(flatten)]
-        land: OnLand,
+        land: InFlow,
         #[arg(long)]
         id: String,
     },
@@ -118,7 +118,7 @@ pub enum SpaceCommand {
     /// Adds a space to a section, and saves the dungeon. Prints it.
     Add {
         #[command(flatten)]
-        land: OnLand,
+        land: InFlow,
         /// The section's id.
         #[arg(long)]
         section: String,
@@ -131,7 +131,7 @@ pub enum SpaceCommand {
     /// dungeon. Prints it as changed.
     Change {
         #[command(flatten)]
-        land: OnLand,
+        land: InFlow,
         #[arg(long)]
         id: String,
         #[arg(long)]
@@ -145,7 +145,7 @@ pub enum SpaceCommand {
     /// Takes a space away, with its paths, out of its section and routes, and saves the dungeon.
     Remove {
         #[command(flatten)]
-        land: OnLand,
+        land: InFlow,
         #[arg(long)]
         id: String,
     },
@@ -157,7 +157,7 @@ pub enum PathCommand {
     /// Adds a path between two spaces, and saves the dungeon. Prints it.
     Add {
         #[command(flatten)]
-        land: OnLand,
+        land: InFlow,
         /// The two spaces' ids, A,B.
         #[arg(long, value_parser = two)]
         between: [String; 2],
@@ -170,7 +170,7 @@ pub enum PathCommand {
     /// Changes what's given of a path, and saves the dungeon. Prints it as changed.
     Change {
         #[command(flatten)]
-        land: OnLand,
+        land: InFlow,
         #[arg(long)]
         id: String,
         /// true when it starts out not traversable, false when it doesn't.
@@ -183,7 +183,7 @@ pub enum PathCommand {
     /// Takes a path away, and saves the dungeon. A route that went by it is left broken there.
     Remove {
         #[command(flatten)]
-        land: OnLand,
+        land: InFlow,
         #[arg(long)]
         id: String,
     },
@@ -195,7 +195,7 @@ pub enum RouteCommand {
     /// Adds a route, and saves the dungeon. Prints it.
     Add {
         #[command(flatten)]
-        land: OnLand,
+        land: InFlow,
         #[arg(long)]
         name: String,
         /// Its spaces' ids in order, A,B,C, each step along a path.
@@ -207,7 +207,7 @@ pub enum RouteCommand {
     /// Changes what's given of a route, and saves the dungeon. Prints it as changed.
     Change {
         #[command(flatten)]
-        land: OnLand,
+        land: InFlow,
         #[arg(long)]
         id: String,
         #[arg(long)]
@@ -222,7 +222,7 @@ pub enum RouteCommand {
     /// Takes a route away, and saves the dungeon.
     Remove {
         #[command(flatten)]
-        land: OnLand,
+        land: InFlow,
         #[arg(long)]
         id: String,
     },
@@ -239,9 +239,10 @@ pub(super) fn graph(command: GraphCommand) -> Result<Printed> {
     let msg = anyhow::Error::msg;
     match command {
         GraphCommand::Show { land, json } => {
-            let editing = editing(&land)?;
+            let editing = editing_in(&land)?;
             let graph = editing.graph().map_err(msg)?;
-            let masses = editing.masses().map_err(msg)?;
+            // Masses come to a flow with #736; till then a flow's graph shows without them.
+            let masses = editing.masses().unwrap_or_default();
             match json {
                 true => Printed::json(&serde_json::to_value(&graph)?),
                 false => Ok(Printed {
@@ -251,7 +252,7 @@ pub(super) fn graph(command: GraphCommand) -> Result<Printed> {
             }
         }
         GraphCommand::Picture { land, out } => {
-            let editing = editing(&land)?;
+            let editing = editing_in(&land)?;
             let graph = editing.graph().map_err(msg)?;
             let spare = match editing.dungeon() {
                 Some(_) => crate::graph_picture::spares(
@@ -281,7 +282,7 @@ fn section(command: SectionCommand) -> Result<Printed> {
             note,
             order,
         } => {
-            let mut editing = editing(&land)?;
+            let mut editing = editing_in(&land)?;
             let change = SectionChange {
                 name: None,
                 note,
@@ -297,13 +298,13 @@ fn section(command: SectionCommand) -> Result<Printed> {
             note,
             order,
         } => {
-            let mut editing = editing(&land)?;
+            let mut editing = editing_in(&land)?;
             let change = SectionChange { name, note, order };
             let s = editing.change_graph_section(&id, &change).map_err(msg)?;
             saved(editing, serde_json::to_value(s)?)
         }
         SectionCommand::Remove { land, id } => {
-            let mut editing = editing(&land)?;
+            let mut editing = editing_in(&land)?;
             editing.remove_graph_section(&id).map_err(msg)?;
             saved(editing, json!({ "removed": id }))
         }
@@ -319,7 +320,7 @@ fn space(command: SpaceCommand) -> Result<Printed> {
             name,
             settings,
         } => {
-            let mut editing = editing(&land)?;
+            let mut editing = editing_in(&land)?;
             let change = settings.change(None, None);
             let s = editing.add_graph_space(&section, &name, &change).map_err(msg)?;
             saved(editing, serde_json::to_value(s)?)
@@ -331,13 +332,13 @@ fn space(command: SpaceCommand) -> Result<Printed> {
             section,
             settings,
         } => {
-            let mut editing = editing(&land)?;
+            let mut editing = editing_in(&land)?;
             let change = settings.change(name, section);
             let s = editing.change_graph_space(&id, &change).map_err(msg)?;
             saved(editing, serde_json::to_value(s)?)
         }
         SpaceCommand::Remove { land, id } => {
-            let mut editing = editing(&land)?;
+            let mut editing = editing_in(&land)?;
             editing.remove_graph_space(&id).map_err(msg)?;
             saved(editing, json!({ "removed": id }))
         }
@@ -353,7 +354,7 @@ fn path(command: PathCommand) -> Result<Printed> {
             gate,
             note,
         } => {
-            let mut editing = editing(&land)?;
+            let mut editing = editing_in(&land)?;
             let change = PathChange {
                 gate: Some(gate),
                 note,
@@ -362,14 +363,14 @@ fn path(command: PathCommand) -> Result<Printed> {
             saved(editing, serde_json::to_value(p)?)
         }
         PathCommand::Change { land, id, gate, note } => {
-            let mut editing = editing(&land)?;
+            let mut editing = editing_in(&land)?;
             let p = editing
                 .change_graph_path(&id, &PathChange { gate, note })
                 .map_err(msg)?;
             saved(editing, serde_json::to_value(p)?)
         }
         PathCommand::Remove { land, id } => {
-            let mut editing = editing(&land)?;
+            let mut editing = editing_in(&land)?;
             editing.remove_graph_path(&id).map_err(msg)?;
             saved(editing, json!({ "removed": id }))
         }
@@ -385,7 +386,7 @@ fn route(command: RouteCommand) -> Result<Printed> {
             spaces,
             note,
         } => {
-            let mut editing = editing(&land)?;
+            let mut editing = editing_in(&land)?;
             let change = RouteChange {
                 note,
                 ..RouteChange::default()
@@ -400,13 +401,13 @@ fn route(command: RouteCommand) -> Result<Printed> {
             spaces,
             note,
         } => {
-            let mut editing = editing(&land)?;
+            let mut editing = editing_in(&land)?;
             let change = RouteChange { name, spaces, note };
             let r = editing.change_graph_route(&id, &change).map_err(msg)?;
             saved(editing, serde_json::to_value(r)?)
         }
         RouteCommand::Remove { land, id } => {
-            let mut editing = editing(&land)?;
+            let mut editing = editing_in(&land)?;
             editing.remove_graph_route(&id).map_err(msg)?;
             saved(editing, json!({ "removed": id }))
         }
