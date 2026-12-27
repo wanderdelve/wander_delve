@@ -1,6 +1,7 @@
 //! Adds: the creatures a mob's `summon` effect brings into its fight. Each is a mob of its
 //! creature, at its summoner's level and group, that fights its summoner's foes by its own threat,
-//! inside its summoner's leash.
+//! inside its summoner's leash. When its summoner gives up, its adds go. When its summoner dies,
+//! they fight on, and go once they've no one left to fight or are led out of its leash.
 
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
@@ -13,6 +14,7 @@ use crate::combat::{Combat, UnitRef};
 use crate::state::CombatState;
 use crate::stealth::level_of;
 use crate::time::Time;
+use crate::unit::Mind;
 
 /// What a mob that's an add knows of it.
 #[derive(Debug, Clone, Copy, Default)]
@@ -103,7 +105,7 @@ impl<S: CombatState> Combat<S> {
             .threat
             .keys()
             .copied()
-            .filter(|&t| self.fightable(m, t))
+            .filter(|&t| !self.dead(t) && self.fightable(m, t))
             .collect();
         let first = if foes.contains(&mind.target) {
             mind.target
@@ -121,5 +123,52 @@ impl<S: CombatState> Combat<S> {
             d.mind.threat.entry(t).or_insert(0.0);
         }
         true
+    }
+
+    /// Whether a mob is an add.
+    pub(crate) fn is_add(&self, m: i64) -> bool {
+        self.mob_of(m).is_some_and(|d| d.add.is_some())
+    }
+
+    /// Has an add with no one left on its table take on its summoner's foes again, while its
+    /// summoner fights and it's inside its leash. True if it did.
+    pub(crate) fn rejoin(&mut self, m: i64, now: Time) -> bool {
+        let Some((at, home, empty)) = self.units.get(&m).and_then(|u| {
+            u.mob
+                .as_ref()
+                .map(|d| (u.body.at, d.home, d.mind.threat.is_empty()))
+        }) else {
+            return false;
+        };
+        if !empty || !self.leashed(m, at, home) {
+            return false;
+        }
+        if let Some(d) = self.mob_mut(m) {
+            d.mind = Mind::default();
+        }
+        self.join_summoners_fight(m, now)
+    }
+
+    /// Has the adds of a mob that gives up give up too, to go as they next think.
+    pub(crate) fn adds_give_up(&mut self, s: i64, now: Time) {
+        let summoner = self.uref(s);
+        for m in self.mob_ids() {
+            let theirs = self.units.get(&m).is_some_and(|u| {
+                !u.body.dead
+                    && u.mob
+                        .as_ref()
+                        .and_then(|d| d.add)
+                        .is_some_and(|a| a.summoner == summoner)
+            });
+            if theirs && self.mode_of(m) == "fight" {
+                self.give_up(m, now);
+            }
+        }
+    }
+
+    /// Takes away an add that's given up: it lets go of what it holds, and those fighting it stop.
+    pub(crate) fn add_goes(&mut self, m: i64, now: Time) {
+        self.let_go(m, now);
+        self.take_away(m);
     }
 }

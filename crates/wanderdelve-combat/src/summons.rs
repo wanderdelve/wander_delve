@@ -468,7 +468,7 @@ impl<S: CombatState> Combat<S> {
 
     /// Takes a summon out of combat, and tells the state, for those near to lose it. What it put
     /// on others stays, as Go's layer leaves it.
-    fn take_away(&mut self, m: i64) {
+    pub(crate) fn take_away(&mut self, m: i64) {
         let Some(u) = self.units.get(&m) else {
             return;
         };
@@ -494,7 +494,7 @@ impl<S: CombatState> Combat<S> {
     }
 
     /// Has a summon stop what it's doing: casting, holding statuses, and being fought.
-    fn let_go(&mut self, m: i64, now: Time) {
+    pub(crate) fn let_go(&mut self, m: i64, now: Time) {
         self.stop_cast(m);
         for key in self.status_keys(m) {
             self.remove_status(m, &key);

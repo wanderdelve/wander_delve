@@ -153,7 +153,12 @@ impl<S: CombatState> Combat<S> {
     }
 
     /// Sends a mob home: it can't be hurt or targeted on its way, and heals when it gets there.
-    pub(crate) fn give_up(&mut self, m: i64, _now: Time) {
+    /// An add with no one left to fight takes on its summoner's foes instead, and otherwise goes
+    /// as it next thinks. A mob that gives up has its adds give up too.
+    pub(crate) fn give_up(&mut self, m: i64, now: Time) {
+        if self.is_add(m) && self.rejoin(m, now) {
+            return;
+        }
         let Some(u) = self.units.get(&m) else {
             return;
         };
@@ -195,6 +200,7 @@ impl<S: CombatState> Combat<S> {
                 self.stop_attacking(u);
             }
         }
+        self.adds_give_up(m, now);
     }
 }
 
@@ -212,7 +218,7 @@ pub const LEASH_FT: f64 = 150.0;
 impl<S: CombatState> Combat<S> {
     /// Whether a fighting mob standing at `at` is still where it may fight: inside its placement's
     /// leash, or with none, within LEASH_FT of home. Where its target is doesn't count.
-    fn leashed(&self, m: i64, at: [f64; 3], home: [f64; 3]) -> bool {
+    pub(crate) fn leashed(&self, m: i64, at: [f64; 3], home: [f64; 3]) -> bool {
         match self.mob_of(m).and_then(|d| d.placing.leash.as_ref()) {
             Some(leash) => leash.holds(at),
             None => distance(at, home) <= LEASH_FT,
@@ -305,6 +311,10 @@ impl<S: CombatState> Combat<S> {
             return;
         }
         let mode = d.mind.mode.clone();
+        if mode == "home" && d.add.is_some() {
+            self.add_goes(m, now); // an add has no home to go to
+            return;
+        }
         let talked = mode.is_empty() && self.talked_to(m, now);
         let seen = !mode.is_empty() || talked || self.watched(m);
         self.keep_patrol_clock(m, seen, now);

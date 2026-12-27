@@ -150,3 +150,83 @@ fn a_player_cant_summon_creatures() {
     pass(&mut f, 0.3);
     assert!(adds(&f).is_empty());
 }
+
+/// Lets the player die where it stands.
+fn kill(f: &mut Fight, u: i64) {
+    f.cm.set_health(u, 0.0);
+    let now = f.now();
+    f.cm.fall_dead(u, now);
+}
+
+/// Kills the boss by a blow from `p`.
+fn kill_boss(f: &mut Fight, p: i64) {
+    let n = f.cm.get(BOSS).unwrap().health + 1.0;
+    let now = f.now();
+    f.cm.harm(Some(p), BOSS, n, &mut Default::default(), None, now);
+    assert!(f.cm.get(BOSS).unwrap().body.dead, "the boss lived");
+}
+
+#[test]
+fn adds_go_when_their_summoner_gives_up() {
+    let (mut f, p) = add_fight(json!({"type": "summon", "creature": "imp0001", "count": 2}));
+    pull(&mut f, p);
+    assert_eq!(adds(&f).len(), 2);
+    kill(&mut f, p);
+    pass(&mut f, 0.3);
+    assert_ne!(f.mind(BOSS).mode, "fight", "the boss fought on after the wipe");
+    assert!(adds(&f).is_empty(), "adds stayed after their summoner gave up");
+    for m in FIRST_ADDS {
+        assert!(f.cm.state.vanished.contains(&m), "those near still see add {m}");
+    }
+}
+
+#[test]
+fn adds_fight_on_when_their_summoner_dies_and_go_when_their_foes_are_gone() {
+    let (mut f, p) = add_fight(json!({"type": "summon", "creature": "imp0001"}));
+    pull(&mut f, p);
+    let add = adds(&f)[0];
+    kill_boss(&mut f, p);
+    pass(&mut f, 1.0);
+    assert_eq!(
+        f.mind(add).mode,
+        "fight",
+        "the add stopped when its summoner died"
+    );
+    kill(&mut f, p);
+    pass(&mut f, 0.3);
+    assert!(adds(&f).is_empty(), "an add with no one to fight stayed");
+}
+
+#[test]
+fn an_add_led_out_of_its_summoners_leash_goes() {
+    let (mut f, p) = add_fight(json!({"type": "summon", "creature": "imp0001"}));
+    pull(&mut f, p);
+    let add = adds(&f)[0];
+    kill_boss(&mut f, p);
+    let mut far = f.at(add);
+    far[2] += crate::minds::LEASH_FT + 10.0;
+    f.cm.place(add, "main", far, 0.0, Default::default());
+    pass(&mut f, 0.3);
+    assert!(adds(&f).is_empty(), "an add out of its leash stayed");
+}
+
+#[test]
+fn an_add_with_no_one_left_takes_on_its_summoners_foes_again() {
+    let (mut f, p) = add_fight(json!({"type": "summon", "creature": "imp0001"}));
+    pull(&mut f, p);
+    let add = adds(&f)[0];
+    let late = f.enter(2, Some(class_of(frost())), 1);
+    f.mind_mut(BOSS).threat.insert(late, 0.0);
+    let now = f.now();
+    f.cm.leave_table(add, p, now);
+    assert_eq!(
+        f.mind(add).mode,
+        "fight",
+        "the add gave up while its summoner fought on"
+    );
+    assert!(
+        f.mind(add).threat.contains_key(&late),
+        "the add missed its summoner's new foe"
+    );
+    assert!(f.mind(add).threat.contains_key(&p));
+}
