@@ -1019,6 +1019,12 @@ fn whats_wrong_with_an_instanced_land_is_reported_with_where_it_is() {
             "lands/fen/records/hubs/h1.json: an instanced Land has no hubs",
         ]
     );
+    let ends = [("gate", [110.0, 10.0, 130.0], [110.0, 10.0, 110.0])];
+    let short = serde_json::json!({"levels": [1, 2], "players": 1, "boundary": [[0, 0], [9, 9]]});
+    assert_eq!(
+        instanced_problems(short, &[], &ends),
+        ["lands/fen/land.json: its boundary needs 3 points or more"]
+    );
     let unread = instanced_problems(serde_json::json!({"levels": [1, 2]}), &[], &[]);
     assert_eq!(unread.len(), 1, "{unread:?}");
     assert!(

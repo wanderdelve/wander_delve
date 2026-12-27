@@ -56,6 +56,9 @@ fn instanced_lands(world: &World, package: &Package, out: &mut Vec<String>) {
                 if dungeon.ways.is_empty() && !linked(world, &dungeon.id) {
                     say(LAND_SETTINGS, "it has no way in".into());
                 }
+                if dungeon.boundary.is_none() && instanced.get("boundary").is_some() {
+                    say(LAND_SETTINGS, "its boundary needs 3 points or more".into());
+                }
             }
             Some(_) => say(LAND_SETTINGS, format!("a dungeon is named {continent} too")),
             None => {

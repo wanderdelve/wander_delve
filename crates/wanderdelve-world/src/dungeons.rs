@@ -31,6 +31,8 @@ pub struct Dungeon {
     pub placed: Vec<Placed>,
     /// Whether it's an instanced Land, its id the Land's continent key, rather than an old dungeon.
     pub land: bool,
+    /// An instanced Land's boundary, which nothing gets past, if it has one.
+    pub boundary: Option<crate::boundary::Boundary>,
 }
 
 /// A way into a dungeon and out of it.
@@ -412,6 +414,8 @@ struct Kept {
     sky: DungeonSky,
     #[serde(default = "resettable")]
     resettable: bool,
+    #[serde(default)]
+    boundary: Vec<[f64; 2]>,
 }
 
 /// Reads a dungeon's settings, or says why they don't read.
@@ -651,6 +655,7 @@ pub fn dungeons_in(source: &Source) -> BTreeMap<String, Dungeon> {
                 ways: Vec::new(),
                 placed: Vec::new(),
                 land,
+                boundary: crate::boundary::Boundary::of(kept.boundary),
             },
         );
     }

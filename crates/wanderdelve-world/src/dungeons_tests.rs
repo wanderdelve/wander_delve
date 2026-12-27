@@ -337,7 +337,7 @@ fn a_dungeons_copies_can_be_reset_unless_it_says() {
 /// The fen's `land.json`: an instanced Land.
 const FEN: &str = r#"{"name": "The Hydra Fen", "climate": "temperate",
     "instanced": {"levels": [20, 18], "players": 1, "sight": 900, "sky": {"time": "dusk"},
-        "resettable": false}}"#;
+        "resettable": false, "boundary": [[0, 0], [200, 0], [200, 200]]}}"#;
 
 #[test]
 fn an_instanced_land_is_a_dungeon_with_its_lands_name_and_no_continent() {
@@ -359,6 +359,9 @@ fn an_instanced_land_is_a_dungeon_with_its_lands_name_and_no_continent() {
         (1, Some(900.0), false)
     );
     assert_eq!(fen.sky.time, crate::dungeons::SkyTime::Dusk);
+    let boundary = fen.boundary.as_ref().expect("its boundary");
+    assert_eq!(boundary.points, [[0.0, 0.0], [200.0, 0.0], [200.0, 200.0]]);
+    assert!(w.dungeons.get("cellar").is_none_or(|d| d.boundary.is_none()));
     let placed: Vec<_> = fen.placed.iter().map(|p| (&*p.id, &*p.continent)).collect();
     assert_eq!(placed, [("m1", "fen")]);
     assert!(w.placed.is_empty(), "its mobs aren't out in the world");
