@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Builds the app's release on a Mac: bin/release v0.1.0 [--publish]
+# The tag is v and the app's version in crates/wanderdelve/Cargo.toml. Out comes, in
+# target/release-builds/<tag>/, a .dmg holding an app for Apple silicon and Intel.
+# None carries packages: the app downloads what a World needs.
+#
+# Needs: the aarch64-apple-darwin and x86_64-apple-darwin Rust targets, and cargo-packager.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+tag="${1:-}"
+[[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+.*$ ]] || { echo "usage: bin/release v<version>" >&2; exit 64; }
+version=$(cargo metadata --format-version 1 --no-deps |
+  python3 -c 'import json, sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "wanderdelve"))')
+[[ "$tag" == "v$version" ]] ||
+  { echo "bin/release: the app's version is $version, so its tag is v$version" >&2; exit 1; }
+for tool in cargo-packager; do
+  command -v "$tool" >/dev/null || { echo "bin/release: $tool is missing" >&2; exit 1; }
+done
+
+work="$PWD/target/release-builds"
+out="$work/$tag"
+rm -rf "$work/mac" "$out"
+mkdir -p "$work/mac" "$out"
+
+# macOS: one binary for both kinds of Mac, then the app and the disk image.
+cargo build --release -p wanderdelve --target aarch64-apple-darwin
+cargo build --release -p wanderdelve --target x86_64-apple-darwin
+lipo -create -output "$work/mac/wanderdelve" \
+  target/aarch64-apple-darwin/release/wanderdelve target/x86_64-apple-darwin/release/wanderdelve
+cargo packager -p wanderdelve --release -f app --binaries-dir "$work/mac" -o "$work/mac"
+# The packager puts in one kind of Mac's binary, whatever it's given, so the universal one goes in
+# after it.
+cp "$work/mac/wanderdelve" "$work/mac/WanderDelve.app/Contents/MacOS/wanderdelve"
+# Signed ad hoc, as a whole, so macOS offers Open Anyway instead of calling it damaged.
+codesign --force --deep --sign - "$work/mac/WanderDelve.app"
+# A plain disk image of the app and a link to Applications. cargo-packager's own drives Finder,
+# which needs a logged-in desktop.
+mkdir "$work/mac/image"
+mv "$work/mac/WanderDelve.app" "$work/mac/image/"
+ln -s /Applications "$work/mac/image/Applications"
+hdiutil create -quiet -volname WanderDelve -srcfolder "$work/mac/image" -format UDZO \
+  "$out/WanderDelve-$version-mac.dmg"
+
+ls -l "$out"
