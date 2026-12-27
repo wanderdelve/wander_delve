@@ -52,6 +52,8 @@ mod flags_tests;
 mod home;
 #[cfg(test)]
 mod home_tests;
+#[cfg(test)]
+mod instanced_tests;
 mod keeping;
 #[cfg(test)]
 mod keeping_tests;

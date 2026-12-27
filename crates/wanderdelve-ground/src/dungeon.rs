@@ -110,8 +110,13 @@ impl DungeonAt {
 }
 
 impl Ground {
-    /// The ground of `dungeon`, one of the World's; None where the World hasn't got it.
+    /// The ground of `dungeon`, one of the World's: an instanced Land's own, or an old dungeon's;
+    /// None where the World hasn't got it.
     pub fn of_dungeon(source: Arc<Source>, dungeon: &Dungeon) -> Option<Ground> {
+        if dungeon.land {
+            source.land(&dungeon.id)?;
+            return Some(Ground::of(source, &dungeon.id));
+        }
         let at = DungeonAt::of(&source, dungeon)?;
         Some(Ground::made(source, &ground_name(&dungeon.id), Some(at)))
     }

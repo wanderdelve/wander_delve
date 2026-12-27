@@ -163,6 +163,33 @@ pub fn dungeon_world() -> Package {
     world
 }
 
+/// The key of `fen_world`'s instanced Land.
+pub const FEN: &str = "fen";
+
+/// A World with an instanced Land for one beside its continent: flat ground at 20 ft, with three
+/// goblins on it.
+pub fn fen_world() -> Package {
+    use crate::{Chunk, Land};
+    use serde_json::json;
+    let map = |v: serde_json::Value| v.as_object().expect("an object").clone();
+    let mut world = bare();
+    let mut fen = Land::new(FEN).expect("its Land");
+    fen.settings = map(json!({"name": "The Fen",
+        "instanced": {"levels": [1, 3], "players": 1, "sight": 600}}));
+    fen.ground.insert(0, 0, Chunk::flat(80));
+    for (n, at) in [[144, 20, 108], [152, 20, 116], [144, 20, 124]]
+        .iter()
+        .enumerate()
+    {
+        let id = format!("goblin{n}");
+        let spawn =
+            json!({"id": id, "creature": "stock-gameplay:goblin", "at": at, "levels": 2, "pack": "a"});
+        fen.records.insert("spawns", &id, map(spawn)).expect("a goblin");
+    }
+    world.lands.insert(FEN.into(), fen);
+    world
+}
+
 /// Gives World `world` an object of its own, `id`, with metadata `meta` and definition `definition`.
 pub fn own_object(world: &mut Package, id: &str, meta: serde_json::Value, definition: serde_json::Value) {
     let serde_json::Value::Object(meta) = meta else {

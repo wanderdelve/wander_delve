@@ -1,0 +1,105 @@
+//! Copies of an instanced Land, in the test fen (`testing::fen_world`): flat ground at 20 ft with
+//! three goblins on it, beside the World's continent.
+
+use std::sync::Arc;
+
+use wanderdelve_source::testing::{self, FEN};
+use wanderdelve_world::World;
+use wanderdelve_world::dungeons::{place_of, test_copy};
+
+use super::Game;
+use super::copies::Owner;
+use super::tests::{FROST, put_records};
+
+/// A game of the test fen's World, with the folder it's in, kept as long as it's played.
+struct Fen {
+    game: Game,
+    _dir: tempfile::TempDir,
+}
+
+fn fen() -> Fen {
+    let mut package = testing::fen_world();
+    put_records(
+        &mut package,
+        &[
+            (
+                "world",
+                "settings",
+                r#"{"levelCap": 20, "origins": [{"origin": "stock-gameplay:human", "arrivals": ["start"]}]}"#,
+            ),
+            ("classes", "frst0001", FROST),
+            ("main/arrivals", "start", r#"{"id": "start", "at": [300, 300]}"#),
+        ],
+    );
+    let (dir, _, set) = testing::set_with(&mut package);
+    let world = World::read_package(set, &package.manifest.slug).unwrap();
+    Fen {
+        game: Game::new(Arc::new(world), None),
+        _dir: dir,
+    }
+}
+
+/// The mobs in a place, in order.
+fn mobs(game: &Game, key: &str) -> Vec<i64> {
+    let mut ids = game.combat.mob_ids();
+    ids.retain(|m| game.combat.get(*m).is_some_and(|u| u.body.continent == key));
+    ids.sort_unstable();
+    ids
+}
+
+#[test]
+fn each_copy_of_an_instanced_land_has_its_ground_and_its_own_mobs_and_the_land_itself_has_none() {
+    let mut fen = fen();
+    let game = &mut fen.game;
+    assert!(mobs(game, FEN).is_empty(), "nothing stands on the Land itself");
+    let one = game.make_copy(FEN, Owner::People([1].into())).unwrap();
+    let two = game.make_copy(FEN, Owner::People([2].into())).unwrap();
+    assert_ne!(one, two);
+    assert_eq!((place_of(&one), place_of(&two)), (FEN, FEN));
+    let (in_one, in_two) = (mobs(game, &one), mobs(game, &two));
+    assert_eq!((in_one.len(), in_two.len()), (3, 3));
+    assert!(in_one.iter().all(|m| !in_two.contains(m)));
+    let grounds = &game.combat.state.grounds;
+    assert!(
+        Arc::ptr_eq(&grounds[&one], &grounds[&two]),
+        "every copy shares its ground"
+    );
+    let height = grounds[&one].height_at(100.0, 100.0).unwrap();
+    assert_eq!(height, Some(20.0), "the Land's own ground");
+}
+
+#[test]
+fn one_in_an_instanced_lands_test_copy_stands_on_its_ground_in_its_zone_with_the_solo_buffs() {
+    use wanderdelve_protocol::rails::Position;
+    let mut fen = fen();
+    let game = &mut fen.game;
+    let key = test_copy(FEN);
+    let at = [100.0, 20.0, 100.0];
+    let mut c = super::tests::character(1, "Tester");
+    c.class = Some("frst0001".into());
+    c.position = Some(Position {
+        continent: key.clone(),
+        at,
+        yaw: 0.0,
+    });
+    let (entered, _conn) = super::tests::enter(game, c);
+    entered.unwrap();
+    game.settle();
+    game.tick();
+    let p = game.player(1).unwrap();
+    assert_eq!((p.continent.as_str(), p.at), (key.as_str(), at));
+    assert_eq!(p.zone, FEN);
+    assert_eq!(mobs(game, &key).len(), 3);
+    let held = &game.combat.get(1).unwrap().statuses;
+    assert!(
+        held.keys().any(|k| k.id.starts_with("solo")),
+        "a lone player's buffs"
+    );
+}
+
+#[test]
+fn an_instanced_land_is_no_place_to_arrive() {
+    let fen = fen();
+    let continents: Vec<&str> = fen.game.world.continents.iter().map(|c| c.key.as_str()).collect();
+    assert_eq!(continents, ["main"]);
+}
