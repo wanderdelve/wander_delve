@@ -3,11 +3,12 @@
 //! 600 ft across, its boundary a lumpy oval, with a portal end at its south side.
 
 use std::f64::consts::{PI, TAU};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use serde_json::json;
 
+use crate::biomes::paint::{Only, Shape};
 use crate::noise::{Mulberry, fbm};
 use crate::ops::Op;
 use crate::packages::{MOST_SQUARES, SQUARE_FT, flat_land, land_middle};
@@ -15,6 +16,7 @@ use crate::portals::{Portal, PortalChange};
 use crate::ridge::Peak;
 use wanderdelve_ground::CELL_FT;
 use wanderdelve_world::boundary::Boundary;
+use wanderdelve_world::dungeons::DungeonSky;
 
 /// A new instanced Land's boundary's width and depth unless a setup says, ft.
 pub const USUAL_SIZE_FT: [f64; 2] = [600.0, 600.0];
@@ -47,6 +49,11 @@ pub struct Setup {
     pub players: u32,
     /// The ground's shape.
     pub shape: GroundShape,
+    /// The biome painted over all its ground, by name, such as `stock-objects:forest`: one of the
+    /// packages it's made among has to have it. None leaves its ground to its climate.
+    pub biome: Option<String>,
+    /// What's seen over it and round it: its kind of sky, time of day and scenery.
+    pub sky: DungeonSky,
 }
 
 /// The shape of a new instanced Land's ground, made with the ground brushes and seeded by its key,
@@ -77,6 +84,8 @@ impl Default for Setup {
             levels: [1, 5],
             players: 1,
             shape: GroundShape::Flat,
+            biome: None,
+            sky: DungeonSky::default(),
         }
     }
 }
@@ -96,8 +105,14 @@ pub struct Made {
     pub portal: Portal,
 }
 
-/// Gives the package in source folder `folder` an instanced Land called `name`, made from `setup`.
-pub fn new_instanced_land(folder: &Path, name: &str, setup: &Setup) -> Result<Made, String> {
+/// Gives the package in source folder `folder` an instanced Land called `name`, made from `setup`,
+/// among the installed packages in folders `packages`, where its biome is looked for.
+pub fn new_instanced_land(
+    folder: &Path,
+    name: &str,
+    setup: &Setup,
+    packages: &[PathBuf],
+) -> Result<Made, String> {
     let [wide, deep] = setup.size;
     let most = f64::from(MOST_SQUARES) * SQUARE_FT - 2.0 * MARGIN_FT;
     if setup.size.iter().any(|ft| !(LEAST_SIZE_FT..=most).contains(ft)) {
@@ -116,12 +131,15 @@ pub fn new_instanced_land(folder: &Path, name: &str, setup: &Setup) -> Result<Ma
     let (at, mut land) = flat_land(folder, name, squares)?;
     let middle = land_middle(squares);
     let boundary = lumpy_oval(middle, setup.size, seed_of(&land.key));
-    land.settings.insert(
-        wanderdelve_world::source::INSTANCED.into(),
-        json!({"levels": setup.levels, "players": setup.players, "boundary": boundary}),
-    );
+    let mut instanced = json!({"levels": setup.levels, "players": setup.players, "boundary": boundary});
+    // As it is unless it says is left unsaid.
+    if setup.sky != DungeonSky::default() {
+        instanced["sky"] = json!(setup.sky);
+    }
+    land.settings
+        .insert(wanderdelve_world::source::INSTANCED.into(), instanced);
     land.write(&at).map_err(|e| e.to_string())?;
-    let made = shaped(folder, &land.key, setup, &boundary, middle);
+    let made = shaped(folder, &land.key, setup, &boundary, middle, packages);
     if made.is_err() {
         let _ = std::fs::remove_dir_all(folder.join("lands").join(&land.key));
     }
@@ -142,6 +160,7 @@ fn shaped(
     setup: &Setup,
     boundary: &[[f64; 2]],
     middle: [f64; 2],
+    packages: &[PathBuf],
 ) -> Result<Portal, String> {
     let mut editing = crate::Editing::open(folder, Some(key))?;
     let seed = seed_of(key);
@@ -171,6 +190,12 @@ fn shaped(
         })?;
     }
     let south = south_edge(boundary, middle[0]).unwrap_or(middle[1] + setup.size[1] / 2.0);
+    if let Some(biome) = &setup.biome {
+        editing.read_biomes(packages)?;
+        let [x0, z0, x1, z1] = editing.terrain().bounds().ok_or("it has no ground")?;
+        let all = Shape::Area(vec![[x0, z0], [x1, z0], [x1, z1], [x0, z1]]);
+        editing.paint_biome(&all, &Only::default(), Some((biome, false)))?;
+    }
     let inside = match setup.shape {
         GroundShape::Basin => BASIN_PORTAL_IN_FT,
         _ => PORTAL_IN_FT,

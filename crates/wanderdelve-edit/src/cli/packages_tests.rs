@@ -69,6 +69,16 @@ fn land_instanced_makes_an_instanced_land_from_a_setup_and_prints_it() {
     let land = delvedit(&["get", at, "land", "--land", "fen"]).unwrap();
     assert_eq!(land["instanced"]["levels"], json!([3, 6]));
     assert_eq!(land["instanced"]["players"], 1);
+    assert!(land["instanced"].get("sky").is_none(), "as usual, unsaid");
+    let args = ["--sky", "black", "--time", "midnight", "--scenery", "mountains"];
+    delvedit(&[&["land", "instanced", at, "Pit"][..], &args].concat()).unwrap();
+    let pit = delvedit(&["get", at, "land", "--land", "pit"]).unwrap();
+    assert_eq!(
+        pit["instanced"]["sky"],
+        json!({"kind": "black", "time": "midnight", "scenery": "mountains"})
+    );
+    let bad = delvedit(&["land", "instanced", at, "Bad", "--time", "teatime"]).unwrap_err();
+    assert!(bad.to_string().contains("one of"), "{bad}");
     let bad = delvedit(&["land", "instanced", at, "Bog", "--size", "800"]).unwrap_err();
     assert!(bad.to_string().contains("WIDTHxDEPTH"), "{bad}");
 }

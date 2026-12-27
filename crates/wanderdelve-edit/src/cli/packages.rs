@@ -12,7 +12,7 @@ use clap::Subcommand;
 use serde_json::json;
 use std::path::PathBuf;
 use wanderdelve_source::manifest::Version;
-use wanderdelve_world::dungeons::{Scenery, SkyKind, SkyTime};
+use wanderdelve_world::dungeons::{DungeonSky, Scenery, SkyKind, SkyTime};
 
 /// What `world` does.
 #[derive(Subcommand, Debug)]
@@ -213,6 +213,24 @@ pub enum LandCommand {
         /// north to south between steep walls. Flat unless given.
         #[arg(long, value_enum, default_value_t)]
         shape: GroundShape,
+        /// The biome painted over all its ground, by name, such as stock-objects:forest. Its
+        /// climate's otherwise.
+        #[arg(long)]
+        biome: Option<String>,
+        /// The installed packages its biome is looked for among: the newest of each it depends on.
+        #[arg(long, default_value = "packages")]
+        packages: PathBuf,
+        /// Its kind of sky: plain, or black for the dark with nothing round it. Plain unless given.
+        #[arg(long, value_parser = named(&SkyKind::ALL))]
+        sky: Option<SkyKind>,
+        /// Its time of day: dawn, morning, noon, afternoon, dusk, midnight, or world for the
+        /// World's own. Afternoon unless given.
+        #[arg(long, value_parser = named(&SkyTime::ALL))]
+        time: Option<SkyTime>,
+        /// What stands round it under its sky: plain, mountains, pine-mountains, deep-forest,
+        /// tiny-island or space-rock. Plain unless given.
+        #[arg(long, value_parser = named(&Scenery::ALL))]
+        scenery: Option<Scenery>,
     },
 }
 
@@ -250,6 +268,11 @@ pub(super) fn land(command: LandCommand) -> Result<Printed> {
             levels,
             players,
             shape,
+            biome,
+            packages,
+            sky,
+            time,
+            scenery,
         } => {
             let usual = Setup::default();
             let setup = Setup {
@@ -257,8 +280,14 @@ pub(super) fn land(command: LandCommand) -> Result<Printed> {
                 levels: levels.unwrap_or(usual.levels),
                 players: players.unwrap_or(usual.players),
                 shape,
+                biome,
+                sky: DungeonSky {
+                    kind: sky.unwrap_or(usual.sky.kind),
+                    time: time.unwrap_or(usual.sky.time),
+                    scenery: scenery.unwrap_or(usual.sky.scenery),
+                },
             };
-            let made = new_instanced_land(&folder, &name, &setup).map_err(|e| anyhow!(e))?;
+            let made = new_instanced_land(&folder, &name, &setup, &[packages]).map_err(|e| anyhow!(e))?;
             let mut out = serde_json::to_value(&made)?;
             out["portal"] = super::clockwise::facings(out["portal"].take());
             Printed::json(&out)

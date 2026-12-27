@@ -8,7 +8,7 @@ use wanderdelve_world::source::is_instanced;
 fn with_no_choices_made_its_a_flat_clearing_with_a_portal_at_its_south_side() {
     let dir = tempfile::tempdir().unwrap();
     let at = new_package(dir.path(), "fen", "Fen").unwrap();
-    let made = new_instanced_land(&at, " The Fen ", &Setup::default()).unwrap();
+    let made = new_instanced_land(&at, " The Fen ", &Setup::default(), &[]).unwrap();
     assert_eq!((made.land.as_str(), made.name.as_str()), ("the-fen", "The Fen"));
     assert_eq!(made.squares, [1, 1], "600 ft and its margins fit one square");
 
@@ -59,7 +59,7 @@ fn a_setup_sets_its_size_levels_and_players_and_is_refused_where_it_cant_be() {
         players: 2,
         ..Setup::default()
     };
-    let made = new_instanced_land(&at, "Long Gorge", &setup).unwrap();
+    let made = new_instanced_land(&at, "Long Gorge", &setup, &[]).unwrap();
     assert_eq!(made.squares, [2, 1]);
     let xs = made.boundary.iter().map(|p| p[0]);
     let wide = xs.clone().fold(f64::MIN, f64::max) - xs.fold(f64::MAX, f64::min);
@@ -102,10 +102,10 @@ fn a_setup_sets_its_size_levels_and_players_and_is_refused_where_it_cant_be() {
             "levels",
         ),
     ] {
-        let refused = new_instanced_land(&at, "Other", &setup).unwrap_err();
+        let refused = new_instanced_land(&at, "Other", &setup, &[]).unwrap_err();
         assert!(refused.contains(why), "{refused}");
     }
-    let again = new_instanced_land(&at, "Long Gorge", &Setup::default()).unwrap_err();
+    let again = new_instanced_land(&at, "Long Gorge", &Setup::default(), &[]).unwrap_err();
     assert!(again.contains("already a Land"), "{again}");
 }
 
@@ -125,7 +125,7 @@ fn shaped(shape: GroundShape) -> (tempfile::TempDir, crate::Editing, Made) {
         shape,
         ..Setup::default()
     };
-    let made = new_instanced_land(&at, "Fen", &setup).unwrap();
+    let made = new_instanced_land(&at, "Fen", &setup, &[]).unwrap();
     let editing = crate::Editing::open(&at, Some("fen")).unwrap();
     (dir, editing, made)
 }
@@ -215,4 +215,42 @@ fn the_first_portal_end_stands_on_about_level_ground_whatever_the_shape() {
             assert!((near - y).abs() < 1.0, "{shape:?}: {near} by {y}");
         }
     }
+}
+
+#[test]
+fn a_setup_paints_its_biome_over_all_its_ground() {
+    let dir = tempfile::tempdir().unwrap();
+    let installed = dir.path().join("installed");
+    crate::surface_tests::biomes(&installed);
+    let at = new_package(dir.path(), "fen", "Fen").unwrap();
+    crate::packages::change_manifest(&at, |m| {
+        crate::packages::depend_on(m, "bio", "1.0".parse().unwrap(), None);
+    })
+    .unwrap();
+    let setup = Setup {
+        biome: Some("bio:woods".into()),
+        ..Setup::default()
+    };
+    let made = new_instanced_land(&at, "Fen", &setup, std::slice::from_ref(&installed)).unwrap();
+    let mut editing = crate::Editing::open(&at, Some("fen")).unwrap();
+    editing.read_biomes(std::slice::from_ref(&installed)).unwrap();
+    let woods = editing.biome_code("bio:woods", false).unwrap();
+    let terrain = |x: f64, z: f64| {
+        editing
+            .terrain()
+            .read(|g| g.terrain((x / 8.0) as i64, (z / 8.0) as i64))
+            .unwrap()
+    };
+    let middle = land_middle(made.squares);
+    for [x, z] in [middle, [100.0, 100.0], [4000.0, 4000.0]] {
+        assert_eq!(terrain(x, z), woods, "at {x}, {z}");
+    }
+
+    let moss = Setup {
+        biome: Some("bio:moss".into()),
+        ..Setup::default()
+    };
+    let refused = new_instanced_land(&at, "Bog", &moss, std::slice::from_ref(&installed)).unwrap_err();
+    assert!(refused.contains("bio:moss"), "{refused}");
+    assert!(!at.join("lands/bog").exists(), "nothing's left of it");
 }

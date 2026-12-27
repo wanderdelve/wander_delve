@@ -11,7 +11,7 @@ use crate::biomes::kinds::Kind;
 use crate::biomes::paint::{Only, Shape};
 
 /// A package of biomes, "bio", in `dir`, each with the tags given.
-fn biomes(dir: &Path) {
+pub(crate) fn biomes(dir: &Path) {
     let root = dir.join("bio");
     std::fs::create_dir_all(root.join("assets/biomes")).unwrap();
     let manifest = json!({"slug": "bio", "name": "Bio", "version": "1.0", "format": 1});
