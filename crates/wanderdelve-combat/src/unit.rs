@@ -288,6 +288,10 @@ pub struct MobPart {
     pub resume_at: Time,
     /// Whose it is and what it's told, if someone summoned it (summons.rs).
     pub summon: Option<Summoned>,
+    /// Which mob brought it into its fight, if it's an add (adds.rs).
+    pub add: Option<crate::adds::Add>,
+    /// Killing it gives no loot, experience, reputation or quest credit.
+    pub skip_rewards: bool,
 
     // How it's shown, as Go's mob.state has it beside what Body holds.
     pub title: String,

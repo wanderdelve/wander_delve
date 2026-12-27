@@ -362,6 +362,10 @@ pub struct Effect {
 
     // summon and command
     pub unit: String,
+    /// summon: a creature brought as adds, in place of a unit.
+    pub creature: String,
+    /// summon with creature: whether killing the adds gives nothing, as it does unless false.
+    pub skip_rewards: Option<bool>,
     pub units: Vec<String>,
     pub obeys: bool,
     /// summons: your summons do it.

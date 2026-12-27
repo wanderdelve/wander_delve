@@ -1152,6 +1152,15 @@
           "description": "summon: which of the class's units",
           "x-refers": "unit"
         },
+        "creature": {
+          "$ref": "#/$defs/id",
+          "description": "summon: a creature to bring as adds, in place of a unit. They join the summoner's fight, and go when it gives up",
+          "x-refers": "creature"
+        },
+        "skipRewards": {
+          "type": "boolean",
+          "description": "summon with creature: killing the adds gives no loot, experience, reputation or quest credit. On unless set false"
+        },
         "units": {
           "type": "array",
           "items": {

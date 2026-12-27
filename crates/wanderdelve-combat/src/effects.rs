@@ -80,6 +80,10 @@ impl<S: CombatState> Combat<S> {
                     }
                 }
             }
+            "summon" if !e.creature.is_empty() => {
+                self.summon_adds(u, e, now);
+                return;
+            }
             "summon" => {
                 self.summon(u, cast, e, now);
                 return;

@@ -301,6 +301,9 @@
           "amount": {
             "ref": "common.schema.json#/$defs/amount"
           },
+          "creature": {
+            "refers": "creature"
+          },
           "effect": {
             "ref": "common.schema.json#/$defs/effect"
           },
@@ -966,6 +969,9 @@
           "amount": {
             "ref": "common.schema.json#/$defs/amount"
           },
+          "creature": {
+            "refers": "creature"
+          },
           "effect": {
             "ref": "common.schema.json#/$defs/effect"
           },
@@ -1354,6 +1360,9 @@
           },
           "amount": {
             "ref": "common.schema.json#/$defs/amount"
+          },
+          "creature": {
+            "refers": "creature"
           },
           "effect": {
             "ref": "common.schema.json#/$defs/effect"

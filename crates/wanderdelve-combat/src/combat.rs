@@ -33,7 +33,7 @@ pub const MAX_CAST_DEPTH: i64 = 4;
 pub const CANT_SEE: &str = "you can't see that";
 
 /// A unit as something waiting holds it: its id, and which coming into combat it was.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct UnitRef {
     pub id: i64,
     pub serial: u64,
@@ -145,6 +145,8 @@ pub struct Combat<S> {
     /// The world's quests and people, and what they know of each player (lore.rs).
     pub(crate) lore: crate::lore::LoreState,
     pub(crate) crafts: crate::professions::CraftState,
+    /// The world's creatures by id, which a `summon` effect brings as adds (adds.rs).
+    pub(crate) creatures: BTreeMap<String, std::sync::Arc<wanderdelve_world::Creature>>,
 }
 
 impl<S: CombatState> Combat<S> {
@@ -178,6 +180,7 @@ impl<S: CombatState> Combat<S> {
             loot: crate::loot::LootState::default(),
             lore: crate::lore::LoreState::default(),
             crafts: crate::professions::CraftState::default(),
+            creatures: BTreeMap::new(),
         }
     }
 

@@ -327,6 +327,7 @@ impl Game {
             Box::new(wanderdelve_rules::combat::random),
         );
         combat.set_items(world.items.clone());
+        combat.set_creatures(&world.creatures);
         combat.set_profession_drops(world.profession_drops.clone());
         let unpaused: Clock = Arc::new(SystemTime::now);
         let pause = pausing::Pause::default();

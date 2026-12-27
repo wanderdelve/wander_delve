@@ -1,0 +1,125 @@
+//! Adds: the creatures a mob's `summon` effect brings into its fight. Each is a mob of its
+//! creature, at its summoner's level and group, that fights its summoner's foes by its own threat,
+//! inside its summoner's leash.
+
+use std::collections::BTreeMap;
+use std::f64::consts::PI;
+use std::sync::Arc;
+
+use wanderdelve_rules::combat::Effect;
+use wanderdelve_world::{Creature, Levels, Placed, Spot};
+
+use crate::combat::{Combat, UnitRef};
+use crate::state::CombatState;
+use crate::stealth::level_of;
+use crate::time::Time;
+
+/// What a mob that's an add knows of it.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Add {
+    /// The mob that summoned it.
+    pub summoner: UnitRef,
+}
+
+impl<S: CombatState> Combat<S> {
+    /// Gives combat the world's creatures, which a `summon` effect brings by id.
+    pub fn set_creatures(&mut self, creatures: &[Arc<Creature>]) {
+        self.creatures = creatures
+            .iter()
+            .map(|c| (c.id.clone(), c.clone()))
+            .collect::<BTreeMap<_, _>>();
+    }
+
+    /// Brings the adds a `summon` effect with a creature says, where its mob stands or spread round
+    /// it at its `radius`, already fighting whoever it fights.
+    pub(crate) fn summon_adds(&mut self, u: i64, e: &Effect, now: Time) {
+        let Some(c) = self.creatures.get(&e.creature).cloned() else {
+            self.debug_line(u, format!("summon: there's no creature {:?}", e.creature));
+            return;
+        };
+        let Some(v) = self.units.get(&u) else {
+            return;
+        };
+        let Some(d) = v.mob.as_ref().filter(|d| d.summon.is_none()) else {
+            self.debug_line(u, "summon: only a creature can bring creatures".to_string());
+            return;
+        };
+        let level = level_of(v);
+        let (continent, at, yaw, home) = (v.body.continent.clone(), v.body.at, v.body.yaw, d.home);
+        let (leash, group) = (d.placing.leash.clone(), d.group);
+        let summoner = self.uref(u);
+        let count = e.count.max(1);
+        for i in 0..count {
+            let mut spot = at;
+            if e.radius > 0.0 {
+                let turn = yaw + 2.0 * PI * i as f64 / count as f64;
+                spot[0] += e.radius * turn.sin();
+                spot[2] += e.radius * turn.cos();
+            }
+            let p = Placed {
+                continent: continent.clone(),
+                at: Spot(spot),
+                yaw: yaw * 180.0 / PI,
+                levels: Some(Levels([level, level])),
+                group_size: group,
+                scales_to_group: Some(false),
+                leash: leash.clone(),
+                ..Placed::default()
+            };
+            let id = self.state.new_mob_id();
+            let mut add = self.placed(id, &p, c.clone(), None);
+            if let Some(d) = add.mob.as_mut() {
+                d.home = home; // it's held by its summoner's leash
+                d.add = Some(Add { summoner });
+                d.skip_rewards = e.skip_rewards.unwrap_or(true);
+            }
+            self.insert(add);
+            if let Some(v) = self.units.get(&id) {
+                self.state.add_summon(v);
+            }
+            self.join_summoners_fight(id, now);
+        }
+    }
+
+    /// The mob that summoned an add, while it's the one that did.
+    pub(crate) fn summoner_of(&self, m: i64) -> Option<i64> {
+        let s = self.mob_of(m)?.add?.summoner;
+        self.alive(s).then_some(s.id)
+    }
+
+    /// Has an add fight everyone its summoner fights, its summoner's target first. False if its
+    /// summoner is fighting no one.
+    pub(crate) fn join_summoners_fight(&mut self, m: i64, now: Time) -> bool {
+        let Some(s) = self.summoner_of(m) else {
+            return false;
+        };
+        let Some(mind) = self.mob_of(s).map(|d| d.mind.clone()) else {
+            return false;
+        };
+        if mind.mode != "fight" {
+            return false;
+        }
+        let foes: Vec<i64> = mind
+            .threat
+            .keys()
+            .copied()
+            .filter(|&t| self.fightable(m, t))
+            .collect();
+        let first = if foes.contains(&mind.target) {
+            mind.target
+        } else {
+            match foes.first() {
+                Some(&t) => t,
+                None => return false,
+            }
+        };
+        self.engage(m, first, now);
+        let Some(d) = self.mob_mut(m).filter(|d| d.mind.mode == "fight") else {
+            return false;
+        };
+        for t in foes {
+            d.mind.threat.entry(t).or_insert(0.0);
+        }
+        true
+    }
+}

@@ -15,6 +15,7 @@
 //! Summons, spirits and pets fight for whoever summoned them (`summons.rs`). What's left to come
 //! comes in through hooks on the state or on combat, marked where they are.
 
+mod adds;
 mod amounts;
 pub mod bags;
 mod casting;
@@ -81,6 +82,8 @@ mod vendor;
 mod water;
 pub mod xp;
 
+#[cfg(test)]
+mod adds_tests;
 #[cfg(test)]
 mod amounts_tests;
 #[cfg(test)]
