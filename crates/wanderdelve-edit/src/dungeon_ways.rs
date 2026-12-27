@@ -210,7 +210,7 @@ impl Editing {
         let all = wanderdelve_world::dungeons::portal_ends(&source);
         let place = match self.dungeon() {
             Some(id) => Place::Dungeon(id.to_string()),
-            None => Place::Land(self.land().to_string()),
+            None => Place::of_land(&source, self.land()),
         };
         let here = |e: &&PortalEnd| e.slug == self.slug() && e.place == place;
         let joined = |e: &&PortalEnd| {

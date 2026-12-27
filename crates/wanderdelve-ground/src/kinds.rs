@@ -242,6 +242,29 @@ mod tests {
         }
     }
 
+    /// A Linkstone kept on an instanced Land stands on its ground, as one in a dungeon does.
+    #[test]
+    fn a_linkstone_on_an_instanced_land_stands_on_its_ground() {
+        use wanderdelve_world::linkstones::{Holder, LINKSTONES};
+        let mut package = wanderdelve_source::testing::dungeon_world();
+        let stone =
+            serde_json::json!({"id": "a", "name": "a", "at": [110.0, 10.0, 110.0], "holder": "iron-claws"});
+        let cellar = package.dungeons.values_mut().next().unwrap();
+        cellar
+            .records
+            .insert(LINKSTONES, "a", stone.as_object().unwrap().clone())
+            .unwrap();
+        let id = cellar.id.clone();
+        wanderdelve_source::testing::as_instanced_land(&mut package, &id);
+        let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
+        let source = wanderdelve_world::source::Source::package(set, &package.manifest.slug).unwrap();
+        let source = Arc::new(source);
+        let dungeons = wanderdelve_world::dungeons::dungeons_in(&source);
+        let cellar = crate::Ground::of_dungeon(source, &dungeons[&id]).unwrap();
+        let thing = cellar.placed_at(110.0, 110.0).unwrap().unwrap();
+        assert_eq!(thing.kind.as_str(), Holder::IronClaws.kind());
+    }
+
     /// A stone hung in chains hangs from the ceiling over it, and from nothing out of doors.
     #[test]
     fn a_hung_linkstones_chain_reaches_the_ceiling() {

@@ -201,7 +201,7 @@ impl Ground {
         use wanderdelve_world::linkstones::{CHAIN, CHAIN_FROM_FT, CHAIN_FT, Holder};
         let here = match &self.dungeon {
             Some(dungeon) => Place::Dungeon(dungeon.id.clone()),
-            None => Place::Land(self.continent.clone()),
+            None => Place::of_land(&self.source, &self.continent),
         };
         if self.layer() != crate::Layer::Play {
             return Ok(Vec::new());

@@ -438,8 +438,19 @@ pub const PORTALS: &str = "portals";
 pub enum Place {
     /// On a continent.
     Land(String),
-    /// In a dungeon, by its id in the World.
+    /// In a dungeon, by its id in the World: an old dungeon, or an instanced Land by its continent's
+    /// key.
     Dungeon(String),
+}
+
+impl Place {
+    /// Where what's on the World's Land `continent` stands: in a dungeon where it's instanced.
+    pub fn of_land(source: &Source, continent: &str) -> Place {
+        match source.land(continent).is_some_and(|l| l.instanced()) {
+            true => Place::Dungeon(continent.to_string()),
+            false => Place::Land(continent.to_string()),
+        }
+    }
 }
 
 /// An end of a portal, as it's kept where it stands.
@@ -494,14 +505,15 @@ pub fn kept_portal_ends(source: &Source) -> Vec<PortalEnd> {
     .collect()
 }
 
-/// The records of kind `kind` on the World's Lands and then in its dungeons, each with where it is,
+/// The records of kind `kind` on the World's Lands and then in its dungeons, each with where it is
+/// (an instanced Land's in it as a dungeon),
 /// the package that holds it and its id. One that doesn't read is left out, with a warning.
 pub(crate) fn records_everywhere<T: serde::de::DeserializeOwned>(
     source: &Source,
     kind: &str,
 ) -> Vec<(Place, String, String, T)> {
     let lands = source.lands.iter().map(|l| {
-        let place = Place::Land(l.continent.clone());
+        let place = Place::of_land(source, &l.continent);
         (place, &l.slug, source.land_records(&l.continent, kind))
     });
     let dungeons = source.dungeons.iter().map(|d| {

@@ -388,3 +388,27 @@ fn an_instanced_land_named_as_a_dungeon_is_left_out() {
         (false, 1)
     );
 }
+
+#[test]
+fn portals_and_linkstones_on_an_instanced_land_stand_in_it_as_in_a_dungeon() {
+    use crate::dungeons::Place;
+    let stone = r#"[{"id": "s1", "name": "deep", "at": [1, 2, 3], "links": ["town"]}]"#;
+    let town = r#"[{"id": "s2", "name": "town", "at": [5, 2, 3]}]"#;
+    let w = TestWorld::new("{}", &["main", "fen"])
+        .land_settings("fen", FEN)
+        .land("main", "portals", OUTSIDE)
+        .land("fen", "portals", INSIDE)
+        .land("fen", "linkstones", stone)
+        .land("main", "linkstones", town)
+        .open();
+    let fen = &w.dungeons["fen"];
+    assert_eq!(fen.ways.len(), 1, "the door joins the Land to the fen");
+    let Way::Portal { world, .. } = &fen.ways[0];
+    assert_eq!(world.land, "main");
+    let stones = crate::linkstones::linkstones(&w.source);
+    let place = |name: &str| stones.iter().find(|s| s.name == name).unwrap().place.clone();
+    assert_eq!(place("deep"), Place::Dungeon("fen".into()));
+    assert_eq!(place("town"), Place::Land("main".into()));
+    assert_eq!(Place::of_land(&w.source, "fen"), Place::Dungeon("fen".into()));
+    assert_eq!(Place::of_land(&w.source, "main"), Place::Land("main".into()));
+}

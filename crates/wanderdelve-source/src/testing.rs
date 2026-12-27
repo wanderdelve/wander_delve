@@ -163,6 +163,31 @@ pub fn dungeon_world() -> Package {
     world
 }
 
+/// Makes dungeon `id` of World `world` an instanced Land of the same key, its settings under
+/// `instanced` and its records the Land's, on flat ground at 10 ft: `dungeon_world`'s cellar the same
+/// as before, but for the ground under it.
+pub fn as_instanced_land(world: &mut Package, id: &str) {
+    use crate::{Chunk, Land};
+    let dungeon = world.dungeons.remove(id).expect("its dungeon");
+    let mut land = Land::new(id).expect("its Land");
+    let mut instanced = dungeon.settings.clone();
+    if let Some(name) = instanced.remove("name") {
+        land.settings.insert("name".into(), name);
+    }
+    land.settings.insert("instanced".into(), instanced.into());
+    land.ground.insert(0, 0, Chunk::flat(40));
+    let kinds: Vec<String> = dungeon.records.kinds().map(str::to_string).collect();
+    for kind in &kinds {
+        for (rid, record) in dungeon.records.of(kind) {
+            land.records
+                .insert(kind, rid, record.clone())
+                .expect("its record");
+        }
+    }
+    land.placements = dungeon.placements;
+    world.lands.insert(id.into(), land);
+}
+
 /// The key of `fen_world`'s instanced Land.
 pub const FEN: &str = "fen";
 

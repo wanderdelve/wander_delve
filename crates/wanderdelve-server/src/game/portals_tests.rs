@@ -444,3 +444,44 @@ fn a_stone_goes_to_the_portal_end_its_joined_to_and_walking_out_by_it_brings_you
         "the copy's door is the stone"
     );
 }
+
+/// The cellar made an instanced Land of the same key, its rooms on ground at their floor's height.
+fn walks_into_a_land() -> Walks {
+    Walks::changed(|package| wanderdelve_source::testing::as_instanced_land(package, DUNGEON))
+}
+
+#[test]
+fn walking_into_an_instanced_lands_portal_brings_you_into_your_copy_of_it_and_back_out() {
+    let mut walks = walks_into_a_land();
+    assert!(walks.cellar.game.world.dungeons[DUNGEON].land);
+    let mut ada = walks.play(1, "Ada");
+    for z in [140.0, 138.5, 136.5] {
+        walks.step(&ada, z);
+    }
+    assert_eq!(walks.at(&ada), (DUNGEON.into(), IN), "through it");
+    let key = place(&walks.cellar.game, 1);
+    assert_ne!(key, DUNGEON, "in a copy, not the Land itself");
+    walks.step(&ada, 128.0);
+    walks.step(&ada, 130.5);
+    assert_eq!(walks.at(&ada), ("main".into(), OUT), "and back out");
+    assert_eq!(errors(&ada.conn.heard()), Vec::<String>::new());
+    for z in [140.0, 138.0, 136.0] {
+        walks.step(&ada, z);
+    }
+    assert_eq!(place(&walks.cellar.game, 1), key, "in again by the same copy");
+}
+
+#[test]
+fn dying_in_an_instanced_land_you_go_to_the_graveyard_nearest_its_door_outside() {
+    let mut walks = walks_into_a_land();
+    let ada = walks.play(1, "Ada");
+    for z in [140.0, 138.0, 136.0] {
+        walks.step(&ada, z);
+    }
+    walks.step(&ada, 125.0);
+    die(&mut walks, &ada);
+    let (land, at) = walks.at(&ada);
+    let from = (at[0] - 200.0).hypot(at[2] - 200.0);
+    assert!(land == "main" && from < 20.0, "at the Glen: {land} {at:?}");
+    assert_eq!(body(&walks, &ada), (DUNGEON.into(), [116.0, 10.0, 125.0]));
+}

@@ -22,6 +22,11 @@ struct Stones {
 
 /// Ada playing at `at` on a Land with `stones`, facing `yaw`, with a hut of solid walls near (200, 200).
 fn stones(stones: &[Value], at: [f64; 3], yaw: f64) -> Stones {
+    stones_in(stones, at, yaw, false)
+}
+
+/// The same, the cellar an instanced Land of the same key where `instanced`.
+fn stones_in(stones: &[Value], at: [f64; 3], yaw: f64, instanced: bool) -> Stones {
     let mut package = testing::dungeon_world();
     let settings =
         r#"{"levelCap": 20, "origins": [{"origin": "stock-gameplay:human", "arrivals": ["start"]}]}"#;
@@ -54,6 +59,9 @@ fn stones(stones: &[Value], at: [f64; 3], yaw: f64) -> Stones {
                 .insert(LINKSTONES, id, s),
         }
         .unwrap();
+    }
+    if instanced {
+        testing::as_instanced_land(&mut package, DUNGEON);
     }
     let (dir, _, set) = testing::set_with(&mut package);
     let world = World::read_package(set, &package.manifest.slug).unwrap();
@@ -330,4 +338,20 @@ fn coming_back_once_your_copys_gone_you_begin_a_new_one_where_you_came_in() {
         ("main", [40.0, 10.0, 44.0]),
         "by its return stone"
     );
+}
+
+#[test]
+fn a_stone_takes_you_into_a_copy_of_an_instanced_land_and_out() {
+    let [a, b] = deep(&["town"]);
+    let mut s = stones_in(&[town(&[]), a, b], BY_TOWN, PI, true);
+    let list = s.uses("town");
+    assert_eq!(list["places"][0]["name"], "The Cellar");
+    assert_eq!(s.goes("town", "deep"), "");
+    let copy = s.game.player(1).unwrap().continent.clone();
+    assert!(copy.starts_with(DUNGEON) && copy != DUNGEON, "{copy}");
+    assert_eq!(s.goes("deep", "far"), "");
+    assert_eq!(s.game.player(1).unwrap().continent, copy, "the same copy");
+    assert_eq!(s.goes("far", "deep"), "");
+    assert_eq!(s.goes("deep", "town"), "");
+    assert_eq!(s.game.player(1).unwrap().continent, "main");
 }
