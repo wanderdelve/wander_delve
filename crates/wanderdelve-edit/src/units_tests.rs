@@ -203,6 +203,36 @@ fn a_mobs_leash_is_a_shape_with_heights_the_right_way_up_and_stays_put_when_it_m
     assert_eq!(codes, ["leash"], "standing on ground over its heights");
 }
 
+/// A boss on a cave's floor 40 ft under the ground is held by heights round that floor, and not by
+/// heights round the ground over it.
+#[test]
+fn a_leash_holds_a_boss_on_a_caves_floor_by_its_heights() {
+    let (_dir, mut editing) = open();
+    crate::cave_ops_tests::dig(
+        &mut editing,
+        json!({"op": "caveRoughOut", "net": "den", "connections": [], "caverns": [
+            {"id": "hall", "shape": "dome", "at": [200, -30, 200], "size": [64, 24, 64]}]}),
+    );
+    let floor = -30.0;
+    assert!(editing.on_cave_floor([200.0, floor, 200.0]));
+    let u = editing.place_unit(&wolf(), &[200.0, floor, 200.0], 0.0).unwrap();
+    let ids = vec![u.id.clone()];
+    let codes = |e: &mut Editing, heights: [f64; 2]| -> Vec<&'static str> {
+        let leash = fields(
+            json!({"leash": {"corners": [[170, 170], [230, 170], [230, 230], [170, 230]],
+            "heights": heights}}),
+        );
+        let [held] = e.change_units(&ids, &leash).unwrap().try_into().unwrap();
+        e.unit_problems(&held).iter().map(|p| p.code).collect()
+    };
+    assert!(codes(&mut editing, [floor - 4.0, floor + 12.0]).is_empty());
+    assert_eq!(
+        codes(&mut editing, [0.0, 30.0]),
+        ["leash"],
+        "held to the ground over it"
+    );
+}
+
 #[test]
 fn units_move_and_turn_together_with_their_patrols() {
     let (_dir, mut editing) = open();

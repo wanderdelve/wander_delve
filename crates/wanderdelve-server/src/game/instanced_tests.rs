@@ -19,6 +19,12 @@ struct Fen {
 
 fn fen() -> Fen {
     let mut package = testing::fen_world();
+    let spawns = &mut package.lands.get_mut(FEN).unwrap().records;
+    let leash =
+        serde_json::json!({"corners": [[100, 80], [200, 80], [200, 160], [100, 160]], "heights": [10, 30]});
+    let mut goblin = spawns.get("spawns", "goblin0").unwrap().clone();
+    goblin.insert("leash".into(), leash);
+    spawns.insert("spawns", "goblin0", goblin).unwrap();
     put_records(
         &mut package,
         &[
@@ -131,4 +137,17 @@ fn the_library_titles_an_instanced_lands_zone_by_its_name() {
     let fen = fen();
     assert_eq!(fen.game.zone_title(FEN), "The Fen");
     assert_eq!(fen.game.zone_title("nowhere"), "");
+}
+
+#[test]
+fn a_mob_in_a_copy_of_an_instanced_land_keeps_its_spawns_leash() {
+    let mut fen = fen();
+    let game = &mut fen.game;
+    let key = game.make_copy(FEN, Owner::People([1].into())).unwrap();
+    let leashes: Vec<_> = mobs(game, &key)
+        .iter()
+        .filter_map(|m| game.combat.get(*m)?.mob.as_ref()?.placing.leash.clone())
+        .collect();
+    assert_eq!(leashes.len(), 1, "only goblin0 has a leash");
+    assert_eq!(leashes[0].heights, Some([10.0, 30.0]));
 }

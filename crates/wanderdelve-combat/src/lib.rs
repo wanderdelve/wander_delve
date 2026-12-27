@@ -111,6 +111,8 @@ mod falls_tests;
 #[cfg(test)]
 mod harness;
 #[cfg(test)]
+mod leash_tests;
+#[cfg(test)]
 mod lifetimes_tests;
 #[cfg(test)]
 mod loot_tests;
