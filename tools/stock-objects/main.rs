@@ -32,6 +32,9 @@ mod dens_tests;
 mod farmyard;
 #[cfg(test)]
 mod farmyard_tests;
+mod fen;
+#[cfg(test)]
+mod fen_tests;
 mod fire_cult;
 #[cfg(test)]
 mod fire_cult_tests;

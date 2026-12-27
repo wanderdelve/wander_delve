@@ -178,4 +178,8 @@ pub const ALL: &[Collection] = &[
         name: "fire-cult",
         build: crate::fire_cult::build,
     },
+    Collection {
+        name: "fen",
+        build: crate::fen::build,
+    },
 ];
