@@ -6,6 +6,7 @@ use super::{
 };
 use crate::dungeons::{DungeonChange, change_dungeon, dungeons, new_dungeon, remove_dungeon};
 use crate::packages::{SQUARE_FT, change_manifest, depend_on, installed, new_land, new_package, slug_for};
+use crate::setup::{Setup, new_instanced_land};
 use anyhow::{Result, anyhow, bail};
 use clap::Subcommand;
 use serde_json::json;
@@ -190,6 +191,33 @@ pub enum LandCommand {
         #[arg(long, value_parser = squares)]
         squares: [i32; 2],
     },
+    /// Gives the package an instanced Land, played in copies as a dungeon is, from a setup: flat
+    /// ground under a boundary of the size given, a lumpy oval, with a portal end named for its key
+    /// 40 ft inside its south edge, facing in. Prints its key, name, squares, boundary and portal
+    /// end.
+    Instanced {
+        /// The package's source folder.
+        folder: PathBuf,
+        /// Its name, as players see it. Its key is made from it.
+        name: String,
+        /// Its boundary's rough width and depth, WIDTHxDEPTH feet: 600x600 unless given.
+        #[arg(long, value_parser = size_ft)]
+        size: Option<[f64; 2]>,
+        /// The levels it's for, LOW,HIGH: 1,5 unless given.
+        #[arg(long, value_parser = levels_of)]
+        levels: Option<[u32; 2]>,
+        /// The most characters in one copy of it: 1 unless given.
+        #[arg(long)]
+        players: Option<u32>,
+    },
+}
+
+/// A size given as WIDTHxDEPTH feet.
+fn size_ft(text: &str) -> Result<[f64; 2], String> {
+    let parsed = text
+        .split_once('x')
+        .and_then(|(wide, deep)| Some([wide.trim().parse().ok()?, deep.trim().parse().ok()?]));
+    parsed.ok_or_else(|| "give a size as WIDTHxDEPTH, in feet, such as 600x400".to_string())
 }
 
 /// A count of squares given as ACROSSxDOWN.
@@ -210,6 +238,24 @@ pub(super) fn land(command: LandCommand) -> Result<Printed> {
             let key = new_land(&folder, &name, squares).map_err(|e| anyhow!(e))?;
             let feet = squares.map(|n| f64::from(n) * SQUARE_FT);
             Printed::json(&json!({"land": key, "name": name.trim(), "feet": feet}))
+        }
+        LandCommand::Instanced {
+            folder,
+            name,
+            size,
+            levels,
+            players,
+        } => {
+            let usual = Setup::default();
+            let setup = Setup {
+                size: size.unwrap_or(usual.size),
+                levels: levels.unwrap_or(usual.levels),
+                players: players.unwrap_or(usual.players),
+            };
+            let made = new_instanced_land(&folder, &name, &setup).map_err(|e| anyhow!(e))?;
+            let mut out = serde_json::to_value(&made)?;
+            out["portal"] = super::clockwise::facings(out["portal"].take());
+            Printed::json(&out)
         }
     }
 }

@@ -42,6 +42,38 @@ fn new_takes_a_slug_and_needs_one_where_the_name_makes_none() {
 }
 
 #[test]
+fn land_instanced_makes_an_instanced_land_from_a_setup_and_prints_it() {
+    let dir = tempfile::tempdir().unwrap();
+    delvedit(&["new", dir.path().to_str().unwrap(), "Keep"]).unwrap();
+    let at = dir.path().join("keep");
+    let at = at.to_str().unwrap();
+    let made = delvedit(&[
+        "land",
+        "instanced",
+        at,
+        "Fen",
+        "--size",
+        "800x400",
+        "--levels",
+        "3,6",
+    ])
+    .unwrap();
+    assert_eq!((&made["land"], &made["squares"]), (&json!("fen"), &json!([1, 1])));
+    assert_eq!(made["boundary"].as_array().unwrap().len(), 16);
+    assert_eq!(made["portal"]["name"], "fen");
+    let yaw = made["portal"]["yaw"].as_f64().unwrap();
+    assert!(
+        (yaw - std::f64::consts::PI).abs() < 1e-6,
+        "facing north, in: {yaw}"
+    );
+    let land = delvedit(&["get", at, "land", "--land", "fen"]).unwrap();
+    assert_eq!(land["instanced"]["levels"], json!([3, 6]));
+    assert_eq!(land["instanced"]["players"], 1);
+    let bad = delvedit(&["land", "instanced", at, "Bog", "--size", "800"]).unwrap_err();
+    assert!(bad.to_string().contains("WIDTHxDEPTH"), "{bad}");
+}
+
+#[test]
 fn land_add_gives_the_package_flat_ground_of_the_size_asked() {
     let dir = tempfile::tempdir().unwrap();
     delvedit(&["new", dir.path().to_str().unwrap(), "Keep"]).unwrap();

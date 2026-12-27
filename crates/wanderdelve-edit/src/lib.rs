@@ -268,6 +268,7 @@ mod scatter_tests;
 pub mod scene;
 #[cfg(test)]
 mod scene_tests;
+pub mod setup;
 pub mod shallows;
 #[cfg(test)]
 mod shallows_tests;

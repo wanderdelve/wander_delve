@@ -205,6 +205,14 @@ const NEW_GROUND: i32 = 40;
 /// over the sea, `squares` across from west to east and from north to south about its middle: its
 /// key.
 pub fn new_land(folder: &Path, name: &str, squares: [i32; 2]) -> Result<String, String> {
+    let (at, mut land) = flat_land(folder, name, squares)?;
+    land.write(&at).map_err(|e| e.to_string())?;
+    Ok(land.key)
+}
+
+/// A Land called `name` for the package in source folder `folder`, as `new_land` makes it, not yet
+/// written, and the folder it goes in.
+pub(crate) fn flat_land(folder: &Path, name: &str, squares: [i32; 2]) -> Result<(Folder, Land), String> {
     let name = name.trim();
     let key = slug_for(name);
     if key.is_empty() {
@@ -226,8 +234,12 @@ pub fn new_land(folder: &Path, name: &str, squares: [i32; 2]) -> Result<String, 
                 .insert(cx - across / 2, cz - down / 2, Chunk::flat(NEW_GROUND));
         }
     }
-    land.write(&at).map_err(|e| e.to_string())?;
-    Ok(key)
+    Ok((at, land))
+}
+
+/// The middle of a new Land's ground `squares` across, [x, z] ft.
+pub fn land_middle(squares: [i32; 2]) -> [f64; 2] {
+    squares.map(|n| (f64::from(n) / 2.0 - f64::from(n / 2)) * SQUARE_FT)
 }
 
 #[cfg(test)]
