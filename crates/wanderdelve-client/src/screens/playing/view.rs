@@ -261,9 +261,10 @@ impl Session {
         self.targets(&pressed, &shown, &mut pick);
         // A click on the world, clear of the bars and frames, closes the windows open over it, and
         // does nothing else.
+        let binding = self.touch.binding;
         let outside = response
             .interact_pointer_pos()
-            .filter(|pos| response.clicked() && !(phone && layout.covers(*pos, swimming)))
+            .filter(|pos| response.clicked() && !(phone && layout.covers(*pos, swimming, binding)))
             .filter(|pos| !self.slots.iter().any(|(r, _)| r.contains(*pos)))
             .filter(|pos| !self.party_frames.targets.iter().any(|(r, _)| r.contains(*pos)))
             .filter(|pos| hud::status_under(&self.party_frames, *pos).is_none());
@@ -272,7 +273,7 @@ impl Session {
         // uses it, as a right-click does.
         let tap = response
             .interact_pointer_pos()
-            .filter(|pos| phone && clicked && !layout.covers(*pos, swimming));
+            .filter(|pos| phone && clicked && !layout.covers(*pos, swimming, binding));
         let tapped_status = tap.and_then(|pos| hud::status_under(&self.party_frames, pos));
         let tapped_thing = tap
             .filter(|_| tapped_status.is_none())
@@ -293,7 +294,7 @@ impl Session {
             self.use_thing(shared, &thing.clickable.does, near);
         } else if clicked
             && let Some(pos) = response.interact_pointer_pos()
-            && !(phone && layout.covers(pos, swimming))
+            && !(phone && layout.covers(pos, swimming, binding))
             && let Some(picked) = self.click(shared, rect, pos, walking, &shown, &mut uses)
         {
             pick = Some(picked);
@@ -305,7 +306,7 @@ impl Session {
         let held = phone && response.long_touched();
         let right = response
             .interact_pointer_pos()
-            .filter(|pos| response.secondary_clicked() || (held && !layout.covers(*pos, swimming)));
+            .filter(|pos| response.secondary_clicked() || (held && !layout.covers(*pos, swimming, binding)));
         // On a phone a held touch on a frame opens its unit's menu.
         let framed = right.filter(|_| held).and_then(|pos| {
             let (_, id) = self.party_frames.targets.iter().find(|(r, _)| r.contains(pos))?;

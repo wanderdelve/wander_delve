@@ -91,7 +91,7 @@ fn jump_is_held_while_touched_and_down_only_while_swimming() {
     assert!(!moves.turning);
     fed(&mut fingers, &[touch(1, TouchPhase::End, layout.jump)]);
 
-    assert!(!layout.covers(layout.down, false));
+    assert!(!layout.covers(layout.down, false, false));
     fingers.feed(
         &[touch(2, TouchPhase::Start, layout.down)],
         &layout,
@@ -254,7 +254,7 @@ fn the_registers_sit_down_the_right_clear_of_jump_and_count_as_controls() {
     assert_eq!(layout.registers[2].y, 236.0);
     let gap = layout.registers[crate::registers::MORE].distance(layout.jump);
     assert!(gap > 2.0 * 28.0, "the fourth register and jump don't touch");
-    assert!(layout.covers(layout.shift, false));
+    assert!(layout.covers(layout.shift, false, false));
     assert!(layout.registers_left() < layout.registers[0].x && layout.top_right() == 952.0);
 }
 
@@ -269,6 +269,12 @@ fn while_you_arrange_the_bars_slots_and_registers_are_tapped_not_flicked() {
     assert_eq!(layout.slot(0, 7).right(), layout.registers[0].x - 38.0);
     let up = layout.slot(0, 0).center();
     let at = layout.registers[1];
+    // The slots count as controls, so a tap on one leaves the spellbook open.
+    assert!(layout.covers(up, false, true));
+    assert!(
+        !layout.covers(up, false, false),
+        "they're only there while you arrange the bars"
+    );
     let events = [
         touch(1, TouchPhase::Start, up),
         touch(1, TouchPhase::End, up),

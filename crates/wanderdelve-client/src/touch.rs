@@ -262,9 +262,10 @@ impl Layout {
         }
     }
 
-    /// Whether a control's under `at`, for taps on the view to pass it by.
-    pub fn covers(&self, at: Pos2, swimming: bool) -> bool {
-        self.under(at, swimming).is_some()
+    /// Whether a control's under `at`, for taps on the view to pass it by, counting the bars'
+    /// slots while you arrange them.
+    pub fn covers(&self, at: Pos2, swimming: bool, binding: bool) -> bool {
+        self.under(at, swimming).is_some() || (binding && self.slot_under(at).is_some())
     }
 }
 
