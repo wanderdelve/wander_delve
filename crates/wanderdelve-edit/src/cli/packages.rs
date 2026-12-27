@@ -6,7 +6,7 @@ use super::{
 };
 use crate::dungeons::{DungeonChange, change_dungeon, dungeons, new_dungeon, remove_dungeon};
 use crate::packages::{SQUARE_FT, change_manifest, depend_on, installed, new_land, new_package, slug_for};
-use crate::setup::{Setup, new_instanced_land};
+use crate::setup::{GroundShape, Setup, new_instanced_land};
 use anyhow::{Result, anyhow, bail};
 use clap::Subcommand;
 use serde_json::json;
@@ -209,6 +209,10 @@ pub enum LandCommand {
         /// The most characters in one copy of it: 1 unless given.
         #[arg(long)]
         players: Option<u32>,
+        /// Its ground's shape: flat, rolling hills, a basin ringed by hills, or a gorge running
+        /// north to south between steep walls. Flat unless given.
+        #[arg(long, value_enum, default_value_t)]
+        shape: GroundShape,
     },
 }
 
@@ -245,12 +249,14 @@ pub(super) fn land(command: LandCommand) -> Result<Printed> {
             size,
             levels,
             players,
+            shape,
         } => {
             let usual = Setup::default();
             let setup = Setup {
                 size: size.unwrap_or(usual.size),
                 levels: levels.unwrap_or(usual.levels),
                 players: players.unwrap_or(usual.players),
+                shape,
             };
             let made = new_instanced_land(&folder, &name, &setup).map_err(|e| anyhow!(e))?;
             let mut out = serde_json::to_value(&made)?;

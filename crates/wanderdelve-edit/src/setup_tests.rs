@@ -57,6 +57,7 @@ fn a_setup_sets_its_size_levels_and_players_and_is_refused_where_it_cant_be() {
         size: [4000.0, 300.0],
         levels: [10, 12],
         players: 2,
+        ..Setup::default()
     };
     let made = new_instanced_land(&at, "Long Gorge", &setup).unwrap();
     assert_eq!(made.squares, [2, 1]);
@@ -113,4 +114,105 @@ fn the_same_key_always_gets_the_same_boundary() {
     let a = lumpy_oval([0.0, 0.0], [600.0, 600.0], seed_of("fen"));
     assert_eq!(a, lumpy_oval([0.0, 0.0], [600.0, 600.0], seed_of("fen")));
     assert_ne!(a, lumpy_oval([0.0, 0.0], [600.0, 600.0], seed_of("bog")));
+}
+
+/// The ground's heights across a new Land of `shape` 600 by 900 ft, and its boundary and portal.
+fn shaped(shape: GroundShape) -> (tempfile::TempDir, crate::Editing, Made) {
+    let dir = tempfile::tempdir().unwrap();
+    let at = new_package(dir.path(), "fen", "Fen").unwrap();
+    let setup = Setup {
+        size: [600.0, 900.0],
+        shape,
+        ..Setup::default()
+    };
+    let made = new_instanced_land(&at, "Fen", &setup).unwrap();
+    let editing = crate::Editing::open(&at, Some("fen")).unwrap();
+    (dir, editing, made)
+}
+
+/// The steepest slope between neighbouring points 8 ft apart inside `boundary`, degrees.
+fn steepest(editing: &crate::Editing, boundary: &[[f64; 2]]) -> f64 {
+    let [x0, z0, x1, z1] = crate::outlines::bounds(boundary);
+    let h = |x: f64, z: f64| editing.terrain().height_at(x, z).unwrap();
+    let mut most: f64 = 0.0;
+    let mut z = z0;
+    while z < z1 {
+        let mut x = x0;
+        while x < x1 {
+            if inside(boundary, [x, z]) && inside(boundary, [x + 8.0, z + 8.0]) {
+                let rise = (h(x + 8.0, z) - h(x, z))
+                    .abs()
+                    .max((h(x, z + 8.0) - h(x, z)).abs());
+                most = most.max((rise / 8.0).atan().to_degrees());
+            }
+            x += 8.0;
+        }
+        z += 8.0;
+    }
+    most
+}
+
+#[test]
+fn rolling_ground_rises_and_falls_gently_everywhere_inside_its_boundary() {
+    let (_dir, editing, made) = shaped(GroundShape::Rolling);
+    let [x0, z0, x1, z1] = crate::outlines::bounds(&made.boundary);
+    let heights: Vec<f64> = (0..20)
+        .flat_map(|i| {
+            (0..20).map(move |j| [x0 + (x1 - x0) * i as f64 / 20.0, z0 + (z1 - z0) * j as f64 / 20.0])
+        })
+        .filter(|&p| inside(&made.boundary, p))
+        .map(|[x, z]| editing.terrain().height_at(x, z).unwrap())
+        .collect();
+    let low = heights.iter().copied().fold(f64::MAX, f64::min);
+    let high = heights.iter().copied().fold(f64::MIN, f64::max);
+    assert!(high - low > 10.0, "it rolls: {low} to {high}");
+    let steepest = steepest(&editing, &made.boundary);
+    assert!(steepest < 20.0, "gently: {steepest}°");
+}
+
+#[test]
+fn a_basin_is_ringed_by_hills_that_rise_from_inside_its_boundary_and_can_be_walked() {
+    let (_dir, editing, made) = shaped(GroundShape::Basin);
+    let middle = land_middle(made.squares);
+    let h = |x: f64, z: f64| editing.terrain().height_at(x, z).unwrap();
+    let floor = h(middle[0], middle[1]);
+    assert!(floor < 25.0, "a low floor: {floor}");
+    for &[x, z] in &made.boundary {
+        let (dx, dz) = (x - middle[0], z - middle[1]);
+        let out = 200.0 / dx.hypot(dz);
+        let crest = h(x + dx * out, z + dz * out);
+        assert!(crest > floor + 40.0, "hills round it: {crest} over {floor}");
+        assert!(h(x, z) > floor + 5.0, "rising by the boundary: {}", h(x, z));
+    }
+    let steepest = steepest(&editing, &made.boundary);
+    assert!(steepest < 30.0, "soft hills: {steepest}°");
+}
+
+#[test]
+fn a_gorge_runs_north_to_south_between_steep_walls_past_its_boundarys_sides() {
+    let (_dir, editing, made) = shaped(GroundShape::Gorge);
+    let [x0, z0, x1, z1] = crate::outlines::bounds(&made.boundary);
+    let h = |x: f64, z: f64| editing.terrain().height_at(x, z).unwrap();
+    for z in [z0 + 100.0, (z0 + z1) / 2.0, z1 - 100.0] {
+        let floor = h((x0 + x1) / 2.0, z);
+        assert_eq!(floor, 10.0, "its floor is flat");
+        for (x, out) in [(x0, -1.0), (x1, 1.0)] {
+            let wall = h(x + out * 70.0, z);
+            assert!(wall > floor + 50.0, "a wall at {x}: {wall}");
+        }
+        assert_eq!(h(x0 + 20.0, z), 10.0, "inside the boundary it's floor");
+    }
+}
+
+#[test]
+fn the_first_portal_end_stands_on_about_level_ground_whatever_the_shape() {
+    for shape in GroundShape::ALL {
+        let (_dir, editing, made) = shaped(shape);
+        let [x, y, z] = made.portal.at;
+        assert!(inside(&made.boundary, [x, z]), "{shape:?}");
+        for [dx, dz] in [[-12.0, 0.0], [12.0, 0.0], [0.0, -12.0], [0.0, 12.0]] {
+            let near = editing.terrain().height_at(x + dx, z + dz).unwrap();
+            assert!((near - y).abs() < 1.0, "{shape:?}: {near} by {y}");
+        }
+    }
 }

@@ -8,9 +8,13 @@ use std::path::Path;
 use serde::Serialize;
 use serde_json::json;
 
-use crate::noise::fbm;
+use crate::noise::{Mulberry, fbm};
+use crate::ops::Op;
 use crate::packages::{MOST_SQUARES, SQUARE_FT, flat_land, land_middle};
 use crate::portals::{Portal, PortalChange};
+use crate::ridge::Peak;
+use wanderdelve_ground::CELL_FT;
+use wanderdelve_world::boundary::Boundary;
 
 /// A new instanced Land's boundary's width and depth unless a setup says, ft.
 pub const USUAL_SIZE_FT: [f64; 2] = [600.0, 600.0];
@@ -24,6 +28,13 @@ const BOUNDARY_POINTS: usize = 16;
 const LUMPS: f64 = 0.15;
 /// How far inside the boundary the first portal end stands, ft: well clear of the fog line.
 const PORTAL_IN_FT: f64 = 40.0;
+/// How far inside a basin's boundary the first portal end stands, ft: on its floor, short of where
+/// its hills start to rise.
+const BASIN_PORTAL_IN_FT: f64 = 140.0;
+/// How far round the first portal end the ground's made level, on ground that isn't flat, ft.
+const PAD_FT: f64 = 30.0;
+/// How high a new Land's ground is over the sea, ft.
+const NEW_GROUND_FT: f64 = 10.0;
 
 /// What a new instanced Land is made from. Each choice has a default.
 #[derive(Clone, Debug)]
@@ -34,6 +45,29 @@ pub struct Setup {
     pub levels: [u32; 2],
     /// The most characters in one copy of it.
     pub players: u32,
+    /// The ground's shape.
+    pub shape: GroundShape,
+}
+
+/// The shape of a new instanced Land's ground, made with the ground brushes and seeded by its key,
+/// slopes kept as the landform skill has them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, serde::Deserialize, clap::ValueEnum)]
+#[serde(rename_all = "kebab-case")]
+pub enum GroundShape {
+    /// Flat, 10 ft over the sea.
+    #[default]
+    Flat,
+    /// Low, overlapping hills of different sizes, under 15°.
+    Rolling,
+    /// Flat ground ringed by hills that rise from about the boundary.
+    Basin,
+    /// Flat ground running north to south between two steep walls just past the boundary's sides.
+    Gorge,
+}
+
+impl GroundShape {
+    /// Every shape, in order.
+    pub const ALL: [GroundShape; 4] = [Self::Flat, Self::Rolling, Self::Basin, Self::Gorge];
 }
 
 impl Default for Setup {
@@ -42,6 +76,7 @@ impl Default for Setup {
             size: USUAL_SIZE_FT,
             levels: [1, 5],
             players: 1,
+            shape: GroundShape::Flat,
         }
     }
 }
@@ -86,22 +121,160 @@ pub fn new_instanced_land(folder: &Path, name: &str, setup: &Setup) -> Result<Ma
         json!({"levels": setup.levels, "players": setup.players, "boundary": boundary}),
     );
     land.write(&at).map_err(|e| e.to_string())?;
-
-    let mut editing = crate::Editing::open(folder, Some(&land.key))?;
-    let south = south_edge(&boundary, middle[0]).unwrap_or(middle[1] + deep / 2.0);
-    let change = PortalChange {
-        yaw: Some(PI),
-        ..PortalChange::default()
-    };
-    let portal = editing.add_portal(&land.key, [middle[0], south - PORTAL_IN_FT], &change)?;
-    editing.save()?;
+    let made = shaped(folder, &land.key, setup, &boundary, middle);
+    if made.is_err() {
+        let _ = std::fs::remove_dir_all(folder.join("lands").join(&land.key));
+    }
     Ok(Made {
         land: land.key,
         name: name.trim().into(),
         squares,
         boundary,
-        portal,
+        portal: made?,
     })
+}
+
+/// Shapes new instanced Land `key`'s ground as `setup` says and places its first portal end, which
+/// it gives.
+fn shaped(
+    folder: &Path,
+    key: &str,
+    setup: &Setup,
+    boundary: &[[f64; 2]],
+    middle: [f64; 2],
+) -> Result<Portal, String> {
+    let mut editing = crate::Editing::open(folder, Some(key))?;
+    let seed = seed_of(key);
+    let mut draws = Mulberry::new(seed as u32);
+    for op in shape_ops(setup.shape, boundary, &mut draws) {
+        editing.apply(&op)?;
+    }
+    if let Some(rise) = rise(setup.shape, boundary, seed) {
+        let [x0, z0, x1, z1] = crate::outlines::bounds(boundary);
+        let corner = |ft: f64| (ft / CELL_FT).round() as i64;
+        let (xs, zs) = (
+            corner(x0 - MARGIN_FT)..=corner(x1 + MARGIN_FT),
+            corner(z0 - MARGIN_FT)..=corner(z1 + MARGIN_FT),
+        );
+        let heights = editing.terrain().read(|ground| {
+            zs.flat_map(|gz| xs.clone().map(move |gx| (gx, gz)))
+                .filter_map(|(gx, gz)| {
+                    let was = f64::from(ground.height(gx, gz)?) / 4.0;
+                    let up = rise(gx as f64 * CELL_FT, gz as f64 * CELL_FT);
+                    Some(((gx, gz), ((was + up) * 4.0).round() as i32))
+                })
+                .collect()
+        });
+        editing.apply_changes(&crate::ops::Changes {
+            heights,
+            ..Default::default()
+        })?;
+    }
+    let south = south_edge(boundary, middle[0]).unwrap_or(middle[1] + setup.size[1] / 2.0);
+    let inside = match setup.shape {
+        GroundShape::Basin => BASIN_PORTAL_IN_FT,
+        _ => PORTAL_IN_FT,
+    };
+    let door = [middle[0], (south - inside).max(middle[1])];
+    if setup.shape == GroundShape::Rolling {
+        let to = editing.terrain().height_at(door[0], door[1]).unwrap_or(0.0);
+        let pad = Op::Flatten {
+            at: door,
+            radius: PAD_FT,
+            to,
+        };
+        editing.apply(&pad)?;
+    }
+    let change = PortalChange {
+        yaw: Some(PI),
+        ..PortalChange::default()
+    };
+    let portal = editing.add_portal(key, door, &change)?;
+    editing.save()?;
+    Ok(portal)
+}
+
+/// The ground brushes that give ground inside and round `boundary` `shape`, drawing on `draws`,
+/// for the shapes made with brushes.
+fn shape_ops(shape: GroundShape, boundary: &[[f64; 2]], draws: &mut Mulberry) -> Vec<Op> {
+    let [x0, z0, x1, z1] = crate::outlines::bounds(boundary);
+    let mut between = |low: f64, high: f64| low + (high - low) * draws.draw();
+    match shape {
+        GroundShape::Flat | GroundShape::Rolling | GroundShape::Basin => Vec::new(),
+        // Two scarps, their faces 75° inward and their backs 15°, their crests 80 to 120 ft up and
+        // wandering every 300 ft or so, running past both ends of the boundary.
+        GroundShape::Gorge => {
+            let top = between(80.0, 120.0) + NEW_GROUND_FT;
+            let (north, south) = (z0 - 300.0, z1 + 300.0);
+            let steps = ((south - north) / 300.0).ceil().max(2.0) as usize;
+            let mut wall = |x: f64, face_left: bool| {
+                let sides = if face_left { [75.0, 15.0] } else { [15.0, 75.0] };
+                let points: Vec<Peak> = (0..=steps)
+                    .map(|i| {
+                        let z = north + (south - north) * i as f64 / steps as f64;
+                        let at = [x + between(-30.0, 30.0), z];
+                        let peak = Peak {
+                            sides: Some(sides),
+                            from_sides: Some(sides),
+                            ..Peak::new(at, top + between(-4.0, 4.0))
+                        };
+                        match i {
+                            0 => Peak::end(at),
+                            _ if i == steps => Peak { height: None, ..peak },
+                            _ => peak,
+                        }
+                    })
+                    .collect();
+                Op::Ridge {
+                    points,
+                    roughness: 0.0,
+                    seed: 0,
+                }
+            };
+            // Looking south along a crest, its left side is the east.
+            vec![wall(x0 - 40.0, true), wall(x1 + 40.0, false)]
+        }
+    }
+}
+
+/// How far ground of shape `shape` rises over flat ground at (x, z), ft, inside and round
+/// `boundary`, for the shapes made as a height field, as is usual for noise-made terrain: None for
+/// the others.
+fn rise(shape: GroundShape, boundary: &[[f64; 2]], seed: i32) -> Option<impl Fn(f64, f64) -> f64> {
+    let edge = Boundary::of(boundary.to_vec())?;
+    let [x0, z0, x1, z1] = edge.bounds();
+    let middle = [(x0 + x1) / 2.0, (z0 + z1) / 2.0];
+    let basin = match shape {
+        GroundShape::Rolling => false,
+        GroundShape::Basin => true,
+        GroundShape::Flat | GroundShape::Gorge => return None,
+    };
+    Some(move |x: f64, z: f64| {
+        if !basin {
+            // Three octaves of noise, the broadest 450 ft across, up to about 40 ft: its slopes
+            // under 15°.
+            return 20.0 * (fbm(x, z, seed, 450.0, 3) + 1.0);
+        }
+        // The hills' crest runs 200 ft out from the boundary, 45 to 115 ft high by noise round
+        // it. They rise from 120 ft inside it, their inner sides at most about 27°, and fall away
+        // over 300 ft past their crest. Small bumps all over keep it from looking turned.
+        let (dx, dz) = (x - middle[0], z - middle[1]);
+        let turn = dz.atan2(dx);
+        let crest = 80.0 + 35.0 * fbm(turn.cos() * 3.0, turn.sin() * 3.0, seed, 1.0, 2);
+        let out = -edge.depth(x, z);
+        let share = if out < 200.0 {
+            smoothstep((out + 120.0) / 320.0)
+        } else {
+            smoothstep(1.0 - (out - 200.0) / 300.0)
+        };
+        crest * share + 4.0 * (fbm(x, z, seed ^ 0x5bd1, 160.0, 2) + 1.0)
+    })
+}
+
+/// 0 at 0 and below, 1 at 1 and over, easing in and out between.
+fn smoothstep(t: f64) -> f64 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
 }
 
 /// A seed for a Land's noise, from its key, so the same setup makes the same Land.
