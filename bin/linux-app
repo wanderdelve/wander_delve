@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Cross-builds the app for x86_64 Linux on a Mac: bin/linux-app [out]
+# cargo-zigbuild uses zig as the C compiler and linker, against glibc 2.35 (Ubuntu 22.04, Debian 12
+# and newer). The app links ALSA, for sound, and libdbus, which asks for sound's priority, so it
+# builds against Ubuntu 22.04's packages of them, fetched once into target/linux-sysroot and
+# checked by their hashes. Wayland, X11 and Vulkan it loads as it runs. It prints the binary's path,
+# or copies it to out when given.
+# Needs, once: brew install zig zstd; cargo install cargo-zigbuild --locked;
+# rustup target add x86_64-unknown-linux-gnu.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+for tool in zig zstd cargo-zigbuild; do
+  command -v "$tool" >/dev/null || { echo "bin/linux-app: $tool is missing; see the top of this script" >&2; exit 69; }
+done
+
+sysroot="$PWD/target/linux-sysroot"
+if [[ ! -f "$sysroot/done" ]]; then
+  rm -rf "$sysroot"
+  mkdir -p "$sysroot/debs"
+  while read -r hash path; do
+    deb="$sysroot/debs/$(basename "$path")"
+    curl -sfL "http://archive.ubuntu.com/ubuntu/pool/main/$path" -o "$deb"
+    echo "$hash  $deb" | shasum -a 256 -c --quiet - ||
+      { echo "bin/linux-app: $(basename "$path") isn't what it should be" >&2; exit 1; }
+    unpacked="$sysroot/debs/$(basename "$path" .deb)"
+    mkdir -p "$unpacked"
+    (cd "$unpacked" && tar xf "$deb" && tar xf data.tar.* -C "$sysroot")
+  done <<'DEBS'
+cb208a762817bde5b83d1d52b7b89c747e9b484c857ea114bf97bacc1b29ecae a/alsa-lib/libasound2_1.2.6.1-1ubuntu1_amd64.deb
+c302d0f11457c4b95943b029520505613079ca6c34e2ae18ba1b4b53bf0de7df a/alsa-lib/libasound2-dev_1.2.6.1-1ubuntu1_amd64.deb
+308399c66f0f35671933a61b0110a815156c77fa4d3cab11671d8f0e1648896c d/dbus/libdbus-1-3_1.12.20-2ubuntu4_amd64.deb
+af7f5da3f63ff0126244015c6d8fcbdd345a55896d4d3168cea5413c8f6ab6f8 d/dbus/libdbus-1-dev_1.12.20-2ubuntu4_amd64.deb
+DEBS
+  # A link to an absolute path, like libdbus-1.so's to /lib, points into the sysroot instead.
+  find "$sysroot/usr" "$sysroot/lib" -type l | while read -r link; do
+    to=$(readlink "$link")
+    if [[ "$to" == /* ]]; then ln -sf "$sysroot$to" "$link"; fi
+  done
+  touch "$sysroot/done"
+fi
+
+lib="$sysroot/usr/lib/x86_64-linux-gnu"
+export PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG_SYSROOT_DIR="$sysroot"
+export PKG_CONFIG_LIBDIR="$lib/pkgconfig:$sysroot/usr/share/pkgconfig"
+export RUSTFLAGS="${RUSTFLAGS:-} -L $lib"
+cargo zigbuild --release -p wanderdelve --target x86_64-unknown-linux-gnu.2.35 >&2
+binary="$PWD/target/x86_64-unknown-linux-gnu/release/wanderdelve"
+if [[ $# -gt 0 ]]; then
+  cp "$binary" "$1"
+  echo "$1"
+else
+  echo "$binary"
+fi
