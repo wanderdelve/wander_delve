@@ -25,6 +25,10 @@ use crate::roads::Why;
 /// A dungeon's design stages, in order, then play: the ways through it, portals and the like.
 pub const STAGES: [&str; 6] = ["graph", "masses", "floor-plans", "groups", "units", "play"];
 
+/// How wide or deep an instanced Land's boundary can be before it's noted as unusually big, in feet:
+/// one ground chunk.
+pub const BIG_FT: f64 = 4096.0;
+
 /// `found`, each put in `stage`.
 fn staged(stage: &'static str, found: Vec<Found>) -> impl Iterator<Item = Found> {
     found.into_iter().map(move |f| Found { stage, ..f })
@@ -33,7 +37,7 @@ fn staged(stage: &'static str, found: Vec<Found>) -> impl Iterator<Item = Found>
 /// Something wrong, to list, go to and draw.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Found {
-    /// What kind of thing it is: road, unit, cave, cave-join, zone, portal, linkstone, ladder, dungeon, room, route, space, mass, path, mark, structure, group, lore, origin, join, or in a zone's review also
+    /// What kind of thing it is: road, unit, cave, cave-join, zone, portal, linkstone, ladder, dungeon, room, route, space, mass, path, mark, structure, group, lore, origin, join, boundary, or in a zone's review also
     /// hub, quest or object.
     pub kind: &'static str,
     /// Of a dungeon, the design stage it belongs to: one of STAGES.
@@ -99,12 +103,46 @@ impl Editing {
     }
 
     /// What on the Land is worth a look but doesn't keep it from being ready: of a dungeon, the
-    /// creatures whose group's tags leave them out.
+    /// creatures whose group's tags leave them out; of an instanced Land, a boundary it hasn't got
+    /// or one unusually big.
     pub fn noted(&mut self) -> Vec<Found> {
         match self.dungeon() {
             Some(_) => staged("units", self.groups_noted()).collect(),
-            None => Vec::new(),
+            None => self.boundary_noted().into_iter().collect(),
         }
+    }
+
+    /// Of an instanced Land, a boundary it hasn't got, or one wider or deeper than `BIG_FT`.
+    fn boundary_noted(&self) -> Option<Found> {
+        let settings = &self.package.lands.get(&self.land)?.settings;
+        if !wanderdelve_world::source::is_instanced(settings) {
+            return None;
+        }
+        let found = |why: &str, say: String| Found {
+            kind: "boundary",
+            id: "boundary".into(),
+            name: "its boundary".into(),
+            why: why.into(),
+            say,
+            ..Found::default()
+        };
+        let Some(boundary) = wanderdelve_world::boundary::of_land(settings) else {
+            let say = "it has no boundary, so nothing stops players short of its ground's edge";
+            return Some(found("none", say.into()));
+        };
+        let [x0, z0, x1, z1] = boundary.bounds();
+        let (wide, deep) = (x1 - x0, z1 - z0);
+        (wide > BIG_FT || deep > BIG_FT).then(|| {
+            let mut f = found(
+                "big",
+                format!("it's {wide:.0} by {deep:.0} ft, bigger than most dungeons need"),
+            );
+            f.at = Some([(x0 + x1) / 2.0, (z0 + z1) / 2.0]);
+            let mut ring = boundary.points.clone();
+            ring.push(boundary.points[0]);
+            f.lines = vec![ring];
+            f
+        })
     }
 
     /// The package's lore, origins and World's joins that aren't ready, with the Land's records as
