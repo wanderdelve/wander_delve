@@ -158,10 +158,10 @@ impl Walking {
         }
     }
 
-    /// What the ground you're on goes by: its Land, or the dungeon you're in, which no Land goes by.
+    /// What the ground you're on goes by: its Land, or the dungeon you're in.
     pub fn land(&self) -> String {
         match &self.dungeon {
-            Some(d) => wanderdelve_world::dungeons::ground_name(&d.id),
+            Some(d) => d.ground(),
             None => self.continent.clone(),
         }
     }

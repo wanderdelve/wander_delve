@@ -101,6 +101,15 @@ impl TryFrom<String> for Color {
 }
 
 impl Dungeon {
+    /// What its ground goes by where a continent's goes by its Land: an instanced Land's key, or
+    /// an old dungeon's `ground_name`.
+    pub fn ground(&self) -> String {
+        match self.land {
+            true => self.id.clone(),
+            false => ground_name(&self.id),
+        }
+    }
+
     /// The usual color of its portals: teal for one player, blue for up to 5 and red for more.
     pub fn color(&self) -> Color {
         usual_color(self.players)

@@ -14,7 +14,7 @@ use wanderdelve_server::lan::{self, Announcer, Targets};
 use wanderdelve_server::status::About;
 use wanderdelve_server::{AppState, auth, tls};
 use wanderdelve_world::World;
-use wanderdelve_world::dungeons::{Dungeon, Place, ground_name, test_copy};
+use wanderdelve_world::dungeons::{Dungeon, Place, test_copy};
 
 use crate::net::{Connection, Far, Heard, Login};
 
@@ -124,11 +124,11 @@ impl Host {
 
     /// Plays `world` to try it out, as the editor does: on a save file in memory, where the one
     /// character, the player `TESTER`'s, stands at `at` (feet) on `place`, of the World's first
-    /// origin and the first class that origin can take. `place` is a continent, or a dungeon by its
-    /// `ground_name`: it's in a copy of that, at the lowest level that's let in, having come by its
+    /// origin and the first class that origin can take. `place` is a continent, or a dungeon by
+    /// what its ground goes by, an instanced Land's key: it's in a copy of that, at the lowest level that's let in, having come by its
     /// first portal, or with none, its first Linkstone. Log in as `Host::tester`.
     pub fn play_test(world: World, place: &str, at: [f64; 3]) -> Result<Host, String> {
-        let dungeon = world.dungeons.values().find(|d| ground_name(&d.id) == place);
+        let dungeon = world.dungeons.values().find(|d| d.ground() == place);
         let saves =
             wanderdelve_saves::Saves::in_memory().map_err(|e| format!("couldn't make a save file: {e}"))?;
         let origin = world

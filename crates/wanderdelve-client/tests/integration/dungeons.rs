@@ -182,6 +182,10 @@ fn play_testing_a_dungeon_starts_you_in_a_copy_of_it_that_you_can_walk_out_of_an
     let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
     let world = World::read_package(set, &package.manifest.slug).unwrap();
     let place = wanderdelve_world::dungeons::ground_name(wanderdelve_source::testing::DUNGEON);
+    assert_eq!(
+        world.dungeons[wanderdelve_source::testing::DUNGEON].ground(),
+        place
+    );
     let start = Box::new(move || Host::play_test(world, &place, [116.0, 10.0, 126.0]));
     let mut app = App::new(Start::default(), shared);
     app.open(PlayingScreen::hosted("Bare", Host::tester(), start));
@@ -199,6 +203,33 @@ fn play_testing_a_dungeon_starts_you_in_a_copy_of_it_that_you_can_walk_out_of_an
     // Facing the portal, out by it and, backwards, in again: it's at the level the dungeon needs.
     walk_till_seeing(&mut harness, egui::Key::W, None);
     walk_till_seeing(&mut harness, egui::Key::S, Some(300.0));
+    drop(data);
+}
+
+#[test]
+fn play_testing_an_instanced_land_starts_you_in_a_copy_of_it_on_its_ground_under_its_sight() {
+    use wanderdelve_source::testing::FEN;
+    let (data, shared) = testing::fresh();
+    let mut package = wanderdelve_source::testing::fen_world();
+    let class = serde_json::json!({"id": "frst0001", "name": "Frost", "primaryStats": ["intellect"],
+        "resources": [{"key": "mana", "kind": "mana"}], "abilities": []});
+    let class = class.as_object().unwrap().clone();
+    package.records.insert("classes", "frst0001", class).unwrap();
+    let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
+    let world = World::read_package(set, &package.manifest.slug).unwrap();
+    assert_eq!(world.dungeons[FEN].ground(), FEN);
+    let start = Box::new(move || Host::play_test(world, FEN, [100.0, 20.0, 100.0]));
+    let mut app = App::new(Start::default(), shared);
+    app.open(PlayingScreen::hosted("Bare", Host::tester(), start));
+    let mut harness = testing::harness(app);
+    let began = Instant::now();
+    while harness.state().shared().view.is_none() {
+        assert!(began.elapsed() < testing::WAIT, "never entered the fen");
+        harness.step();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let view = harness.state().shared().view.as_ref().unwrap();
+    assert_eq!(view.sight_ft, Some(600.0));
     drop(data);
 }
 
