@@ -276,9 +276,7 @@ fn condition_ui(
 impl EditScreen {
     /// Whether the open Land is instanced, so it has switches.
     pub(super) fn has_switches(&self) -> bool {
-        self.editing
-            .as_ref()
-            .is_some_and(|e| e.dungeon().is_none() && e.in_copies())
+        self.editing.as_ref().is_some_and(|e| e.in_copies())
     }
 
     /// What the open Land has that a condition can name.

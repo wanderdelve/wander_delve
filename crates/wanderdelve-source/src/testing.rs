@@ -109,10 +109,11 @@ pub fn bare() -> Package {
 /// The id of `dungeon_world`'s dungeon.
 pub const DUNGEON: &str = "cellar";
 
-/// A World with a small dungeon for one: two rooms with a doorway between them, a
-/// portal at the door of the first and three goblins in the second.
+/// A World with a small dungeon for one, instanced Land `DUNGEON`: two rooms with a doorway between
+/// them on flat ground at 10 ft, bounded by its one chunk, a portal at the door of the first and
+/// three goblins in the second.
 pub fn dungeon_world() -> Package {
-    use crate::{Chunk, Dungeon};
+    use crate::{Chunk, Land};
     use serde_json::json;
     let map = |v: serde_json::Value| v.as_object().expect("an object").clone();
     let mut world = bare();
@@ -130,20 +131,22 @@ pub fn dungeon_world() -> Package {
         .expect("its structure");
     let land = world.lands.get_mut("main").expect("its Land");
     land.ground.insert(0, 0, Chunk::flat(40));
-    let mut dungeon = Dungeon::new(DUNGEON).expect("its dungeon");
-    dungeon.settings = map(json!({"name": "The Cellar", "levels": [1, 3], "players": 1,
-        "sight": 300}));
     let end =
         |z: f64, yaw: f64| map(json!({"id": "door", "name": "door", "at": [116.0, 10.0, z], "yaw": yaw}));
     land.records
         .insert("portals", "door", end(136.0, 0.0))
         .expect("its way in");
-    dungeon
+    let mut cellar = Land::new(DUNGEON).expect("its Land");
+    cellar.settings = map(json!({"name": "The Cellar",
+        "instanced": {"levels": [1, 3], "players": 1, "sight": 300,
+            "boundary": [[0, 0], [4096, 0], [4096, 4096], [0, 4096]]}}));
+    cellar.ground.insert(0, 0, Chunk::flat(40));
+    cellar
         .records
         .insert("portals", "door", end(130.0, std::f64::consts::PI))
         .expect("its way out");
     let placed = json!({"id": "rooms", "structure": "cellar", "at": [100, 10, 100], "turn": 0});
-    dungeon
+    cellar
         .records
         .insert("placed-structures", "rooms", map(placed))
         .expect("its rooms");
@@ -154,40 +157,22 @@ pub fn dungeon_world() -> Package {
         let id = format!("goblin{n}");
         let spawn =
             json!({"id": id, "creature": "stock-gameplay:goblin", "at": at, "levels": 2, "pack": "a"});
-        dungeon
+        cellar
             .records
             .insert("spawns", &id, map(spawn))
             .expect("a goblin");
     }
-    world.dungeons.insert(DUNGEON.into(), dungeon);
+    world.lands.insert(DUNGEON.into(), cellar);
     world
 }
 
-/// Makes dungeon `id` of World `world` an instanced Land of the same key, its settings under
-/// `instanced` and its records the Land's, on flat ground at 10 ft and bounded by its one chunk:
-/// `dungeon_world`'s cellar the same as before, but for the ground under it.
-pub fn as_instanced_land(world: &mut Package, id: &str) {
-    use crate::{Chunk, Land};
-    let dungeon = world.dungeons.remove(id).expect("its dungeon");
-    let mut land = Land::new(id).expect("its Land");
-    let mut instanced = dungeon.settings.clone();
-    if let Some(name) = instanced.remove("name") {
-        land.settings.insert("name".into(), name);
+/// The instanced Land `DUNGEON`'s settings in `world`, as `dungeon_world` makes it.
+pub fn cellar_settings(world: &mut Package) -> &mut serde_json::Map<String, serde_json::Value> {
+    let cellar = world.lands.get_mut(DUNGEON).expect("its Land");
+    match cellar.settings.get_mut("instanced") {
+        Some(serde_json::Value::Object(settings)) => settings,
+        _ => panic!("{DUNGEON} isn't instanced"),
     }
-    let edge = serde_json::json!([[0, 0], [4096, 0], [4096, 4096], [0, 4096]]);
-    instanced.insert("boundary".into(), edge);
-    land.settings.insert("instanced".into(), instanced.into());
-    land.ground.insert(0, 0, Chunk::flat(40));
-    let kinds: Vec<String> = dungeon.records.kinds().map(str::to_string).collect();
-    for kind in &kinds {
-        for (rid, record) in dungeon.records.of(kind) {
-            land.records
-                .insert(kind, rid, record.clone())
-                .expect("its record");
-        }
-    }
-    land.placements = dungeon.placements;
-    world.lands.insert(id.into(), land);
 }
 
 /// The key of `fen_world`'s instanced Land.

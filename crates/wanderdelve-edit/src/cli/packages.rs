@@ -1,10 +1,10 @@
 //! The commands on packages as a whole: starting one, saying what it builds on, and giving it
-//! Lands and dungeons.
+//! Lands, instanced or not.
 
 use super::{
     Among, OnLand, OnPackage, Printed, catalog, catalog_saved, json_object, levels_of, opened_among,
 };
-use crate::dungeons::{DungeonChange, change_dungeon, dungeons, new_dungeon, remove_dungeon};
+use crate::dungeons::DungeonChange;
 use crate::packages::{SQUARE_FT, change_manifest, depend_on, installed, new_land, new_package, slug_for};
 use crate::setup::{GroundShape, Setup, USUAL_DEPTH_FT, WayIn, new_instanced_land};
 use anyhow::{Result, anyhow, bail};
@@ -420,41 +420,7 @@ impl DungeonSettings {
 /// What `dungeon` does.
 #[derive(Subcommand, Debug)]
 pub enum DungeonCommand {
-    /// Lists the package's dungeons. Changes nothing.
-    List {
-        /// The package's source folder.
-        folder: PathBuf,
-    },
-    /// Makes a dungeon with nothing in it, for one player of level 1 unless it's said, its id from
-    /// its name. Prints it.
-    Add {
-        /// The package's source folder.
-        folder: PathBuf,
-        /// What players see, such as "The Old Cellar".
-        #[arg(long)]
-        name: String,
-        #[command(flatten)]
-        settings: DungeonSettings,
-    },
-    /// Changes what's given of a dungeon. Prints it as changed.
-    Change {
-        /// The package's source folder.
-        folder: PathBuf,
-        #[arg(long)]
-        id: String,
-        #[arg(long)]
-        name: Option<String>,
-        #[command(flatten)]
-        settings: DungeonSettings,
-    },
-    /// Takes a dungeon away, with all that's in it.
-    Remove {
-        /// The package's source folder.
-        folder: PathBuf,
-        #[arg(long)]
-        id: String,
-    },
-    /// Sums up the flow `--flow` names, or the old dungeon `--dungeon` does, a row for each design stage in order: graph, masses,
+    /// Sums up the flow `--flow` names, a row for each design stage in order: graph, masses,
     /// floor plans, groups and units, then play. Each says whether it's started, how many things it
     /// holds, and how many aren't ready or are noted, as `check ready` lists them. Changes nothing.
     Stages {
@@ -463,32 +429,14 @@ pub enum DungeonCommand {
         #[command(flatten)]
         among: Among,
         /// The Land's flow to sum up, by id.
-        #[arg(long, value_name = "ID", conflicts_with = "dungeon")]
+        #[arg(long, value_name = "ID")]
         flow: Option<String>,
     },
 }
 
 pub(super) fn dungeon(command: DungeonCommand) -> Result<Printed> {
     let msg = anyhow::Error::msg;
-    let row = match command {
-        DungeonCommand::List { folder } => {
-            return Printed::json(&serde_json::to_value(dungeons(&folder).map_err(msg)?)?);
-        }
-        DungeonCommand::Add {
-            folder,
-            name,
-            settings,
-        } => new_dungeon(&folder, &name, &settings.change(None)).map_err(msg)?,
-        DungeonCommand::Change {
-            folder,
-            id,
-            name,
-            settings,
-        } => change_dungeon(&folder, &id, &settings.change(name)).map_err(msg)?,
-        DungeonCommand::Remove { folder, id } => {
-            remove_dungeon(&folder, &id).map_err(msg)?;
-            return Printed::json(&json!({ "removed": id }));
-        }
+    match command {
         DungeonCommand::Stages { land, among, flow } => {
             let mut e = opened_among(&land, &among)?;
             e.pick_flow(flow.as_deref()).map_err(msg)?;
@@ -503,8 +451,7 @@ pub(super) fn dungeon(command: DungeonCommand) -> Result<Printed> {
                     v
                 })
                 .collect();
-            return Printed::json(&json!(rows));
+            Printed::json(&json!(rows))
         }
-    };
-    Printed::json(&serde_json::to_value(row)?)
+    }
 }

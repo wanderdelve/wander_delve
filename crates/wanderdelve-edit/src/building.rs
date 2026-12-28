@@ -121,12 +121,8 @@ impl Editing {
     }
 
     /// The height structure `s`'s anchor stands at over (x, z): the ground there, or a ship's
-    /// waterline on the water over it, or else its keel on the ground. None off the ground. In a
-    /// dungeon, 0.
+    /// waterline on the water over it, or else its keel on the ground. None off the ground.
     pub fn structure_ground(&self, s: &Structure, x: f64, z: f64) -> Option<f64> {
-        if self.dungeon().is_some() {
-            return Some(0.0);
-        }
         let ground = self.terrain.height_at(x, z)?;
         let Some(hull) = s.hull.as_ref().filter(|_| s.kind == "ship") else {
             return Some(quarter(ground));

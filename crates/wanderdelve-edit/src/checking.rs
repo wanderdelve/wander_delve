@@ -1,7 +1,6 @@
 //! An open Land's checks run on a thread of their own, so a window needn't wait for them: a copy of
 //! its records and caves, sharing its ground, with what the checks ask of the packages beside it.
 
-use wanderdelve_source::Dungeon;
 use wanderdelve_source::land::Land;
 use wanderdelve_source::records::Records;
 use wanderdelve_world::dungeons::PORTALS;
@@ -54,15 +53,10 @@ impl Editing {
         };
         for (key, other) in &self.package.lands {
             if let (true, Ok(mut land)) = (*key != self.land, Land::new(key)) {
+                // Its settings say whether it's instanced, which its ends join by.
+                land.settings = other.settings.clone();
                 land.records = joins(&other.records);
                 package.lands.insert(key.clone(), land);
-            }
-        }
-        for (id, other) in &self.package.dungeons {
-            if let Ok(mut dungeon) = Dungeon::new(id) {
-                dungeon.settings = other.settings.clone();
-                dungeon.records = joins(&other.records);
-                package.dungeons.insert(id.clone(), dungeon);
             }
         }
         Checking {
@@ -70,7 +64,6 @@ impl Editing {
                 folder: self.folder.clone(),
                 package,
                 land: self.land.clone(),
-                dungeon: self.dungeon.clone(),
                 flow: self.flow.clone(),
                 terrain: self.terrain.clone(),
                 history: Default::default(),

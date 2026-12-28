@@ -63,7 +63,6 @@ fn a_dungeon_is_drawn_at_its_own_time_and_in_its_own_air_unless_told() {
         respawn: 0.0,
         ways: Vec::new(),
         placed: Vec::new(),
-        land: true,
         boundary: None,
         switches: Vec::new(),
         atmosphere: Some(Atmosphere {

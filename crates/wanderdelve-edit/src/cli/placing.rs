@@ -334,7 +334,7 @@ pub enum UnitCommand {
         #[arg(long)]
         group: Option<String>,
         /// The Land's flow its group is in, by id: where --group looks.
-        #[arg(long, value_name = "ID", conflicts_with = "dungeon")]
+        #[arg(long, value_name = "ID")]
         flow: Option<String>,
     },
     /// Lists the creatures and NPC kinds that can be placed. Changes nothing.
@@ -367,7 +367,7 @@ pub enum UnitCommand {
         #[arg(long)]
         group: Option<String>,
         /// The Land's flow its group is in, by id: where --group looks.
-        #[arg(long, value_name = "ID", conflicts_with = "dungeon")]
+        #[arg(long, value_name = "ID")]
         flow: Option<String>,
     },
     /// Lists the units within a radius of a point, nearest first. Changes nothing.
@@ -429,7 +429,7 @@ pub enum UnitCommand {
         #[arg(long)]
         group: Option<String>,
         /// The Land's flow its group is in, by id: where --group looks.
-        #[arg(long, value_name = "ID", conflicts_with = "dungeon")]
+        #[arg(long, value_name = "ID")]
         flow: Option<String>,
     },
     /// Takes units away, and saves the Land. Prints how many.
@@ -581,7 +581,7 @@ pub enum ArrivalCommand {
 /// What to set of a Linkstone.
 #[derive(clap::Args, Debug)]
 pub struct LinkstoneSettings {
-    /// Its foot's height in feet. Left out, it stands on the ground; in a dungeon it has to be given.
+    /// Its foot's height in feet. Left out, it stands on the ground.
     #[arg(long, allow_hyphen_values = true)]
     y: Option<f64>,
     /// The way it faces, radians clockwise from above; 0 faces +z.
@@ -719,7 +719,7 @@ pub enum LinkstoneCommand {
 /// What to set of a portal's end.
 #[derive(clap::Args, Debug)]
 pub struct PortalSettings {
-    /// Its foot's height in feet. Left out, it stands on the ground; in a dungeon it has to be given.
+    /// Its foot's height in feet. Left out, it stands on the ground.
     #[arg(long, allow_hyphen_values = true)]
     y: Option<f64>,
     /// The way you face coming out of it, radians clockwise from above; 0 faces +z.
@@ -758,7 +758,8 @@ impl PortalSettings {
     }
 }
 
-/// What `portal` does. A portal is two ends of the same name, one on a Land and one in a dungeon,
+/// What `portal` does. A portal is two ends of the same name, one on an instanced Land and one on
+/// another,
 /// each picked by its id where it stands.
 #[derive(Subcommand, Debug)]
 pub enum PortalCommand {

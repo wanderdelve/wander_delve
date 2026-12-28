@@ -1,23 +1,30 @@
 use serde_json::json;
 
 use crate::cli_tests::{delvedit, hills};
-use crate::dungeons::{DungeonChange, new_dungeon};
+use crate::dungeons::DungeonChange;
 use crate::portals::PortalChange;
 use crate::testing::open;
 
-/// The hills with a dungeon, and what `portal` prints there.
+/// The hills with an instanced Land, cellar, and what `portal` prints there.
 fn with_cellar() -> (
     tempfile::TempDir,
     impl Fn(&[&str]) -> anyhow::Result<serde_json::Value>,
 ) {
     let dir = hills();
-    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
+    crate::testing::instanced_saved(dir.path(), "cellar");
     let f = dir.path().to_str().unwrap().to_string();
-    let portal = move |args: &[&str]| delvedit(&[&["portal", args[0], &*f], &args[1..]].concat());
+    // On main where no Land's given, but for list, which is of every Land.
+    let portal = move |args: &[&str]| {
+        let main: &[&str] = match args[0] == "list" || args.contains(&"--land") {
+            true => &[],
+            false => &["--land", "main"],
+        };
+        delvedit(&[&["portal", args[0], &*f], &args[1..], main].concat())
+    };
     (dir, portal)
 }
 
-const IN: [&str; 2] = ["--dungeon", "cellar"];
+const IN: [&str; 2] = ["--land", "cellar"];
 
 #[test]
 fn a_portals_ends_are_placed_changed_listed_and_removed() {
@@ -30,24 +37,20 @@ fn a_portals_ends_are_placed_changed_listed_and_removed() {
         json!({"id": id, "name": "door", "at": [4.0, 10.0, 6.0], "yaw": 0.0, "width": 8.0, "height": 10.0}),
         "on the ground"
     );
-    let why = add(&[&IN[..], &["--at", "1,2"]].concat())
-        .unwrap_err()
-        .to_string();
-    assert!(why.contains("give a height"), "{why}");
-    let inside = add(&[&IN[..], &["--at", "1,-3", "--y", "2", "--yaw", "3"]].concat()).unwrap();
+    let inside = add(&[&IN[..], &["--at", "1,3", "--y", "12", "--yaw", "3"]].concat()).unwrap();
     assert_eq!(
         (&inside["at"], &inside["yaw"]),
-        (&json!([1.0, 2.0, -3.0]), &json!(3.0))
+        (&json!([1.0, 12.0, 3.0]), &json!(3.0))
     );
 
     let all = portal(&["list"]).unwrap();
     let ends: Vec<_> = all.as_array().unwrap().iter().collect();
     assert_eq!(
-        (&ends[0]["land"], &ends[0]["others"]),
+        (&ends[1]["land"], &ends[1]["others"]),
         (&json!("main"), &json!(1))
     );
     assert_eq!(
-        (&ends[1]["dungeon"], &ends[1]["others"]),
+        (&ends[0]["dungeon"], &ends[0]["others"]),
         (&json!("cellar"), &json!(1))
     );
 
@@ -80,7 +83,7 @@ fn a_portal_that_cant_be_is_refused() {
     let add = |more: &[&str]| portal(&[&["add", "--name", "door"], more].concat());
     assert!(add(&["--at", "90000,0"]).is_err(), "off the ground");
     assert!(
-        add(&["--at", "4,6", "--dungeon", "attic"]).is_err(),
+        add(&["--at", "4,6", "--land", "attic"]).is_err(),
         "no such dungeon"
     );
     for bad in [["--size", "0,9"], ["--yaw", "nan"], ["--color", "red"]] {
@@ -127,8 +130,8 @@ fn an_end_looks_as_its_other_end_says_or_as_its_dungeons_usually_do() {
         players: Some(6),
         ..Default::default()
     };
-    crate::dungeons::change_dungeon(dir.path(), "cellar", &settings).unwrap();
-    let mut e = Editing::open(dir.path(), None).unwrap();
+    crate::dungeons::change_instanced(dir.path(), "cellar", &settings).unwrap();
+    let mut e = Editing::open(dir.path(), Some("main")).unwrap();
     e.add_portal("door", [4.0, 6.0], &PortalChange::default())
         .unwrap();
     let alone = e.portals_seen().remove(0);
@@ -136,7 +139,7 @@ fn an_end_looks_as_its_other_end_says_or_as_its_dungeons_usually_do() {
     assert!(e.joinable_portals().is_empty(), "its own Land's aren't");
     e.save().unwrap();
 
-    let mut e = Editing::open_dungeon(dir.path(), "cellar").unwrap();
+    let mut e = Editing::open(dir.path(), Some("cellar")).unwrap();
     let found = e.joinable_portals();
     assert_eq!((found[0].place(), &*found[0].portal.name), ("main", "door"));
     let inside = PortalChange {
@@ -153,7 +156,10 @@ fn an_end_looks_as_its_other_end_says_or_as_its_dungeons_usually_do() {
     };
     e.change_portal(&p.id, &orange).unwrap();
     e.save().unwrap();
-    let seen = Editing::open(dir.path(), None).unwrap().portals_seen().remove(0);
+    let seen = Editing::open(dir.path(), Some("main"))
+        .unwrap()
+        .portals_seen()
+        .remove(0);
     assert_eq!(
         (seen.pattern, seen.color),
         (Pattern::InkVeins, Color([255, 128, 0]))

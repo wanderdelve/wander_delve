@@ -166,7 +166,7 @@ pub enum Command {
         #[arg(long, default_value = "packages")]
         packages: PathBuf,
     },
-    /// Draws views of a Land, or a dungeon with --dungeon, into PNGs, from a views file: a JSON
+    /// Draws views of a Land into PNGs, from a views file: a JSON
     /// list of cameras, each with `at` ([x, z] on the ground or [x, y, z], feet), and `above`,
     /// `heading`, `tilt`, `fov` and `name` if wanted. The people and creatures placed in it stand
     /// idle where they spawn, facing their way. Prints the files written.
@@ -181,10 +181,6 @@ pub enum Command {
         /// The Land, by its key, when the package has more than one.
         #[arg(long, value_name = "KEY")]
         land: Option<String>,
-        /// A dungeon, by its id, in place of a Land: one of the package's or of a package it's
-        /// drawn among.
-        #[arg(long, value_name = "ID", conflicts_with = "land")]
-        dungeon: Option<String>,
         /// The pictures' size, WIDTHxHEIGHT.
         #[arg(long, default_value = "1280x720", value_parser = size)]
         size: (u32, u32),
@@ -536,12 +532,11 @@ pub enum Command {
     /// Places arrivals, where characters start, and renames, moves, turns and removes them.
     #[command(subcommand)]
     Arrival(ArrivalCommand),
-    /// Makes dungeons, changes their settings, lists them and takes them away. The commands that place
-    /// objects, structures, slabs and units place them in one with --dungeon.
+    /// Sums up a flow's design stages. An instanced Land's settings are `land dungeon`'s.
     #[command(subcommand)]
     Dungeon(DungeonCommand),
-    /// Places portals' ends, each on a Land or in a dungeon and joined to the one of its name, and
-    /// lists, changes and removes them.
+    /// Places portals' ends, each on a Land and joined to the one of its name, one end on an
+    /// instanced Land and the other not, and lists, changes and removes them.
     #[command(subcommand)]
     Portal(PortalCommand),
     /// Places a Land's flows, each a dungeon's stages tied to a point in it, and lists, renames,
@@ -550,21 +545,21 @@ pub enum Command {
     Flow(dungeon_flows::FlowCommand),
     /// Designs a dungeon's graph, the first stage of building one: its sections in order, the spaces in
     /// each, the paths that join spaces and the routes drawn through them. Each command needs
-    /// --flow, or --dungeon for an old dungeon.
+    /// --flow.
     #[command(subcommand)]
     Graph(GraphCommand),
     /// Roughs out a dungeon's masses, its second stage: boxes and rounds at true scale made from its
     /// graph's spaces, and markings where doors, stairs, holes and gaps between them will go. Each
-    /// command needs --dungeon.
+    /// command needs --flow.
     #[command(subcommand)]
     Mass(MassCommand),
     /// Shows a dungeon's floor plans whole, its third stage: every structure placed in it, each floor
     /// at its height with its rooms labelled, as pictures or a page to turn round. Each command needs
-    /// --dungeon.
+    /// --flow.
     #[command(subcommand)]
     FloorPlan(FloorPlanCommand),
     /// Sets out a dungeon's groups and patrols, its fourth stage: where each fight will be, with an
-    /// aggro radius, a difficulty and tags, before any unit is placed. Each command needs --dungeon.
+    /// aggro radius, a difficulty and tags, before any unit is placed. Each command needs --flow.
     #[command(subcommand)]
     Group(GroupCommand),
     /// Lists, adds, changes and removes an instanced Land's switches: each on or off in each copy,
@@ -578,7 +573,7 @@ pub enum Command {
     /// are in their assets.
     #[command(subcommand)]
     Atmosphere(AtmosphereCommand),
-    /// Places Linkstones, the glowing spheres you travel between, on a Land or in a dungeon, connects
+    /// Places Linkstones, the glowing spheres you travel between, on a Land, connects
     /// them to each other, and lists, changes and removes them.
     #[command(subcommand)]
     Linkstone(LinkstoneCommand),
@@ -809,19 +804,15 @@ pub struct OnLand {
     /// The Land, by its key, when the package has more than one.
     #[arg(long = "land", value_name = "KEY")]
     key: Option<String>,
-    /// A dungeon, by its id, in place of a Land. It has no ground, so what's placed in it needs a
-    /// height, and it has no water, biomes, roads, caves, zones or quests.
-    #[arg(long, value_name = "ID", conflicts_with = "key")]
-    dungeon: Option<String>,
 }
 
-/// A Land or dungeon, and on a Land the flow to work in: for the commands of a dungeon's stages.
+/// A Land, and the flow to work in: for the commands of a dungeon's stages.
 #[derive(clap::Args, Debug)]
 pub struct InFlow {
     #[command(flatten)]
     land: OnLand,
     /// The Land's flow to work in, by its id: what the graph and the other stages read and change.
-    #[arg(long, value_name = "ID", conflicts_with = "dungeon")]
+    #[arg(long, value_name = "ID")]
     flow: Option<String>,
 }
 
@@ -952,7 +943,6 @@ pub fn run(cli: Cli) -> Result<Printed> {
             views,
             out,
             land,
-            dungeon,
             size,
             no_fog,
             night,
@@ -971,11 +961,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
                 own: true,
                 settings: Default::default(),
             };
-            let place = match dungeon {
-                Some(id) => looking::Place::Dungeon(id),
-                None => looking::Place::Land(land),
-            };
-            render(&folder, &views, &out, place, how, !no_units, &packages)
+            render(&folder, &views, &out, land, how, !no_units, &packages)
         }
         Command::Picture {
             folder,
@@ -1382,16 +1368,13 @@ fn json_object(text: &str, what: &str) -> Result<Map<String, Value>> {
     }
 }
 
-/// Opens the Land or dungeon to edit.
+/// Opens the Land to edit.
 fn editing(land: &OnLand) -> Result<crate::Editing> {
-    if let Some(id) = &land.dungeon {
-        return crate::Editing::open_dungeon(&land.folder, id).map_err(anyhow::Error::msg);
-    }
     let key = land_key(&open(&land.folder)?, land.key.as_deref())?;
     crate::Editing::open(&land.folder, Some(&key)).map_err(anyhow::Error::msg)
 }
 
-/// Opens the Land or dungeon to edit, working in the flow given.
+/// Opens the Land to edit, working in the flow given.
 fn editing_in(at: &InFlow) -> Result<crate::Editing> {
     let mut editing = editing(&at.land)?;
     editing

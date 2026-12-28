@@ -3,15 +3,13 @@
 use serde_json::json;
 
 use crate::cli_tests::{delvedit, hills};
-use crate::dungeons::{DungeonChange, new_dungeon};
 
 /// A dungeon, Cellar, with a hall and a store drafted into a plan, and its folder.
 fn drafted() -> tempfile::TempDir {
     let dir = hills();
     let f = dir.path().to_str().unwrap();
-    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
-    let run =
-        |words: &[&str], rest: &[&str]| delvedit(&[words, &[f], rest, &["--dungeon", "cellar"]].concat());
+    crate::testing::flow_saved(dir.path(), "Cellar");
+    let run = |words: &[&str], rest: &[&str]| delvedit(&[words, &[f], rest, &["--flow", "cellar"]].concat());
     for (name, at, size) in [("Hall", "0,0,0", "40,20"), ("Store", "32,0,0", "20,20")] {
         let add = ["--name", name, "--at", at, "--size", size, "--height", "16"];
         run(&["mass", "add"], &add).unwrap();
@@ -28,15 +26,15 @@ fn a_viewer_page_is_written_for_a_dungeons_drafted_floor_plans() {
     let out_s = out.to_str().unwrap();
     let why = delvedit(&["floor-plan", "viewer", f, "--out", out_s]).unwrap_err();
     assert!(why.to_string().contains("--flow"), "{why}");
-    new_dungeon(dir.path(), "Empty", &DungeonChange::default()).unwrap();
-    let why = delvedit(&["floor-plan", "viewer", f, "--out", out_s, "--dungeon", "empty"]).unwrap_err();
+    crate::testing::flow_saved(dir.path(), "Empty");
+    let why = delvedit(&["floor-plan", "viewer", f, "--out", out_s, "--flow", "empty"]).unwrap_err();
     assert!(why.to_string().contains("no structures"), "{why}");
 
     let dir = drafted();
     let f = dir.path().to_str().unwrap();
     let out = dir.path().join("plans.html");
     let out_s = out.to_str().unwrap();
-    let wrote = delvedit(&["floor-plan", "viewer", f, "--out", out_s, "--dungeon", "cellar"]).unwrap();
+    let wrote = delvedit(&["floor-plan", "viewer", f, "--out", out_s, "--flow", "cellar"]).unwrap();
     assert_eq!(wrote, json!({"out": out_s, "unread": []}));
     let page = std::fs::read_to_string(&out).unwrap();
     assert!(
@@ -64,7 +62,7 @@ fn an_overview_draws_each_view_of_the_floor_plans_labelled() {
         "--size",
         "320x200",
     ];
-    let more = ["--dungeon", "cellar", "--packages", none.to_str().unwrap()];
+    let more = ["--flow", "cellar", "--packages", none.to_str().unwrap()];
     let drawn = delvedit(&[&args[..], &more[..]].concat()).unwrap();
     let files = drawn["drawn"].as_array().unwrap();
     assert_eq!(files.len(), 5, "{drawn}");
@@ -96,7 +94,7 @@ fn a_picture_is_drawn_from_behind_a_person_in_the_empty_structures() {
     let more = [
         "--size",
         "320x200",
-        "--dungeon",
+        "--flow",
         "cellar",
         "--packages",
         none.to_str().unwrap(),

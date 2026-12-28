@@ -42,11 +42,11 @@ fn unit_found(u: &Unit, why: &str, say: String, fix: &str) -> Found {
 }
 
 impl Editing {
-    /// What isn't ready of the open dungeon's groups and patrols, once it has any: groups whose
-    /// kept masses aren't where they stand, groups in no mass, patrols walking out of every mass,
-    /// tags that aren't group tags, graph spaces holding more or fewer groups than their encounters,
-    /// and units naming a group there isn't. Once a unit is in a group, groups with no units and
-    /// creatures in no group too; NPCs need none.
+    /// What isn't ready of the flow's groups and patrols, once it has any: groups whose kept masses
+    /// aren't where they stand, groups in no mass, patrols walking out of every mass, tags that
+    /// aren't group tags, and graph spaces holding more or fewer groups than their encounters. Once
+    /// a unit is in a group, groups with no units and the flow's creatures in no group too; NPCs
+    /// need none. Units naming a group there isn't are the Land's to find (`units_in_no_group`).
     pub(crate) fn groups_not_ready(&mut self) -> Vec<Found> {
         let (Ok(groups), Ok(masses), Ok(graph)) = (self.groups(), self.masses(), self.graph()) else {
             return Vec::new();
@@ -127,19 +127,14 @@ impl Editing {
         let started = units
             .iter()
             .any(|u| group_of(u).is_some_and(|g| ids.contains(g.as_str())));
-        let in_flow = self.flow().is_some();
-        if !in_flow {
-            let ids = ids.iter().map(|id| id.to_string()).collect();
-            out.extend(self.units_in_no_group(&ids));
-        }
         for u in &units {
-            // On a Land, only a flow's own creatures need its groups: those standing in its masses.
+            // Only a flow's own creatures need its groups: those standing in its masses.
             let at = match u.at.1 {
                 Some(y) => vec![u.at.0, y, u.at.2],
                 None => vec![u.at.0, u.at.2],
             };
             let here = self.point_at(&at).ok();
-            let ours = !in_flow || here.is_some_and(|p| masses.iter().any(|m| m.holds(p)));
+            let ours = here.is_some_and(|p| masses.iter().any(|m| m.holds(p)));
             if started && ours && !u.is_npc() && group_of(u).is_none() {
                 out.push(unit_found(
                     u,

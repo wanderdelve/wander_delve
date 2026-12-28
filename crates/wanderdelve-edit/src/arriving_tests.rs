@@ -7,7 +7,7 @@ use crate::Editing;
 /// its portal alone, or by a `stone` at [112, 108].
 fn cellar(stone: bool, at: [f64; 3], more: Value) -> (tempfile::TempDir, Editing) {
     let mut package = testing::dungeon_world();
-    let inside = &mut package.dungeons.get_mut(DUNGEON).unwrap().records;
+    let inside = &mut package.lands.get_mut(DUNGEON).unwrap().records;
     for n in 0..3 {
         inside.remove("spawns", &format!("goblin{n}"));
     }
@@ -26,7 +26,7 @@ fn cellar(stone: bool, at: [f64; 3], more: Value) -> (tempfile::TempDir, Editing
         land.insert("linkstones", "town", put(town)).unwrap();
     }
     let (dir, path, _) = testing::set_with(&mut package);
-    let mut e = Editing::open_dungeon(&path, DUNGEON).unwrap();
+    let mut e = Editing::open(&path, Some(DUNGEON)).unwrap();
     e.read_biomes(&[testing::folder(), testing::stock_folder()])
         .unwrap();
     (dir, e)
@@ -88,7 +88,7 @@ fn a_lands_mobs_are_looked_at_where_its_portals_and_linkstones_bring_you_out() {
     };
     land.insert("spawns", "goblin", goblin).unwrap();
     let (_dir, path, _) = testing::set_with(&mut package);
-    let mut e = Editing::open(&path, None).unwrap();
+    let mut e = Editing::open(&path, Some("main")).unwrap();
     e.read_biomes(&[testing::folder(), testing::stock_folder()])
         .unwrap();
     assert_eq!(said(&mut e), [BY_PORTAL]);

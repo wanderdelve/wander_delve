@@ -3,7 +3,6 @@ use wanderdelve_source::package::Package;
 
 use crate::Editing;
 use crate::cli_tests::hills;
-use crate::dungeons::{DungeonChange, new_dungeon};
 use crate::graph::{PathChange, SectionChange, SpaceChange};
 use crate::groups::{Difficulty, GroupChange, masses_under};
 use crate::masses::MassChange;
@@ -19,8 +18,7 @@ pub(crate) fn keep() -> (tempfile::TempDir, Editing) {
     let lich = fields(json!({"name": "Lich", "family": "skeletons", "tags": ["caster"]}));
     package.records.insert("creatures", "lich", lich).unwrap();
     package.write(dir.path()).unwrap();
-    new_dungeon(dir.path(), "Keep", &DungeonChange::default()).unwrap();
-    let mut e = Editing::open_dungeon(dir.path(), "keep").unwrap();
+    let mut e = crate::testing::in_flow(dir.path(), "Keep");
     e.add_graph_section("Floor", &SectionChange::default()).unwrap();
     for name in ["Chapel", "Hall", "Barracks", "Tower"] {
         e.add_graph_space("floor", name, &SpaceChange::default()).unwrap();

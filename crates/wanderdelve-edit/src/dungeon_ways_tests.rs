@@ -8,7 +8,7 @@ fn cellar(edit: impl FnOnce(&mut wanderdelve_source::Package)) -> (tempfile::Tem
     let mut package = testing::dungeon_world();
     edit(&mut package);
     let (dir, path, _) = testing::set_with(&mut package);
-    let mut e = Editing::open_dungeon(&path, DUNGEON).unwrap();
+    let mut e = Editing::open(&path, Some(DUNGEON)).unwrap();
     e.read_biomes(&[testing::folder(), testing::stock_folder()])
         .unwrap();
     (dir, e)
@@ -101,7 +101,7 @@ fn portals_joined_to_nothing_or_to_too_many_and_a_dungeon_with_no_way_in_arent()
 fn a_lands_portal_joined_to_nothing_isnt_ready() {
     let mut package = testing::dungeon_world();
     let (_dir, path, _) = testing::set_with(&mut package);
-    let mut e = Editing::open(&path, None).unwrap();
+    let mut e = Editing::open(&path, Some("main")).unwrap();
     e.read_biomes(&[testing::folder(), testing::stock_folder()])
         .unwrap();
     let portals = |e: &Editing| {
@@ -120,7 +120,7 @@ fn a_lands_portal_joined_to_nothing_isnt_ready() {
 fn a_dungeon_reached_only_by_a_linkstone_is_ready_once_its_connected_to_one_elsewhere() {
     use crate::linkstones::LinkstoneChange;
     let (dir, mut e) = cellar(|package| {
-        let inside = package.dungeons.get_mut(DUNGEON).unwrap();
+        let inside = package.lands.get_mut(DUNGEON).unwrap();
         inside.records.remove("portals", "door");
         let land = package.lands.get_mut("main").unwrap();
         land.records.remove("portals", "door");
@@ -147,7 +147,7 @@ fn a_dungeon_reached_only_by_a_linkstone_is_ready_once_its_connected_to_one_else
 
     e.save().unwrap();
     let folder = e.folder().to_path_buf();
-    let mut e = Editing::open(&folder, None).unwrap();
+    let mut e = Editing::open(&folder, Some("main")).unwrap();
     e.read_biomes(&[testing::folder(), testing::stock_folder()])
         .unwrap();
     let stones = |e: &Editing| {
@@ -158,7 +158,7 @@ fn a_dungeon_reached_only_by_a_linkstone_is_ready_once_its_connected_to_one_else
     assert_eq!(stones(&e), [], "it's joined from the other end");
     e.remove_linkstone("town").unwrap();
     e.save().unwrap();
-    let e = Editing::open_dungeon(&folder, DUNGEON).unwrap();
+    let e = Editing::open(&folder, Some(DUNGEON)).unwrap();
     let found = e.linkstones_not_ready();
     assert_eq!((found.len(), &*found[0].why), (1, "missing"));
     drop(dir);
@@ -228,7 +228,7 @@ fn patrolled(points: serde_json::Value) -> (tempfile::TempDir, Editing) {
             "foot": [12, 26], "head": [12, 8], "width": 5, "rail": true}]);
         plan.insert("connections".into(), stairs);
         package.records.insert("structures", "cellar", plan).unwrap();
-        let records = &mut package.dungeons.get_mut(DUNGEON).unwrap().records;
+        let records = &mut package.lands.get_mut(DUNGEON).unwrap().records;
         let mut goblin = records.get("spawns", "goblin0").unwrap().clone();
         goblin.insert("at".into(), serde_json::json!([112, 10, 130]));
         goblin.insert("patrol".into(), serde_json::json!({ "points": points }));
@@ -259,7 +259,7 @@ fn a_patrol_through_a_wall_isnt_ready() {
 fn a_dungeon_whose_only_way_in_is_an_open_end_or_stone_is_ready() {
     for kind in ["portals", "linkstones"] {
         let (_dir, e) = cellar(|package| {
-            let inside = package.dungeons.get_mut(DUNGEON).unwrap();
+            let inside = package.lands.get_mut(DUNGEON).unwrap();
             let mut gate = inside.records.get("portals", "door").unwrap().clone();
             inside.records.remove("portals", "door");
             package
@@ -270,7 +270,7 @@ fn a_dungeon_whose_only_way_in_is_an_open_end_or_stone_is_ready() {
                 .remove("portals", "door");
             gate.insert("name".into(), "gate".into());
             gate.insert("open".into(), true.into());
-            let inside = package.dungeons.get_mut(DUNGEON).unwrap();
+            let inside = package.lands.get_mut(DUNGEON).unwrap();
             inside.records.insert(kind, "gate", gate).unwrap();
         });
         assert_eq!(whys(&e), [], "an open one of the {kind}");
@@ -288,12 +288,8 @@ fn joined(outside: &str, inside: &str, joins: serde_json::Value) -> (tempfile::T
             .unwrap_or_default();
         world.insert("joins".into(), joins);
         package.records.insert("world", "settings", world).unwrap();
-        let land = package.lands.get_mut("main").unwrap();
-        let ends = [
-            (&mut land.records, outside),
-            (&mut package.dungeons.get_mut(DUNGEON).unwrap().records, inside),
-        ];
-        for (records, name) in ends {
+        for (key, name) in [("main", outside), (DUNGEON, inside)] {
+            let records = &mut package.lands.get_mut(key).unwrap().records;
             let door = records.get_mut("portals", "door").unwrap();
             door.insert("name".into(), name.into());
             door.insert("open".into(), true.into());
@@ -325,16 +321,15 @@ fn beside_castle(name: &str) -> (tempfile::TempDir, Editing) {
     use serde_json::json;
     let dir = tempfile::tempdir().unwrap();
     let mut castle = wanderdelve_source::Package::new(wanderdelve_source::Manifest::new("castle", "Castle"));
-    let mut keep = wanderdelve_source::Dungeon::new("keep").unwrap();
-    keep.settings = json!({"name": "The Keep", "levels": [1, 2], "players": 1})
-        .as_object()
-        .unwrap()
-        .clone();
+    let mut keep = wanderdelve_source::Land::new("keep").unwrap();
+    keep.settings.insert("name".into(), json!("The Keep"));
+    let instanced = json!({"levels": [1, 2], "players": 1});
+    keep.settings.insert("instanced".into(), instanced);
     let gate = json!({"id": "g", "name": "gate", "at": [0, 0, 0], "open": true});
     keep.records
         .insert("portals", "g", gate.as_object().unwrap().clone())
         .unwrap();
-    castle.dungeons.insert("keep".into(), keep);
+    castle.lands.insert("keep".into(), keep);
     castle.write(&dir.path().join("castle")).unwrap();
 
     let mut package = testing::dungeon_world();

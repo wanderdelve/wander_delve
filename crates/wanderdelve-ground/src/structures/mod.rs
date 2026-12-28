@@ -703,16 +703,6 @@ impl PreparedStructure {
         &self.objects
     }
 
-    /// Whether (x, z) is in the structure as seen from above: over one of its floors, or in a
-    /// courtyard.
-    pub(crate) fn within(&self, x: f64, z: f64) -> bool {
-        self.footprint
-            .iter()
-            .chain(&self.courts)
-            .chain(self.slabs.iter().map(|s| &s.edges))
-            .any(|r| r.inside(x, z))
-    }
-
     /// Whether (x, z) is inside the structure's footprint, where the ground isn't drawn or stood
     /// on: in an area of it, and not in a hole in one.
     pub fn in_footprint(&self, x: f64, z: f64) -> bool {

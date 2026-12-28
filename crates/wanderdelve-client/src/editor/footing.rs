@@ -223,12 +223,7 @@ impl BuildGround for Footing {
 
 impl WalkGround for Footing {
     fn sample(&self, x: f64, z: f64) -> Option<Sample> {
-        let (ground, steep) = match self.terrain.standing_face(x, z) {
-            Some(face) => face,
-            // A dungeon has only its floors.
-            None if !self.terrain.has_outside() => (wanderdelve_ground::EMPTY_FT, 0.0),
-            None => return None,
-        };
+        let (ground, steep) = self.terrain.standing_face(x, z)?;
         let mut s = Sample {
             ground,
             steep,

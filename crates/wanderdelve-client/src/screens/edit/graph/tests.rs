@@ -1,4 +1,4 @@
-//! The Graph tool in a dungeon open in the editor.
+//! The Graph tool working in a flow.
 
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::{Harness, HarnessBuilder};
@@ -12,13 +12,17 @@ use crate::editor::brush::Tool;
 use crate::screen::Screen;
 use crate::testing;
 
-/// The test World's cellar open in the editor.
+/// The test World's cellar, an instanced Land, open in the editor working in its one flow.
 pub(in crate::screens::edit) fn cellar(
     builder: HarnessBuilder<(EditScreen, Shared)>,
 ) -> (tempfile::TempDir, Window) {
-    let mut package = wanderdelve_source::testing::dungeon_world();
-    let (dir, folder, set) = wanderdelve_source::testing::set_with(&mut package);
-    let mut editing = Editing::open_dungeon(&folder, wanderdelve_source::testing::DUNGEON).unwrap();
+    use wanderdelve_source::testing::{DUNGEON, dungeon_world, set_with};
+    let mut package = dungeon_world();
+    let (dir, folder, set) = set_with(&mut package);
+    let mut editing = Editing::open(&folder, Some(DUNGEON)).unwrap();
+    let flow = editing.add_flow("Cellar", &[120.0, 120.0]).unwrap();
+    editing.pick_flow(Some(&flow.id)).unwrap();
+    editing.end_stroke();
     let stock = [
         wanderdelve_source::testing::folder(),
         wanderdelve_source::testing::stock_folder(),

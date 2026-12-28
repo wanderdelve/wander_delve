@@ -1,4 +1,4 @@
-//! Drafting a flow's or old dungeon's structure masses into structure plans, written to the
+//! Drafting a flow's structure masses into structure plans, written to the
 //! package's records and placed on its Land, and marking what the draft couldn't settle as seen to.
 //! Both work on the package as it's saved.
 
@@ -10,7 +10,7 @@ use crate::Editing;
 use crate::catalog::Catalog;
 use crate::catalog_definitions::Definition;
 
-/// Whom plans are drafted for in `editing`: its old dungeon, or its Land and flow.
+/// Whom plans are drafted for in `editing`: its Land and flow.
 fn owner(editing: &Editing) -> Result<Value, String> {
     editing
         .draft_owner()
@@ -20,7 +20,7 @@ fn owner(editing: &Editing) -> Result<Value, String> {
 /// The field a drafted plan keeps whom and which structure it was drafted for in.
 const DRAFT: &str = "draft";
 
-/// Drafts structure plans from the structure masses of the flow or old dungeon `open` opens, in the
+/// Drafts structure plans from the structure masses of the flow `open` opens, in the
 /// package in source folder `folder`, writes them, and places the new ones, saving the Land. Plans
 /// drafted before are refused unless `replace`, which drafts them again where they stand. Gives
 /// what's drafted and placed, and what the draft couldn't settle.
@@ -36,21 +36,10 @@ pub fn draft(
         return Err("there are no masses to draft from".into());
     }
     let marks = first.marks()?;
-    let (wall, usual) = match (first.dungeon(), first.flow()) {
-        (Some(id), _) => {
-            let row = crate::dungeons::dungeons(folder)?
-                .into_iter()
-                .find(|d| d.id == id)
-                .ok_or_else(|| format!("there's no dungeon {id}"))?;
-            (row.wall_width, row.name)
-        }
-        (None, flow) => {
-            let flow = flow.unwrap_or_default();
-            let named = first.flows().into_iter().find(|f| f.id == flow);
-            let name = named.map_or(flow.to_string(), |f| f.name);
-            (wanderdelve_world::masses::WALL_WIDTH_FT, name)
-        }
-    };
+    let flow = first.flow().unwrap_or_default();
+    let named = first.flows().into_iter().find(|f| f.id == flow);
+    let usual = named.map_or(flow.to_string(), |f| f.name);
+    let wall = first.wall_width();
     drop(first);
     let (drafts, unsettled) = crate::floor_draft::draft(&masses, &marks, wall, &usual);
     let mark_of = |d: &crate::floor_draft::Draft| {

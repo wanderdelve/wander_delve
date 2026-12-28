@@ -4,14 +4,13 @@ use serde_json::json;
 use wanderdelve_source::Package;
 
 use crate::cli_tests::{delvedit, hills};
-use crate::dungeons::{DungeonChange, new_dungeon};
 
 #[test]
 fn groups_and_patrols_are_added_changed_listed_and_taken_away() {
     let dir = hills();
-    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
+    crate::testing::flow_saved(dir.path(), "Cellar");
     let f = dir.path().to_str().unwrap();
-    let run = |args: &[&str]| delvedit(&[args, &[f, "--dungeon", "cellar"]].concat());
+    let run = |args: &[&str]| delvedit(&[args, &[f, "--flow", "cellar"]].concat());
     run(&["graph", "section", "add", "--name", "Floor"]).unwrap();
     for name in ["Hall", "Tower"] {
         run(&["graph", "space", "add", "--section", "floor", "--name", name]).unwrap();
@@ -40,7 +39,7 @@ fn groups_and_patrols_are_added_changed_listed_and_taken_away() {
     assert_eq!(
         g,
         json!({"id": "hall-1", "name": "Hall 1", "masses": ["hall"], "at": [-5.0, 0.0, 0.0],
-               "radius": 30.0, "difficulty": "hard", "tags": ["melee", "swarm"]})
+               "radius": 30.0, "difficulty": "hard", "tags": ["melee", "swarm"], "flow": "cellar"})
     );
     assert!(run(&["group", "add", "--at", "0,0,0", "--tags", "pirates"]).is_err());
     assert!(run(&["group", "add", "--at", "0,0,0", "--difficulty", "brutal"]).is_err());
@@ -51,7 +50,6 @@ fn groups_and_patrols_are_added_changed_listed_and_taken_away() {
     let id = p["id"].as_str().unwrap();
     let still = run(&["group", "change", "--id", id, "--path", "", "--name", "Doorman"]).unwrap();
     assert_eq!((&still["name"], still.get("path")), (&json!("Doorman"), None));
-    assert!(run(&["group", "change", "--id", id, "--path", "1,2"]).is_err());
 
     let all = run(&["group", "list"]).unwrap();
     assert_eq!(all.as_array().unwrap().len(), 2);
@@ -70,9 +68,9 @@ fn units_are_placed_in_a_group_listed_by_it_and_taken_out_of_it() {
     };
     package.records.insert("creatures", "goblin", goblin).unwrap();
     package.write(dir.path()).unwrap();
-    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
+    crate::testing::flow_saved(dir.path(), "Cellar");
     let f = dir.path().to_str().unwrap();
-    let run = |args: &[&str]| delvedit(&[args, &[f, "--dungeon", "cellar"]].concat());
+    let run = |args: &[&str]| delvedit(&[args, &[f, "--flow", "cellar"]].concat());
     let mass = [
         "mass", "add", "--name", "Hall", "--at", "0,0,0", "--size", "40,40",
     ];
@@ -82,9 +80,8 @@ fn units_are_placed_in_a_group_listed_by_it_and_taken_out_of_it() {
     let a = run(&[&place[..], &["--group", "hall-1"]].concat()).unwrap();
     assert_eq!(a["group"], "hall-1");
     assert_eq!(
-        a.get("respawn"),
-        None,
-        "it stays dead as long as the dungeon's copies say"
+        a["respawn"], 300.0,
+        "on a Land outside copies it comes back on its own"
     );
     assert!(
         run(&[&place[..], &["--group", "attic-1"]].concat()).is_err(),

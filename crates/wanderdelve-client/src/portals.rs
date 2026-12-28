@@ -374,7 +374,7 @@ mod tests {
             .insert("linkstones", "town", stone.as_object().unwrap().clone())
             .unwrap();
         let cellar = package
-            .dungeons
+            .lands
             .get_mut(wanderdelve_source::testing::DUNGEON)
             .unwrap();
         let door = cellar.records.get_mut("portals", "door").unwrap();
@@ -438,7 +438,7 @@ mod tests {
     fn light_moves_out_of_the_end_outside_and_into_the_end_inside_in_the_portals_own_color() {
         let mut package = wanderdelve_source::testing::dungeon_world();
         let cellar = package
-            .dungeons
+            .lands
             .get_mut(wanderdelve_source::testing::DUNGEON)
             .unwrap();
         let door = cellar.records.get_mut("portals", "door").unwrap();

@@ -1,5 +1,5 @@
-//! The Graph tool, in an old dungeon or the flow worked in on a Land: its graph drawn in place of the 3D view, laid out as `delvedit
-//! graph picture` lays it out. A click in a section adds a space to it, a click on a space or a path
+//! The Graph tool, in the flow worked in: its graph drawn in place of the 3D view, laid out as
+//! `delvedit graph picture` lays it out. A click in a section adds a space to it, a click on a space or a path
 //! picks it, and a drag from one space to another joins them by a path. A drag from anywhere
 //! else pans the graph, and the wheel zooms it. A route is drawn by clicking
 //! its spaces in order. The panel lists the sections and routes, adds them, and sets what's picked.
@@ -410,7 +410,7 @@ impl EditScreen {
 
     /// The tool's settings: the sections, a new one, and what's picked.
     pub(super) fn graph_tools(&mut self, ui: &mut egui::Ui) {
-        if !self.indoors() {
+        {
             let was = self.editing.as_ref().and_then(|e| e.flow().map(str::to_string));
             self.flow_picker(ui);
             if self.editing.as_ref().and_then(|e| e.flow()) != was.as_deref() {

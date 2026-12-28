@@ -31,12 +31,9 @@ pub(super) fn next_name(flows: &[Flow]) -> String {
 }
 
 impl EditScreen {
-    /// The Land's flows, none in a dungeon.
+    /// The Land's flows.
     fn flows(&self) -> Vec<Flow> {
-        match &self.editing {
-            Some(e) if e.dungeon().is_none() => e.flows(),
-            _ => Vec::new(),
-        }
+        self.editing.as_ref().map_or_else(Vec::new, |e| e.flows())
     }
 
     /// The flow worked in, if one's picked and there.
@@ -219,9 +216,6 @@ impl EditScreen {
         let Some(editing) = self.editing.as_ref() else {
             return;
         };
-        if editing.dungeon().is_some() {
-            return;
-        }
         let markers = self.flow_markers();
         self.dungeon_flows.markers.picked = editing.flow().map(str::to_string);
         let view = Seen::of(camera, rect, editing);

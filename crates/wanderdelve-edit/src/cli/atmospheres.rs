@@ -117,10 +117,5 @@ pub(super) fn atmosphere(command: AtmosphereCommand) -> Result<Printed> {
 }
 
 fn key(land: &OnLand) -> Result<String> {
-    if land.dungeon.is_some() {
-        return Err(anyhow::Error::msg(
-            "a dungeon has no atmosphere of its own: give its Land",
-        ));
-    }
     land_key(&open(&land.folder)?, land.key.as_deref())
 }

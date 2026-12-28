@@ -267,7 +267,7 @@ impl EditScreen {
         let Some(act) = pointer.mark(&mut self.portaling.markers, &markers, &view) else {
             return;
         };
-        let (floor, name) = (self.floor_under(), self.new_end_name());
+        let name = self.new_end_name();
         let editing = self.editing.as_mut().expect("open");
         let done = match act {
             Act::Add(at) => {
@@ -275,7 +275,6 @@ impl EditScreen {
                 let way = camera.forward();
                 let facing = f64::from((-way.x).atan2(-way.z)).to_degrees().round();
                 let set = PortalChange {
-                    y: floor,
                     yaw: Some(facing.to_radians()),
                     ..Default::default()
                 };
@@ -287,7 +286,6 @@ impl EditScreen {
             Act::Move(id, to) => {
                 let change = PortalChange {
                     at: Some(to),
-                    y: floor,
                     ..Default::default()
                 };
                 editing.change_portal(&id, &change).map(drop)
@@ -321,7 +319,7 @@ impl EditScreen {
                 width: e.portal.width,
                 height: e.portal.height,
             };
-            crate::portals::end_light(opening, (e.pattern, e.color), self.indoors(), clock)
+            crate::portals::end_light(opening, (e.pattern, e.color), false, clock)
         };
         ends.into_iter().map(light).collect()
     }

@@ -28,7 +28,7 @@ use crate::editor::grow_tool::{GrowTool, Over};
 use crate::editor::handles::Handles;
 use crate::editor::object_tool::ObjectTool;
 use crate::editor::paint_tool::PaintTool;
-use crate::editor::pick::{floor_hit, ground_hit};
+use crate::editor::pick::ground_hit;
 use crate::editor::picked::Picked;
 use crate::editor::polygon::Polygon;
 use crate::editor::ridge_tool::RidgeTool;
@@ -54,7 +54,6 @@ use wanderdelve_render::Within;
 use wanderdelve_render::camera::Camera;
 use wanderdelve_render::objects::Catalogue;
 use wanderdelve_world::World;
-use wanderdelve_world::dungeons::End;
 
 /// A Land opened, with why its biomes couldn't be read if they couldn't, or why it couldn't open.
 /// The Land opened, a problem reading its biomes, and what draws its trees and objects.
@@ -114,8 +113,6 @@ pub struct EditScreen {
     /// The ground under the cursor last frame, x, y and z in feet, and any water's level there.
     under: Option<[f64; 3]>,
     under_water: Option<f64>,
-    /// In a dungeon, the height things go at where there's no floor, ft.
-    level: f64,
     /// The ridge being shaped, live till the tool's left.
     ridge: RidgeTool,
     /// The erosion tools' area, laid as a polygon or the whole Land, how many steps each runs,
@@ -324,37 +321,6 @@ mod you;
 mod zones;
 pub(crate) use zones::parse_levels;
 
-/// Where the camera starts in dungeon `editing`: off from the middle of its structures, looking down
-/// at them.
-fn over_dungeon(editing: &Editing) -> Fly {
-    /// How far off it starts, ft.
-    const OFF_FT: f32 = 120.0;
-    let placed = editing.structures();
-    let n = placed.len().max(1) as f64;
-    let middle = [0, 1, 2].map(|k| (placed.iter().map(|p| p.at[k]).sum::<f64>() / n) as f32);
-    let mut fly = Fly::at(Vec3::ZERO, 0.0, -35.0);
-    fly.look_at(Vec3::from_array(middle), OFF_FT);
-    fly
-}
-
-/// Where you come into the place that's open by its first portal, or with none, its first Linkstone.
-fn first_way_in(editing: &Editing) -> Option<[f64; 3]> {
-    let portal = editing.portals_seen().into_iter().next().map(|e| End {
-        at: e.portal.at,
-        yaw: e.portal.yaw,
-        width: e.portal.width,
-        height: e.portal.height,
-    });
-    let stone = || {
-        editing
-            .linkstones()
-            .into_iter()
-            .next()
-            .map(|s| End::new(s.at, s.yaw))
-    };
-    Some(portal.or_else(stone)?.clear())
-}
-
 impl EditScreen {
     /// Opens Land `land` of the package in source folder `folder`, or its only Land, off the
     /// window's thread once it shows.
@@ -364,26 +330,9 @@ impl EditScreen {
         screen
     }
 
-    /// Opens dungeon `id` of the package in source folder `folder`, the same.
-    pub fn open_dungeon(folder: &Path, id: &str) -> EditScreen {
-        EditScreen::open(folder, Some(wanderdelve_world::dungeons::ground_name(id)))
-    }
-
-    /// Whether the Graph tool's graph is shown in the view's place: in an old dungeon, or on a Land
-    /// with a flow picked.
+    /// Whether the Graph tool's graph is shown in the view's place: with a flow picked.
     fn graph_shown(&self) -> bool {
-        self.brush.tool == Tool::Graph && (self.indoors() || self.flow_picked().is_some())
-    }
-
-    /// Whether it's a dungeon that's open.
-    fn indoors(&self) -> bool {
-        self.editing.as_ref().is_some_and(|e| e.dungeon().is_some())
-    }
-
-    /// In a dungeon, the height of the floor under the pointer, or the level where there's none.
-    fn floor_under(&self) -> Option<f64> {
-        self.indoors()
-            .then(|| self.under.map_or(self.level, |[_, y, _]| y))
+        self.brush.tool == Tool::Graph && self.flow_picked().is_some()
     }
 
     /// The screen called `title`, with no Land yet.
@@ -408,7 +357,6 @@ impl EditScreen {
             shapes: Arc::new(Mutex::new(Vec::new())),
             under: None,
             under_water: None,
-            level: 0.0,
             ridge: RidgeTool::default(),
             area: Polygon::default(),
             whole: false,
@@ -531,17 +479,7 @@ impl EditScreen {
         match done {
             Ok((editing, biome_problem, drawn)) => {
                 self.biome_problem = biome_problem;
-                let place = match editing.dungeon() {
-                    Some(_) => editing.place_name(),
-                    None => editing.land(),
-                };
-                self.title = format!("Edit {} · {place}", editing.slug());
-                if editing.dungeon().is_some() {
-                    if !self.brush.tool.indoors() {
-                        self.brush.pick(Tool::Structure);
-                    }
-                    self.fly.get_or_insert_with(|| over_dungeon(&editing));
-                }
+                self.title = format!("Edit {} · {}", editing.slug(), editing.land());
                 let terrain = editing.terrain();
                 let bounds = terrain.bounds().unwrap_or([0.0; 4]);
                 let middle = ((bounds[0] + bounds[2]) / 2.0, (bounds[1] + bounds[3]) / 2.0);
@@ -699,11 +637,9 @@ impl EditScreen {
         };
         let folder = editing.folder().to_path_buf();
         let land = editing.land().to_string();
-        let door = first_way_in(editing);
-        let at = match (self.standing(), self.indoors()) {
-            (Some([_, y, _]), _) => [x, y, z],
-            (None, true) => door.unwrap_or([x, self.level, z]),
-            (None, false) => [x, editing.terrain().height_at(x, z).unwrap_or(0.0), z],
+        let at = match self.standing() {
+            Some([_, y, _]) => [x, y, z],
+            None => [x, editing.terrain().height_at(x, z).unwrap_or(0.0), z],
         };
         let packages = packages.to_path_buf();
         let start: Starter = Box::new(move || {
@@ -854,20 +790,10 @@ impl EditScreen {
 
         let aspect = rect.width() / rect.height().max(1.0);
         let camera = fly.camera(aspect);
-        let floors = |x: f32, z: f32| -> Vec<f32> {
-            let you = self.you.as_ref();
-            let sample = you
-                .and_then(|you| crate::walker::WalkGround::sample(&you.footing, f64::from(x), f64::from(z)));
-            sample.map_or_else(Vec::new, |s| s.footholds.iter().map(|&h| h as f32).collect())
-        };
-        let indoors = self.indoors();
         let pick = |p: egui::Pos2| {
             let x = (p.x - rect.left()) / rect.width() * 2.0 - 1.0;
             let y = 1.0 - (p.y - rect.top()) / rect.height() * 2.0;
-            match indoors {
-                true => floor_hit(camera.at, camera.ray(x, y), floors, self.level as f32),
-                false => ground_hit(camera.at, camera.ray(x, y), height),
-            }
+            ground_hit(camera.at, camera.ray(x, y), height)
         };
         let pointer = ui.input(|i| i.pointer.latest_pos());
         let over = response.hovered() || self.stroking;
@@ -1087,10 +1013,8 @@ impl EditScreen {
                     back.show(ui, |ui| self.ready_button(ui));
                     back.inner_margin(egui::Margin::symmetric(6, 0))
                         .show(ui, |ui| self.night_box(ui));
-                    if !self.indoors() {
-                        back.inner_margin(egui::Margin::symmetric(6, 0))
-                            .show(ui, |ui| self.steep_box(ui, shared));
-                    }
+                    back.inner_margin(egui::Margin::symmetric(6, 0))
+                        .show(ui, |ui| self.steep_box(ui, shared));
                 });
             });
     }
@@ -1279,7 +1203,7 @@ impl Screen for EditScreen {
         self.water_window(ui.ctx());
         self.cave_window(ui.ctx());
         self.keys(ui);
-        // A dungeon's graph, or a flow's, takes the view's place.
+        // A flow's graph takes the view's place.
         match self.graph_shown() {
             true => self.graph_view(ui),
             false => self.view(ui, shared),

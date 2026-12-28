@@ -195,8 +195,7 @@ fn render_stands_the_lands_people_and_creatures_where_they_spawn() {
 
 #[test]
 #[cfg(unix)]
-fn render_stands_a_dungeons_creatures_in_it_and_refuses_a_dungeon_there_isnt() {
-    use crate::dungeons::{DungeonChange, new_dungeon};
+fn render_stands_an_instanced_land_s_creatures_on_it_and_refuses_a_land_there_isnt() {
     let dir = hills();
     let mut package = Package::read(dir.path()).unwrap();
     let Value::Object(goblin) = json!({"id": "goblin", "name": "Goblin"}) else {
@@ -204,9 +203,9 @@ fn render_stands_a_dungeons_creatures_in_it_and_refuses_a_dungeon_there_isnt() {
     };
     package.records.insert("creatures", "goblin", goblin).unwrap();
     package.write(dir.path()).unwrap();
-    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
+    crate::testing::instanced_saved(dir.path(), "cellar");
     let f = dir.path().to_str().unwrap();
-    let place = ["unit", "place", f, "--dungeon", "cellar", "--creature", "goblin"];
+    let place = ["unit", "place", f, "--land", "cellar", "--creature", "goblin"];
     delvedit(&[&place[..], &["--at", "10,20", "--y", "0"]].concat()).unwrap();
     let packages = test_packages(dir.path());
     let world = wanderdelve_world::World::open_among(dir.path(), &packages).unwrap();
@@ -226,10 +225,8 @@ fn render_stands_a_dungeons_creatures_in_it_and_refuses_a_dungeon_there_isnt() {
         packages.to_str().unwrap(),
     );
     let render = ["render", f, views, "--out", out, "--packages", packages];
-    let nope = delvedit(&[&render[..], &["--dungeon", "attic"]].concat()).unwrap_err();
-    assert!(nope.to_string().contains("no dungeon attic"), "{nope}");
-    let both = delvedit(&[&render[..], &["--dungeon", "cellar", "--land", "main"]].concat());
-    assert!(both.is_err(), "a Land or a dungeon, not both");
+    let nope = delvedit(&[&render[..], &["--land", "attic"]].concat()).unwrap_err();
+    assert!(nope.to_string().contains("attic"), "{nope}");
 }
 
 #[test]

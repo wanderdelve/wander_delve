@@ -124,11 +124,11 @@ impl Host {
 
     /// Plays `world` to try it out, as the editor does: on a save file in memory, where the one
     /// character, the player `TESTER`'s, stands at `at` (feet) on `place`, of the World's first
-    /// origin and the first class that origin can take. `place` is a continent, or a dungeon by
-    /// what its ground goes by, an instanced Land's key: it's in a copy of that, at the lowest level that's let in, having come by its
+    /// origin and the first class that origin can take. `place` is a continent, or an instanced
+    /// Land's key: it's in a copy of that, at the lowest level that's let in, having come by its
     /// first portal, or with none, its first Linkstone. Log in as `Host::tester`.
     pub fn play_test(world: World, place: &str, at: [f64; 3]) -> Result<Host, String> {
-        let dungeon = world.dungeons.values().find(|d| d.ground() == place);
+        let dungeon = world.dungeons.get(place);
         let saves =
             wanderdelve_saves::Saves::in_memory().map_err(|e| format!("couldn't make a save file: {e}"))?;
         let origin = world
@@ -369,13 +369,13 @@ mod tests {
             way_into(&world, &world.dungeons[id]).map(|c| (c.way, c.stone))
         };
         let deep = serde_json::json!({"id": "deep", "name": "deep", "at": [116, 10, 112]});
-        let inside = &mut package.dungeons.get_mut(id).unwrap().records;
+        let inside = &mut package.lands.get_mut(id).unwrap().records;
         inside
             .insert("linkstones", "deep", deep.as_object().unwrap().clone())
             .unwrap();
         assert_eq!(way(&mut package), Some(("door".into(), false)));
         package
-            .dungeons
+            .lands
             .get_mut(id)
             .unwrap()
             .records
@@ -388,7 +388,7 @@ mod tests {
             .remove("portals", "door");
         assert_eq!(way(&mut package), Some(("deep".into(), true)));
         package
-            .dungeons
+            .lands
             .get_mut(id)
             .unwrap()
             .records

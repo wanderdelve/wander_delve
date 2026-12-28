@@ -125,7 +125,9 @@ fn a_unit_naming_a_group_there_isnt_isnt_ready() {
     e.add_group([0.0, 0.0, 0.0], &GroupChange::default()).unwrap();
     unit(&mut e, "w1", "wolf", "chapel-1");
     unit(&mut e, "w2", "wolf", "gone");
-    assert_eq!(whys(e.groups_not_ready()), is(&[("unit", "w2", "no-group")]));
+    let found = whys(e.not_ready().unwrap());
+    let units: Vec<_> = found.into_iter().filter(|f| f.2 == "no-group").collect();
+    assert_eq!(units, is(&[("unit", "w2", "no-group")]));
 }
 
 #[test]
@@ -175,7 +177,7 @@ fn check_ready_lists_the_noted_without_failing_for_them() {
     let f = dir.path().to_str().unwrap();
     let none = dir.path().join("none");
     let none = none.to_str().unwrap();
-    let args = ["check", "ready", f, "--dungeon", "keep", "--packages", none];
+    let args = ["check", "ready", f, "--packages", none];
     let out = crate::cli_tests::delvedit(&args).unwrap();
     assert_eq!(out["noted"][0]["why"], json!("off-tags"));
 }

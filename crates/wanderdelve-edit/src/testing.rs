@@ -47,3 +47,42 @@ pub(crate) fn opened(mut package: Package, land: Land) -> (TempDir, Editing) {
 pub(crate) fn open() -> (TempDir, Editing) {
     opened(hills(), flat(1))
 }
+
+/// Land `main` of the package in `dir` open, working in a new flow called `name` at its middle,
+/// as a dungeon's stages are built. The Land is given flat ground at 10 ft all round its origin
+/// first, for masses and the rest placed either side of it.
+pub(crate) fn in_flow(dir: &std::path::Path, name: &str) -> Editing {
+    let mut package = Package::read(dir).unwrap();
+    let land = package.lands.get_mut("main").unwrap();
+    for (x, z) in [(-1, -1), (-1, 0), (0, -1), (0, 0)] {
+        if land.ground.chunk(x, z).is_none() {
+            land.ground.insert(x, z, Chunk::flat(40));
+        }
+    }
+    package.write(dir).unwrap();
+    let mut e = Editing::open(dir, Some("main")).unwrap();
+    let flow = e.add_flow(name, &[100.0, 100.0]).unwrap();
+    e.pick_flow(Some(&flow.id)).unwrap();
+    e.end_stroke();
+    e
+}
+
+/// Gives Land `main` of the package in `dir` a flow called `name` at its middle, saved, for the
+/// stage commands to work in with --flow.
+pub(crate) fn flow_saved(dir: &std::path::Path, name: &str) {
+    let mut e = in_flow(dir, name);
+    e.save().unwrap();
+}
+
+/// Gives the package in `dir` an instanced Land `key` for one player of level 1, on flat ground at
+/// 10 ft, bounded by its one chunk.
+pub(crate) fn instanced_saved(dir: &std::path::Path, key: &str) {
+    let mut package = Package::read(dir).unwrap();
+    let mut land = Land::new(key).unwrap();
+    land.ground.insert(0, 0, Chunk::flat(40));
+    let settings = serde_json::json!({"levels": [1, 1], "players": 1,
+        "boundary": [[0, 0], [4096, 0], [4096, 4096], [0, 4096]]});
+    land.settings.insert("instanced".into(), settings);
+    package.lands.insert(key.into(), land);
+    package.write(dir).unwrap();
+}

@@ -1,4 +1,4 @@
-//! Making and changing a flow's or old dungeon's masses and the markings between them, and what
+//! Making and changing a flow's masses and the markings between them, and what
 //! isn't ready of them: the second stage of designing a dungeon, after its graph. Each change is one
 //! in the stroke.
 
@@ -51,18 +51,18 @@ fn given(text: &str) -> Option<String> {
 }
 
 impl Editing {
-    /// Refuses masses anywhere but in a flow or an old dungeon.
+    /// Refuses masses anywhere but in a flow.
     fn masses_here(&self) -> Result<(), String> {
         self.stages_here("masses")
     }
 
-    /// The flow's or old dungeon's masses, in id order.
+    /// The flow's masses, in id order.
     pub fn masses(&self) -> Result<Vec<Mass>, String> {
         self.masses_here()?;
         Ok(self.rows(MASSES))
     }
 
-    /// The flow's or old dungeon's markings, in id order.
+    /// The flow's markings, in id order.
     pub fn marks(&self) -> Result<Vec<Mark>, String> {
         self.masses_here()?;
         Ok(self.rows(MARKS))
@@ -160,7 +160,7 @@ impl Editing {
                 [x, y, z] => (x, Some(y), z),
                 _ => return Err("a mass's place is X,Z or X,Y,Z".into()),
             };
-            self.stands_at([x, z], y)?;
+            self.on_ground([x, z])?;
             m.at = [x, y.unwrap_or(m.at[1]), z];
             m.lifted = m.is_surface() && y.is_some();
             if y.is_none() {
@@ -312,7 +312,7 @@ impl Editing {
         (off > UNSHAPED_FT).then_some(off)
     }
 
-    /// What isn't ready of the flow's or old dungeon's masses, once it has any: graph spaces with
+    /// What isn't ready of the flow's masses, once it has any: graph spaces with
     /// no mass, masses with no space, lifted surface masses the ground isn't shaped to, graph paths
     /// with no marking, and markings whose ends aren't in their masses or whose path isn't there.
     pub(crate) fn masses_not_ready(&self) -> Vec<Found> {

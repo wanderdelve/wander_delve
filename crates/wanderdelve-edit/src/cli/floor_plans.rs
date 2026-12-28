@@ -1,5 +1,5 @@
-//! `delvedit floor-plan`: a flow's or old dungeon's floor plan view, its third stage seen whole:
-//! every structure drafted for the flow or placed in the old dungeon, each floor's plan at its
+//! `delvedit floor-plan`: a flow's floor plan view, its third stage seen whole:
+//! every structure drafted for the flow, each floor's plan at its
 //! height with its rooms labelled, as pictures and as a page to turn round in a browser.
 
 use super::{InFlow, Printed, editing_in};
@@ -33,39 +33,28 @@ pub enum FloorPlanCommand {
         #[arg(long)]
         out: std::path::PathBuf,
     },
-    /// Draws the structures from behind a person standing at a pin: in an old dungeon empty, their
-    /// floors, walls, stairs and roofs and nothing in them, neither objects nor masses; in a flow on
-    /// its Land as it stands. Prints the file. Changes nothing.
+    /// Draws the structures from behind a person standing at a pin, on the flow's Land as it
+    /// stands. Prints the file. Changes nothing.
     Picture(super::masses::PinArgs),
 }
 
-/// The floor plans `land` opens, of an old dungeon or a flow; the id of the place they're drawn in;
+/// The floor plans `land` opens, of a flow; the id of the place they're drawn in;
 /// its name; what of it's drawn; and the plans it couldn't read.
 struct Read {
     plans: wanderdelve_render::plans::Plans,
     id: String,
     title: String,
-    layer: wanderdelve_ground::Layer,
     unread: Vec<String>,
 }
 
-fn read(land: &InFlow, structures: wanderdelve_ground::Layer) -> Result<Read> {
+fn read(land: &InFlow) -> Result<Read> {
     let editing = editing_in(land)?;
-    let (id, title, layer) = match (editing.dungeon(), editing.flow()) {
-        (Some(id), _) => {
-            let title = crate::dungeons::dungeons(&land.land.folder)
-                .ok()
-                .and_then(|all| all.into_iter().find(|d| d.id == id))
-                .map_or(id.to_string(), |d| d.name);
-            (id.to_string(), title, structures)
-        }
-        (None, Some(flow)) => {
-            let named = editing.flows().into_iter().find(|f| f.id == flow);
-            let title = named.map_or(flow.to_string(), |f| f.name);
-            (editing.land().to_string(), title, wanderdelve_ground::Layer::Play)
-        }
-        _ => anyhow::bail!("a floor plan view is of a flow: pick one with --flow"),
+    let Some(flow) = editing.flow() else {
+        anyhow::bail!("a floor plan view is of a flow: pick one with --flow");
     };
+    let named = editing.flows().into_iter().find(|f| f.id == flow);
+    let title = named.map_or(flow.to_string(), |f| f.name);
+    let id = editing.land().to_string();
     let (plans, unread) = editing.dungeon_plans();
     if plans.floors.is_empty() {
         anyhow::bail!("there are no structures to draw: draft them with mass draft");
@@ -74,24 +63,22 @@ fn read(land: &InFlow, structures: wanderdelve_ground::Layer) -> Result<Read> {
         plans,
         id,
         title,
-        layer,
         unread,
     })
 }
 
 pub fn floor_plan(command: FloorPlanCommand) -> Result<Printed> {
-    use wanderdelve_ground::Layer;
     match command {
         FloorPlanCommand::Picture(pin) => {
-            let r = read(&pin.land, Layer::Structures)?;
+            let r = read(&pin.land)?;
             let folder = &pin.land.land.folder;
             let world = wanderdelve_world::World::open_among(folder, &pin.packages)
                 .map_err(|e| anyhow::anyhow!("couldn't read {}: {e}", folder.display()))?;
-            let drawn = super::masses::from_behind(&pin, &world, &r.id, (Vec::new(), Vec::new()), r.layer)?;
+            let drawn = super::masses::from_behind(&pin, &world, &r.id, (Vec::new(), Vec::new()))?;
             Printed::json(&json!({ "out": drawn, "floors": r.plans.floors.len(), "unread": r.unread }))
         }
         FloorPlanCommand::Viewer { land, out } => {
-            let r = read(&land, Layer::Bare)?;
+            let r = read(&land)?;
             let mut scene = crate::plan_views::scene(&r.plans);
             let editing = editing_in(&land)?;
             let masses = editing.masses().map_err(anyhow::Error::msg)?;
@@ -109,7 +96,7 @@ pub fn floor_plan(command: FloorPlanCommand) -> Result<Printed> {
             packages,
         } => {
             use wanderdelve_render::views::{Drawing, Shown};
-            let r = read(&land, Layer::Bare)?;
+            let r = read(&land)?;
             let folder = &land.land.folder;
             let world = wanderdelve_world::World::open_among(folder, &packages)
                 .map_err(|e| anyhow::anyhow!("couldn't read {}: {e}", folder.display()))?;
@@ -126,7 +113,6 @@ pub fn floor_plan(command: FloorPlanCommand) -> Result<Printed> {
             let shown = Shown {
                 figures: Vec::new(),
                 shapes: wanderdelve_render::plans::shapes(&r.plans),
-                layer: r.layer,
                 floors: Vec::new(),
             };
             let gpu = wanderdelve_render::Gpu::headless()?;

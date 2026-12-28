@@ -85,26 +85,15 @@ impl TestWorld {
         self
     }
 
-    /// Gives it dungeon `id`, its settings the JSON object `json`.
+    /// Gives it dungeon `id`, `instanced` made of `json`.
     pub(crate) fn dungeon(mut self, id: &str, json: &str) -> Self {
-        let mut dungeon = wanderdelve_source::Dungeon::new(id).unwrap();
-        dungeon.settings = object(json);
-        self.0.dungeons.insert(id.to_string(), dungeon);
+        self.0.lands.insert(id.to_string(), instanced(id, json));
         self
     }
 
     /// Gives dungeon `dungeon` each record in `json`, a JSON list, of kind `kind`, by its id.
-    pub(crate) fn dungeon_records(mut self, dungeon: &str, kind: &str, json: &str) -> Self {
-        let records = &mut self
-            .0
-            .dungeons
-            .get_mut(dungeon)
-            .expect("a dungeon it has")
-            .records;
-        for record in list(json) {
-            records.insert(kind, &id(&record), record).unwrap();
-        }
-        self
+    pub(crate) fn dungeon_records(self, dungeon: &str, kind: &str, json: &str) -> Self {
+        self.land(dungeon, kind, json)
     }
 
     /// Its content, the temp dir it's written in going when the first is dropped.
@@ -124,4 +113,17 @@ impl TestWorld {
     pub(crate) fn open(self) -> World {
         self.try_open().unwrap()
     }
+}
+
+/// Instanced Land `id` with no ground, its dungeon settings the JSON object `json` but for its name,
+/// which is the Land's.
+pub(crate) fn instanced(id: &str, json: &str) -> wanderdelve_source::Land {
+    let mut land = wanderdelve_source::Land::new(id).unwrap();
+    let mut settings = object(json);
+    if let Some(name) = settings.remove("name") {
+        land.settings.insert("name".into(), name);
+    }
+    land.settings
+        .insert(crate::source::INSTANCED.into(), settings.into());
+    land
 }

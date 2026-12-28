@@ -2,23 +2,29 @@ use serde_json::json;
 
 use crate::Editing;
 use crate::cli_tests::{delvedit, hills};
-use crate::dungeons::{DungeonChange, new_dungeon};
 use crate::linkstones::LinkstoneChange;
 use crate::testing::open;
 
-/// The hills with a dungeon, and what `linkstone` prints there.
+/// The hills with an instanced Land, cellar, and what `linkstone` prints there.
 fn with_cellar() -> (
     tempfile::TempDir,
     impl Fn(&[&str]) -> anyhow::Result<serde_json::Value>,
 ) {
     let dir = hills();
-    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
+    crate::testing::instanced_saved(dir.path(), "cellar");
     let f = dir.path().to_str().unwrap().to_string();
-    let stone = move |args: &[&str]| delvedit(&[&["linkstone", args[0], &*f], &args[1..]].concat());
+    // On main where no Land's given, but for list, which is of every Land.
+    let stone = move |args: &[&str]| {
+        let main: &[&str] = match args[0] == "list" || args.contains(&"--land") {
+            true => &[],
+            false => &["--land", "main"],
+        };
+        delvedit(&[&["linkstone", args[0], &*f], &args[1..], main].concat())
+    };
     (dir, stone)
 }
 
-const IN: [&str; 2] = ["--dungeon", "cellar"];
+const IN: [&str; 2] = ["--land", "cellar"];
 
 #[test]
 fn linkstones_are_placed_changed_connected_listed_and_removed() {
@@ -31,12 +37,10 @@ fn linkstones_are_placed_changed_connected_listed_and_removed() {
         "on the ground, as usual"
     );
     let add_inside = |more: &[&str]| {
-        let add = ["add", "--name", "cellar", "--at", "1,-3"];
+        let add = ["add", "--name", "cellar", "--at", "1,3"];
         stone(&[&add, &IN[..], more].concat())
     };
-    let why = add_inside(&[]).unwrap_err().to_string();
-    assert!(why.contains("give a height"), "{why}");
-    let inside = add_inside(&["--y", "2", "--holder", "iron-claws", "--flow", "down"]).unwrap();
+    let inside = add_inside(&["--holder", "iron-claws", "--flow", "down"]).unwrap();
     assert_eq!(
         (&inside["holder"], &inside["flow"]),
         (&json!("iron-claws"), &json!("down"))
@@ -47,11 +51,11 @@ fn linkstones_are_placed_changed_connected_listed_and_removed() {
     assert_eq!(connected["links"], json!(["cellar"]));
     let all = stone(&["list"]).unwrap();
     assert_eq!(
-        (&all[0]["land"], &all[0]["connected"]),
+        (&all[1]["land"], &all[1]["connected"]),
         (&json!("main"), &json!(["cellar"]))
     );
     assert_eq!(
-        (&all[1]["dungeon"], &all[1]["connected"]),
+        (&all[0]["dungeon"], &all[0]["connected"]),
         (&json!("cellar"), &json!(["town"])),
         "it goes both ways"
     );
@@ -62,7 +66,7 @@ fn linkstones_are_placed_changed_connected_listed_and_removed() {
         .to_string();
     assert!(why.contains("open main"), "it says where it's kept: {why}");
     stone(&["disconnect", "--id", &id, "--from", "cellar"]).unwrap();
-    assert_eq!(stone(&["list"]).unwrap()[1]["connected"], json!([]));
+    assert_eq!(stone(&["list"]).unwrap()[0]["connected"], json!([]));
     assert!(stone(&["disconnect", "--id", &id, "--from", "cellar"]).is_err());
 
     let set =
@@ -143,7 +147,7 @@ fn renaming_or_removing_a_linkstone_keeps_the_others_here_right_and_undoes_whole
 #[test]
 fn a_connection_to_a_stone_that_isnt_there_is_seen() {
     let (dir, _) = with_cellar();
-    let mut e = Editing::open(dir.path(), None).unwrap();
+    let mut e = Editing::open(dir.path(), Some("main")).unwrap();
     let usual = LinkstoneChange::default();
     let a = e.add_linkstone("a", [4.0, 6.0], &usual).unwrap();
     let b = e.add_linkstone("b", [14.0, 6.0], &usual).unwrap();

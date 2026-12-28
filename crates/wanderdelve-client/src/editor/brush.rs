@@ -243,23 +243,6 @@ impl Tool {
         ),
     ];
 
-    /// Whether it works in a dungeon, which has only what's placed in it.
-    pub fn indoors(self) -> bool {
-        matches!(
-            self,
-            Tool::Pick
-                | Tool::Object
-                | Tool::Structure
-                | Tool::Template
-                | Tool::Slab
-                | Tool::Unit
-                | Tool::Portal
-                | Tool::Linkstone
-                | Tool::Measure
-                | Tool::Graph
-        )
-    }
-
     pub fn name(self) -> &'static str {
         match self {
             Tool::Raise => "Raise",

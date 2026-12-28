@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use serde_json::{Map, Value, json};
-use wanderdelve_source::{Dungeon, Manifest, Package, PackageSet};
+use wanderdelve_source::{Manifest, Package, PackageSet};
 
 use crate::dungeons::{Way, read_dungeons};
 use crate::joins;
@@ -25,13 +25,12 @@ const CELLAR: &str = r#"{"name": "The Cellar", "levels": [1, 2], "players": 1}"#
 fn joined(open: bool, joins: Value) -> (tempfile::TempDir, Source) {
     let dir = tempfile::tempdir().unwrap();
     let mut castle = Package::new(Manifest::new("castle", "Castle"));
-    let mut keep = Dungeon::new("keep").unwrap();
-    keep.settings = serde_json::from_str(CELLAR).unwrap();
+    let mut keep = crate::testworld::instanced("keep", CELLAR);
     let gate = json!({"id": "g", "name": "gate", "at": [0, 0, 0], "open": true});
     keep.records.insert("portals", "g", map(gate)).unwrap();
     let stone = json!({"id": "s", "name": "hall", "at": [0, 0, 0], "open": true});
     keep.records.insert("linkstones", "s", map(stone)).unwrap();
-    castle.dungeons.insert("keep".into(), keep);
+    castle.lands.insert("keep".into(), keep);
     castle.write(&dir.path().join("castle")).unwrap();
 
     let mut manifest = Manifest::new("town", "Town");

@@ -289,30 +289,10 @@ fn secret_of(object: &str, raw: &serde_json::Value) -> bool {
     }
 }
 
-/// A dungeon's objects, as `package_tile_objects` gives a Land's.
-fn dungeon_objects(dungeon: &crate::dungeon::DungeonAt) -> Vec<Placement> {
-    let mut out = Vec::new();
-    for (cx, cz) in dungeon.chunks() {
-        match dungeon.placements(cx as i32, cz as i32) {
-            Ok(placed) => out.extend(
-                placed
-                    .iter()
-                    .filter(|p| p.by_hand || p.id.as_deref().is_some_and(|id| !id.is_empty()))
-                    .map(crate::grid_tiles::placement_of),
-            ),
-            Err(e) => tracing::warn!("worlds: skipping dungeon {}'s chunk {cx}_{cz}: {e}", dungeon.id),
-        }
-    }
-    out
-}
-
 impl Ground {
     /// A package's tile objects (tile_objects): its cave networks' in order of slug, then chunk by
     /// chunk in order.
     fn package_tile_objects(&self) -> Vec<Placement> {
-        if let Some(dungeon) = &self.dungeon {
-            return dungeon_objects(dungeon);
-        }
         let chunks = self.package_chunks();
         let mut out = Vec::new();
         match self.cave_boxes() {
@@ -329,12 +309,7 @@ impl Ground {
         // Each chunk's placements file alone: building its plates would keep the whole Land's
         // ground for a list of objects.
         for (cx, cz) in chunks {
-            let read = wanderdelve_source::placements::Placements::read_chunk(
-                &self.at.folder,
-                &self.at.key,
-                cx as i32,
-                cz as i32,
-            );
+            let read = self.chunk_placed(cx as i32, cz as i32);
             let placed = match read {
                 Ok(placed) => placed,
                 Err(e) => {

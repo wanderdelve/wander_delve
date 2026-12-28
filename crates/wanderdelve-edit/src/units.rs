@@ -366,7 +366,7 @@ impl Editing {
 
     /// Places `who` at `at`, [x, z] on the ground wherever that is or [x, y, z], facing `yaw`
     /// degrees: at the levels its kind suggests, with none of its own, coming back
-    /// DEFAULT_RESPAWN seconds after it dies, or when its dungeon says in an old dungeon or an
+    /// DEFAULT_RESPAWN seconds after it dies, or when its dungeon says on an
     /// instanced Land. Gives it as placed.
     pub fn place_unit(&mut self, who: &Who, at: &[f64], yaw: f64) -> Result<Unit, String> {
         self.place_unit_as(None, who, at, yaw)
@@ -385,7 +385,7 @@ impl Editing {
             [x, y, z] => (*x, Some(*y), *z),
             _ => return Err("at is [x, z] or [x, y, z]".into()),
         };
-        self.stands_at([x, z], y)?;
+        self.on_ground([x, z])?;
         let (creature, npc, kind) = match who {
             Who::Creature(c) => (c.clone(), String::new(), self.unit_kind(false, c)),
             Who::Npc(n) => (String::new(), n.clone(), self.unit_kind(true, n)),
@@ -577,7 +577,7 @@ impl Editing {
                     serde_json::to_value(points).expect("points are JSON"),
                 );
             }
-            if self.dungeon().is_none() && self.terrain.height_at(x, z).is_none() {
+            if self.terrain.height_at(x, z).is_none() {
                 return Err(format!("{} would be off the ground at {x},{z}", u.id));
             }
             moved.push(u);
@@ -624,11 +624,7 @@ impl Editing {
 
     /// The legs of unit `u`'s patrol too steep or off the ground for a mob to walk, by the place
     /// of the point each starts from. A looped patrol's last leg runs back to its first point.
-    /// A dungeon has no ground to tell by: `patrol_walked` says for one.
     pub fn blocked_legs(&self, u: &Unit) -> Vec<usize> {
-        if self.dungeon().is_some() {
-            return Vec::new();
-        }
         let points = u.patrol_points();
         let legs = u.patrol_legs();
         let steepest = MOB_WALK_DEG.to_radians().tan();

@@ -1,4 +1,4 @@
-//! The commands for a flow's or old dungeon's groups and patrols, the stage after its floor plans:
+//! The commands for a flow's groups and patrols, the stage after its floor plans:
 //! where each fight will be, how hard and what kind, before any unit is placed.
 
 use super::dungeon_flows::{At, at};
@@ -8,8 +8,7 @@ use anyhow::Result;
 use clap::Subcommand;
 use serde_json::json;
 
-/// What `group` does, in the flow `--flow` names on a Land, or in the old dungeon `--dungeon`
-/// names. A group is picked by its id.
+/// What `group` does, in the flow `--flow` names on a Land. A group is picked by its id.
 #[derive(Subcommand, Debug)]
 pub enum GroupCommand {
     /// Lists the groups and patrols as JSON. Changes nothing.

@@ -273,11 +273,7 @@ fn undeclared(package: &Package, set: &PackageSet) -> Vec<String> {
         }
     });
     let lands = package.lands.iter().map(|(key, l)| ("lands", key, &l.placements));
-    let dungeons = package
-        .dungeons
-        .iter()
-        .map(|(id, d)| ("dungeons", id, &d.placements));
-    for (of, key, placements) in lands.chain(dungeons) {
+    for (of, key, placements) in lands {
         let mut first: std::collections::BTreeMap<&str, usize> = Default::default();
         for p in placements.all() {
             if let Some(other) = wanderdelve_source::names::package_of(&p.kind)
@@ -353,19 +349,15 @@ fn references(world: &wanderdelve_world::World, package: &Package, checks: Check
     out
 }
 
-/// Runs `each` on every record of the package, its own then each Land's and each dungeon's, with
+/// Runs `each` on every record of the package, its own then each Land's, with
 /// its file, the Land it's in, its kind and the record.
 fn each_record(package: &Package, mut each: impl FnMut(&str, Option<&str>, &str, &serde_json::Value)) {
     let lands = package
         .lands
         .iter()
         .map(|(key, land)| (format!("lands/{key}/records"), Some(key.as_str()), &land.records));
-    let dungeons = package
-        .dungeons
-        .iter()
-        .map(|(id, dungeon)| (format!("dungeons/{id}/records"), None, &dungeon.records));
     let own = std::iter::once(("records".to_string(), None, &package.records));
-    for (dir, land, records) in own.chain(lands).chain(dungeons) {
+    for (dir, land, records) in own.chain(lands) {
         for kind in records.kinds() {
             for (id, record) in records.of(kind) {
                 let record = serde_json::Value::Object(record.clone());

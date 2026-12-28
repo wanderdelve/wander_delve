@@ -96,64 +96,6 @@ fn a_land_is_added_with_its_size_and_opens_in_the_land_editor() {
 }
 
 #[test]
-fn a_dungeon_is_added_set_up_opened_and_removed() {
-    let (_dir, shared, at) = page();
-    let mut h = open(shared, &at);
-    press(&mut h, "Dungeon");
-    assert!(testing::disabled(&h, "Add dungeon"), "it has no name yet");
-    retype(&mut h, "Dungeon's name", "The Old Cellar");
-    retype(&mut h, "Players", "5");
-    press(&mut h, "Add dungeon");
-    wait_for(&mut h, "DUNGEONS");
-    h.get_by_label("Level 1 · for up to 5");
-    let read = || Package::read(&at).unwrap().dungeons;
-    assert_eq!(read()["the-old-cellar"].settings["players"], 5);
-
-    press(&mut h, "Settings");
-    retype(&mut h, "Highest level", "4");
-    click(&mut h, "Limit sight");
-    press(&mut h, "Save settings");
-    wait_for(&mut h, "Levels 1 to 4 · for up to 5");
-    assert_eq!(read()["the-old-cellar"].settings["sight"], 300.0);
-
-    press(&mut h, "Settings");
-    h.get_by_label("Time of day").click();
-    testing::settle(&mut h);
-    click(&mut h, "Dusk");
-    h.get_by_label("Scenery").click();
-    testing::settle(&mut h);
-    click(&mut h, "Tiny island");
-    press(&mut h, "Save settings");
-    wait_for(&mut h, "Levels 1 to 4 · for up to 5");
-    let sky = &read()["the-old-cellar"].settings["sky"];
-    assert_eq!(
-        (&sky["time"], &sky["scenery"]),
-        (&"dusk".into(), &"tiny-island".into())
-    );
-    assert!(read()["the-old-cellar"].settings.get("resettable").is_none());
-    press(&mut h, "Settings");
-    h.get_by_label("Copies can be reset").click();
-    press(&mut h, "Save settings");
-    wait_for(&mut h, "Levels 1 to 4 · for up to 5");
-    assert_eq!(read()["the-old-cellar"].settings["resettable"], false);
-
-    h.get_by_role_and_label(Role::Button, "The Old Cellar").click();
-    testing::wait_until(&mut h, "Level", "went as the editor opened", |h| {
-        h.query_by_label("Level").is_some()
-    });
-    assert!(h.query_by_label("Raise").is_none(), "there's no ground to shape");
-    press(&mut h, "‹ Back");
-    wait_for(&mut h, "DUNGEONS");
-    press(&mut h, "Settings");
-    press(&mut h, "Remove…");
-    press(&mut h, "Remove it and all that's in it");
-    testing::wait_until(&mut h, "DUNGEONS", "went with the last one", |h| {
-        h.query_by_label("DUNGEONS").is_none()
-    });
-    assert!(read().is_empty());
-}
-
-#[test]
 fn an_instanced_land_is_added_from_a_setup_and_listed_with_the_lands() {
     let (_dir, shared, at) = page();
     let mut h = open(shared, &at);

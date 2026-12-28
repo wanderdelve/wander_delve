@@ -220,7 +220,10 @@ mod tests {
         land.records
             .insert(LINKSTONES, "a", stone([30.0, 12.0, 40.0]))
             .unwrap();
-        let cellar = package.dungeons.values_mut().next().unwrap();
+        let cellar = package
+            .lands
+            .get_mut(wanderdelve_source::testing::DUNGEON)
+            .unwrap();
         cellar
             .records
             .insert(LINKSTONES, "a", stone([110.0, 10.0, 110.0]))
@@ -249,13 +252,15 @@ mod tests {
         let mut package = wanderdelve_source::testing::dungeon_world();
         let stone =
             serde_json::json!({"id": "a", "name": "a", "at": [110.0, 10.0, 110.0], "holder": "iron-claws"});
-        let cellar = package.dungeons.values_mut().next().unwrap();
+        let cellar = package
+            .lands
+            .get_mut(wanderdelve_source::testing::DUNGEON)
+            .unwrap();
         cellar
             .records
             .insert(LINKSTONES, "a", stone.as_object().unwrap().clone())
             .unwrap();
-        let id = cellar.id.clone();
-        wanderdelve_source::testing::as_instanced_land(&mut package, &id);
+        let id = cellar.key.clone();
         let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
         let source = wanderdelve_world::source::Source::package(set, &package.manifest.slug).unwrap();
         let source = Arc::new(source);
@@ -284,7 +289,10 @@ mod tests {
         land.records
             .insert(LINKSTONES, "a", stone([30.0, 10.0, 40.0]))
             .unwrap();
-        let cellar = package.dungeons.values_mut().next().unwrap();
+        let cellar = package
+            .lands
+            .get_mut(wanderdelve_source::testing::DUNGEON)
+            .unwrap();
         cellar
             .records
             .insert(LINKSTONES, "a", stone([110.0, 10.0, 110.0]))

@@ -39,7 +39,7 @@ pub trait TileSource {
     /// Tile (tx, tz) as drawing needs it, or None where there's no tile.
     fn tile(&self, tx: i64, tz: i64) -> Option<DrawnTile>;
 
-    /// Whether there's a sky, a skyline and a sea round it, as a Land has and a dungeon hasn't.
+    /// Whether there's a sky, a skyline and a sea round it, as a Land has.
     fn has_outside(&self) -> bool {
         true
     }
@@ -365,10 +365,6 @@ pub fn join_mesh(ground: &dyn TileSource, piece: &Piece, theme: &CaveTheme) -> V
 }
 
 impl TileSource for Ground {
-    fn has_outside(&self) -> bool {
-        Ground::has_outside(self)
-    }
-
     fn mouth_rock(&self, tx: i64, tz: i64) -> Option<MouthRock> {
         Ground::mouth_rock(self, tx, tz).unwrap_or_else(|e| {
             eprintln!("couldn't read tile {tx}, {tz}'s cave mouths: {e}");

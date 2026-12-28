@@ -1,4 +1,4 @@
-//! Portals' ends, each kept where it stands: a Land's and a dungeon's portals records, `{id, name,
+//! Portals' ends, each kept where it stands: a Land's portals records, `{id, name,
 //! at, yaw, width, height, pattern, color}`. Two of the same name are joined, and walking into one
 //! brings you out at the other. Placing, moving, turning, sizing and removing one is each a change
 //! in the stroke. Its yaw is in radians, as a character's is: 0 faces +z.
@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 use wanderdelve_source::Package;
 use wanderdelve_source::names::qualify;
 use wanderdelve_source::records::Records;
-use wanderdelve_world::dungeons::{Color, Pattern, ground_name, usual_color};
+use wanderdelve_world::dungeons::{Color, Pattern, usual_color};
 
 use crate::Editing;
 use crate::building::new_id;
@@ -64,8 +64,7 @@ pub struct PortalChange {
     pub name: Option<String>,
     /// Where the middle of its foot goes, ft.
     pub at: Option<[f64; 2]>,
-    /// Its foot's height, ft. An end moved without one stands on the ground, or stays at its height
-    /// in a dungeon.
+    /// Its foot's height, ft. An end moved without one stands on the ground.
     pub y: Option<f64>,
     pub yaw: Option<f64>,
     pub size: Option<[f64; 2]>,
@@ -81,7 +80,7 @@ pub struct PackageEnd {
     /// The Land it's on, when it's on one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub land: Option<String>,
-    /// The dungeon it's in, when it's in one.
+    /// The instanced Land it's in, when it's in one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dungeon: Option<String>,
     /// How many of the package's other ends have its name: one, when it's joined.
@@ -90,7 +89,7 @@ pub struct PackageEnd {
     pub portal: Portal,
 }
 
-/// Every end in `package`, on its Lands and then in its dungeons.
+/// Every end in `package`, on its Lands, those on an instanced Land in it as a dungeon.
 pub fn package_ends(package: &Package) -> Vec<PackageEnd> {
     let mut out = Vec::new();
     let mut read = |land: Option<&str>, dungeon: Option<&str>, records: &Records| {
@@ -106,14 +105,11 @@ pub fn package_ends(package: &Package) -> Vec<PackageEnd> {
         }
     };
     for (key, land) in &package.lands {
-        // The editor holds an open dungeon among the Lands.
-        match key.strip_prefix(&ground_name("")) {
-            Some(id) => read(None, Some(id), &land.records),
-            None => read(Some(key), None, &land.records),
+        // An instanced Land's are in it as a dungeon, as the World has them.
+        match wanderdelve_world::source::is_instanced(&land.settings) {
+            true => read(None, Some(key), &land.records),
+            false => read(Some(key), None, &land.records),
         }
-    }
-    for (id, dungeon) in &package.dungeons {
-        read(None, Some(id), &dungeon.records);
     }
     let slug = &package.manifest.slug;
     let seen = |name: &str| match name.contains(':') {
@@ -133,8 +129,8 @@ pub struct Seen {
     pub portal: Portal,
     pub pattern: Pattern,
     pub color: Color,
-    /// Whether one other end has its name, and where it is: in a dungeon for one on a Land, and on a
-    /// Land for one in a dungeon.
+    /// Whether one other end has its name, and where it is: on an instanced Land for one on a Land
+    /// played outside copies, and the other way round.
     pub joined: Option<PackageEnd>,
 }
 
@@ -147,13 +143,10 @@ impl PackageEnd {
 }
 
 impl Editing {
-    /// The ends in the Land or dungeon that's open, as they look in play.
+    /// The ends on the Land that's open, as they look in play.
     pub fn portals_seen(&self) -> Vec<Seen> {
         let all = self.package_portals();
-        let mine = |e: &&PackageEnd| match self.dungeon() {
-            Some(id) => e.dungeon.as_deref() == Some(id),
-            None => e.land.as_deref() == Some(self.land()),
-        };
+        let mine = |e: &&PackageEnd| e.place() == self.land();
         let seen = |e: &PackageEnd| {
             let other = all
                 .iter()
@@ -180,17 +173,15 @@ impl Editing {
     /// those in dungeons from a Land, and those on Lands from a dungeon.
     pub fn joinable_portals(&self) -> Vec<PackageEnd> {
         let mut all = self.package_portals();
-        all.retain(|e| e.others == 0 && e.dungeon.is_some() != self.dungeon().is_some());
+        all.retain(|e| e.others == 0 && e.dungeon.is_some() != self.in_copies());
         all
     }
 
-    /// The most characters in a copy of dungeon `id`, or 1 for none.
+    /// The most characters in a copy of instanced Land `id`, or 1 for none.
     fn players_of(&self, id: Option<&str>) -> i64 {
-        let settings = id.and_then(|id| match self.dungeon() == Some(id) {
-            true => Some(&self.package.lands[&self.land].settings),
-            false => self.package.dungeons.get(id).map(|d| &d.settings),
-        });
-        settings.and_then(|s| s.get("players")?.as_i64()).unwrap_or(1)
+        let land = id.and_then(|id| self.package.lands.get(id));
+        let instanced = land.and_then(|l| l.settings.get(wanderdelve_world::source::INSTANCED));
+        instanced.and_then(|s| s.get("players")?.as_i64()).unwrap_or(1)
     }
 
     /// The portals' ends in the Land or dungeon that's open, in id order.
@@ -234,8 +225,8 @@ impl Editing {
         {
             return Some(why);
         }
-        let [x, y, z] = p.at;
-        self.stands_at([x, z], Some(y)).err()
+        let [x, _, z] = p.at;
+        self.on_ground([x, z]).err()
     }
 
     /// `p` with `change` made to it.
@@ -246,7 +237,7 @@ impl Editing {
         let [x, z] = change.at.unwrap_or([p.at[0], p.at[2]]);
         let y = match change.y {
             Some(y) => y,
-            None if change.at.is_none() || self.dungeon().is_some() => p.at[1],
+            None if change.at.is_none() => p.at[1],
             None => self
                 .terrain
                 .height_at(x, z)
@@ -274,11 +265,11 @@ impl Editing {
     }
 
     /// Places an end of portal `name` at `at`, [x, z], standing on the ground unless `set` gives its
-    /// height, which it has to in a dungeon, with the rest of `set`. Dropped near a doorway, unless
+    /// height, with the rest of `set`. Dropped near a doorway, unless
     /// `set` sizes it, it's fitted into it. Gives it as placed.
     pub fn add_portal(&mut self, name: &str, at: [f64; 2], set: &PortalChange) -> Result<Portal, String> {
         if set.y.is_none() {
-            self.stands_at(at, None)?;
+            self.on_ground(at)?;
         }
         let mut taken = self.taken(KIND);
         let p = Portal {

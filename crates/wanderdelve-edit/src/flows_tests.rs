@@ -2,7 +2,6 @@ use serde_json::json;
 
 use crate::Editing;
 use crate::cli_tests::hills;
-use crate::dungeons::{DungeonChange, new_dungeon};
 use crate::graph::SectionChange;
 use crate::testing::fields;
 
@@ -32,17 +31,6 @@ fn a_flow_stands_at_a_point_on_the_ground_or_one_given_and_is_renamed() {
     assert_eq!(renamed.name, "Upper Keep");
     assert_eq!(renamed.note.as_deref(), Some("the top floors"));
     assert!(e.change_flow("nowhere", Some("x"), None).is_err());
-}
-
-#[test]
-fn an_old_dungeon_is_one_flow_and_has_no_flows_of_its_own() {
-    let dir = hills();
-    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
-    let mut e = Editing::open_dungeon(dir.path(), "cellar").unwrap();
-    assert!(e.add_flow("Keep", &[0.0, 0.0, 0.0]).is_err());
-    e.add_graph_section("Main floor", &SectionChange::default())
-        .unwrap();
-    assert_eq!(e.graph().unwrap().sections.len(), 1);
 }
 
 #[test]

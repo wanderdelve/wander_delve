@@ -1,7 +1,7 @@
 //! A Land's flows: each a dungeon's stages (its graph, masses, groups and the rest), tied to a point
 //! in the Land rather than to a dungeon. A Land can hold several, and a flow takes up whatever space
 //! its contents do. Each is a record of the Land's own, kept as `flows`, and every stage record
-//! names the flow it's in by its `flow` field. An old dungeon is one flow, whose records name none.
+//! names the flow it's in by its `flow` field.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -61,12 +61,20 @@ impl Editing {
         Ok(())
     }
 
-    /// Refuses a flow's stage, `what`, unless a flow's picked or an old dungeon's open.
+    /// Refuses a flow's stage, `what`, unless a flow's picked.
     pub(crate) fn stages_here(&self, what: &str) -> Result<(), String> {
-        match (self.dungeon(), self.flow()) {
-            (Some(_), _) | (_, Some(_)) => Ok(()),
-            _ => Err(format!("{what} is in a flow: pick one with --flow")),
+        match self.flow() {
+            Some(_) => Ok(()),
+            None => Err(format!("{what} is in a flow: pick one with --flow")),
         }
+    }
+
+    /// The name of the flow picked, or of the Land with none picked.
+    pub fn flow_name(&self) -> String {
+        let picked = self
+            .flow()
+            .and_then(|id| self.flows().into_iter().find(|f| f.id == id));
+        picked.map_or_else(|| self.place_name().to_string(), |f| f.name)
     }
 
     /// The Land's flows, in id order.
@@ -75,7 +83,6 @@ impl Editing {
     }
 
     fn flow_named(&self, id: &str) -> Result<Flow, String> {
-        self.keeps(KIND)?;
         self.row(KIND, id).ok_or_else(|| format!("there's no flow {id}"))
     }
 
@@ -93,22 +100,20 @@ impl Editing {
         out
     }
 
-    /// The point at `at`: [x, z] on the ground there, or [x, y, z]. An old dungeon has no ground,
-    /// so there it's [x, y, z].
+    /// The point at `at`: [x, z] on the ground there, or [x, y, z].
     pub(crate) fn point_at(&self, at: &[f64]) -> Result<[f64; 3], String> {
         let (x, y, z) = match at {
             [x, z] => (*x, None, *z),
             [x, y, z] => (*x, Some(*y), *z),
             _ => return Err("at is [x, z] or [x, y, z]".into()),
         };
-        self.stands_at([x, z], y)?;
+        self.on_ground([x, z])?;
         let y = y.or_else(|| self.terrain.height_at(x, z));
         Ok([x, y.unwrap_or(0.0), z])
     }
 
     /// Adds a flow named `name` at `at`, [x, z] on the ground or [x, y, z]. Gives it as added.
     pub fn add_flow(&mut self, name: &str, at: &[f64]) -> Result<Flow, String> {
-        self.keeps(KIND)?;
         let name = name.trim();
         if name.is_empty() {
             return Err("A flow needs a name.".into());

@@ -397,7 +397,7 @@ fn a_stone_goes_to_the_portal_end_its_joined_to_and_walking_out_by_it_brings_you
         land.records
             .insert("linkstones", "town", stone.as_object().unwrap().clone())
             .unwrap();
-        let inside = package.dungeons.get_mut(DUNGEON).unwrap();
+        let inside = package.lands.get_mut(DUNGEON).unwrap();
         let door = inside.records.get_mut("portals", "door").unwrap();
         door.insert("name".into(), "gate".into());
         door.insert("open".into(), true.into());
@@ -445,15 +445,15 @@ fn a_stone_goes_to_the_portal_end_its_joined_to_and_walking_out_by_it_brings_you
     );
 }
 
-/// The cellar made an instanced Land of the same key, its rooms on ground at their floor's height.
+/// The cellar, an instanced Land, its rooms on ground at their floor's height.
 fn walks_into_a_land() -> Walks {
-    Walks::changed(|package| wanderdelve_source::testing::as_instanced_land(package, DUNGEON))
+    Walks::changed(|_| {})
 }
 
 #[test]
 fn walking_into_an_instanced_lands_portal_brings_you_into_your_copy_of_it_and_back_out() {
     let mut walks = walks_into_a_land();
-    assert!(walks.cellar.game.world.dungeons[DUNGEON].land);
+    assert!(walks.cellar.game.world.dungeons.contains_key(DUNGEON));
     let mut ada = walks.play(1, "Ada");
     for z in [140.0, 138.5, 136.5] {
         walks.step(&ada, z);

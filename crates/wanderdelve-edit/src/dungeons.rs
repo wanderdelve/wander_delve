@@ -1,34 +1,13 @@
-//! A package's dungeons: making one, changing its settings and taking one away, and opening one to
-//! place things in. An open dungeon is held as a Land with no ground, so all that places, moves and
-//! undoes things on a Land does it in a dungeon too, each at a height of its own.
+//! An instanced Land's dungeon settings: reading them and changing them.
 
 use std::path::Path;
 
 use serde::Serialize;
 use serde_json::{Map, Value, json};
-use wanderdelve_source::dungeon::{DUNGEONS, Dungeon};
 use wanderdelve_source::files::Folder;
-use wanderdelve_source::land::Land;
-use wanderdelve_world::dungeons::{DungeonSky, Scenery, SkyKind, SkyTime, ground_name};
+use wanderdelve_world::dungeons::{DungeonSky, Scenery, SkyKind, SkyTime};
 
 use crate::Editing;
-use crate::packages::slug_for;
-
-/// The kinds of records a dungeon keeps.
-const KINDS: [&str; 12] = [
-    crate::building::KIND,
-    crate::templates::SLABS,
-    crate::units::KIND,
-    crate::portals::KIND,
-    crate::linkstones::KIND,
-    crate::graph::SECTIONS,
-    crate::graph::SPACES,
-    crate::graph::PATHS,
-    crate::graph::ROUTES,
-    crate::masses::MASSES,
-    crate::masses::MARKS,
-    crate::groups::GROUPS,
-];
 
 /// A dungeon's settings, and its id.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -187,63 +166,6 @@ fn sky_of(settings: &Map<String, Value>) -> DungeonSky {
         .unwrap_or_default()
 }
 
-/// Dungeon `id`'s settings, or that there's none.
-fn settings(folder: &Folder, id: &str) -> Result<Map<String, Value>, String> {
-    let all = folder.folders(DUNGEONS).map_err(|e| e.to_string())?;
-    if !all.iter().any(|d| d == id) {
-        return Err(format!("the package has no dungeon {id}"));
-    }
-    Dungeon::settings(folder, id).map_err(|e| e.to_string())
-}
-
-/// The dungeons of the package in source folder `folder`, in order of id.
-pub fn dungeons(folder: &Path) -> Result<Vec<DungeonRow>, String> {
-    let at = Folder::open(folder).map_err(|e| e.to_string())?;
-    let ids = at.folders(DUNGEONS).map_err(|e| e.to_string())?;
-    ids.iter()
-        .map(|id| Ok(DungeonRow::of(id, &settings(&at, id)?)))
-        .collect()
-}
-
-/// Gives the package in source folder `folder` a dungeon called `name` with nothing in it yet, for
-/// one player of level 1 but for what `change` sets. Gives it as made, its id from its name.
-pub fn new_dungeon(folder: &Path, name: &str, change: &DungeonChange) -> Result<DungeonRow, String> {
-    let id = slug_for(name.trim());
-    if id.is_empty() {
-        return Err("A dungeon's name needs a letter from a to z.".into());
-    }
-    let at = Folder::open(folder).map_err(|e| e.to_string())?;
-    for (dir, what) in [(DUNGEONS, "dungeon"), ("lands", "Land")] {
-        if at.folders(dir).map_err(|e| e.to_string())?.contains(&id) {
-            return Err(format!("There's already a {what} {id}."));
-        }
-    }
-    let mut dungeon = Dungeon::new(&id).map_err(|e| e.to_string())?;
-    let usual = DungeonChange {
-        name: Some(name.into()),
-        levels: Some([1, 1]),
-        players: Some(1),
-        ..Default::default()
-    };
-    usual.set(&mut dungeon.settings)?;
-    change.set(&mut dungeon.settings)?;
-    dungeon.write(&at).map_err(|e| e.to_string())?;
-    Ok(DungeonRow::of(&id, &dungeon.settings))
-}
-
-/// Sets what `change` gives of dungeon `id` of the package in source folder `folder`. Gives it as
-/// set.
-pub fn change_dungeon(folder: &Path, id: &str, change: &DungeonChange) -> Result<DungeonRow, String> {
-    let at = Folder::open(folder).map_err(|e| e.to_string())?;
-    let mut settings = settings(&at, id)?;
-    change.set(&mut settings)?;
-    let out = DungeonRow::of(id, &settings);
-    let path = format!("{DUNGEONS}/{id}/dungeon.json");
-    at.write(&path, &wanderdelve_source::pretty(&Value::Object(settings)))
-        .map_err(|e| e.to_string())?;
-    Ok(out)
-}
-
 /// Sets what `change` gives of instanced Land `land`'s settings, in the package in source folder
 /// `folder`. Its name is the Land's own, so `change` can't give one. Gives them as changed.
 pub fn change_instanced(folder: &Path, land: &str, change: &DungeonChange) -> Result<DungeonRow, String> {
@@ -272,99 +194,31 @@ pub fn change_instanced(folder: &Path, land: &str, change: &DungeonChange) -> Re
     Ok(out)
 }
 
-/// Takes dungeon `id` away from the package in source folder `folder`, with all that's in it.
-pub fn remove_dungeon(folder: &Path, id: &str) -> Result<(), String> {
-    let at = Folder::open(folder).map_err(|e| e.to_string())?;
-    settings(&at, id)?;
-    at.remove_folder(&format!("{DUNGEONS}/{id}"))
-        .map_err(|e| e.to_string())
-}
-
 impl Editing {
-    /// Opens dungeon `id` of the package in source folder `folder`.
-    pub fn open_dungeon(folder: &Path, id: &str) -> Result<Editing, String> {
-        let mut package = crate::read_package(folder)?;
-        let dungeon = package
-            .dungeons
-            .remove(id)
-            .ok_or_else(|| format!("{} has no dungeon {id}", folder.display()))?;
-        let key = ground_name(id);
-        let land = Land {
-            key: key.clone(),
-            settings: dungeon.settings,
-            records: dungeon.records,
-            ground: Default::default(),
-            placements: dungeon.placements,
-            caves: Default::default(),
-        };
-        package.lands.insert(key.clone(), land);
-        Editing::of(folder, package, key, Some(id.into()))
-    }
-
-    /// The name of the Land or dungeon that's open, or its key where it has none.
+    /// The name of the open Land, or its key where it has none.
     pub fn place_name(&self) -> &str {
         let name = self.package.lands[&self.land]
             .settings
             .get("name")
             .and_then(Value::as_str);
-        name.unwrap_or(self.dungeon().unwrap_or(&self.land))
+        name.unwrap_or(&self.land)
     }
 
-    /// The dungeon that's open, by id, when it isn't a Land.
-    pub fn dungeon(&self) -> Option<&str> {
-        self.dungeon.as_deref()
-    }
-
-    /// Whether what's placed here is played in dungeon copies: an old dungeon, or an instanced
-    /// Land. Units in copies take the dungeon's respawn rather than one of their own.
+    /// Whether what's placed here is played in dungeon copies: whether it's an instanced Land.
+    /// Units in copies take the dungeon's respawn rather than one of their own.
     pub fn in_copies(&self) -> bool {
-        self.dungeon.is_some()
-            || self
-                .package
-                .lands
-                .get(&self.land)
-                .is_some_and(|l| wanderdelve_world::source::is_instanced(&l.settings))
+        self.package
+            .lands
+            .get(&self.land)
+            .is_some_and(|l| wanderdelve_world::source::is_instanced(&l.settings))
     }
 
-    /// Refuses what a dungeon hasn't got, `what`, while one's open.
-    pub(crate) fn needs_land(&self, what: &str) -> Result<(), String> {
-        match &self.dungeon {
-            Some(_) => Err(format!("a dungeon has no {what}")),
-            None => Ok(()),
+    /// How far apart masses go by default here, feet: an instanced Land's own, or the usual.
+    pub fn wall_width(&self) -> f64 {
+        let land = &self.package.lands[&self.land];
+        match land.settings.get(wanderdelve_world::source::INSTANCED) {
+            Some(Value::Object(settings)) => DungeonRow::of(&self.land, settings).wall_width,
+            _ => wanderdelve_world::masses::WALL_WIDTH_FT,
         }
     }
-
-    /// Refuses records of kind `kind` while a dungeon that can't keep them is open.
-    pub(crate) fn keeps(&self, kind: &str) -> Result<(), String> {
-        match KINDS.contains(&kind) {
-            true => Ok(()),
-            false => self.needs_land(&kind.replace('-', " ")),
-        }
-    }
-
-    /// Refuses a thing at (x, z) with no height of its own where there's no ground to stand it on,
-    /// and in a dungeon, whose things all have one.
-    pub(crate) fn stands_at(&self, [x, z]: [f64; 2], y: Option<f64>) -> Result<(), String> {
-        if self.dungeon.is_some() {
-            return match y {
-                Some(y) if x.is_finite() && y.is_finite() && z.is_finite() => Ok(()),
-                _ => Err(format!(
-                    "a dungeon has no ground at {x},{z} to stand on: give a height"
-                )),
-            };
-        }
-        self.on_ground([x, z])
-    }
-}
-
-/// Writes `land`, dungeon `id` held as a Land, to the package's folder.
-pub(crate) fn write(folder: &Folder, id: &str, land: &mut Land) -> Result<(), String> {
-    let mut dungeon = Dungeon::new(id).map_err(|e| e.to_string())?;
-    dungeon.settings = land.settings.clone();
-    std::mem::swap(&mut dungeon.records, &mut land.records);
-    std::mem::swap(&mut dungeon.placements, &mut land.placements);
-    let written = dungeon.write(folder);
-    std::mem::swap(&mut dungeon.records, &mut land.records);
-    std::mem::swap(&mut dungeon.placements, &mut land.placements);
-    written.map_err(|e| e.to_string())
 }

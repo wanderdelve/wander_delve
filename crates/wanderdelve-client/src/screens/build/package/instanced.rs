@@ -8,7 +8,6 @@ use wanderdelve_edit::setup::{self, GroundShape, Made, Setup, USUAL_DEPTH_FT, Wa
 use wanderdelve_world::dungeons::{Scenery, SkyKind, SkyTime};
 
 use super::PackageScreen;
-use super::dungeons::named;
 use crate::loading::Loading;
 use crate::theme;
 
@@ -217,4 +216,24 @@ impl PackageScreen {
             None => {}
         }
     }
+}
+
+/// Each of `all` with its name as a picker shows it: "pine-mountains" as "Pine mountains", and the
+/// World's own time as "The World's".
+fn named<T: Copy>(all: &[(T, &str)]) -> Vec<(T, String)> {
+    all.iter()
+        .map(|(t, name)| {
+            let shown = match *name {
+                "world" => "The World's".to_string(),
+                _ => {
+                    let words = name.replace('-', " ");
+                    let mut chars = words.chars();
+                    chars
+                        .next()
+                        .map_or_else(String::new, |c| c.to_uppercase().chain(chars).collect())
+                }
+            };
+            (*t, shown)
+        })
+        .collect()
 }

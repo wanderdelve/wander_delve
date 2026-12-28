@@ -24,12 +24,7 @@ pub struct SwitchChange {
 impl Editing {
     /// Whether the open Land is instanced, the only kind whose copies keep switches.
     fn instanced(&self) -> bool {
-        self.dungeon().is_none()
-            && self
-                .package
-                .lands
-                .get(&self.land)
-                .is_some_and(|l| wanderdelve_world::source::is_instanced(&l.settings))
+        self.in_copies()
     }
 
     fn switches_here(&self) -> Result<(), String> {

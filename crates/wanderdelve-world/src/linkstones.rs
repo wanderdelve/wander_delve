@@ -236,12 +236,11 @@ mod tests {
 
     #[test]
     fn linkstones_are_read_from_lands_and_dungeons_with_what_they_leave_out_filled_in() {
-        let mut package = wanderdelve_source::testing::dungeon_world();
+        use wanderdelve_source::testing::{DUNGEON, dungeon_world};
+        let mut package = dungeon_world();
         let mut put = |land: bool, id: &str, record: serde_json::Value| {
-            let records = match land {
-                true => &mut package.lands.get_mut("main").unwrap().records,
-                false => &mut package.dungeons.values_mut().next().unwrap().records,
-            };
+            let key = if land { "main" } else { DUNGEON };
+            let records = &mut package.lands.get_mut(key).unwrap().records;
             let record = record.as_object().unwrap().clone();
             records.insert(LINKSTONES, id, record).unwrap();
         };
@@ -263,7 +262,8 @@ mod tests {
         let source = Source::package(set, &package.manifest.slug).unwrap();
         let found = linkstones(&source);
         assert_eq!(found.len(), 2, "the one with no place is left out");
-        let (town, cellar) = (&found[0], &found[1]);
+        // In order of Land: the cellar comes before main.
+        let (cellar, town) = (&found[0], &found[1]);
         assert_eq!(town.place, Place::Land("main".into()));
         assert_eq!(
             (town.holder, town.pattern),

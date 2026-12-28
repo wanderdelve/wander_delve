@@ -107,7 +107,10 @@ mod tests {
         };
         let land = package.lands.get_mut("main").unwrap();
         land.records.insert(LINKSTONES, "a", record(30.0, "up")).unwrap();
-        let cellar = package.dungeons.values_mut().next().unwrap();
+        let cellar = package
+            .lands
+            .get_mut(wanderdelve_source::testing::DUNGEON)
+            .unwrap();
         cellar
             .records
             .insert(LINKSTONES, "a", record(110.0, "down"))
@@ -313,7 +316,10 @@ mod tests {
         package.records.insert("structures", "cellar", plan).unwrap();
         let record =
             serde_json::json!({"id": "a", "name": "a", "at": [110.0, 10.0, 110.0], "holder": "chains"});
-        let cellar = package.dungeons.values_mut().next().unwrap();
+        let cellar = package
+            .lands
+            .get_mut(wanderdelve_source::testing::DUNGEON)
+            .unwrap();
         cellar
             .records
             .insert(LINKSTONES, "a", record.as_object().unwrap().clone())

@@ -1,13 +1,11 @@
 use crate::Editing;
 use crate::cli_tests::hills;
-use crate::dungeons::{DungeonChange, new_dungeon};
 use crate::graph::{PathChange, RouteChange, SectionChange, SpaceChange, SpaceKind};
 
 /// The hills with a dungeon, open.
 fn cellar() -> (tempfile::TempDir, Editing) {
     let dir = hills();
-    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
-    let e = Editing::open_dungeon(dir.path(), "cellar").unwrap();
+    let e = crate::testing::in_flow(dir.path(), "Cellar");
     (dir, e)
 }
 
@@ -274,11 +272,10 @@ fn a_graph_is_saved_with_its_dungeon_and_undone() {
     e.undo();
     assert_eq!(e.graph().unwrap().spaces.len(), 1);
     e.save().unwrap();
-    let again = Editing::open_dungeon(dir.path(), "cellar").unwrap();
+    let mut again = Editing::open(dir.path(), Some("main")).unwrap();
+    again.pick_flow(Some("cellar")).unwrap();
     let graph = again.graph().unwrap();
     assert_eq!(graph.sections[0].spaces, strings(&["gatehouse"]));
-    let file = dir
-        .path()
-        .join("dungeons/cellar/records/graph-spaces/gatehouse.json");
+    let file = dir.path().join("lands/main/records/graph-spaces/gatehouse.json");
     assert!(file.exists(), "{}", file.display());
 }

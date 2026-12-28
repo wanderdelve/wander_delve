@@ -1,12 +1,10 @@
-//! Whether a dungeon can be walked: from where its portals and Linkstones bring you in to each of its rooms, and to
+//! Whether an instanced Land can be walked: from where its portals and Linkstones bring you in to each of its rooms, and to
 //! each mob and NPC in it.
-
-use std::sync::Arc;
 
 use wanderdelve_combat::Patrolling;
 use wanderdelve_ground::Ground;
 use wanderdelve_nav::{find_path, reaches};
-use wanderdelve_world::dungeons::{Dungeon, End, Place, PortalEnd, Way, dungeons_in};
+use wanderdelve_world::dungeons::{End, Place, PortalEnd, Way};
 
 use crate::Editing;
 use crate::arriving::places_round;
@@ -53,37 +51,26 @@ fn walked_on(ground: &Ground, u: &Unit) -> Walked {
 }
 
 impl Editing {
-    /// Unit `u`'s patrol as it's walked in the dungeon that's open, as it's edited; None on a Land.
+    /// Unit `u`'s patrol as it's walked on the instanced Land that's open, as it's edited; None on
+    /// a Land played outside copies.
     pub fn patrol_walked(&self, u: &Unit) -> Result<Option<Walked>, String> {
-        if self.dungeon().is_none() {
+        if !self.in_copies() {
             return Ok(None);
         }
         let (ground, _) = self.ground_as_edited()?;
         Ok(Some(walked_on(&ground, u)))
     }
 
-    /// The dungeon that's open as the game reads it, its records and what's placed in it as they
-    /// stand, and its ground.
-    fn dungeon_as_edited(&self, id: &str) -> Result<(Dungeon, Ground), String> {
-        let source = Arc::new(self.source_as_edited()?);
-        let dungeon = dungeons_in(&source)
-            .remove(id)
-            .ok_or_else(|| format!("dungeon {id} doesn't read"))?;
-        let placed = self
-            .terrain()
-            .read_placed(wanderdelve_source::placements::Placements::clone);
-        let ground = Ground::of_dungeon_placed(source, &dungeon, placed)
-            .ok_or_else(|| format!("there's no dungeon {id}"))?;
-        Ok((dungeon, ground))
-    }
-
-    /// What's wrong with the ways through the dungeon that's open, if one is: no way in, or rooms,
-    /// mobs and NPCs none of its ways in leads to.
+    /// What's wrong with the ways through the instanced Land that's open, if one is: no way in, or
+    /// rooms, mobs and NPCs none of its ways in leads to.
     pub(crate) fn dungeon_not_ready(&mut self) -> Result<Vec<Found>, String> {
-        let Some(id) = self.dungeon().map(String::from) else {
+        if !self.in_copies() {
+            return Ok(Vec::new());
+        }
+        let (ground, Some(dungeon)) = self.ground_as_edited()? else {
             return Ok(Vec::new());
         };
-        let (dungeon, ground) = self.dungeon_as_edited(&id)?;
+        let id = self.land().to_string();
         let portals = dungeon
             .ways
             .iter()
@@ -148,7 +135,7 @@ impl Editing {
             let near = ground.rooms_near(s.at[0], s.at[2], ROUND_FT, SPOTS);
             let rooms = near.map_err(|e| e.to_string())?;
             let own = rooms.into_iter().filter(|r| r.structure == s.id);
-            // There's no outside in a dungeon, so nobody's meant to stand on a roof.
+            // Nobody's meant to stand on a roof.
             for room in own.filter(|r| r.area >= ROOM_SQ_FT && !r.roof) {
                 if room.spots.iter().any(|&at| gets_to(at)) {
                     continue;
@@ -208,10 +195,7 @@ impl Editing {
             return Vec::new();
         };
         let all = wanderdelve_world::dungeons::portal_ends(&source);
-        let place = match self.dungeon() {
-            Some(id) => Place::Dungeon(id.to_string()),
-            None => Place::of_land(&source, self.land()),
-        };
+        let place = Place::of_land(&source, self.land());
         let here = |e: &&PortalEnd| e.slug == self.slug() && e.place == place;
         let joined = |e: &&PortalEnd| {
             let shared: Vec<_> = all.iter().filter(|o| o.name == e.name).collect();
@@ -242,9 +226,9 @@ impl Editing {
         alone
             .map(|e| {
                 let [x, y, z] = e.portal.at;
-                let place = match self.dungeon() {
-                    Some(_) => "on a Land",
-                    None => "in a dungeon",
+                let place = match self.in_copies() {
+                    true => "on a Land",
+                    false => "in a dungeon",
                 };
                 let (why, say, fix) = match others(&e.portal.name) {
                     0 => (

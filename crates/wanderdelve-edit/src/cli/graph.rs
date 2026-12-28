@@ -7,7 +7,7 @@ use anyhow::Result;
 use clap::Subcommand;
 use serde_json::json;
 
-/// What `graph` does, in the dungeon `--dungeon` names.
+/// What `graph` does, in the flow `--flow` names.
 #[derive(Subcommand, Debug)]
 pub enum GraphCommand {
     /// Prints the dungeon's graph as an outline: its sections in order, the spaces in each, the
@@ -245,7 +245,7 @@ pub(super) fn graph(command: GraphCommand) -> Result<Printed> {
             match json {
                 true => Printed::json(&serde_json::to_value(&graph)?),
                 false => Ok(Printed {
-                    text: crate::graph::outline(&graph, editing.place_name(), &masses),
+                    text: crate::graph::outline(&graph, &editing.flow_name(), &masses),
                     wanting: false,
                 }),
             }
@@ -253,14 +253,9 @@ pub(super) fn graph(command: GraphCommand) -> Result<Printed> {
         GraphCommand::Picture { land, out } => {
             let editing = editing_in(&land)?;
             let graph = editing.graph().map_err(msg)?;
-            let spare = match editing.dungeon() {
-                Some(_) => crate::graph_picture::spares(
-                    &editing.masses().map_err(msg)?,
-                    &editing.marks().map_err(msg)?,
-                ),
-                None => Vec::new(),
-            };
-            let image = crate::graph_picture::picture(&graph, editing.place_name(), &spare);
+            let spare =
+                crate::graph_picture::spares(&editing.masses().map_err(msg)?, &editing.marks().map_err(msg)?);
+            let image = crate::graph_picture::picture(&graph, &editing.flow_name(), &spare);
             image.save(&out)?;
             let (width, height) = image.dimensions();
             Printed::json(&json!({ "out": out, "width": width, "height": height }))

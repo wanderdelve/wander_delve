@@ -968,7 +968,6 @@ impl Session {
             .yours
             .set(self.objects.shown(&self.crafts.nodes), self.objects.out());
         let timed = wanderdelve_render::timing::part("the world's objects and ground");
-        let backdrop = walking.backdrop();
         let sight_ft = walking.sight_ft();
         let land = walking.land();
         let here = self.source.as_ref().map(|source| crate::atmosphere_places::Here {
@@ -1004,7 +1003,7 @@ impl Session {
             sky,
             fogged: true,
             sight_ft,
-            backdrop,
+            backdrop: None,
             behind: true,
             within: Default::default(),
             air,

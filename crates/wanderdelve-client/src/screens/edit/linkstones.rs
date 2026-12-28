@@ -329,7 +329,7 @@ impl EditScreen {
         let Some(act) = pointer.mark(&mut self.linking.markers, &markers, &view) else {
             return;
         };
-        let (floor, name) = (self.floor_under(), self.new_linkstone_name());
+        let name = self.new_linkstone_name();
         let editing = self.editing.as_mut().expect("open");
         let done = match act {
             Act::Add(at) => {
@@ -337,7 +337,6 @@ impl EditScreen {
                 let way = camera.forward();
                 let facing = f64::from((-way.x).atan2(-way.z)).to_degrees().round();
                 let set = LinkstoneChange {
-                    y: floor,
                     yaw: Some(facing.to_radians()),
                     ..Default::default()
                 };
@@ -349,7 +348,6 @@ impl EditScreen {
             Act::Move(id, to) => {
                 let change = LinkstoneChange {
                     at: Some(to),
-                    y: floor,
                     ..Default::default()
                 };
                 editing.change_linkstone(&id, &change).map(drop)

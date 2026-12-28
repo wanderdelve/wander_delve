@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 use wanderdelve_source::land::Land;
-use wanderdelve_source::placements::{Placement, write_lines};
+use wanderdelve_source::placements::Placement;
 use wanderdelve_source::{Manifest, Package};
 
 use crate::catalog::Catalog;
@@ -73,19 +73,15 @@ fn a_flag_placed_objects_go_by_stays() {
     door.settings = Some(fields(json!({"present": {"unless": ["cellar"]}})));
     land.placements.add(door.clone()).unwrap();
     package.lands.insert("main".into(), land);
+    let mut crypt = Land::new("crypt").unwrap();
+    crypt.placements.add(door.clone()).unwrap();
+    package.lands.insert("crypt".into(), crypt);
     let flag = fields(json!({"id": "cellar", "name": "Cellar"}));
     package.records.insert("flags", "cellar", flag).unwrap();
     package.write(dir.path()).unwrap();
-    let placements = dir.path().join("dungeons/crypt/placements");
-    std::fs::create_dir_all(&placements).unwrap();
-    std::fs::write(placements.join("0_0.jsonl"), write_lines(&[door])).unwrap();
     let mut c = Catalog::open(dir.path()).unwrap();
     c.read_among(&[]).unwrap();
-    assert_eq!(
-        c.flag_uses("cellar").unwrap().objects,
-        2,
-        "on the Land and in the dungeon"
-    );
+    assert_eq!(c.flag_uses("cellar").unwrap().objects, 2, "on each Land");
     assert!(
         c.remove_flag("cellar", false)
             .unwrap_err()

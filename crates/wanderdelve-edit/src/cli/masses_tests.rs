@@ -6,14 +6,13 @@ use serde_json::json;
 use crate::cli::{Cli, run as run_cli};
 
 use crate::cli_tests::{delvedit, hills};
-use crate::dungeons::{DungeonChange, new_dungeon};
 
 #[test]
 fn masses_and_markings_are_added_changed_listed_and_taken_away() {
     let dir = hills();
-    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
+    crate::testing::flow_saved(dir.path(), "Cellar");
     let f = dir.path().to_str().unwrap();
-    let run = |args: &[&str]| delvedit(&[args, &[f, "--dungeon", "cellar"]].concat());
+    let run = |args: &[&str]| delvedit(&[args, &[f, "--flow", "cellar"]].concat());
     run(&["graph", "section", "add", "--name", "Floor"]).unwrap();
     for name in ["Hall", "Tower"] {
         run(&["graph", "space", "add", "--section", "floor", "--name", name]).unwrap();
@@ -28,7 +27,7 @@ fn masses_and_markings_are_added_changed_listed_and_taken_away() {
     assert_eq!(
         hall,
         json!({"id": "hall", "name": "Hall", "space": "hall", "shape": "box", "at": [0.0, 0.0, 0.0],
-               "size": [40.0, 20.0], "height": 16.0})
+               "size": [40.0, 20.0], "height": 16.0, "flow": "cellar"})
     );
     let tower = run(&[
         "mass", "add", "--name", "Tower", "--space", "tower", "--at", "40,12,0", "--radius", "10",
@@ -46,10 +45,6 @@ fn masses_and_markings_are_added_changed_listed_and_taken_away() {
         back.get("structure").is_none(),
         "empty puts it back in the usual one"
     );
-    let bad = run(&[
-        "mass", "add", "--name", "Shed", "--at", "0,0", "--size", "4,4", "--height", "8",
-    ]);
-    assert!(bad.is_err());
 
     let ends = [
         "--from",
@@ -67,7 +62,7 @@ fn masses_and_markings_are_added_changed_listed_and_taken_away() {
         mark,
         json!({"id": "hall-tower", "kind": "gap", "path": "hall-tower",
                "from": {"mass": "hall", "at": [20.0, 0.0, 0.0]},
-               "to": {"mass": "tower", "at": [30.0, 12.0, 0.0]}})
+               "to": {"mass": "tower", "at": [30.0, 12.0, 0.0]}, "flow": "cellar"})
     );
     let changed = run(&[
         "mass",
@@ -101,7 +96,7 @@ fn masses_and_markings_are_added_changed_listed_and_taken_away() {
     let listed = run(&["mass", "list"]).unwrap();
     assert_eq!(listed["masses"].as_array().unwrap().len(), 2);
     assert_eq!(listed["marks"].as_array().unwrap().len(), 1);
-    let args = ["delvedit", "graph", "show", f, "--dungeon", "cellar"];
+    let args = ["delvedit", "graph", "show", f, "--flow", "cellar"];
     let shown = run_cli(Cli::try_parse_from(args).unwrap()).unwrap().text;
     assert!(shown.contains("masses: Hall (hall)"), "{shown}");
 
@@ -137,9 +132,9 @@ fn an_overview_needs_a_flow_or_old_dungeon_with_masses() {
     let out = out.to_str().unwrap();
     let why = delvedit(&["mass", "overview", f, "--out", out]).unwrap_err();
     assert!(why.to_string().contains("--flow"), "{why}");
-    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
+    crate::testing::flow_saved(dir.path(), "Cellar");
     let packages = dir.path().join("none");
-    let args = ["mass", "overview", f, "--dungeon", "cellar", "--out", out];
+    let args = ["mass", "overview", f, "--flow", "cellar", "--out", out];
     let why = delvedit(&[&args[..], &["--packages", packages.to_str().unwrap()]].concat()).unwrap_err();
     assert!(why.to_string().contains("no masses"), "{why}");
 }
@@ -149,8 +144,8 @@ fn an_overview_needs_a_flow_or_old_dungeon_with_masses() {
 fn an_overview_draws_each_view_of_the_masses_labelled() {
     let dir = hills();
     let f = dir.path().to_str().unwrap();
-    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
-    let on = ["--dungeon", "cellar"];
+    crate::testing::flow_saved(dir.path(), "Cellar");
+    let on = ["--flow", "cellar"];
     let add = [
         "mass", "add", f, "--name", "Hall", "--at", "0,0,0", "--size", "60,30", "--height", "20",
     ];
@@ -185,8 +180,8 @@ fn a_viewer_page_is_written_for_a_flow_s_or_old_dungeon_s_masses() {
     let out_s = out.to_str().unwrap();
     let why = delvedit(&["mass", "viewer", f, "--out", out_s]).unwrap_err();
     assert!(why.to_string().contains("--flow"), "{why}");
-    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
-    let on = ["--dungeon", "cellar"];
+    crate::testing::flow_saved(dir.path(), "Cellar");
+    let on = ["--flow", "cellar"];
     let why = delvedit(&[&["mass", "viewer", f, "--out", out_s][..], &on[..]].concat()).unwrap_err();
     assert!(why.to_string().contains("no masses"), "{why}");
     let add = [
@@ -219,8 +214,8 @@ fn a_draft_writes_and_places_a_plan_for_the_masses_and_redrafts_only_when_told()
     let f = dir.path().to_str().unwrap();
     let why = delvedit(&["mass", "draft", f]).unwrap_err();
     assert!(why.to_string().contains("--flow"), "{why}");
-    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
-    let on = ["--dungeon", "cellar"];
+    crate::testing::flow_saved(dir.path(), "Cellar");
+    let on = ["--flow", "cellar"];
     let run = |words: &[&str], rest: &[&str]| delvedit(&[words, &[f], rest, &on[..]].concat());
     let why = run(&["mass", "draft"], &[]).unwrap_err();
     assert!(why.to_string().contains("no masses"), "{why}");
@@ -263,7 +258,7 @@ fn a_draft_writes_and_places_a_plan_for_the_masses_and_redrafts_only_when_told()
         json!(plan),
         "the same plan, drafted again"
     );
-    let placed = std::fs::read_dir(dir.path().join("dungeons/cellar/records/placed-structures")).unwrap();
+    let placed = std::fs::read_dir(dir.path().join("lands/main/records/placed-structures")).unwrap();
     assert_eq!(placed.count(), 1, "placed once, where its anchor now is");
 }
 
@@ -271,12 +266,12 @@ fn a_draft_writes_and_places_a_plan_for_the_masses_and_redrafts_only_when_told()
 fn drafted_rooms_out_of_step_with_their_masses_and_what_wasnt_settled_arent_ready() {
     let dir = hills();
     let f = dir.path().to_str().unwrap();
-    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
-    let on = ["--dungeon", "cellar"];
+    crate::testing::flow_saved(dir.path(), "Cellar");
+    let on = ["--flow", "cellar"];
     let run = |words: &[&str], rest: &[&str]| delvedit(&[words, &[f], rest, &on[..]].concat());
     let whys = || -> Vec<(String, String)> {
         let none = dir.path().join("none");
-        let found = run(&["check", "ready"], &["--packages", none.to_str().unwrap()]).unwrap();
+        let found = delvedit(&["check", "ready", f, "--packages", none.to_str().unwrap()]).unwrap();
         found["notReady"]
             .as_array()
             .unwrap()
@@ -339,9 +334,9 @@ fn drafted_rooms_out_of_step_with_their_masses_and_what_wasnt_settled_arent_read
 #[test]
 fn a_mass_is_cut_with_toward_and_at_and_the_cut_taken_away_with_nothing() {
     let dir = hills();
-    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
+    crate::testing::flow_saved(dir.path(), "Cellar");
     let f = dir.path().to_str().unwrap();
-    let run = |args: &[&str]| delvedit(&[args, &[f, "--dungeon", "cellar"]].concat());
+    let run = |args: &[&str]| delvedit(&[args, &[f, "--flow", "cellar"]].concat());
     let add = [
         "mass", "add", "--name", "Tower", "--at", "0,0,0", "--radius", "50", "--height", "20",
     ];

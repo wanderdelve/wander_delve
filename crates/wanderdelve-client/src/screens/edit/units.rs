@@ -1000,7 +1000,6 @@ impl EditScreen {
         let Some(act) = pointer.mark(&mut self.uniting.markers, &markers, &view) else {
             return;
         };
-        let floor = self.floor_under();
         let editing = self.editing.as_mut().expect("open");
         let done = match act {
             Act::Add(at) => match &self.uniting.kind {
@@ -1018,10 +1017,7 @@ impl EditScreen {
                         (_, Err(e)) => Err(e),
                         (Some((id, _)), _) => editing.place_npc_plan(id, &k.id, &at, 0.0),
                         (None, Ok(Some(spot))) => editing.place_unit(&who, &spot, 0.0),
-                        (None, Ok(None)) => match floor {
-                            Some(y) => editing.place_unit(&who, &[at[0], y, at[1]], 0.0),
-                            None => editing.place_unit(&who, &at, 0.0),
-                        },
+                        (None, Ok(None)) => editing.place_unit(&who, &at, 0.0),
                     };
                     // A unit its group refuses is taken away again.
                     let grouped = placed.and_then(|u| match &into {
@@ -1042,12 +1038,9 @@ impl EditScreen {
                 }
             },
             Act::Move(id, to) => match editing.unit(&id) {
-                Some(u) => {
-                    let up = floor.zip(u.at.1).map_or(0.0, |(floor, y)| floor - y);
-                    editing
-                        .move_units(&[id], [to[0] - u.at.0, up, to[1] - u.at.2], 0.0)
-                        .map(drop)
-                }
+                Some(u) => editing
+                    .move_units(&[id], [to[0] - u.at.0, 0.0, to[1] - u.at.2], 0.0)
+                    .map(drop),
                 None => Ok(()),
             },
             Act::Face(id, yaw) => editing

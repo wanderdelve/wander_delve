@@ -1,11 +1,11 @@
 //! What's wrong with a package's dungeons, for the compactor: settings no one could play, portals
 //! that aren't joined, unless they're open, or come out nowhere, Linkstones that go nowhere, the
-//! World's joins that can't be, and structures and objects there aren't.
+//! World's joins that can't be.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use wanderdelve_ground::Ground;
-use wanderdelve_source::{Dungeon, Package};
+use wanderdelve_source::Package;
 use wanderdelve_world::World;
 use wanderdelve_world::dungeons::{
     Dungeon as Read, End, Place, PortalEnd, by_name, instanced_problem, portal_ends,
@@ -17,12 +17,6 @@ use wanderdelve_world::source::INSTANCED;
 /// didn't read is left to the warning it gave.
 pub(crate) fn problems(world: &World, package: &Package) -> Vec<String> {
     let mut out = Vec::new();
-    for (id, kept) in &package.dungeons {
-        if let Some(dungeon) = world.dungeons.get(id) {
-            let mut say = |file: &str, why: String| out.push(format!("dungeons/{id}/{file}: {why}"));
-            check(world, package, kept, dungeon, &mut say);
-        }
-    }
     instanced_lands(world, package, &mut out);
     portals(world, package, &mut out);
     stones(world, package, &mut out);
@@ -41,7 +35,7 @@ pub(crate) fn problems(world: &World, package: &Package) -> Vec<String> {
 const NOT_INSTANCED: [&str; 4] = ["arrivals", "graveyards", "zones", "hubs"];
 
 /// Adds to `out` what's wrong with the instanced Lands `package` holds: settings that don't read
-/// or no one could play, no boundary, a name an old dungeon has, and records only a continent keeps.
+/// or no one could play, no boundary, and records only a continent keeps.
 fn instanced_lands(world: &World, package: &Package, out: &mut Vec<String>) {
     for (key, land) in &package.lands {
         let Some(instanced) = land.settings.get(INSTANCED) else {
@@ -51,7 +45,7 @@ fn instanced_lands(world: &World, package: &Package, out: &mut Vec<String>) {
         let mut say = |file: &str, why: String| out.push(format!("lands/{key}/{file}: {why}"));
         match world.dungeons.get(&continent) {
             _ if !instanced.is_object() => say(LAND_SETTINGS, format!("{INSTANCED} has to be an object")),
-            Some(dungeon) if dungeon.land => {
+            Some(dungeon) => {
                 settings(dungeon, &mut |why| say(LAND_SETTINGS, why));
                 if dungeon.ways.is_empty() && !linked(world, &dungeon.id) {
                     say(LAND_SETTINGS, "it has no way in".into());
@@ -64,7 +58,6 @@ fn instanced_lands(world: &World, package: &Package, out: &mut Vec<String>) {
                     say(LAND_SETTINGS, why.into());
                 }
             }
-            Some(_) => say(LAND_SETTINGS, format!("a dungeon is named {continent} too")),
             None => {
                 let why = instanced_problem(instanced).unwrap_or_default();
                 say(
@@ -88,7 +81,7 @@ fn instanced_lands(world: &World, package: &Package, out: &mut Vec<String>) {
 fn stones(world: &World, package: &Package, out: &mut Vec<String>) {
     let all = linkstones(&world.source);
     for s in all.iter().filter(|s| s.slug == package.manifest.slug) {
-        let file = format!("{}/records/{LINKSTONES}/{}.json", folder(world, &s.place), s.id);
+        let file = format!("{}/records/{LINKSTONES}/{}.json", folder(&s.place), s.id);
         if all.iter().filter(|o| o.name == s.name).count() > 1 {
             out.push(format!("{file}: another Linkstone is named {}", s.name));
         }
@@ -123,27 +116,21 @@ fn linked(world: &World, id: &str) -> bool {
 fn portals(world: &World, package: &Package, out: &mut Vec<String>) {
     let ends = portal_ends(&world.source);
     let shared = by_name(&ends);
-    let mut grounds: BTreeMap<String, Option<Ground>> = BTreeMap::new();
+    let mut grounds: BTreeMap<String, Ground> = BTreeMap::new();
     for end in ends.iter().filter(|e| e.slug == package.manifest.slug) {
         let (Place::Land(key) | Place::Dungeon(key)) = &end.place;
         let on_land = matches!(end.place, Place::Land(_));
-        let file = format!("{}/records/portals/{}.json", folder(world, &end.place), end.id);
+        let file = format!("{}/records/portals/{}.json", folder(&end.place), end.id);
         if let Some(why) = not_joined(end, &shared[end.name.as_str()]) {
             out.push(format!("{file}: {why}"));
         }
         let ground = grounds
             .entry(file_folder(&file))
-            .or_insert_with(|| match on_land {
-                true => Some(Ground::of(world.source.clone(), key)),
-                false => Ground::of_dungeon(world.source.clone(), world.dungeons.get(key)?),
-            });
-        let Some(ground) = ground else { continue };
-        let instanced = world.dungeons.get(key).is_some_and(|d| d.land);
-        let stands = match (on_land, instanced) {
-            (true, _) => no_ground(ground, &end.end),
+            .or_insert_with(|| Ground::of(world.source.clone(), key));
+        let stands = match on_land {
+            true => no_ground(ground, &end.end),
             // On an instanced Land's ground or a floor over it.
-            (false, true) => no_floor(ground, &end.end).and(no_ground(ground, &end.end)),
-            (false, false) => no_floor(ground, &end.end),
+            false => no_floor(ground, &end.end).and(no_ground(ground, &end.end)),
         };
         if let Some(why) = stands.or_else(|| no_room(ground, &end.end)) {
             out.push(format!("{file}: it {why}"));
@@ -151,17 +138,13 @@ fn portals(world: &World, package: &Package, out: &mut Vec<String>) {
     }
 }
 
-/// The folder of what stands at `place`: a Land's, an instanced Land's, or an old dungeon's.
-fn folder(world: &World, place: &Place) -> String {
-    match place {
-        Place::Dungeon(key) if !world.dungeons.get(key).is_some_and(|d| d.land) => {
-            format!("dungeons/{key}")
-        }
-        Place::Land(key) | Place::Dungeon(key) => format!("lands/{key}"),
-    }
+/// The folder of what stands at `place`: its Land's.
+fn folder(place: &Place) -> String {
+    let (Place::Land(key) | Place::Dungeon(key)) = place;
+    format!("lands/{key}")
 }
 
-/// The Land's or dungeon's folder `file` is in.
+/// The Land's folder `file` is in.
 fn file_folder(file: &str) -> String {
     file.splitn(3, '/').take(2).collect::<Vec<_>>().join("/")
 }
@@ -184,49 +167,6 @@ fn not_joined(end: &PortalEnd, shared: &[&PortalEnd]) -> Option<String> {
             "both ends named {name} are in dungeons, and a portal goes between a Land and a dungeon"
         )),
         (many, _) => Some(format!("{many} ends are named {name}, and a portal has two")),
-    }
-}
-
-fn check(
-    world: &World,
-    package: &Package,
-    kept: &Dungeon,
-    dungeon: &Read,
-    say: &mut dyn FnMut(&str, String),
-) {
-    const SETTINGS: &str = "dungeon.json";
-    settings(dungeon, &mut |why| say(SETTINGS, why));
-    if dungeon.ways.is_empty() && !linked(world, &dungeon.id) {
-        say(SETTINGS, "it has no way in".into());
-    }
-    for (id, placed) in world.source.dungeon_records(&dungeon.id, "placed-structures") {
-        let file = format!("records/placed-structures/{id}.json");
-        let plan = placed["structure"].as_str().unwrap_or_default();
-        if world.source.record("structures", plan).is_none() {
-            say(&file, format!("structure names {plan}, which isn't there"));
-        }
-    }
-    let mut missing = BTreeSet::new();
-    for p in kept.placements.all() {
-        let key = world.source.object_key_from(&package.manifest.slug, &p.kind);
-        if key.is_none() && missing.insert(&p.kind) {
-            say(
-                "placements",
-                format!("{} names no object here, at {:?}", p.kind, p.at),
-            );
-        }
-        for problem in super::present_problems(&world.source, &package.manifest.slug, p) {
-            say("placements", format!("{} at {:?}: {problem}", p.kind, p.at));
-        }
-        if p.y().is_none() {
-            say(
-                "placements",
-                format!(
-                    "the {} at {:?} needs a height, since a dungeon has no ground",
-                    p.kind, p.at
-                ),
-            );
-        }
     }
 }
 

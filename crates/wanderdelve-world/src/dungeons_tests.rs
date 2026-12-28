@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use serde_json::{Map, Value, json};
-use wanderdelve_source::{Dungeon, Manifest, Package, PackageSet};
+use wanderdelve_source::{Manifest, Package, PackageSet};
 
 use crate::dungeons::{Color, End, Pattern, Way, WorldEnd, portal_ends, read_dungeons};
 use crate::source::Source;
@@ -84,8 +84,7 @@ fn a_dungeon_that_doesnt_read_is_left_out() {
 fn another_packages_dungeon_names_things_as_the_world_does() {
     let dir = tempfile::tempdir().unwrap();
     let mut isles = Package::new(Manifest::new("isles", "Isles"));
-    let mut cellar = Dungeon::new("cellar").unwrap();
-    cellar.settings = serde_json::from_str(CELLAR).unwrap();
+    let mut cellar = crate::testworld::instanced("cellar", CELLAR);
     let spawn = json!({"id": "m1", "creature": "gobl0001", "at": [1, 2, 3]});
     cellar.records.insert("spawns", "m1", map(spawn)).unwrap();
     let portal = |json: &str| {
@@ -94,7 +93,7 @@ fn another_packages_dungeon_names_things_as_the_world_does() {
             .remove(0)
     };
     cellar.records.insert("portals", "p1", portal(INSIDE)).unwrap();
-    isles.dungeons.insert("cellar".into(), cellar);
+    isles.lands.insert("cellar".into(), cellar);
     let mut main = wanderdelve_source::Land::new("main").unwrap();
     main.records.insert("portals", "p1", portal(OUTSIDE)).unwrap();
     isles.lands.insert("main".into(), main);
@@ -108,14 +107,13 @@ fn another_packages_dungeon_names_things_as_the_world_does() {
     Package::new(manifest).write(&dir.path().join("small")).unwrap();
     let set = Arc::new(PackageSet::in_folder(dir.path()).unwrap());
     let source = Source::package(set, "small").unwrap();
-    assert!(source.dungeon("cellar").is_none());
     let dungeons = read_dungeons(&source, &|id| id == "isles:gobl0001", &|_| false);
     let cellar = &dungeons["isles:cellar"];
     let Way::Portal { id, world, .. } = &cellar.ways[0];
     assert_eq!((&**id, &*world.land), ("isles:door", "isles:main"));
     assert_eq!(cellar.placed[0].creature, "isles:gobl0001");
     assert_eq!(cellar.placed[0].continent, "isles:cellar");
-    assert!(source.dungeon_records("isles:nope", "spawns").is_empty());
+    assert!(source.land_records("isles:nope", "spawns").is_empty());
 }
 
 #[test]
@@ -268,9 +266,13 @@ fn a_dungeons_sky_is_plain_in_the_afternoon_over_a_plain_unless_it_says_and_a_na
     use crate::dungeons::{DungeonSky, Scenery, SkyKind, SkyTime, dungeons_in};
     let sky_of = |sky: Option<Value>| {
         let mut package = wanderdelve_source::testing::dungeon_world();
-        let dungeon = package.dungeons.values_mut().next().unwrap();
+        let land = package
+            .lands
+            .get_mut(wanderdelve_source::testing::DUNGEON)
+            .unwrap();
+        let dungeon = land.settings["instanced"].as_object_mut().unwrap();
         if let Some(sky) = sky {
-            dungeon.settings.insert("sky".into(), sky);
+            dungeon.insert("sky".into(), sky);
         }
         let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
         let source = Source::package(set, &package.manifest.slug).unwrap();
@@ -327,9 +329,13 @@ fn a_dungeons_sky_is_plain_in_the_afternoon_over_a_plain_unless_it_says_and_a_na
 fn a_dungeons_copies_can_be_reset_unless_it_says() {
     let resettable = |said: Option<bool>| {
         let mut package = wanderdelve_source::testing::dungeon_world();
-        let dungeon = package.dungeons.values_mut().next().unwrap();
+        let land = package
+            .lands
+            .get_mut(wanderdelve_source::testing::DUNGEON)
+            .unwrap();
+        let dungeon = land.settings["instanced"].as_object_mut().unwrap();
         if let Some(said) = said {
-            dungeon.settings.insert("resettable".into(), said.into());
+            dungeon.insert("resettable".into(), said.into());
         }
         let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
         let source = Source::package(set, &package.manifest.slug).unwrap();
@@ -372,7 +378,6 @@ fn an_instanced_land_is_a_dungeon_with_its_lands_name_and_no_continent() {
         "one that doesn't read is left out"
     );
     assert_eq!((&*fen.placed[0].group, &*fen.placed[0].appears), ("g1", "gate"));
-    assert!(fen.land);
     assert_eq!(fen.name, "The Hydra Fen");
     assert_eq!(fen.levels, [18, 20], "lowest first");
     assert_eq!(
@@ -399,18 +404,6 @@ fn a_land_is_instanced_only_by_an_instanced_object_and_one_that_doesnt_read_is_l
     assert!(w.dungeons.is_empty());
     let continents: Vec<&str> = w.continents.iter().map(|c| c.key.as_str()).collect();
     assert_eq!(continents, ["flagged", "main"], "an odd one is still instanced");
-}
-
-#[test]
-fn an_instanced_land_named_as_a_dungeon_is_left_out() {
-    let w = TestWorld::new("{}", &["main", "cellar"])
-        .land_settings("cellar", r#"{"instanced": {"levels": [1, 2], "players": 5}}"#)
-        .dungeon("cellar", CELLAR)
-        .open();
-    assert_eq!(
-        (w.dungeons["cellar"].land, w.dungeons["cellar"].players),
-        (false, 1)
-    );
 }
 
 #[test]

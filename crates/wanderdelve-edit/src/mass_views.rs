@@ -1,4 +1,4 @@
-//! Views of a flow's or old dungeon's masses whole: from above at each corner and from straight
+//! Views of a flow's masses whole: from above at each corner and from straight
 //! over them, each fitted to them all, and a label over each mass.
 
 use glam::Vec3;

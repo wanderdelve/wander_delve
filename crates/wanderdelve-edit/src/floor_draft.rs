@@ -852,14 +852,11 @@ fn round(n: f64) -> f64 {
 }
 
 impl crate::Editing {
-    /// Whom plans are drafted for here, as a drafted plan's `draft` records it: the old dungeon
-    /// open, or the Land and the flow picked in it. None outside both.
+    /// Whom plans are drafted for here, as a drafted plan's `draft` records it: the Land and the
+    /// flow picked in it. None with no flow picked.
     pub fn draft_owner(&self) -> Option<Value> {
-        match (self.dungeon(), self.flow()) {
-            (Some(dungeon), _) => Some(json!({"dungeon": dungeon})),
-            (None, Some(flow)) => Some(json!({"land": self.land(), "flow": flow})),
-            _ => None,
-        }
+        let flow = self.flow()?;
+        Some(json!({"land": self.land(), "flow": flow}))
     }
 
     /// The plans drafted for here, by id, with their fields.
@@ -874,7 +871,7 @@ impl crate::Editing {
             .collect()
     }
 
-    /// What isn't ready in the plans drafted for the flow or old dungeon: rooms whose masses have
+    /// What isn't ready in the plans drafted for the flow: rooms whose masses have
     /// changed or gone since they were drafted, what the draft couldn't settle, and structure
     /// masses no room records. Nothing before a plan's drafted.
     pub fn floor_plans_not_ready(&self) -> Vec<crate::ready::Found> {

@@ -154,16 +154,12 @@ impl EditScreen {
         hit: Option<[f64; 2]>,
         turn: f64,
     ) -> bool {
-        let level = self.level;
         let (Some((of, t)), Some(at), Some(editing)) = (t, hit, self.editing.as_mut()) else {
             self.template_ghost = None;
             return false;
         };
         let [x, z] = TemplateTool::anchor(at);
-        let anchor = match editing.dungeon() {
-            Some(_) => vec![x, level, z],
-            None => vec![x, z],
-        };
+        let anchor = vec![x, z];
         let same = self
             .template_ghost
             .as_ref()

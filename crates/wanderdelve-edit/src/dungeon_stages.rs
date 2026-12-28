@@ -54,7 +54,7 @@ impl Editing {
     /// The open dungeon's stages, in order, summed up from what it holds and `found` and `noted`,
     /// its not-ready and noted items.
     pub fn dungeon_stages(&self, found: &[Found], noted: &[Found]) -> Result<Vec<StageRow>, String> {
-        if self.dungeon().is_none() && self.flow().is_none() {
+        if self.flow().is_none() {
             return Err("design stages are a flow's: pick one with --flow".into());
         }
         let flow = self.flow().unwrap_or_default();

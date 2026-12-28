@@ -1,4 +1,4 @@
-//! The commands for a flow's or old dungeon's masses, the second stage of designing a dungeon: plain
+//! The commands for a flow's masses, the second stage of designing a dungeon: plain
 //! boxes and rounds made from its graph's spaces, and markings where doors, stairs, ladders and holes
 //! between them will go.
 
@@ -10,7 +10,7 @@ use anyhow::Result;
 use clap::Subcommand;
 use serde_json::json;
 
-/// What `mass` does, in the flow `--flow` names on a Land, or in the old dungeon `--dungeon` names.
+/// What `mass` does, in the flow `--flow` names on a Land.
 /// A mass is picked by its id.
 #[derive(Subcommand, Debug)]
 pub enum MassCommand {
@@ -329,13 +329,7 @@ pub(super) fn mass(command: MassCommand) -> Result<Printed> {
         MassCommand::Picture(pin) => {
             let seen = read_masses(&pin.land, &pin.packages)?;
             let (masses, marks) = (seen.masses.len(), seen.marks.len());
-            let drawn = from_behind(
-                &pin,
-                &seen.world,
-                &seen.id,
-                (seen.shapes, seen.floors),
-                seen.layer,
-            )?;
+            let drawn = from_behind(&pin, &seen.world, &seen.id, (seen.shapes, seen.floors))?;
             Printed::json(&json!({ "out": drawn, "masses": masses, "marks": marks }))
         }
         MassCommand::Overview(args) => overview(&args),
@@ -348,17 +342,9 @@ pub(super) fn mass(command: MassCommand) -> Result<Printed> {
                 anyhow::bail!("there are no masses to show");
             }
             let marks = editing.marks().map_err(msg)?;
-            let title = match (editing.dungeon(), editing.flow()) {
-                (Some(id), _) => crate::dungeons::dungeons(&land.land.folder)
-                    .ok()
-                    .and_then(|all| all.into_iter().find(|d| d.id == id))
-                    .map_or(id.to_string(), |d| d.name),
-                (None, flow) => {
-                    let flow = flow.unwrap_or_default();
-                    let named = editing.flows().into_iter().find(|f| f.id == flow);
-                    named.map_or(flow.to_string(), |f| f.name)
-                }
-            };
+            let flow = editing.flow().unwrap_or_default();
+            let named = editing.flows().into_iter().find(|f| f.id == flow);
+            let title = named.map_or(flow.to_string(), |f| f.name);
             let groups = editing.groups().map_err(msg)?;
             let page = crate::mass_views::viewer(&title, &masses, &marks, &groups);
             std::fs::write(&out, page)?;
@@ -377,12 +363,10 @@ struct Seen {
     marks: Vec<crate::masses::Mark>,
     shapes: Vec<wanderdelve_render::shapes::Shape>,
     floors: Vec<serde_json::Value>,
-    layer: wanderdelve_ground::Layer,
 }
 
-/// The masses `land` opens, in its flow on a Land or in an old dungeon, as the World among
-/// `packages` sees them. An old dungeon is drawn as its masses' floors only; a Land is drawn whole,
-/// with its flow's masses' floors to stand on too.
+/// The masses `land` opens, in its flow, as the World among `packages` sees them: the Land drawn
+/// whole, with the flow's masses' floors to stand on too.
 fn read_masses(land: &InFlow, packages: &std::path::Path) -> Result<Seen> {
     use anyhow::Context;
     let editing = editing_in(land)?;
@@ -393,19 +377,10 @@ fn read_masses(land: &InFlow, packages: &std::path::Path) -> Result<Seen> {
     let world = wanderdelve_world::World::open_among(folder, packages)
         .with_context(|| format!("couldn't read {}", folder.display()))?;
     let mut shapes = wanderdelve_render::masses::shapes(&masses, &marks);
-    let (id, floors, layer) = match editing.dungeon() {
-        Some(id) => (id.to_string(), Vec::new(), wanderdelve_ground::Layer::Masses),
-        None => {
-            let ground = |x: f64, z: f64| editing.terrain.height_at(x, z);
-            shapes.extend(wanderdelve_render::masses::outlines(&masses, ground));
-            let floors = masses.iter().filter_map(|m| m.floor_slab()).collect();
-            (
-                editing.land().to_string(),
-                floors,
-                wanderdelve_ground::Layer::Play,
-            )
-        }
-    };
+    let ground = |x: f64, z: f64| editing.terrain.height_at(x, z);
+    shapes.extend(wanderdelve_render::masses::outlines(&masses, ground));
+    let floors = masses.iter().filter_map(|m| m.floor_slab()).collect();
+    let id = editing.land().to_string();
     Ok(Seen {
         world,
         id,
@@ -413,7 +388,6 @@ fn read_masses(land: &InFlow, packages: &std::path::Path) -> Result<Seen> {
         marks,
         shapes,
         floors,
-        layer,
     })
 }
 
@@ -438,7 +412,6 @@ fn overview(args: &OverviewArgs) -> Result<Printed> {
     let shown = Shown {
         figures: Vec::new(),
         shapes: seen.shapes,
-        layer: seen.layer,
         floors: seen.floors,
     };
     let gpu = wanderdelve_render::Gpu::headless()?;
@@ -453,14 +426,12 @@ fn overview(args: &OverviewArgs) -> Result<Printed> {
     Printed::json(&json!(drawn))
 }
 
-/// The picture `pin` asks for, drawn from behind a person in place `id` of `world`, showing `layer`
-/// of it, and `shapes` and `floors` to stand on that it doesn't keep. Gives the file written.
+/// The picture `pin` asks for, drawn from behind a person in place `id` of `world`, with `shapes` and `floors` to stand on that it doesn't keep. Gives the file written.
 pub(super) fn from_behind(
     pin: &PinArgs,
     world: &wanderdelve_world::World,
     id: &str,
     (shapes, floors): (Vec<wanderdelve_render::shapes::Shape>, Vec<serde_json::Value>),
-    layer: wanderdelve_ground::Layer,
 ) -> Result<std::path::PathBuf> {
     use anyhow::Context;
     use wanderdelve_render::characters::cast::{Cast, Kit, Unit};
@@ -504,7 +475,6 @@ pub(super) fn from_behind(
     let shown = Shown {
         figures,
         shapes,
-        layer,
         floors,
     };
     let gpu = wanderdelve_render::Gpu::headless()?;
@@ -550,7 +520,7 @@ fn mark(command: MarkCommand) -> Result<Printed> {
     }
 }
 
-/// Drafts structure plans from the structure masses `land` opens, in a flow or an old dungeon,
+/// Drafts structure plans from the structure masses `land` opens, in a flow,
 /// writes them, and places the new ones.
 fn draft(land: &InFlow, replace: bool) -> Result<Printed> {
     let open = || editing_in(land).map_err(|e| e.to_string());
@@ -571,7 +541,7 @@ fn settled(land: &InFlow, id: &str) -> Result<Printed> {
     Printed::json(&json!({ "settled": id, "taken": taken }))
 }
 
-/// Whom plans are drafted for in `editing`: its old dungeon, or its Land and flow.
+/// Whom plans are drafted for in `editing`: its Land and flow.
 fn owner(editing: &crate::Editing) -> Result<serde_json::Value> {
     editing
         .draft_owner()

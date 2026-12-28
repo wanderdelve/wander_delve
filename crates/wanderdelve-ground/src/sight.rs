@@ -158,7 +158,7 @@ impl Ground {
     }
 
     fn passes_by(&self, a: [f64; 3], b: [f64; 3], who: Who) -> Result<bool> {
-        let out = self.leaves_dungeon(a, b)? || self.leaves_boundary(a, b);
+        let out = self.leaves_boundary(a, b);
         Ok(!out && self.clear_by(a, b, who, Through::Walking, 0.0)?)
     }
 

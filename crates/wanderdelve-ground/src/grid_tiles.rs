@@ -35,21 +35,6 @@ pub fn tiles_of(
     out
 }
 
-/// The tiles of chunk (cx, cz) `placed` stands in, with no ground.
-pub(crate) fn bare_tiles(placed: &[wanderdelve_source::Placement], cx: i64, cz: i64) -> HashMap<usize, Tile> {
-    let tiles = (0..(PLATE_TILES * PLATE_TILES) as usize).map(|index| {
-        let placed = placed_in(placed, cx, cz, index);
-        (
-            index,
-            Tile {
-                placed,
-                ..Default::default()
-            },
-        )
-    });
-    tiles.filter(|(_, tile)| !tile.placed.is_empty()).collect()
-}
-
 /// Those of `placed` in tile `index` of chunk (cx, cz).
 fn placed_in(placed: &[wanderdelve_source::Placement], cx: i64, cz: i64, index: usize) -> Vec<Placement> {
     let x0 = (cx * PLATE_TILES + index as i64 % PLATE_TILES) as f64 * 512.0;

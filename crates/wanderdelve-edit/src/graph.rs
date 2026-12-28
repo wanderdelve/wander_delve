@@ -226,7 +226,7 @@ fn named(name: &str, what: &str) -> Result<String, String> {
 }
 
 impl Editing {
-    /// Refuses a graph anywhere but in a flow, or an old dungeon.
+    /// Refuses a graph anywhere but in a flow.
     fn graph_here(&self) -> Result<(), String> {
         self.stages_here("a graph")
     }

@@ -1,4 +1,4 @@
-//! Linkstones, each kept where it stands: a Land's and a dungeon's linkstones records, `{id, name, at,
+//! Linkstones, each kept where it stands: a Land's linkstones records, `{id, name, at,
 //! yaw, title, arrive, holder, pattern, color, flow, links}`. `links` are the names of stones it's connected to, on
 //! any Land or in any dungeon, and either of two naming the other connects both. Each change is one in
 //! the stroke. Its yaw is in radians, as a character's is: 0 faces +z.
@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 use wanderdelve_source::Package;
 use wanderdelve_source::names::qualify;
 use wanderdelve_source::records::Records;
-use wanderdelve_world::dungeons::{Color, Pattern, ground_name};
+use wanderdelve_world::dungeons::{Color, Pattern};
 use wanderdelve_world::linkstones::{Flow, Holder, LINKSTONES, USUAL_COLOR};
 
 use crate::Editing;
@@ -87,8 +87,7 @@ pub struct LinkstoneChange {
     pub name: Option<String>,
     /// Where the middle of its foot goes, ft.
     pub at: Option<[f64; 2]>,
-    /// Its foot's height, ft. A stone moved without one stands on the ground, or stays at its height
-    /// in a dungeon.
+    /// Its foot's height, ft. A stone moved without one stands on the ground.
     pub y: Option<f64>,
     pub yaw: Option<f64>,
     pub title: Option<String>,
@@ -108,7 +107,7 @@ pub struct PackageStone {
     /// The Land it's on, when it's on one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub land: Option<String>,
-    /// The dungeon it's in, when it's in one.
+    /// The instanced Land it's in, when it's in one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dungeon: Option<String>,
     /// The names of the package's stones it's connected to, whichever of the two says so.
@@ -135,7 +134,7 @@ impl PackageStone {
     }
 }
 
-/// Every Linkstone in `package`, on its Lands and then in its dungeons.
+/// Every Linkstone in `package`, on its Lands, those on an instanced Land in it as a dungeon.
 pub fn package_stones(package: &Package) -> Vec<PackageStone> {
     let mut out = Vec::new();
     let mut read = |land: Option<&str>, dungeon: Option<&str>, records: &Records| {
@@ -153,14 +152,11 @@ pub fn package_stones(package: &Package) -> Vec<PackageStone> {
         }
     };
     for (key, land) in &package.lands {
-        // The editor holds an open dungeon among the Lands.
-        match key.strip_prefix(&ground_name("")) {
-            Some(id) => read(None, Some(id), &land.records),
-            None => read(Some(key), None, &land.records),
+        // An instanced Land's are in it as a dungeon, as the World has them.
+        match wanderdelve_world::source::is_instanced(&land.settings) {
+            true => read(None, Some(key), &land.records),
+            false => read(Some(key), None, &land.records),
         }
-    }
-    for (id, dungeon) in &package.dungeons {
-        read(None, Some(id), &dungeon.records);
     }
     let slug = &package.manifest.slug;
     let seen = |name: &str| match name.contains(':') {
@@ -207,12 +203,9 @@ impl Editing {
         package_stones(&self.package)
     }
 
-    /// Whether `stone` is on the Land or in the dungeon that's open.
+    /// Whether `stone` is on the Land that's open.
     pub fn linkstone_here(&self, stone: &PackageStone) -> bool {
-        match self.dungeon() {
-            Some(id) => stone.dungeon.as_deref() == Some(id),
-            None => stone.land.as_deref() == Some(self.land()),
-        }
+        stone.place() == self.land()
     }
 
     /// Why stone `s` can't be, if it can't.
@@ -252,8 +245,8 @@ impl Editing {
         {
             return Some(why);
         }
-        let [x, y, z] = s.at;
-        self.stands_at([x, z], Some(y)).err()
+        let [x, _, z] = s.at;
+        self.on_ground([x, z]).err()
     }
 
     /// `s` with `change` made to it.
@@ -264,7 +257,7 @@ impl Editing {
         let [x, z] = change.at.unwrap_or([s.at[0], s.at[2]]);
         let y = match change.y {
             Some(y) => y,
-            None if change.at.is_none() || self.dungeon().is_some() => s.at[1],
+            None if change.at.is_none() => s.at[1],
             None => self
                 .terrain
                 .height_at(x, z)
@@ -300,7 +293,7 @@ impl Editing {
     }
 
     /// Places a stone named `name` at `at`, [x, z], standing on the ground unless `set` gives its
-    /// height, which it has to in a dungeon, with the rest of `set`. Gives it as placed.
+    /// height, with the rest of `set`. Gives it as placed.
     pub fn add_linkstone(
         &mut self,
         name: &str,
@@ -308,7 +301,7 @@ impl Editing {
         set: &LinkstoneChange,
     ) -> Result<Linkstone, String> {
         if set.y.is_none() {
-            self.stands_at(at, None)?;
+            self.on_ground(at)?;
         }
         let mut taken = self.taken(KIND);
         let s = Linkstone {
@@ -356,7 +349,7 @@ impl Editing {
         Ok(s)
     }
 
-    /// Connects stone `id` to the one named `to`, which may be on another Land or in a dungeon. You can
+    /// Connects stone `id` to the one named `to`, which may be on another Land. You can
     /// go either way. Gives it as changed.
     pub fn connect_linkstone(&mut self, id: &str, to: &str) -> Result<Linkstone, String> {
         let mut s = self.linkstone(id)?;

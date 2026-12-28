@@ -5,7 +5,6 @@ use serde_json::json;
 
 use crate::cli::{Cli, run};
 use crate::cli_tests::{delvedit, hills};
-use crate::dungeons::{DungeonChange, new_dungeon};
 
 /// What delvedit prints for `args`, as it is.
 fn text(args: &[&str]) -> String {
@@ -16,15 +15,16 @@ fn text(args: &[&str]) -> String {
 #[test]
 fn a_graph_is_built_shown_and_taken_apart() {
     let dir = hills();
-    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
+    crate::testing::flow_saved(dir.path(), "Cellar");
     let f = dir.path().to_str().unwrap();
     let graph = |what: &str, verb: &str, more: &[&str]| {
-        delvedit(&[&["graph", what, verb, f, "--dungeon", "cellar"], more].concat())
+        delvedit(&[&["graph", what, verb, f, "--flow", "cellar"], more].concat())
     };
     let floor = graph("section", "add", &["--name", "Main floor", "--note", "the squat"]).unwrap();
     assert_eq!(
         floor,
-        json!({"id": "main-floor", "name": "Main floor", "order": 1, "spaces": [], "note": "the squat"})
+        json!({"id": "main-floor", "name": "Main floor", "order": 1, "spaces": [], "note": "the squat",
+               "flow": "cellar"})
     );
     graph("section", "add", &["--name", "Tower"]).unwrap();
     let moved = graph("section", "change", &["--id", "tower", "--order", "1"]).unwrap();
@@ -113,7 +113,7 @@ fn a_graph_is_built_shown_and_taken_apart() {
     assert_eq!(route["spaces"].as_array().unwrap().len(), 5);
     graph("route", "change", &["--id", "up", "--note", "the usual run"]).unwrap();
 
-    let shown = text(&["graph", "show", f, "--dungeon", "cellar"]);
+    let shown = text(&["graph", "show", f, "--flow", "cellar"]);
     let expected = "\
 Cellar: 2 sections, 5 spaces, 4 paths, 1 route
 
@@ -136,12 +136,12 @@ Routes
        the usual run
 ";
     assert_eq!(shown, expected);
-    let records = delvedit(&["graph", "show", f, "--dungeon", "cellar", "--json"]).unwrap();
+    let records = delvedit(&["graph", "show", f, "--flow", "cellar", "--json"]).unwrap();
     assert_eq!(records["sections"][0]["spaces"][0], "gatehouse");
 
     let png = dir.path().join("graph.png");
     let p = png.to_str().unwrap();
-    let drawn = delvedit(&["graph", "picture", f, "--dungeon", "cellar", "--out", p]).unwrap();
+    let drawn = delvedit(&["graph", "picture", f, "--flow", "cellar", "--out", p]).unwrap();
     assert!(drawn["width"].as_u64().unwrap() > 400, "{drawn}");
     assert_eq!(
         image::open(&png).unwrap().width() as u64,
@@ -149,7 +149,7 @@ Routes
     );
 
     graph("path", "remove", &["--id", "great-hall-library"]).unwrap();
-    let shown = text(&["graph", "show", f, "--dungeon", "cellar"]);
+    let shown = text(&["graph", "show", f, "--flow", "cellar"]);
     assert!(
         shown.contains("broken: no path from great-hall to library"),
         "{shown}"

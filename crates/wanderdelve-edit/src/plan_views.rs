@@ -285,8 +285,8 @@ impl crate::Editing {
             .map(|(_, r)| Value::Object(r.clone()))
     }
 
-    /// The old dungeon's placed structures, or those drafted for the flow, as the floor plan view
-    /// draws them, and the plans it couldn't read: those of other packages, or missing.
+    /// The structures drafted for the flow, or with none picked every placed one, as the floor plan
+    /// view draws them, and the plans it couldn't read: those of other packages, or missing.
     pub fn dungeon_plans(&self) -> (Plans, Vec<String>) {
         let mut out = Plans::default();
         let mut unread = Vec::new();

@@ -1,6 +1,5 @@
-//! The dungeons a World has: its own and those of the packages it needs. A dungeon is played in
-//! copies made per party. It's an instanced Land, with ground of its own, or an old dungeon: a small
-//! space of what's placed in it and nothing else, with no ground, water or sky.
+//! The dungeons a World has: its own instanced Lands and those of the packages it needs. A dungeon
+//! is played in copies made per party.
 
 use std::collections::BTreeMap;
 
@@ -31,8 +30,6 @@ pub struct Dungeon {
     pub ways: Vec<Way>,
     /// The mobs and NPCs placed in it, each one's continent the dungeon's id.
     pub placed: Vec<Placed>,
-    /// Whether it's an instanced Land, its id the Land's continent key, rather than an old dungeon.
-    pub land: bool,
     /// An instanced Land's boundary, which nothing gets past, if it has one.
     pub boundary: Option<crate::boundary::Boundary>,
     /// An instanced Land's switches, which each copy keeps.
@@ -109,15 +106,6 @@ impl TryFrom<String> for Color {
 }
 
 impl Dungeon {
-    /// What its ground goes by where a continent's goes by its Land: an instanced Land's key, or
-    /// an old dungeon's `ground_name`.
-    pub fn ground(&self) -> String {
-        match self.land {
-            true => self.id.clone(),
-            false => ground_name(&self.id),
-        }
-    }
-
     /// The usual color of its portals: teal for one player, blue for up to 5 and red for more.
     pub fn color(&self) -> Color {
         usual_color(self.players)
@@ -252,8 +240,8 @@ pub struct WorldEnd {
 }
 
 /// What's seen over a dungeon and round it: a kind of sky at a time of day, over scenery that
-/// fades into it, or the dark. A plain sky in the afternoon over a plain unless its `dungeon.json`
-/// says.
+/// fades into it, or the dark. A plain sky in the afternoon over a plain unless its instanced
+/// settings say.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, serde::Serialize)]
 pub struct DungeonSky {
     #[serde(default)]
@@ -414,8 +402,8 @@ impl From<String> for SkyTime {
     }
 }
 
-/// A dungeon's `dungeon.json`, or an instanced Land's `instanced` settings in its `land.json`,
-/// which takes its name from the Land's.
+/// An instanced Land's `instanced` settings in its `land.json`, which takes its name from the
+/// Land's.
 #[derive(Deserialize)]
 struct Kept {
     #[serde(default)]
@@ -469,8 +457,7 @@ pub const PORTALS: &str = "portals";
 pub enum Place {
     /// On a continent.
     Land(String),
-    /// In a dungeon, by its id in the World: an old dungeon, or an instanced Land by its continent's
-    /// key.
+    /// In a dungeon, an instanced Land, by its continent's key.
     Dungeon(String),
 }
 
@@ -547,12 +534,8 @@ pub(crate) fn records_everywhere<T: serde::de::DeserializeOwned>(
         let place = Place::of_land(source, &l.continent);
         (place, &l.slug, source.land_records(&l.continent, kind))
     });
-    let dungeons = source.dungeons.iter().map(|d| {
-        let place = Place::Dungeon(d.id.clone());
-        (place, &d.slug, source.dungeon_records(&d.id, kind))
-    });
     let mut out = Vec::new();
-    for (place, slug, records) in lands.chain(dungeons) {
+    for (place, slug, records) in lands {
         for (id, record) in records {
             match serde_json::from_value(record) {
                 Ok(kept) => out.push((place.clone(), slug.clone(), id, kept)),
@@ -634,27 +617,18 @@ pub fn test_copy(id: &str) -> String {
     format!("{id}{COPY_MARK}0")
 }
 
-/// What dungeon `id`'s ground goes by where a continent's goes by its Land. No Land's can have a `/`.
-pub fn ground_name(id: &str) -> String {
-    format!("dungeons/{id}")
-}
-
-/// The World's dungeons, by id, without who stands in them: its old dungeons and its instanced
-/// Lands. One that doesn't read is left out, with a warning. Its ways are the portals joined to it.
+/// The World's dungeons, by id, without who stands in them: its instanced Lands. One that doesn't
+/// read is left out, with a warning. Its ways are the portals joined to it.
 pub fn dungeons_in(source: &Source) -> BTreeMap<String, Dungeon> {
     let mut out = BTreeMap::new();
-    let olds = source
-        .dungeons
-        .iter()
-        .map(|of| (&of.id, of.settings.clone(), false));
     let lands = source.lands.iter().filter(|l| l.instanced()).map(|l| {
         let mut settings = l.settings[INSTANCED].as_object().cloned().unwrap_or_default();
         if let Some(name) = l.settings.get("name") {
             settings.insert("name".into(), name.clone());
         }
-        (&l.continent, settings, true)
+        (&l.continent, settings)
     });
-    for (id, settings, land) in olds.chain(lands) {
+    for (id, settings) in lands {
         let kept = match read_kept(settings) {
             Ok(kept) => kept,
             Err(e) => {
@@ -662,10 +636,6 @@ pub fn dungeons_in(source: &Source) -> BTreeMap<String, Dungeon> {
                 continue;
             }
         };
-        if out.contains_key(id) {
-            tracing::warn!("worlds: skipping instanced Land {id}: a dungeon has its name");
-            continue;
-        }
         out.insert(
             id.clone(),
             Dungeon {
@@ -682,7 +652,6 @@ pub fn dungeons_in(source: &Source) -> BTreeMap<String, Dungeon> {
                 respawn: kept.respawn,
                 ways: Vec::new(),
                 placed: Vec::new(),
-                land,
                 boundary: crate::boundary::Boundary::of(kept.boundary),
                 switches: Vec::new(),
                 atmosphere: kept.atmosphere,
@@ -705,15 +674,9 @@ pub(crate) fn read_dungeons(
 ) -> BTreeMap<String, Dungeon> {
     let mut out = dungeons_in(source);
     for (id, dungeon) in &mut out {
-        let spawns = match dungeon.land {
-            true => source.land_records(id, "spawns"),
-            false => source.dungeon_records(id, "spawns"),
-        };
-        dungeon.placed = read_placed(id, spawns, creatures, npcs);
-        if dungeon.land {
-            dungeon.switches =
-                crate::switches::read_switches(id, source.land_records(id, crate::switches::SWITCHES));
-        }
+        dungeon.placed = read_placed(id, source.land_records(id, "spawns"), creatures, npcs);
+        dungeon.switches =
+            crate::switches::read_switches(id, source.land_records(id, crate::switches::SWITCHES));
     }
     out
 }

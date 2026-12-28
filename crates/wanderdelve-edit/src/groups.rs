@@ -1,4 +1,4 @@
-//! Making and changing a flow's or old dungeon's groups and patrols: the stage after its floor plans, where each
+//! Making and changing a flow's groups and patrols: the stage after its floor plans, where each
 //! fight will be before any unit is placed. A group keeps the masses it stands in, so nothing has to
 //! work them out again, and is named for them till it's given a name. Each change is one in the
 //! stroke.
@@ -70,7 +70,7 @@ pub fn masses_under(points: &[[f64; 3]], masses: &[Mass]) -> Vec<String> {
 }
 
 impl Editing {
-    /// Refuses groups anywhere but in a flow or an old dungeon.
+    /// Refuses groups anywhere but in a flow.
     fn groups_here(&self) -> Result<(), String> {
         self.stages_here("groups")
     }

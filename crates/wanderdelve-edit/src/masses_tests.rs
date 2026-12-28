@@ -1,14 +1,12 @@
 use crate::Editing;
 use crate::cli_tests::hills;
-use crate::dungeons::{DungeonChange, new_dungeon};
 use crate::graph::{PathChange, SectionChange, SpaceChange};
 use crate::masses::{MarkChange, MarkEnd, MarkKind, MassChange, MassType, Shape};
 
 /// The hills with a dungeon, open, whose graph is a hall and a tower joined by a path.
 fn cellar() -> (tempfile::TempDir, Editing) {
     let dir = hills();
-    new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
-    let mut e = Editing::open_dungeon(dir.path(), "cellar").unwrap();
+    let mut e = crate::testing::in_flow(dir.path(), "Cellar");
     e.add_graph_section("Floor", &SectionChange::default()).unwrap();
     for name in ["Hall", "Tower"] {
         e.add_graph_space("floor", name, &SpaceChange::default()).unwrap();

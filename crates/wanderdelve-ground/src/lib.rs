@@ -112,7 +112,6 @@ pub use biomes::{BIOME_TERRAINS, Biome, BiomeWater, Biomes, Terrain, WATER_TYPES
 pub use caves::{
     BakeCrossing, BakeSpan, CAVE_ROCK, CaveBake, CaveBox, CaveEntrance, MOUTH_ROCK_FT, MouthRock, NetSpan,
 };
-pub use dungeon::{DUNGEON_EDGE, Layer};
 pub use error::{Error, Result};
 pub use faces::{face_height, face_slope, splits_down};
 pub use fill::{Standing, lowest_round};
@@ -189,11 +188,8 @@ pub struct Ground {
     continent: String,
     /// Where its Land's files are: the package that holds it, and its key there.
     at: LandAt,
-    /// The dungeon it's the ground of, or None for a Land's own.
-    dungeon: Option<dungeon::DungeonAt>,
-    /// A dungeon's own structures: as they're planned, and by placement with their openings to the
-    /// outside shut (dungeon.rs).
-    own_structures: Cache<(), Arc<Vec<PlacedStructure>>>,
+    /// The Land's placements as they stand in an editor, in place of those saved.
+    placed: Option<Arc<wanderdelve_source::placements::Placements>>,
     /// The biomes its cells store, read when first asked for.
     biomes: std::sync::OnceLock<Arc<Biomes>>,
     /// An instanced Land's boundary, read when first asked for.
@@ -297,18 +293,13 @@ impl Ground {
 
     /// Land `continent` of a World package.
     pub fn of(source: Arc<Source>, continent: &str) -> Ground {
-        Ground::made(source, continent, None)
-    }
-
-    fn made(source: Arc<Source>, continent: &str, dungeon: Option<dungeon::DungeonAt>) -> Ground {
-        let at = match (&dungeon, source.land(continent)) {
-            (Some(dungeon), _) => dungeon.no_land(),
-            (None, Some(land)) => LandAt {
+        let at = match source.land(continent) {
+            Some(land) => LandAt {
                 slug: land.slug.clone(),
                 folder: land.folder.clone(),
                 key: land.key.clone(),
             },
-            (None, None) => LandAt {
+            None => LandAt {
                 slug: source.slug.clone(),
                 folder: source.folder.clone(),
                 key: continent.to_string(),
@@ -318,8 +309,7 @@ impl Ground {
             source,
             continent: continent.to_string(),
             at,
-            dungeon,
-            own_structures: Cache::default(),
+            placed: None,
             biomes: std::sync::OnceLock::new(),
             boundary: std::sync::OnceLock::new(),
             land: Cache::default(),
@@ -605,24 +595,12 @@ impl Ground {
             .filter(|pl| pl.tiles.iter().any(home))
             .cloned()
             .collect();
-        let own = match &self.dungeon {
-            Some(dungeon) => dungeon.placements(cx, cz)?,
-            None => Vec::new(),
-        };
-        if chunk.is_none() && slabs.is_empty() && structures.is_empty() && own.is_empty() {
+        if chunk.is_none() && slabs.is_empty() && structures.is_empty() {
             return Ok(None);
         }
-        let mut p = Plate {
-            tiles: grid_tiles::bare_tiles(&own, px, pz),
-            ..Plate::default()
-        };
+        let mut p = Plate::default();
         if let Some(chunk) = chunk {
-            let placed = wanderdelve_source::placements::Placements::read_chunk(
-                &self.at.folder,
-                &self.at.key,
-                cx,
-                cz,
-            )?;
+            let placed = self.chunk_placed(cx, cz)?;
             let caves = self.land_caves()?;
             p.tiles = grid_tiles::tiles_of(&chunk, &placed, px, pz);
             for (&index, tile) in p.tiles.iter_mut() {
@@ -639,7 +617,7 @@ impl Ground {
             }
         }
         let mut objects = Vec::new();
-        for pl in structures.iter().filter(|_| self.layer() == dungeon::Layer::Play) {
+        for pl in &structures {
             objects.extend(self.placed_objects(pl, px, pz)?);
         }
         p.objects = ThingBins::new(objects);
@@ -648,9 +626,14 @@ impl Ground {
         Ok(Some(Arc::new(p)))
     }
 
-    /// What of its dungeon the ground holds: all of it, outside one.
-    pub(crate) fn layer(&self) -> dungeon::Layer {
-        self.dungeon.as_ref().map_or(dungeon::Layer::Play, |d| d.layer)
+    /// Chunk (cx, cz)'s placements: an editor's where it gave them, or else as they're saved.
+    pub(crate) fn chunk_placed(&self, cx: i32, cz: i32) -> Result<Vec<wanderdelve_source::Placement>> {
+        Ok(match &self.placed {
+            Some(placed) => placed.chunk(cx, cz).to_vec(),
+            None => {
+                wanderdelve_source::placements::Placements::read_chunk(&self.at.folder, &self.at.key, cx, cz)?
+            }
+        })
     }
 
     /// A package Land's slabs and placed structures, read once.
@@ -663,33 +646,9 @@ impl Ground {
                 ),
                 ..LandPlaced::default()
             };
-            let of_dungeon = |kind: &str| match &self.dungeon {
-                Some(d) => self.source.dungeon_records(&d.id, kind),
-                None => Vec::new(),
-            };
-            let layer = self.layer();
-            let masses_only = layer == dungeon::Layer::Masses;
             let mut slabs = self.source.land_records(&self.continent, "slabs");
-            slabs.extend(of_dungeon("slabs"));
-            if masses_only {
-                // The masses tool stands on their floors, and on nothing else.
-                let floors = of_dungeon(wanderdelve_world::masses::MASSES).into_iter();
-                slabs = floors
-                    .filter_map(|(id, v)| {
-                        let mass: wanderdelve_world::masses::Mass = serde_json::from_value(v).ok()?;
-                        mass.refusal()
-                            .is_none()
-                            .then(|| mass.floor_slab())
-                            .flatten()
-                            .map(|slab| (id, slab))
-                    })
-                    .collect();
-            }
             let floors = self.floors.iter().enumerate();
             slabs.extend(floors.map(|(n, v)| (format!("floor-{n}"), v.clone())));
-            if layer == dungeon::Layer::Bare {
-                slabs.clear();
-            }
             for (id, v) in slabs {
                 let slab = Slab::read(v).map_err(|e| Error::new(format!("slab {id}: {e}")))?;
                 let home = (
@@ -698,12 +657,7 @@ impl Ground {
                 );
                 out.slabs.entry(home).or_default().push(slab);
             }
-            let mut lands = self.source.land_records(&self.continent, "placed-structures");
-            lands.extend(of_dungeon("placed-structures"));
-            if matches!(layer, dungeon::Layer::Masses | dungeon::Layer::Bare) {
-                lands.clear();
-            }
-            for (id, v) in lands {
+            for (id, v) in self.source.land_records(&self.continent, "placed-structures") {
                 let mut pl: Placement = serde_json::from_value(v)
                     .map_err(|e| Error::new(format!("placed structure {id}: {e}")))?;
                 if let Some(prepared) = self.structure(&pl.structure)? {
@@ -846,11 +800,8 @@ impl Ground {
     }
 
     /// The water at (x, z): its level and type, or None where it's dry. Off the tiles it's the
-    /// sea's, but a dungeon has none.
+    /// sea's.
     pub fn water_at(&self, x: f64, z: f64) -> Result<Option<(f64, u8)>> {
-        if !self.has_outside() {
-            return Ok(None);
-        }
         let (tx, tz, k) = Self::cell(x, z);
         let Some(found) = self.with_tile(tx, tz, |t| {
             let level = t.level.as_ref()?;
@@ -867,7 +818,7 @@ impl Ground {
     /// slab at a character's body height, from a step over its feet up to its eyes, or a tree or
     /// object, by its solid (solids.rs) or else its footprint. What it starts in doesn't stop it
     /// moving. It takes the character as a line up its middle, so it lets through any move the
-    /// client's walker, a body round it, makes. A cave's rock comes first, then a dungeon's edge, slabs,
+    /// client's walker, a body round it, makes. A cave's rock comes first, then a boundary, slabs,
     /// structures and things. What's there only for some characters isn't in the way.
     pub fn enters(&self, a: [f64; 3], b: [f64; 3]) -> Result<Option<String>> {
         self.enters_by(a, b, Who::NoOne)
@@ -882,9 +833,6 @@ impl Ground {
         let reach = (b[0] - a[0]).hypot(b[2] - a[2]);
         if self.enters_cave_rock(a, b, reach)? {
             return Ok(Some(CAVE_ROCK.into()));
-        }
-        if self.leaves_dungeon(a, b)? {
-            return Ok(Some(dungeon::DUNGEON_EDGE.into()));
         }
         if self.leaves_boundary(a, b) {
             return Ok(Some(BOUNDARY_EDGE.into()));

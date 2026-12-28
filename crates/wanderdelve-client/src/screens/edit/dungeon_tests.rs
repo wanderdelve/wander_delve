@@ -1,6 +1,6 @@
-//! A dungeon open in the editor: its tools, and where things go in it.
+//! An instanced Land open in the editor: its ways in and out, and its bosses' spots.
 
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::kittest::Queryable;
 use egui_kittest::{Harness, HarnessBuilder};
 use wanderdelve_edit::Editing;
 
@@ -10,11 +10,12 @@ use super::*;
 use crate::screen::Screen;
 use crate::testing;
 
-/// The test World's cellar open, its floor at 10 ft, seen from over its east room.
+/// The test World's cellar, an instanced Land on ground at 10 ft, seen from over its east room.
 fn cellar(builder: HarnessBuilder<(EditScreen, Shared)>) -> (tempfile::TempDir, Window) {
-    let mut package = wanderdelve_source::testing::dungeon_world();
-    let (dir, folder, set) = wanderdelve_source::testing::set_with(&mut package);
-    let mut editing = Editing::open_dungeon(&folder, wanderdelve_source::testing::DUNGEON).unwrap();
+    use wanderdelve_source::testing::{DUNGEON, dungeon_world, set_with};
+    let mut package = dungeon_world();
+    let (dir, folder, set) = set_with(&mut package);
+    let mut editing = Editing::open(&folder, Some(DUNGEON)).unwrap();
     let stock = [
         wanderdelve_source::testing::folder(),
         wanderdelve_source::testing::stock_folder(),
@@ -42,53 +43,6 @@ fn cellar(builder: HarnessBuilder<(EditScreen, Shared)>) -> (tempfile::TempDir, 
 }
 
 #[test]
-fn a_dungeons_tools_place_things_on_the_floor_pointed_at_or_at_the_level() {
-    let (_dir, mut h) = cellar(Harness::builder());
-    assert_eq!(h.state().0.brush.tool, Tool::Structure);
-    for gone in ["Raise", "Zones", "Graveyards", "Show too steep to walk"] {
-        let there = h.query_by_label(gone);
-        assert!(there.is_none_or(|n| n.accesskit_node().is_disabled()), "{gone}");
-    }
-    h.state_mut().0.level = 4.0;
-    h.state_mut().0.structure.kind = Some("cellar".into());
-    click_at(&mut h, [140.0, 4.0, 40.0]);
-    let screen = &h.state().0;
-    assert_eq!(screen.problem, None);
-    let placed = screen.editing.as_ref().unwrap().structures();
-    let new = placed.iter().find(|p| p.id != "rooms").expect("another");
-    assert_eq!(new.at[1], 4.0, "at the level");
-
-    press(&mut h, "Object");
-    h.state_mut().0.object.arm("stock-objects:barrel");
-    click_at(&mut h, [145.0, 10.0, 118.0]);
-    let screen = &h.state().0;
-    assert_eq!(screen.problem, None);
-    let heights: Vec<Option<f64>> = screen
-        .editing
-        .as_ref()
-        .unwrap()
-        .terrain()
-        .read_placed(|placed| placed.all().map(|p| p.y()).collect());
-    assert_eq!(heights, [Some(10.0)], "on the floor");
-}
-
-#[test]
-fn a_mobs_patrol_is_drawn_on_the_floor_it_walks() {
-    let (_dir, mut h) = cellar(Harness::builder());
-    let patrol = serde_json::json!({"points": [[144, 108], [152, 108], [152, 124]]});
-    let changes = serde_json::Map::from_iter([("patrol".to_string(), patrol)]);
-    let editing = h.state_mut().0.editing.as_mut().unwrap();
-    editing.change_units(&["goblin0".into()], &changes).unwrap();
-    h.state_mut().0.brush.tool = Tool::Unit;
-    h.state_mut().0.uniting.markers.picked = Some("goblin0".into());
-    h.run_ok();
-    let walked = &h.state().0.uniting.walked.as_ref().expect("worked out").1;
-    let heights: Vec<f64> = walked.points.iter().map(|p| p[1]).collect();
-    assert_eq!(heights, [10.0, 10.0, 10.0], "on the floor, not at 0");
-    assert_eq!(walked.blocked, Vec::<usize>::new());
-}
-
-#[test]
 fn a_portals_end_is_placed_joined_sized_colored_moved_and_removed() {
     let (_dir, mut h) = cellar(Harness::builder());
     press(&mut h, "Portals");
@@ -107,16 +61,13 @@ fn a_portals_end_is_placed_joined_sized_colored_moved_and_removed() {
     assert_eq!(end.portal.yaw, 0.0, "facing you");
     h.get_by_label("Joined to nothing");
 
-    h.get_by_label("Pattern").click();
-    h.run_ok();
+    press(&mut h, "Pattern");
     press(&mut h, "Ink veins");
     assert_eq!(new(&h).unwrap().portal.pattern.as_deref(), Some("ink-veins"));
     press(&mut h, "Usual look");
     assert_eq!(new(&h).unwrap().portal.pattern, None);
 
-    let name = h.get_by_label("Name");
-    name.click();
-    h.run_ok();
+    press(&mut h, "Name");
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     h.get_by_label("Name").type_text("well");
     h.run_ok();
@@ -150,8 +101,7 @@ fn a_linkstone_is_placed_given_its_look_connected_moved_and_removed() {
     h.get_by_label("Connected to nothing");
     let holder = |h: &Window| h.state().0.linkstone_holders().remove(0);
     assert!(holder(&h).kind.ends_with("stone-plinth"));
-    h.get_by_label("Holder").click();
-    h.run_ok();
+    press(&mut h, "Holder");
     press(&mut h, "Iron claws");
     assert!(holder(&h).kind.ends_with("iron-claws"));
     press(&mut h, "Turns those who arrive");
@@ -159,15 +109,13 @@ fn a_linkstone_is_placed_given_its_look_connected_moved_and_removed() {
     h.get_by_label("to face");
     press(&mut h, "Turns those who arrive");
     assert_eq!(stones(&h)[0].stone.arrive, None);
-    h.get_by_label("Title").click();
-    h.run_ok();
+    press(&mut h, "Title");
     h.get_by_label("Title").type_text("The Deeps");
     h.run_ok();
     h.key_press(egui::Key::Enter);
     h.run_ok();
     assert_eq!(stones(&h)[0].stone.title.as_deref(), Some("The Deeps"));
-    h.get_by_label("Fog runs").click();
-    h.run_ok();
+    press(&mut h, "Fog runs");
     press(&mut h, "Down");
     assert_eq!(stones(&h)[0].stone.flow.as_deref(), Some("down"));
     let screen = &h.state().0;
@@ -228,26 +176,6 @@ fn picture_of_a_dungeon() {
     let fly = h.state_mut().0.fly.as_mut().unwrap();
     (fly.at, fly.tilt) = (glam::Vec3::new(144.0, 34.0, 132.0), -42.0);
     picture(&mut h, &gpu, "editor-dungeon-linkstones.png");
-}
-
-#[test]
-fn a_play_test_flown_to_starts_at_the_portal_or_with_none_the_linkstone() {
-    let (_dir, mut h) = cellar(Harness::builder());
-    let editing = h.state_mut().0.editing.as_mut().unwrap();
-    let inside = wanderdelve_edit::linkstones::LinkstoneChange {
-        y: Some(10.0),
-        ..Default::default()
-    };
-    let stone = editing.add_linkstone("deep", [112.0, 108.0], &inside).unwrap();
-    let near = |at: Option<[f64; 3]>, x: f64, z: f64| {
-        let [ax, _, az] = at.unwrap();
-        (ax - x).hypot(az - z) < 5.0
-    };
-    assert!(near(first_way_in(editing), 116.0, 130.0));
-    editing.remove_portal("door").unwrap();
-    assert!(near(first_way_in(editing), 112.0, 108.0));
-    editing.remove_linkstone(&stone.id).unwrap();
-    assert_eq!(first_way_in(editing), None);
 }
 
 #[test]

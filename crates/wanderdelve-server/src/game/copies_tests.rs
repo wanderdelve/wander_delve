@@ -37,8 +37,7 @@ pub(super) fn cellar_changed(
     change: impl FnOnce(&mut wanderdelve_source::Package),
 ) -> Cellar {
     let mut package = testing::dungeon_world();
-    let cellar = package.dungeons.get_mut(DUNGEON).unwrap();
-    cellar.settings.insert("levels".into(), serde_json::json!([2, 3]));
+    testing::cellar_settings(&mut package).insert("levels".into(), serde_json::json!([2, 3]));
     put_records(
         &mut package,
         &[
@@ -184,12 +183,16 @@ fn each_copy_has_its_own_mobs_and_those_in_one_see_nothing_of_another() {
 }
 
 #[test]
-fn a_copy_s_walls_keep_those_in_it_in() {
+fn a_copy_stands_on_its_dungeon_s_ground() {
     let mut cellar = cellar();
     let key = cellar.game.make_copy(DUNGEON, alone(1)).unwrap();
-    let enters = |key: &str| cellar.game.grounds()[key].enters(INSIDE, OUTSIDE).unwrap();
-    assert!(enters(&key).is_some());
-    assert!(enters("main").is_none());
+    let placed = |key: &str| -> Vec<String> {
+        let ground = &cellar.game.grounds()[key];
+        let placed = ground.plate_structures(0, 0).unwrap();
+        placed.into_iter().map(|(p, _)| p.id).collect()
+    };
+    assert_eq!(placed(&key), ["rooms"]);
+    assert!(placed("main").is_empty());
     assert!(cellar.game.make_copy("nothing", alone(1)).is_none());
 }
 
@@ -629,8 +632,8 @@ fn in_a_copy_of_a_dungeon_for_one_a_player_holds_the_solo_buffs_and_loses_them_o
 fn a_copys_mobs_are_built_for_the_group_its_dungeon_is_for_unless_placed_for_their_own() {
     use wanderdelve_combat::{class_damage, class_health, creature_health};
     let mut cellar = cellar_changed(None, |package| {
-        let cellar = package.dungeons.get_mut(DUNGEON).unwrap();
-        cellar.settings.insert("players".into(), serde_json::json!(5));
+        testing::cellar_settings(package).insert("players".into(), serde_json::json!(5));
+        let cellar = package.lands.get_mut(DUNGEON).unwrap();
         for (id, extra) in [
             ("goblin0", serde_json::json!({})),
             ("goblin1", serde_json::json!({"groupSize": 1})),
@@ -739,8 +742,7 @@ fn a_player_sees_their_copies_with_their_timers_and_resets_one_no_one_is_in() {
 #[test]
 fn a_copy_isnt_reset_where_its_dungeon_says_so_or_theres_none() {
     let mut cellar = cellar_changed(None, |package| {
-        let cellar = package.dungeons.get_mut(DUNGEON).unwrap();
-        cellar.settings.insert("resettable".into(), false.into());
+        testing::cellar_settings(package).insert("resettable".into(), false.into());
     });
     let game = &mut cellar.game;
     let mut ada = play(game, 1, "Ada");

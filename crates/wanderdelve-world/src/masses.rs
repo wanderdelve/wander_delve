@@ -7,8 +7,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::source::Source;
-
 /// The records a dungeon's masses are.
 pub const MASSES: &str = "masses";
 /// The records the markings between masses are.
@@ -399,19 +397,4 @@ impl Mark {
         let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
         ((d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt(), d[1])
     }
-}
-
-/// The masses and markings of dungeon `id`, one of the World's, as its package keeps them; those
-/// that can't be read or can't be are left out.
-pub fn masses_in(source: &Source, id: &str) -> (Vec<Mass>, Vec<Mark>) {
-    let masses = source.dungeon_records(id, MASSES).into_iter();
-    let masses: Vec<Mass> = masses
-        .filter_map(|(_, v)| serde_json::from_value::<Mass>(v).ok())
-        .filter(|m| m.refusal().is_none())
-        .collect();
-    let marks = source.dungeon_records(id, MARKS).into_iter();
-    let marks = marks
-        .filter_map(|(_, v)| serde_json::from_value(v).ok())
-        .collect();
-    (masses, marks)
 }

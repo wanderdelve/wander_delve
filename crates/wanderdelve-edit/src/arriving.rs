@@ -97,38 +97,26 @@ fn haunts(ground: &Ground, u: &Unit, home: [f64; 3]) -> Vec<[f64; 3]> {
 }
 
 impl Editing {
-    /// The Land's or dungeon's ground as it's edited, as the game would walk it, and the dungeon's
-    /// settings in a dungeon.
+    /// The Land's ground as it's edited, what's placed on it unsaved too, as the game would walk
+    /// it, and its dungeon settings on an instanced Land.
     pub(crate) fn ground_as_edited(
         &self,
     ) -> Result<(Ground, Option<wanderdelve_world::dungeons::Dungeon>), String> {
         let source = Arc::new(self.source_as_edited()?);
-        let dungeon = match self.dungeon() {
-            Some(id) => wanderdelve_world::dungeons::dungeons_in(&source).remove(id),
-            None => None,
-        };
-        let ground = match &dungeon {
-            Some(d) => {
-                let placed = self
-                    .terrain()
-                    .read_placed(wanderdelve_source::placements::Placements::clone);
-                Ground::of_dungeon_placed(source, d, placed).ok_or("the dungeon has no ground")?
-            }
-            None => Ground::of(source, self.land()),
-        };
-        Ok((ground, dungeon))
+        let dungeon = wanderdelve_world::dungeons::dungeons_in(&source).remove(self.land());
+        let placed = self
+            .terrain()
+            .read_placed(wanderdelve_source::placements::Placements::clone);
+        Ok((Ground::of_placed(source, self.land(), placed), dungeon))
     }
 
-    /// The place that's open as the game reads it, its records as they stand and the rest as it's saved.
+    /// The Land that's open as the game reads it, its records as they stand and the rest as it's saved.
     pub(crate) fn source_as_edited(&self) -> Result<Source, String> {
         let set = self.surface.as_ref().and_then(|s| s.set.clone());
         let set = set.ok_or("the packages haven't been read")?;
         let records = Texts::from(&self.package.lands[&self.land].records);
         let source = Source::package(Arc::new(set), self.slug()).map_err(|e| e.to_string())?;
-        Ok(match self.dungeon() {
-            Some(id) => source.with_dungeon(id, records),
-            None => source.with_land(self.land(), records),
-        })
+        Ok(source.with_land(self.land(), records))
     }
 
     /// Where players arrive here on `ground`.

@@ -192,12 +192,6 @@ impl PlacedStructure {
         self.prepared.in_footprint(lx, lz)
     }
 
-    /// Whether continent (x, z) is in it as seen from above, courtyards and all.
-    pub(crate) fn within(&self, x: f64, z: f64) -> bool {
-        let (lx, lz) = self.local(x, z);
-        self.prepared.within(lx, lz)
-    }
-
     /// Whether the line from continent a to b goes into it.
     pub fn enters(&self, a: [f64; 3], b: [f64; 3], through: Through) -> bool {
         self.prepared.enters(self.local3(a), self.local3(b), through)

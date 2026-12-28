@@ -592,15 +592,15 @@ fn a_package_that_isnt_a_world_or_a_land_has_everything_it_names_checked() {
     );
 }
 
-/// A small World with a dungeon, its settings `settings` and `records` placed in it, compacted
-/// among the stock packages: its problems.
+/// A small World with an instanced Land, cellar, on flat ground and bounded by its one chunk, its
+/// dungeon settings `settings`, and on main and in it the portal ends and Linkstones `ends`, and in
+/// it `structures`, compacted among the stock packages: its problems.
 fn dungeon_problems(
     settings: serde_json::Value,
     ends: [serde_json::Value; 2],
     structures: &[(&str, &str)],
-    objects: &[&str],
 ) -> Vec<String> {
-    dungeon_problems_joined(settings, ends, structures, objects, None)
+    dungeon_problems_joined(settings, ends, structures, None)
 }
 
 /// As `dungeon_problems`, with the World's `joins`, if it has any.
@@ -608,11 +608,10 @@ fn dungeon_problems_joined(
     settings: serde_json::Value,
     [outside, inside]: [serde_json::Value; 2],
     structures: &[(&str, &str)],
-    objects: &[&str],
     joins: Option<serde_json::Value>,
 ) -> Vec<String> {
     use serde_json::json;
-    use wanderdelve_source::{Chunk, Dungeon, Placement, testing};
+    use wanderdelve_source::{Chunk, land::Land, testing};
     let map = |v: serde_json::Value| v.as_object().unwrap().clone();
     let dir = tempfile::tempdir().unwrap();
     let mut world = testing::bare();
@@ -629,8 +628,17 @@ fn dungeon_problems_joined(
     land.records
         .insert("placed-structures", "inn1", placed("inn1", "shed"))
         .unwrap();
-    let mut cellar = Dungeon::new("cellar").unwrap();
-    cellar.settings = map(settings);
+    let mut cellar = Land::new("cellar").unwrap();
+    let mut instanced = map(settings);
+    if let Some(name) = instanced.remove("name") {
+        cellar.settings.insert("name".into(), name);
+    }
+    instanced.insert(
+        "boundary".into(),
+        json!([[0, 0], [4096, 0], [4096, 4096], [0, 4096]]),
+    );
+    cellar.settings.insert("instanced".into(), instanced.into());
+    cellar.ground.insert(0, 0, Chunk::flat(40));
     for (records, ends) in [(&mut land.records, outside), (&mut cellar.records, inside)] {
         for end in ends.as_array().unwrap() {
             let id = end["id"].as_str().unwrap().to_string();
@@ -648,11 +656,7 @@ fn dungeon_problems_joined(
             .insert("placed-structures", id, placed(id, of))
             .unwrap();
     }
-    for (n, kind) in objects.iter().enumerate() {
-        let x = 100.0 + n as f64;
-        cellar.placements.add(Placement::new(kind, x, 100.0)).unwrap();
-    }
-    world.dungeons.insert("cellar".into(), cellar);
+    world.lands.insert("cellar".into(), cellar);
     let (_kept, path, _) = testing::set_with(&mut world);
     let packages = dir.path().join("packages");
     for stock in testing::others() {
@@ -684,7 +688,7 @@ fn a_dungeon_with_nothing_wrong_compacts() {
     let end = |z: f64| serde_json::json!([{"id": "a", "name": "door", "at": [110, 10, z]}]);
     let ends = [end(130.0), end(110.0)];
     let none: Vec<String> = Vec::new();
-    assert_eq!(dungeon_problems(settings, ends, &[("cell1", "shed")], &[]), none);
+    assert_eq!(dungeon_problems(settings, ends, &[("cell1", "shed")]), none);
 }
 
 #[test]
@@ -705,7 +709,7 @@ fn whats_wrong_with_a_dungeon_is_reported_with_where_it_is() {
             ]),
             serde_json::json!([
                 flat,
-                end("far", "far", [500.0, 10.0, 500.0]),
+                end("far", "far", [90000.0, 10.0, 110.0]),
                 end("c1", "crowd", inside),
                 end("c2", "crowd", inside),
                 end("c3", "crowd", inside),
@@ -713,11 +717,10 @@ fn whats_wrong_with_a_dungeon_is_reported_with_where_it_is() {
                 end("d2", "pair", inside)
             ]),
         ],
-        &[("cell0", "shed"), ("cell1", "nothing")],
-        &["no-such-thing", "no-such-thing"],
+        &[("cell0", "shed")],
     );
-    let at = "dungeons/cellar/dungeon.json";
-    let inner = "dungeons/cellar/records/portals";
+    let at = "lands/cellar/land.json";
+    let inner = "lands/cellar/records/portals";
     for want in [
         format!("{at}: players has to be 1 or more"),
         format!("{at}: levels start at 1"),
@@ -728,29 +731,18 @@ fn whats_wrong_with_a_dungeon_is_reported_with_where_it_is() {
             between a Land and a dungeon"
             .into(),
         format!("{inner}/flat.json: it has to have a width and a height over 0 ft"),
-        format!("{inner}/far.json: it comes out where there's no floor"),
+        format!("{inner}/far.json: it comes out where there's no ground"),
         format!("{inner}/c3.json: 3 ends are named crowd, and a portal has two"),
         format!(
             "{inner}/d1.json: both ends named pair are in dungeons, and a portal goes between a Land and \
             a dungeon"
         ),
-        "dungeons/cellar/records/placed-structures/cell1.json: structure names nothing, which isn't there"
-            .to_string(),
     ] {
         assert!(problems.contains(&want), "{want} in {problems:#?}");
     }
-    let placed = |says: &str| {
-        problems
-            .iter()
-            .filter(|p| p.starts_with("dungeons/cellar/placements: ") && p.contains(says))
-            .count()
-    };
-    assert_eq!(placed("names no object here"), 1, "each kind once: {problems:#?}");
-    assert_eq!(placed("needs a height"), 2, "{problems:#?}");
     let none = dungeon_problems(
         serde_json::json!({"levels": [1, 2], "players": 1}),
         [serde_json::json!([]), serde_json::json!([])],
-        &[],
         &[],
     );
     assert_eq!(none, [format!("{at}: it has no way in")]);
@@ -762,7 +754,7 @@ fn a_dungeon_reached_by_a_linkstone_compacts_and_stones_that_go_nowhere_are_repo
     let settings = json!({"name": "Cellar", "levels": [1, 2], "players": 1});
     let stone = |id: &str, name: &str, links: &[&str]| json!({"id": id, "name": name, "at": [110, 10, 110], "links": links});
     let problems = |out: serde_json::Value, inside: serde_json::Value| {
-        dungeon_problems(settings.clone(), [out, inside], &[("cell1", "shed")], &[])
+        dungeon_problems(settings.clone(), [out, inside], &[("cell1", "shed")])
     };
     let none: Vec<String> = Vec::new();
     assert_eq!(
@@ -778,8 +770,8 @@ fn a_dungeon_reached_by_a_linkstone_compacts_and_stones_that_go_nowhere_are_repo
         json!([stone("c", "deep", &[])]),
     );
     for want in [
-        "dungeons/cellar/dungeon.json: it has no way in",
-        "dungeons/cellar/records/linkstones/c.json: it isn't connected to another, so it goes nowhere",
+        "lands/cellar/land.json: it has no way in",
+        "lands/cellar/records/linkstones/c.json: it isn't connected to another, so it goes nowhere",
         "lands/main/records/linkstones/a.json: another Linkstone is named town",
         "lands/main/records/linkstones/b.json: it's connected to gone, and no Linkstone is named that",
     ] {
@@ -792,7 +784,7 @@ fn open_ends_and_stones_with_nothing_joined_compact_and_are_a_dungeons_way_in() 
     use serde_json::json;
     let settings = json!({"name": "Cellar", "levels": [1, 2], "players": 1});
     let problems = |inside: serde_json::Value| {
-        dungeon_problems(settings.clone(), [json!([]), inside], &[("cell1", "shed")], &[])
+        dungeon_problems(settings.clone(), [json!([]), inside], &[("cell1", "shed")])
     };
     let none: Vec<String> = Vec::new();
     let gate = json!({"id": "g", "name": "gate", "at": [110, 10, 110], "open": true});
@@ -802,7 +794,7 @@ fn open_ends_and_stones_with_nothing_joined_compact_and_are_a_dungeons_way_in() 
     let mut shut = gate.clone();
     shut["open"] = false.into();
     let found = problems(json!([shut]));
-    let alone = "dungeons/cellar/records/portals/g.json: no other end is named gate, so it goes nowhere";
+    let alone = "lands/cellar/records/portals/g.json: no other end is named gate, so it goes nowhere";
     assert!(found.iter().any(|p| p == alone), "{found:#?}");
 }
 
@@ -815,7 +807,7 @@ fn a_worlds_joins_make_portals_of_open_ends_and_what_cant_be_joined_is_reported(
             json!([{"id": "d", "name": "cave", "at": [110, 10, 130], "open": true}]),
             json!([{"id": "g", "name": "gate", "at": [110, 10, 110], "open": true}]),
         ];
-        dungeon_problems_joined(settings.clone(), ends, &[("cell1", "shed")], &[], Some(joins))
+        dungeon_problems_joined(settings.clone(), ends, &[("cell1", "shed")], Some(joins))
     };
     assert_eq!(problems(json!([["cave", "gate"]])), Vec::<String>::new());
     let found = problems(json!([["cave", "nowhere"]]));
@@ -828,7 +820,6 @@ fn a_worlds_joins_make_portals_of_open_ends_and_what_cant_be_joined_is_reported(
             json!([{"id": "s", "name": "hall", "at": [110, 10, 110], "links": [], "open": true}]),
         ],
         &[("cell1", "shed")],
-        &[],
         Some(json!([["cave", "hall"]])),
     );
     assert_eq!(to_stone, Vec::<String>::new(), "a portal end joined to a stone");

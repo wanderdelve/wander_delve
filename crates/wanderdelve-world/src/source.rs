@@ -7,7 +7,6 @@ use std::sync::Arc;
 
 use serde_json::{Map, Value};
 use wanderdelve_source::PackageSet;
-use wanderdelve_source::dungeon::{DUNGEONS, Dungeon};
 use wanderdelve_source::files::Folder;
 use wanderdelve_source::land::Land;
 use wanderdelve_source::records::Texts;
@@ -58,19 +57,6 @@ pub fn is_instanced(settings: &Map<String, Value>) -> bool {
 /// The field of `land.json` that makes a Land instanced, holding its dungeon settings.
 pub const INSTANCED: &str = "instanced";
 
-/// A dungeon the World has: one of its own, or one a package it needs holds.
-pub struct DungeonOf {
-    /// Its id as the World names it: its own by the dungeon's id, else `<slug>:<id>`.
-    pub id: String,
-    /// The package that holds it, and the dungeon's id there.
-    pub slug: String,
-    pub key: String,
-    pub folder: Folder,
-    /// Its settings, `dungeon.json`.
-    pub settings: Map<String, Value>,
-    pub records: Arc<Texts>,
-}
-
 /// A World package's content, its records kept as their text (a release's shared with its records
 /// file) and parsed as each is asked for, since the game reads them once into its own types; its
 /// ground left for the ground to read.
@@ -84,8 +70,6 @@ pub struct Source {
     /// The Lands it's played on: its own and those of the packages it needs, in order of
     /// continent.
     pub lands: Vec<LandOf>,
-    /// Its dungeons, its own and those of the packages it needs, in order of id.
-    pub dungeons: Vec<DungeonOf>,
     /// The records of the packages the World needs, and those they need, by slug, in order of slug.
     pub others: Vec<(String, Arc<Texts>)>,
     /// Whether its professions keep only the recipes it has the makings of though it has no World
@@ -103,7 +87,6 @@ impl Source {
         let records = Texts::read(&folder, "records")?;
         let settings = records.get("world", "settings").unwrap_or_default();
         let mut lands = Vec::new();
-        let mut dungeons = Vec::new();
         let mut others = Vec::new();
         for (m_slug, m_folder) in std::iter::once((slug, &folder))
             .chain(set.needed_by(slug).into_iter().map(|m| (m.slug(), &m.folder)))
@@ -122,25 +105,11 @@ impl Source {
                     key,
                 });
             }
-            for key in m_folder.folders(DUNGEONS)? {
-                dungeons.push(DungeonOf {
-                    id: match m_slug == slug {
-                        true => key.clone(),
-                        false => format!("{m_slug}:{key}"),
-                    },
-                    slug: m_slug.to_string(),
-                    settings: Dungeon::settings(m_folder, &key)?,
-                    records: Texts::read(m_folder, &format!("{DUNGEONS}/{key}/records"))?,
-                    folder: m_folder.clone(),
-                    key,
-                });
-            }
             if m_slug != slug {
                 others.push((m_slug.to_string(), Texts::read(m_folder, "records")?));
             }
         }
         lands.sort_by(|a, b| a.continent.cmp(&b.continent));
-        dungeons.sort_by(|a, b| a.id.cmp(&b.id));
         Ok(Source {
             set: set.clone(),
             slug: slug.to_string(),
@@ -148,7 +117,6 @@ impl Source {
             settings,
             records,
             lands,
-            dungeons,
             others,
             alone: false,
         })
@@ -163,18 +131,6 @@ impl Source {
             .find(|l| l.slug == self.slug && l.key == key);
         if let Some(land) = own {
             land.records = Arc::new(records);
-        }
-        self
-    }
-
-    /// It with the World's own dungeon `id`'s records as `records` has them, as `with_land` does.
-    pub fn with_dungeon(mut self, id: &str, records: Texts) -> Source {
-        let own = self
-            .dungeons
-            .iter_mut()
-            .find(|d| d.slug == self.slug && d.key == id);
-        if let Some(dungeon) = own {
-            dungeon.records = Arc::new(records);
         }
         self
     }
@@ -423,19 +379,7 @@ impl Source {
             .unwrap_or_default()
     }
 
-    /// The dungeon the World names `id`, if it has it.
-    pub fn dungeon(&self, id: &str) -> Option<&DungeonOf> {
-        self.dungeons.iter().find(|d| d.id == id)
-    }
-
-    /// Dungeon `id`'s records of kind `kind`, as `land_records` gives a Land's.
-    pub fn dungeon_records(&self, id: &str, kind: &str) -> Vec<(String, Value)> {
-        self.dungeon(id)
-            .map(|d| self.placed_records(&d.slug, &d.records, kind))
-            .unwrap_or_default()
-    }
-
-    /// The records of kind `kind` in `records`, a Land's or dungeon's of package `slug`, named as
+    /// The records of kind `kind` in `records`, a Land's of package `slug`, named as
     /// the World names things.
     fn placed_records(&self, slug: &str, records: &Texts, kind: &str) -> Vec<(String, Value)> {
         records

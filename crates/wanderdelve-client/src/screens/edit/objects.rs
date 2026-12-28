@@ -261,13 +261,7 @@ impl EditScreen {
             .unwrap_or_default();
         let ghost = hit
             .filter(|_| usable)
-            .and_then(|at| self.object.placement(self.grid.snap(at), &own))
-            .map(|mut p| {
-                if let Some(y) = self.floor_under() {
-                    p.at = vec![p.x(), y, p.z()];
-                }
-                p
-            });
+            .and_then(|at| self.object.placement(self.grid.snap(at), &own));
         self.ghosts.extend(ghost.clone());
         let (true, Some(p), Some(editing)) = (click, ghost, self.editing.as_mut()) else {
             return;
@@ -285,7 +279,7 @@ impl EditScreen {
     fn reach_ladder(&mut self, foot: Placement, ground: Option<[f64; 3]>, click: bool) {
         let top = ground.map(|[x, y, z]| {
             let [x, z] = self.grid.snap([x, z]);
-            [x, self.floor_under().unwrap_or(y), z]
+            [x, y, z]
         });
         let Some(editing) = self.editing.as_mut() else {
             return;

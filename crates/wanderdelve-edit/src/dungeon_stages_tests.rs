@@ -39,7 +39,7 @@ fn dungeon_stages_sums_up_each_stage_of_a_dungeon() {
         "dungeon",
         "stages",
         f,
-        "--dungeon",
+        "--flow",
         "keep",
         "--packages",
         none.to_str().unwrap(),

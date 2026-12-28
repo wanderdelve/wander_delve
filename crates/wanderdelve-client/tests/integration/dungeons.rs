@@ -47,10 +47,8 @@ fn walking_into_a_portal_shows_the_dungeon_with_its_own_sight_and_back_out_the_l
         std::thread::sleep(Duration::from_millis(5));
     }
     assert_eq!(harness.state().shared().view.as_ref().unwrap().sight_ft, None);
-    // Backwards in, and, facing away from it there too, backwards out.
+    // Backwards in, the cellar's sight saying so, and, facing away from it there too, backwards out.
     walk_till_seeing(&mut harness, egui::Key::S, Some(300.0));
-    let inside = harness.state().shared().view.as_ref().unwrap().camera.at;
-    assert!(inside.z < 132.0, "in the cellar: {inside:?}");
     walk_till_seeing(&mut harness, egui::Key::S, None);
     drop(data);
 }
@@ -59,12 +57,7 @@ fn walking_into_a_portal_shows_the_dungeon_with_its_own_sight_and_back_out_the_l
 fn a_portal_that_wont_have_you_stops_you_at_its_surface_and_an_alert_says_why() {
     let (data, shared) = testing::fresh();
     let mut package = wanderdelve_source::testing::dungeon_world();
-    let cellar = package
-        .dungeons
-        .get_mut(wanderdelve_source::testing::DUNGEON)
-        .unwrap();
-    cellar
-        .settings
+    wanderdelve_source::testing::cellar_settings(&mut package)
         .insert("levels".into(), serde_json::json!([15, 20]));
     let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
     let world = World::read_package(set, &package.manifest.slug).unwrap();
@@ -106,7 +99,7 @@ fn right_clicking_a_linkstone_lists_where_it_goes_and_picking_the_dungeon_takes_
     let land = package.lands.get_mut("main").unwrap();
     let town = stone("town", [40.0, 10.0, 40.0], &["deep"]);
     land.records.insert("linkstones", "town", town).unwrap();
-    let cellar = package.dungeons.get_mut(wanderdelve_source::testing::DUNGEON);
+    let cellar = package.lands.get_mut(wanderdelve_source::testing::DUNGEON);
     let deep = stone("deep", [116.0, 10.0, 112.0], &[]);
     let inside = &mut cellar.unwrap().records;
     inside.insert("linkstones", "deep", deep).unwrap();
@@ -167,12 +160,7 @@ fn right_clicking_a_linkstone_lists_where_it_goes_and_picking_the_dungeon_takes_
 fn play_testing_a_dungeon_starts_you_in_a_copy_of_it_that_you_can_walk_out_of_and_back_into() {
     let (data, shared) = testing::fresh();
     let mut package = wanderdelve_source::testing::dungeon_world();
-    let cellar = package
-        .dungeons
-        .get_mut(wanderdelve_source::testing::DUNGEON)
-        .unwrap();
-    cellar
-        .settings
+    wanderdelve_source::testing::cellar_settings(&mut package)
         .insert("levels".into(), serde_json::json!([15, 20]));
     // One without a class counts as level 1, and couldn't come back in.
     let class = serde_json::json!({"id": "frst0001", "name": "Frost", "primaryStats": ["intellect"],
@@ -181,12 +169,8 @@ fn play_testing_a_dungeon_starts_you_in_a_copy_of_it_that_you_can_walk_out_of_an
     package.records.insert("classes", "frst0001", class).unwrap();
     let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
     let world = World::read_package(set, &package.manifest.slug).unwrap();
-    let place = wanderdelve_world::dungeons::ground_name(wanderdelve_source::testing::DUNGEON);
-    assert_eq!(
-        world.dungeons[wanderdelve_source::testing::DUNGEON].ground(),
-        place
-    );
-    let start = Box::new(move || Host::play_test(world, &place, [116.0, 10.0, 126.0]));
+    let place = wanderdelve_source::testing::DUNGEON;
+    let start = Box::new(move || Host::play_test(world, place, [116.0, 10.0, 126.0]));
     let mut app = App::new(Start::default(), shared);
     app.open(PlayingScreen::hosted("Bare", Host::tester(), start));
     let mut harness = testing::harness(app);
@@ -230,7 +214,6 @@ fn sight_play_testing_the_fen(boundary: Option<serde_json::Value>) -> Option<f64
     package.records.insert("classes", "frst0001", class).unwrap();
     let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
     let world = World::read_package(set, &package.manifest.slug).unwrap();
-    assert_eq!(world.dungeons[FEN].ground(), FEN);
     let start = Box::new(move || Host::play_test(world, FEN, [100.0, 20.0, 100.0]));
     let mut app = App::new(Start::default(), shared);
     app.open(PlayingScreen::hosted("Bare", Host::tester(), start));
@@ -300,7 +283,7 @@ fn camera_after_standing(masses: &[serde_json::Value]) -> glam::Vec3 {
     let (data, shared) = testing::fresh();
     let mut package = wanderdelve_source::testing::dungeon_world();
     let cellar = package
-        .dungeons
+        .lands
         .get_mut(wanderdelve_source::testing::DUNGEON)
         .unwrap();
     for m in masses {
@@ -312,8 +295,8 @@ fn camera_after_standing(masses: &[serde_json::Value]) -> glam::Vec3 {
     }
     let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
     let world = World::read_package(set, &package.manifest.slug).unwrap();
-    let place = wanderdelve_world::dungeons::ground_name(wanderdelve_source::testing::DUNGEON);
-    let start = Box::new(move || Host::play_test(world, &place, [400.0, 30.0, 400.0]));
+    let place = wanderdelve_source::testing::DUNGEON;
+    let start = Box::new(move || Host::play_test(world, place, [400.0, 30.0, 400.0]));
     let mut app = App::new(Start::default(), shared);
     app.open(PlayingScreen::hosted("Bare", Host::tester(), start));
     let mut harness = testing::harness(app);
