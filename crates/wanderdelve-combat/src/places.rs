@@ -15,6 +15,8 @@ pub struct PlaceObjects {
     pub lootables: Vec<Arc<Lootable>>,
     pub stations: Vec<Station>,
     pub pools: Vec<Pool>,
+    /// The objects its switches turn on when they're used.
+    pub levers: Vec<wanderdelve_world::quests::QuestObject>,
 }
 
 impl<S: CombatState> Combat<S> {
@@ -26,6 +28,9 @@ impl<S: CombatState> Combat<S> {
                 .insert(key.to_string(), objects.lootables.clone());
         }
         // Not set_profession_world, which starts every gathering node over.
+        if !objects.levers.is_empty() {
+            self.switches.entry(key.to_string()).or_default().levers = objects.levers.clone();
+        }
         let crafts = Arc::make_mut(&mut self.crafts.world);
         crafts.stations.insert(key.to_string(), objects.stations.clone());
         crafts.pools.insert(key.to_string(), objects.pools.clone());

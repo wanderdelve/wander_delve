@@ -308,6 +308,7 @@ impl<S: CombatState> Combat<S> {
                 ..ShownObject::default()
             });
         }
+        objects.extend(self.levers_for(id));
         objects.sort_by(|a, b| a.key.cmp(&b.key));
         let mut pooled: Vec<PoolObject> = self
             .pooled_objects(id)
@@ -344,7 +345,7 @@ impl<S: CombatState> Combat<S> {
             self.answer(id, "error", why);
             return true;
         }
-        if self.start_gather(id, key) {
+        if self.start_gather(id, key) || self.use_lever(id, key) {
             return true;
         }
         if let Some((o, continent)) = self.quest_object_at(id, key)

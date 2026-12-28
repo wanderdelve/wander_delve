@@ -9,6 +9,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use wanderdelve_protocol::messages::QuestObject as ShownObject;
+use wanderdelve_world::quests::QuestObject;
 use wanderdelve_world::switches::{Facts, Switch, fight_flag, switch_flag};
 use wanderdelve_world::{Creature, Placed};
 
@@ -40,7 +42,12 @@ pub struct PlaceSwitches {
     /// Its placed units fighting now.
     pub fighting: BTreeSet<String>,
     held: Vec<Held>,
+    /// The objects its switches ask to be used.
+    pub levers: Vec<QuestObject>,
 }
+
+/// What a lever's key in `questObjects` starts with.
+pub const LEVER: &str = "switch:";
 
 /// One thing that's happened in a place.
 #[derive(Debug, Clone)]
@@ -251,6 +258,8 @@ impl<S: CombatState> Combat<S> {
         if resets {
             changed |= kept.fight_resets(&unit);
         }
+        // What's used for its switches can be used again.
+        changed |= resets && !kept.levers.is_empty();
         if changed {
             self.tell_place_flags(&key);
         }
@@ -266,12 +275,68 @@ impl<S: CombatState> Combat<S> {
         Some((u.body.continent.clone(), d.placing.id.clone()))
     }
 
-    /// Tells everyone at place `key` the flags they have now.
+    /// Tells everyone at place `key` the flags they have now, and what they can use.
     fn tell_place_flags(&mut self, key: &str) {
         for p in self.player_ids() {
             if self.units.get(&p).is_some_and(|u| u.body.continent == key) {
                 self.send_flags(p);
+                self.send_quest_objects(p);
             }
         }
+    }
+
+    /// The levers a player can use where it is: those of its place's switches not yet used and
+    /// there for it, as `questObjects` shows them.
+    pub(crate) fn levers_for(&self, id: i64) -> Vec<ShownObject> {
+        let Some(key) = self.units.get(&id).map(|u| u.body.continent.clone()) else {
+            return Vec::new();
+        };
+        let Some(kept) = self.switches.get(&key) else {
+            return Vec::new();
+        };
+        kept.levers
+            .iter()
+            .filter(|o| !kept.used.contains(&o.id) && self.object_there(id, &o.id, [o.x, o.z]))
+            .map(|o| ShownObject {
+                key: format!("{LEVER}{}", o.id),
+                r#type: o.r#type.clone(),
+                at: [o.x, o.z],
+                label: "Use".into(),
+                reach: crate::quests::object_reach(o),
+                ..ShownObject::default()
+            })
+            .collect()
+    }
+
+    /// A player using lever `id` at its place, in reach and there for it: what it turns on comes on.
+    /// Says whether `key` was a lever's.
+    pub(crate) fn use_lever(&mut self, id: i64, key: &str) -> bool {
+        let Some(lever) = key.strip_prefix(LEVER) else {
+            return false;
+        };
+        let Some(u) = self.units.get(&id) else {
+            return true;
+        };
+        let (place, at) = (u.body.continent.clone(), u.body.at);
+        let Some(o) = self
+            .switches
+            .get(&place)
+            .and_then(|k| k.levers.iter().find(|o| o.id == lever && !k.used.contains(&o.id)))
+            .cloned()
+        else {
+            self.answer(id, "error", "You can't use that.");
+            return true;
+        };
+        if !self.object_there(id, &o.id, [o.x, o.z]) {
+            self.answer(id, "error", "You can't use that.");
+            return true;
+        }
+        if crate::quests::from_object(at, &o) > crate::quests::object_reach(&o) {
+            self.answer(id, "error", "You're too far away to use that.");
+            return true;
+        }
+        self.switch_fact(&place, Fact::Used(o.id.clone()));
+        self.tell_place_flags(&place);
+        true
     }
 }

@@ -13,7 +13,7 @@ use wanderdelve_combat::PlaceObjects;
 use wanderdelve_combat::death::Corpse;
 use wanderdelve_ground::Ground;
 use wanderdelve_ground::lootables::{Readable, Secret, read_lootables, read_texts};
-use wanderdelve_ground::stations::{read_pools, read_stations};
+use wanderdelve_ground::stations::{read_levers, read_pools, read_stations};
 use wanderdelve_protocol::messages::{CopiesFromServer, ServerMessage, ShownCopy};
 use wanderdelve_protocol::rails::{Character, Kept, Position};
 use wanderdelve_rules::combat::HOMEWARD_ID;
@@ -119,11 +119,17 @@ impl Copies {
             };
             let lootables = read_lootables(world, &ground);
             let (readables, secrets) = read_texts(world, &ground, &lootables);
+            let used: std::collections::BTreeSet<&str> = dungeon
+                .switches
+                .iter()
+                .flat_map(|s| s.when.named().objects)
+                .collect();
             let place = Place {
                 objects: PlaceObjects {
                     lootables: lootables.into_iter().map(Arc::new).collect(),
                     stations: read_stations(world, &ground),
                     pools: read_pools(world, &ground),
+                    levers: read_levers(&ground, &used),
                 },
                 readables,
                 secrets,

@@ -110,3 +110,46 @@ fn a_fight_shows_as_a_flag_and_its_own_switches_go_off_when_it_resets() {
     kill(&mut f, MEAN);
     assert!(!has(&f, p, &fight_flag("mean")), "open for good once it's dead");
 }
+
+#[test]
+fn a_lever_in_reach_is_used_once_turning_its_switch_on_and_comes_back_when_its_fight_resets() {
+    use wanderdelve_world::quests::QuestObject;
+    let (mut f, p) = Fight::goblins(0.5);
+    let at = f.cm.get(p).unwrap().body.at;
+    let lever = |x: f64| QuestObject {
+        id: format!("lever{x}"),
+        r#type: "lever".into(),
+        x: at[0] + x,
+        z: at[2],
+        edge: 1.0,
+        ..QuestObject::default()
+    };
+    let objects = crate::places::PlaceObjects {
+        levers: vec![lever(2.0), lever(80.0)],
+        ..Default::default()
+    };
+    f.cm.add_place("main", &objects);
+    let defs = switches(json!([
+        {"id": "bridge", "when": {"used": "lever2"}, "fight": "mean"},
+        {"id": "far", "when": {"used": "lever80"}},
+    ]));
+    f.cm.add_switches("main", &defs, &[]);
+    let keys = |f: &Fight| f.cm.levers_for(p).into_iter().map(|o| o.key).collect::<Vec<_>>();
+    assert_eq!(keys(&f), ["switch:lever2", "switch:lever80"]);
+
+    assert!(f.cm.use_object(p, "switch:lever80"));
+    assert!(!f.cm.switch_on("main", "far"), "too far away");
+    let now = f.now();
+    f.cm.engage(MEAN, p, now);
+    assert!(f.cm.use_object(p, "switch:lever2"));
+    assert!(f.cm.switch_on("main", "bridge"));
+    assert_eq!(keys(&f), ["switch:lever80"], "used");
+    let now = f.now();
+    f.cm.give_up(MEAN, now);
+    assert!(!f.cm.switch_on("main", "bridge"));
+    assert_eq!(
+        keys(&f),
+        ["switch:lever2", "switch:lever80"],
+        "it can be used again"
+    );
+}

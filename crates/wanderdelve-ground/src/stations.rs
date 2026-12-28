@@ -68,6 +68,27 @@ pub fn read_pools(world: &World, ground: &Ground) -> Vec<Pool> {
         .collect()
 }
 
+/// The levers on a ground's place: its placed objects, by `ids`, that switches turn on when
+/// they're used.
+pub fn read_levers(ground: &Ground, ids: &BTreeSet<&str>) -> Vec<wanderdelve_world::quests::QuestObject> {
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    ground
+        .tile_objects()
+        .into_iter()
+        .filter(|p| ids.contains(p.id.as_str()))
+        .map(|p| wanderdelve_world::quests::QuestObject {
+            id: p.id.clone(),
+            r#type: p.kind.clone(),
+            x: p.x,
+            z: p.z,
+            edge: ground.kind_edge(&p.kind, p.scale),
+            ..Default::default()
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
