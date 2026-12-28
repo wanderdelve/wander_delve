@@ -158,6 +158,11 @@ pub struct UnitKind {
     /// aquatic, amphibious or hydrophobic, if it says.
     pub water: Option<String>,
     pub rare: bool,
+    /// How near a creature notices a player of its own level, ft: 0 for an NPC, or one that
+    /// doesn't come for players.
+    pub aggro: f64,
+    /// A creature that sees through stealth.
+    pub sees_stealth: bool,
 }
 
 impl UnitKind {
@@ -172,7 +177,21 @@ impl UnitKind {
             levels,
             water: r.get("water").and_then(Value::as_str).map(String::from),
             rare: r.get("rare").and_then(Value::as_bool).unwrap_or(false),
+            aggro: aggro_of(npc, r),
+            sees_stealth: r.get("seesStealth").and_then(Value::as_bool).unwrap_or(false),
         }
+    }
+}
+
+/// How near a creature with record `r` notices a player of its own level, as the game has it: 0
+/// for an NPC, or a neutral creature.
+fn aggro_of(npc: bool, r: &Map<String, Value>) -> f64 {
+    if npc {
+        return 0.0;
+    }
+    match serde_json::from_value::<wanderdelve_world::Creature>(Value::Object(r.clone())) {
+        Ok(c) if c.reaction != "neutral" => wanderdelve_combat::creature_aggro(&c),
+        _ => 0.0,
     }
 }
 

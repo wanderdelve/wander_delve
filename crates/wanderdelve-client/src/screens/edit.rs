@@ -209,6 +209,8 @@ pub struct EditScreen {
     ready: ready::Readiness,
     /// The lights that look like another, and whether it's night.
     lights: lights::Lights,
+    /// Whether each mob's aggro rings show.
+    aggro: aggro::Aggro,
     reviewing: review::Reviewing,
     ways: ways::Wayfinding,
     measuring: measure::Measuring,
@@ -262,6 +264,7 @@ pub struct EditScreen {
     view_rect: Option<egui::Rect>,
 }
 
+mod aggro;
 mod atmospheres;
 #[cfg(test)]
 mod atmospheres_tests;
@@ -414,6 +417,7 @@ impl EditScreen {
             finds: Default::default(),
             ready: Default::default(),
             lights: Default::default(),
+            aggro: Default::default(),
             reviewing: Default::default(),
             ways: Default::default(),
             measuring: Default::default(),
@@ -964,6 +968,7 @@ impl EditScreen {
         self.draw_flows(ui.painter(), camera, rect);
         self.draw_masses(ui.painter(), camera, rect);
         self.draw_groups(ui.painter(), camera, rect);
+        self.draw_aggro(ui.painter(), camera, rect);
         self.draw_planning(ui.painter(), camera, rect, pointer);
         self.draw_finds(ui.painter(), camera, rect, pointer, input.clicked);
         self.draw_review(ui.painter(), camera, rect, pointer);
@@ -995,7 +1000,7 @@ impl EditScreen {
     }
 
     /// The buttons over the view's bottom left corner, which no tool's panel takes: what isn't
-    /// ready, night and steep ground, under how many lights look like another. They're in a layer
+    /// ready, night, steep ground and aggro, under how many lights look like another. They're in a layer
     /// of their own, so a press on one isn't a press on the view.
     fn view_buttons(&mut self, ctx: &egui::Context, shared: &mut Shared, rect: egui::Rect) {
         let back = egui::Frame::new()
@@ -1015,6 +1020,8 @@ impl EditScreen {
                         .show(ui, |ui| self.night_box(ui));
                     back.inner_margin(egui::Margin::symmetric(6, 0))
                         .show(ui, |ui| self.steep_box(ui, shared));
+                    back.inner_margin(egui::Margin::symmetric(6, 0))
+                        .show(ui, |ui| self.aggro_box(ui));
                 });
             });
     }
@@ -1066,6 +1073,7 @@ impl EditScreen {
         again.brush.pick(self.brush.tool);
         again.fogged = self.fogged;
         again.lights.night = self.lights.night;
+        again.aggro.on = self.aggro.on;
         *self = again;
     }
 

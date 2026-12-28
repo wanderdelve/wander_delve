@@ -64,6 +64,7 @@ delvedit run $W ops.json --packages $P
 ```sh
 delvedit map $W --plan --zone vale --out plan.png                     # hubs, camps, locations and forces, named
 delvedit map $W --from 0,0 --to 8000,8000 --ft-per-px 16 --flow --out flow.png
+delvedit map $W --from 0,0 --to 4000,4000 --ft-per-px 4 --aggro --packages $P --out aggro.png  # each mob's aggro, blue for stealth seers
 delvedit details $W --at 800,800 --radius 200 --packages $P           # everything there
 delvedit render $W views.json --out renders --packages $P           # with its people and creatures; --no-units leaves them out
 delvedit render $W views.json --out renders --packages $P --land KEY   # another Land, such as an instanced one, with its creatures

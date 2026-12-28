@@ -289,15 +289,28 @@ pub(super) fn lights(
     Printed::json(&crate::lights::lights(&world, &key, circle)?)
 }
 
+/// What a map draws over its ground: how water drains, the plan (in a zone, if given), and mobs'
+/// aggro rings.
+pub(super) struct Overlays<'a> {
+    pub flow: bool,
+    pub plan: Option<&'a crate::Editing>,
+    pub zone: Option<&'a str>,
+    pub rings: Option<&'a [crate::aggro_rings::Ring]>,
+}
+
 pub(super) fn map(
     path: &std::path::Path,
     area: crate::map::Area,
     out: &std::path::Path,
     land: Option<&str>,
-    flow: bool,
-    plan: Option<&crate::Editing>,
-    zone: Option<&str>,
+    over: Overlays,
 ) -> Result<Printed> {
+    let Overlays {
+        flow,
+        plan,
+        zone,
+        rings,
+    } = over;
     let folder = open(path)?;
     let key = land_key(&folder, land)?;
     area.pixels().map_err(anyhow::Error::msg)?;
@@ -321,6 +334,7 @@ pub(super) fn map(
         .map(|e| e.draw_plan(&mut map.picture, area, zone))
         .transpose()
         .map_err(anyhow::Error::msg)?;
+    let aggro = rings.map(|r| crate::aggro_rings::paint(&mut map.picture, area, r));
     map.picture
         .save(out)
         .with_context(|| format!("couldn't write {}", out.display()))?;
@@ -336,6 +350,9 @@ pub(super) fn map(
     }
     if let Some(c) = counts {
         said["plan"] = c;
+    }
+    if let Some((mobs, seers)) = aggro {
+        said["aggro"] = json!({"mobs": mobs, "seers": seers});
     }
     Printed::json(&said)
 }

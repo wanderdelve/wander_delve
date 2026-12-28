@@ -270,6 +270,14 @@ pub enum Command {
         /// Limit the plan to this zone and use its bounds if corners are omitted.
         #[arg(long)]
         zone: Option<String>,
+        /// Overlay where each placed mob notices players: its aggro radius washed light red, or
+        /// blue for one that sees through stealth, with a faint ring inside a plain one where it
+        /// spots a stealthed player of its own level. Give --packages for another package's
+        /// creatures.
+        #[arg(long)]
+        aggro: bool,
+        #[command(flatten)]
+        among: Among,
         /// The picture.
         #[arg(long)]
         out: PathBuf,
@@ -997,11 +1005,23 @@ pub fn run(cli: Cli) -> Result<Printed> {
             flow,
             plan,
             zone,
+            aggro,
+            among,
         } => {
             let mut e = None;
             if plan || zone.is_some() {
                 e = Some(crate::Editing::open(&folder, land.as_deref()).map_err(anyhow::Error::msg)?);
             }
+            let rings = match aggro {
+                true => {
+                    let on = OnLand {
+                        folder: folder.clone(),
+                        key: land.clone(),
+                    };
+                    Some(opened_among(&on, &among)?.aggro_rings())
+                }
+                false => None,
+            };
             let (from, to) = match (from, to) {
                 (Some(a), Some(b)) => (a, b),
                 (None, None) if zone.is_some() => {
@@ -1027,9 +1047,12 @@ pub fn run(cli: Cli) -> Result<Printed> {
                 crate::map::Area { from, to, ft_per_px },
                 &out,
                 land.as_deref(),
-                flow,
-                e.as_ref(),
-                zone.as_deref(),
+                looking::Overlays {
+                    flow,
+                    plan: e.as_ref(),
+                    zone: zone.as_deref(),
+                    rings: rings.as_deref(),
+                },
             )
         }
         Command::Details {

@@ -37,6 +37,8 @@ delvedit creature add $W --name "Marsh Skulker" --packages $P --fields '{
   "abilities": ["stock-gameplay:humanoid/strike"], "tags": ["melee"], "notes": "Reed beds, by night."}'
 ```
 
+`"seesStealth": true` makes a stealth seer: it notices a stealthed player anywhere in its aggro radius, and shows a glowing ball over itself while you're stealthed. Put a few where sneaking past everything would be too easy, and check them with `delvedit map --aggro`.
+
 `creature change` changes fields, and `creature part` one entry of a list. `npc` has the same commands for kinds of NPC.
 
 ### Its look

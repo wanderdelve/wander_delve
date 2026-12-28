@@ -195,7 +195,7 @@ pub use places::PlaceObjects;
 pub use pushback::{PUSHBACK_S, PUSHBACKS};
 pub use queue::{QUEUE_LASTS, QUEUE_WINDOW};
 pub use state::{CombatState, Seen};
-pub use stealth::{SHADE_HIDDEN, SHADE_SEEN, effect_of};
+pub use stealth::{DETECT_BEHIND, DETECT_FT, SHADE_HIDDEN, SHADE_SEEN, effect_of, sees_stealth};
 pub use summons::{
     HARMED_LASTS, KeptSummon, OBEYING_AREA_TAKEN, QUEUED_LASTS, SUMMON_BODY_LIES, SUMMON_CATCH_FT,
     SUMMON_FIGHT_FT, SUMMON_FOLLOW_FT, SUMMON_REFIT, Summoned, summon_share,

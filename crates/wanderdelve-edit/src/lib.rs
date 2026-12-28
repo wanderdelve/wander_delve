@@ -2,6 +2,9 @@
 //! saved back to its folder only where it changed. The app's editor and `delvedit` both work
 //! through it.
 
+pub mod aggro_rings;
+#[cfg(test)]
+mod aggro_rings_tests;
 pub mod areas;
 pub mod arrivals;
 #[cfg(test)]
