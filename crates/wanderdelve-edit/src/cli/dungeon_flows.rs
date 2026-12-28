@@ -57,9 +57,9 @@ pub enum FlowCommand {
 
 /// A point given as X,Z or X,Y,Z, in feet.
 #[derive(Clone, Debug)]
-pub struct At(Vec<f64>);
+pub struct At(pub Vec<f64>);
 
-fn at(text: &str) -> Result<At, String> {
+pub(super) fn at(text: &str) -> Result<At, String> {
     let parts: Option<Vec<f64>> = text
         .split(',')
         .map(|v| v.trim().parse::<f64>().ok().filter(|v| v.is_finite()))

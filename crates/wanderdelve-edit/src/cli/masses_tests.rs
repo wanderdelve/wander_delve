@@ -358,3 +358,34 @@ fn a_mass_is_cut_with_toward_and_at_and_the_cut_taken_away_with_nothing() {
     let whole = run(&["mass", "change", "--id", "tower", "--cut", ""]).unwrap();
     assert!(whole.get("cut").is_none());
 }
+
+#[test]
+fn a_flow_s_masses_have_a_type_and_a_surface_mass_is_lifted_by_a_height() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    delvedit(&["flow", "add", f, "--name", "Keep", "--at", "100,100"]).unwrap();
+    let run = |args: &[&str]| delvedit(&[args, &[f, "--flow", "keep"]].concat());
+    let yard = run(&[
+        "mass", "add", "--name", "Yard", "--type", "surface", "--at", "100,100", "--size", "40,20",
+    ])
+    .unwrap();
+    assert_eq!(
+        (&yard["type"], yard.get("height"), yard.get("lifted")),
+        (&json!("surface"), None, None)
+    );
+    assert_eq!(yard["flow"], "keep");
+    let lifted = run(&["mass", "change", "--id", "yard", "--at", "100,90,100"]).unwrap();
+    assert_eq!(
+        (&lifted["at"][1], &lifted["lifted"]),
+        (&json!(90.0), &json!(true))
+    );
+    let hall = run(&[
+        "mass", "add", "--name", "Hall", "--at", "140,100", "--size", "20,20", "--height", "16",
+    ])
+    .unwrap();
+    assert!(hall.get("type").is_none(), "a structure is the usual type");
+    let why = run(&["mass", "add", "--name", "Den", "--type", "lair", "--at", "1,1"]).unwrap_err();
+    assert!(why.to_string().contains("structure, cave, surface"), "{why}");
+    let listed = run(&["mass", "list"]).unwrap();
+    assert_eq!(listed["masses"].as_array().unwrap().len(), 2);
+}

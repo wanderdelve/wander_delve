@@ -1,7 +1,8 @@
 //! A dungeon's masses, the second stage of designing it: plain spaces at true scale, each a box or a
-//! round with a floor and a ceiling, that you can stand in to feel the dungeon's size. Masses that
-//! overlap make one space. Markings show where the doors, stairs and holes between them will go.
-//! Each is a record of the dungeon's own, kept as `masses` and `mass-marks`.
+//! round, that you can stand in to feel the dungeon's size. A structure or cave mass has a floor and
+//! a ceiling; a surface mass, such as a clearing, is open to the sky. Masses that overlap make one
+//! space. Markings show where the doors, stairs, ladders and holes between them will go. Each is a
+//! record of the dungeon's or the flow's own, kept as `masses` and `mass-marks`.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -32,11 +33,53 @@ pub enum Shape {
     Round,
 }
 
-/// A mass: a space you stand inside, from its floor up to its ceiling.
+/// What a mass is: a building's room, a cave's, or ground open to the sky.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum MassType {
+    #[default]
+    Structure,
+    Cave,
+    Surface,
+}
+
+impl MassType {
+    pub const ALL: [(MassType, &'static str); 3] = [
+        (MassType::Structure, "structure"),
+        (MassType::Cave, "cave"),
+        (MassType::Surface, "surface"),
+    ];
+
+    /// Its name, as records and commands give it.
+    pub fn name(self) -> &'static str {
+        Self::ALL
+            .iter()
+            .find(|(k, _)| *k == self)
+            .map(|(_, n)| *n)
+            .unwrap_or_default()
+    }
+
+    /// The type called `name`.
+    pub fn named(name: &str) -> Result<MassType, String> {
+        let found = Self::ALL.iter().find(|(_, n)| *n == name.trim());
+        found.map(|(k, _)| *k).ok_or_else(|| {
+            let all: Vec<&str> = Self::ALL.iter().map(|(_, n)| *n).collect();
+            format!("there's no type of mass {name}: they're {}", all.join(", "))
+        })
+    }
+
+    fn is_structure(&self) -> bool {
+        *self == MassType::Structure
+    }
+}
+
+/// A mass: a space you stand inside, from its floor up to its ceiling, or up to the sky.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Mass {
     pub id: String,
     pub name: String,
+    #[serde(rename = "type", default, skip_serializing_if = "MassType::is_structure")]
+    pub kind: MassType,
     /// The graph space it's made from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub space: Option<String>,
@@ -45,15 +88,21 @@ pub struct Mass {
     pub structure: Option<String>,
     #[serde(default)]
     pub shape: Shape,
-    /// The middle of its floor, [x, y, z] in feet.
+    /// The middle of its floor, [x, y, z] in feet. A surface mass's y is the ground's there unless
+    /// it's lifted.
     pub at: [f64; 3],
+    /// A surface mass lifted to its y, which the ground under it is meant to come up to: what the
+    /// terrain is to become, not what it is.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub lifted: bool,
     /// A box's width along x and depth along z before it turns, ft.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<[f64; 2]>,
     /// A round's radius, ft.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub radius: Option<f64>,
-    /// From its floor up to its ceiling, ft.
+    /// From its floor up to its ceiling, ft: 0 for a surface mass, which has none.
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub height: f64,
     /// Degrees it's turned about its middle, as a structure's placement turns.
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -85,6 +134,10 @@ impl Cut {
 
 fn is_zero(n: &f64) -> bool {
     *n == 0.0
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
 }
 
 impl Mass {
@@ -134,11 +187,22 @@ impl Mass {
         [dx * cos + dz * sin, -dx * sin + dz * cos]
     }
 
+    /// Whether it's open to the sky, with no floor or ceiling of its own.
+    pub fn is_surface(&self) -> bool {
+        self.kind == MassType::Surface
+    }
+
     /// Whether point `p` is in it, or within `TOUCHING_FT` of it: on its floor, by its walls or
-    /// under its ceiling.
+    /// under its ceiling. Over a surface mass is in it however high, and so is under one on the
+    /// ground, since its floor is the ground's.
     pub fn holds(&self, [x, y, z]: [f64; 3]) -> bool {
         let floor = self.at[1];
-        if y < floor - TOUCHING_FT || y > floor + self.height + TOUCHING_FT {
+        let (low, high) = match (self.is_surface(), self.lifted) {
+            (true, true) => (floor - TOUCHING_FT, f64::INFINITY),
+            (true, false) => (f64::NEG_INFINITY, f64::INFINITY),
+            _ => (floor - TOUCHING_FT, floor + self.height + TOUCHING_FT),
+        };
+        if y < low || y > high {
             return false;
         }
         if let Some(cut) = self.cut
@@ -157,17 +221,20 @@ impl Mass {
     }
 
     /// Its floor as a slab's record, a foot thick, its top face at its floor: what's stood on in
-    /// it.
-    pub fn floor_slab(&self) -> Value {
+    /// it. None for a surface mass, stood on by the ground.
+    pub fn floor_slab(&self) -> Option<Value> {
+        if self.is_surface() {
+            return None;
+        }
         let [x, _, z] = self.at;
         let outline: Vec<[f64; 2]> = self.outline().iter().map(|[u, v]| [u - x, v - z]).collect();
-        json!({
+        Some(json!({
             "at": self.at,
             "outline": outline,
             "turn": [0.0, 0.0, 0.0],
             "thickness": FLOOR_FT,
             "surface": {"preset": "flagstones", "color": FLOOR_COLOR},
-        })
+        }))
     }
 
     /// How much floor it has, sq ft, on its own.
@@ -181,8 +248,9 @@ impl Mass {
         }
     }
 
-    /// Why it can't be, if it can't: a box needs a size and a round a radius, each over 0, and it
-    /// needs a height over 0.
+    /// Why it can't be, if it can't: a box needs a size and a round a radius, each over 0, and a
+    /// structure or cave mass needs a height over 0. A surface mass has no height, and only it is
+    /// lifted.
     pub fn refusal(&self) -> Option<String> {
         if self.name.trim().is_empty() {
             return Some("A mass needs a name.".into());
@@ -190,8 +258,16 @@ impl Mass {
         if !self.at.iter().all(|n| n.is_finite()) || !self.turn.is_finite() {
             return Some("A mass's place and turn are numbers.".into());
         }
-        if !(self.height.is_finite() && self.height > 0.0) {
-            return Some("A mass's height is over 0 ft.".into());
+        if self.is_surface() {
+            if self.height != 0.0 {
+                return Some("A surface mass has no height: it's open to the sky.".into());
+            }
+        } else if !(self.height.is_finite() && self.height > 0.0) {
+            return Some(format!("A {} mass's height is over 0 ft.", self.kind.name()));
+        } else if self.lifted {
+            return Some(
+                "Only a surface mass is lifted: a structure or cave mass stands where it's put.".into(),
+            );
         }
         match self.shape {
             Shape::Box => match self.size {

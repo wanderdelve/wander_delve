@@ -8,10 +8,12 @@ fn mass(shape: Shape, turn: f64) -> Mass {
     Mass {
         id: "hall".into(),
         name: "Hall".into(),
+        kind: Default::default(),
         space: Some("great-hall".into()),
         structure: None,
         shape,
         at: [10.0, 4.0, 20.0],
+        lifted: false,
         size: Some([40.0, 20.0]),
         radius: Some(10.0),
         height: 16.0,

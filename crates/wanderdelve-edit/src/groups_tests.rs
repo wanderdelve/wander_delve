@@ -38,7 +38,7 @@ pub(crate) fn keep() -> (tempfile::TempDir, Editing) {
 fn boxed(name: &str, at: [f64; 3]) -> MassChange {
     MassChange {
         space: Some(name.to_lowercase()),
-        at: Some(at),
+        at: Some(at.to_vec()),
         size: Some([40.0, 40.0]),
         height: Some(16.0),
         ..MassChange::default()
@@ -59,11 +59,11 @@ fn named(list: &[(&str, &str, &[&str])]) -> Vec<(String, String, Vec<String>)> {
 }
 
 #[test]
-fn only_a_dungeon_has_groups() {
+fn a_land_s_groups_are_in_a_flow() {
     let dir = hills();
     let mut e = Editing::open(dir.path(), Some("main")).unwrap();
     let why = e.add_group([0.0, 0.0, 0.0], &GroupChange::default()).unwrap_err();
-    assert!(why.contains("only a dungeon"), "{why}");
+    assert!(why.contains("--flow"), "{why}");
     assert!(e.groups().is_err());
 }
 
@@ -121,13 +121,13 @@ fn moving_or_taking_away_a_mass_sets_its_groups_masses_again() {
     let (_dir, mut e) = keep();
     e.add_group([0.0, 0.0, 200.0], &GroupChange::default()).unwrap();
     let away = MassChange {
-        at: Some([500.0, 0.0, 500.0]),
+        at: Some([500.0, 0.0, 500.0].to_vec()),
         ..MassChange::default()
     };
     e.change_mass("tower", &away).unwrap();
     assert_eq!(names(&e), named(&[("tower-1", "Group 1", &[])]));
     let back = MassChange {
-        at: Some([0.0, 0.0, 200.0]),
+        at: Some([0.0, 0.0, 200.0].to_vec()),
         ..MassChange::default()
     };
     e.change_mass("tower", &back).unwrap();
@@ -175,7 +175,7 @@ fn a_group_on_a_floor_stands_in_the_mass_over_the_one_whose_ceiling_it_touches()
     let (_dir, mut e) = keep();
     let loft = MassChange {
         space: Some("hall".into()),
-        at: Some([42.0, 16.0, 0.0]),
+        at: Some([42.0, 16.0, 0.0].to_vec()),
         size: Some([40.0, 40.0]),
         height: Some(10.0),
         ..MassChange::default()

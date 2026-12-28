@@ -1,10 +1,11 @@
-//! Making and changing a dungeon's masses and the markings between them, and what isn't ready of
-//! them: the second stage of designing a dungeon, after its graph. Each change is one in the stroke.
+//! Making and changing a flow's or old dungeon's masses and the markings between them, and what
+//! isn't ready of them: the second stage of designing a dungeon, after its graph. Each change is one
+//! in the stroke.
 
 use std::collections::BTreeSet;
 
 use serde_json::Map;
-pub use wanderdelve_world::masses::{Cut, MARKS, MASSES, Mark, MarkEnd, MarkKind, Mass, Shape};
+pub use wanderdelve_world::masses::{Cut, MARKS, MASSES, Mark, MarkEnd, MarkKind, Mass, MassType, Shape};
 
 use crate::Editing;
 use crate::ids::from_name;
@@ -15,9 +16,12 @@ use crate::ready::Found;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MassChange {
     pub name: Option<String>,
+    pub kind: Option<MassType>,
     pub space: Option<String>,
     pub structure: Option<String>,
-    pub at: Option<[f64; 3]>,
+    /// The middle of its floor: [x, z] on the ground there, or [x, y, z], which lifts a surface
+    /// mass to y.
+    pub at: Option<Vec<f64>>,
     pub size: Option<[f64; 2]>,
     pub radius: Option<f64>,
     pub height: Option<f64>,
@@ -43,21 +47,18 @@ fn given(text: &str) -> Option<String> {
 }
 
 impl Editing {
-    /// Refuses masses anywhere but in a dungeon.
+    /// Refuses masses anywhere but in a flow or an old dungeon.
     fn masses_here(&self) -> Result<(), String> {
-        match self.dungeon() {
-            Some(_) => Ok(()),
-            None => Err("only a dungeon has masses: open one with --dungeon".into()),
-        }
+        self.stages_here("masses")
     }
 
-    /// The open dungeon's masses, in id order.
+    /// The flow's or old dungeon's masses, in id order.
     pub fn masses(&self) -> Result<Vec<Mass>, String> {
         self.masses_here()?;
         Ok(self.rows(MASSES))
     }
 
-    /// The open dungeon's markings, in id order.
+    /// The flow's or old dungeon's markings, in id order.
     pub fn marks(&self) -> Result<Vec<Mark>, String> {
         self.masses_here()?;
         Ok(self.rows(MARKS))
@@ -81,23 +82,29 @@ impl Editing {
         from_name(name, nameless, &taken)
     }
 
-    /// Adds a mass named `name` with what `change` gives, which needs its place, its height, and a
-    /// size for a box or a radius for a round. Gives it as added.
+    /// Adds a mass named `name` with what `change` gives, which needs its place, a size for a box
+    /// or a radius for a round, and a height unless it's a surface mass. Gives it as added.
     pub fn add_mass(&mut self, name: &str, change: &MassChange) -> Result<Mass, String> {
         self.masses_here()?;
-        let at = change
-            .at
-            .ok_or("give a mass's place, X,Y,Z: the middle of its floor")?;
-        let height = change
-            .height
-            .ok_or("give a mass's height, from its floor to its ceiling")?;
+        if change.at.is_none() {
+            return Err("give a mass's place, X,Z on the ground or X,Y,Z: the middle of its floor".into());
+        }
+        let kind = change.kind.unwrap_or_default();
+        let height = match kind {
+            MassType::Surface => 0.0,
+            _ => change
+                .height
+                .ok_or("give a mass's height, from its floor to its ceiling")?,
+        };
         let m = Mass {
             id: self.masses_id(MASSES, name, "mass"),
             name: name.trim().to_string(),
+            kind,
             space: None,
             structure: None,
             shape: Shape::Box,
-            at,
+            at: [0.0; 3],
+            lifted: false,
             size: None,
             radius: None,
             height,
@@ -123,6 +130,15 @@ impl Editing {
         if let Some(name) = &change.name {
             m.name = name.trim().to_string();
         }
+        if let Some(kind) = change.kind {
+            if kind == MassType::Surface && m.kind != MassType::Surface && change.height.is_none() {
+                m.height = 0.0;
+            }
+            if kind != MassType::Surface {
+                m.lifted = false;
+            }
+            m.kind = kind;
+        }
         if let Some(space) = &change.space {
             m.space = given(space);
             if let Some(space) = &m.space
@@ -134,8 +150,22 @@ impl Editing {
         if let Some(structure) = &change.structure {
             m.structure = given(structure);
         }
-        if let Some(at) = change.at {
-            m.at = at;
+        if let Some(at) = &change.at {
+            let (x, y, z) = match at[..] {
+                [x, z] => (x, None, z),
+                [x, y, z] => (x, Some(y), z),
+                _ => return Err("a mass's place is X,Z or X,Y,Z".into()),
+            };
+            self.stands_at([x, z], y)?;
+            m.at = [x, y.unwrap_or(m.at[1]), z];
+            m.lifted = m.is_surface() && y.is_some();
+            if y.is_none() {
+                m.at[1] = self.terrain.height_at(x, z).unwrap_or(m.at[1]);
+            }
+        }
+        // A surface mass on the ground stands where the ground does now.
+        if m.is_surface() && !m.lifted {
+            m.at[1] = self.terrain.height_at(m.at[0], m.at[2]).unwrap_or(m.at[1]);
         }
         match (change.size, change.radius) {
             (Some(_), Some(_)) => return Err("give a box's size or a round's radius, not both".into()),
@@ -168,7 +198,8 @@ impl Editing {
         }
         self.put_rows(MASSES, std::slice::from_ref(&m), &[])?;
         self.rehome_groups()?;
-        Ok(m)
+        // As saved, with the flow it's in.
+        Ok(self.row(MASSES, &m.id).unwrap_or(m))
     }
 
     /// Takes mass `id` away, with the markings to or from it.
@@ -251,7 +282,7 @@ impl Editing {
             return Err(why);
         }
         self.put_rows(MARKS, std::slice::from_ref(&k), &[])?;
-        Ok(k)
+        Ok(self.row(MARKS, &k.id).unwrap_or(k))
     }
 
     /// Takes marking `id` away.

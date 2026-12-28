@@ -666,7 +666,11 @@ impl Ground {
                 slabs = floors
                     .filter_map(|(id, v)| {
                         let mass: wanderdelve_world::masses::Mass = serde_json::from_value(v).ok()?;
-                        mass.refusal().is_none().then(|| (id, mass.floor_slab()))
+                        mass.refusal()
+                            .is_none()
+                            .then(|| mass.floor_slab())
+                            .flatten()
+                            .map(|slab| (id, slab))
                     })
                     .collect();
             }

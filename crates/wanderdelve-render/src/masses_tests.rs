@@ -10,10 +10,12 @@ fn boxed(id: &str, x: f64, size: [f64; 2]) -> Mass {
     Mass {
         id: id.into(),
         name: id.into(),
+        kind: Default::default(),
         space: None,
         structure: None,
         shape: Footprint::Box,
         at: [x, 0.0, 0.0],
+        lifted: false,
         size: Some(size),
         radius: None,
         height: 10.0,

@@ -70,12 +70,9 @@ pub fn masses_under(points: &[[f64; 3]], masses: &[Mass]) -> Vec<String> {
 }
 
 impl Editing {
-    /// Refuses groups anywhere but in a dungeon.
+    /// Refuses groups anywhere but in a flow or an old dungeon.
     fn groups_here(&self) -> Result<(), String> {
-        match self.dungeon() {
-            Some(_) => Ok(()),
-            None => Err("only a dungeon has groups: open one with --dungeon".into()),
-        }
+        self.stages_here("groups")
     }
 
     /// The open dungeon's groups and patrols, in id order.

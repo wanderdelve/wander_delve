@@ -2,7 +2,7 @@ use crate::Editing;
 use crate::cli_tests::hills;
 use crate::dungeons::{DungeonChange, new_dungeon};
 use crate::graph::{PathChange, SectionChange, SpaceChange};
-use crate::masses::{MarkChange, MarkEnd, MarkKind, MassChange, Shape};
+use crate::masses::{MarkChange, MarkEnd, MarkKind, MassChange, MassType, Shape};
 
 /// The hills with a dungeon, open, whose graph is a hall and a tower joined by a path.
 fn cellar() -> (tempfile::TempDir, Editing) {
@@ -20,7 +20,7 @@ fn cellar() -> (tempfile::TempDir, Editing) {
 fn boxed(space: &str, at: [f64; 3], size: [f64; 2]) -> MassChange {
     MassChange {
         space: Some(space.into()),
-        at: Some(at),
+        at: Some(at.to_vec()),
         size: Some(size),
         height: Some(16.0),
         ..MassChange::default()
@@ -46,14 +46,103 @@ fn is(list: &[(&'static str, &str, &str)]) -> Vec<(&'static str, String, String)
 }
 
 #[test]
-fn only_a_dungeon_has_masses() {
+fn a_land_s_masses_are_in_a_flow() {
     let dir = hills();
     let mut e = Editing::open(dir.path(), Some("main")).unwrap();
     let why = e
         .add_mass("Hall", &boxed("hall", [0.0, 0.0, 0.0], [40.0, 20.0]))
         .unwrap_err();
-    assert!(why.contains("only a dungeon"), "{why}");
+    assert!(why.contains("--flow"), "{why}");
     assert!(e.masses().is_err());
+}
+
+/// A mass of `kind` at `at`, a 40 by 20 box, `height` high if given.
+fn typed(kind: MassType, at: &[f64], height: Option<f64>) -> MassChange {
+    MassChange {
+        kind: Some(kind),
+        at: Some(at.to_vec()),
+        size: Some([40.0, 20.0]),
+        height,
+        ..MassChange::default()
+    }
+}
+
+#[test]
+fn a_flow_s_masses_are_structures_caves_or_surfaces_standing_on_the_ground_unless_given_a_height() {
+    let dir = hills();
+    let mut e = Editing::open(dir.path(), Some("main")).unwrap();
+    e.add_flow("Keep", &[100.0, 100.0]).unwrap();
+    e.add_flow("Barrow", &[300.0, 100.0]).unwrap();
+    e.pick_flow(Some("keep")).unwrap();
+    let ground = |e: &Editing, x: f64, z: f64| e.terrain.height_at(x, z).unwrap();
+    let (at_hall, at_yard) = (ground(&e, 100.0, 100.0), ground(&e, 150.0, 100.0));
+
+    let hall = e
+        .add_mass("Hall", &typed(MassType::Structure, &[100.0, 100.0], Some(16.0)))
+        .unwrap();
+    assert_eq!(
+        (hall.kind, hall.at[1], hall.lifted),
+        (MassType::Structure, at_hall, false)
+    );
+    let cave = e
+        .add_mass(
+            "Undercroft",
+            &typed(MassType::Cave, &[100.0, -30.0, 100.0], Some(12.0)),
+        )
+        .unwrap();
+    assert_eq!((cave.kind, cave.at[1]), (MassType::Cave, -30.0));
+    let yard = e
+        .add_mass("Yard", &typed(MassType::Surface, &[150.0, 100.0], None))
+        .unwrap();
+    assert_eq!((yard.height, yard.at[1], yard.lifted), (0.0, at_yard, false));
+
+    // A lifted surface mass says where the ground is to come up to, and leaves the ground alone.
+    let lift = MassChange {
+        at: Some(vec![150.0, at_yard + 20.0, 100.0]),
+        ..MassChange::default()
+    };
+    let lifted = e.change_mass("yard", &lift).unwrap();
+    assert_eq!((lifted.at[1], lifted.lifted), (at_yard + 20.0, true));
+    assert_eq!(ground(&e, 150.0, 100.0), at_yard);
+    let back = MassChange {
+        at: Some(vec![150.0, 100.0]),
+        ..MassChange::default()
+    };
+    let down = e.change_mass("yard", &back).unwrap();
+    assert_eq!((down.at[1], down.lifted), (at_yard, false));
+
+    let why = e
+        .add_mass("Glade", &typed(MassType::Surface, &[150.0, 100.0], None))
+        .and_then(|_| {
+            e.change_mass(
+                "glade",
+                &MassChange {
+                    height: Some(10.0),
+                    ..MassChange::default()
+                },
+            )
+        })
+        .unwrap_err();
+    assert!(why.contains("no height"), "{why}");
+    let why = e
+        .add_mass("Shed", &typed(MassType::Structure, &[150.0, 100.0], None))
+        .unwrap_err();
+    assert!(why.contains("height"), "{why}");
+    let roofed = MassChange {
+        kind: Some(MassType::Structure),
+        ..MassChange::default()
+    };
+    let why = e.change_mass("yard", &roofed).unwrap_err();
+    assert!(why.contains("height is over 0"), "{why}");
+    let opened = MassChange {
+        kind: Some(MassType::Surface),
+        ..MassChange::default()
+    };
+    let open_hall = e.change_mass("hall", &opened).unwrap();
+    assert_eq!((open_hall.height, open_hall.kind), (0.0, MassType::Surface));
+
+    e.pick_flow(Some("barrow")).unwrap();
+    assert!(e.masses().unwrap().is_empty(), "each flow has its own masses");
 }
 
 #[test]
@@ -219,7 +308,7 @@ fn masses_are_ready_when_each_space_has_one_and_each_path_a_marking() {
     .unwrap();
     assert_eq!(whys(&e), []);
     let moved = MassChange {
-        at: Some([80.0, 0.0, 0.0]),
+        at: Some([80.0, 0.0, 0.0].to_vec()),
         ..MassChange::default()
     };
     e.change_mass("tower", &moved).unwrap();
@@ -256,7 +345,7 @@ fn stairs_left_between_masses_no_longer_one_over_the_other_arent_ready() {
     .unwrap();
     assert_eq!(whys(&e), []);
     let moved = MassChange {
-        at: Some([60.0, 16.0, 0.0]),
+        at: Some([60.0, 16.0, 0.0].to_vec()),
         ..MassChange::default()
     };
     e.change_mass("tower", &moved).unwrap();
