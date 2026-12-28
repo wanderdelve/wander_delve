@@ -159,6 +159,11 @@ pub(super) fn draw(ui: &mut egui::Ui, v: &mut Value, kind: Kind, c: &Choices) {
         );
     });
     ui.collapsing("Abilities and tactics", |ui| abilities(ui, v, data));
+    if !npc {
+        ui.collapsing("Phases", |ui| {
+            super::phases::draw(ui, v, form::owned(ability_options(data)))
+        });
+    }
     ui.collapsing("Reputation and loot", |ui| {
         let mut fields = vec![list(
             "reputation",
@@ -243,15 +248,26 @@ fn keep_colorations(look: &mut Obj, all: &Colorations) {
 fn id(p: &Value) -> &str {
     p.as_str().unwrap_or_else(|| word(p, "id"))
 }
+/// Every ability a creature can pick: the package's own and each kit's.
+fn ability_options(data: &Value) -> Vec<(String, String)> {
+    let mut abilities = options(&data["abilities"]).as_ref().clone();
+    for kit in data["kits"].as_array().into_iter().flatten() {
+        for a in kit["abilities"].as_array().into_iter().flatten() {
+            let key = format!("{}/{}", word(kit, "id"), id(a));
+            abilities.push((key.clone(), key));
+        }
+    }
+    abilities
+}
+
 fn abilities(ui: &mut egui::Ui, v: &mut Value, data: &Value) {
     let mut statuses = options(&data["statuses"]).as_ref().clone();
-    let mut abilities = options(&data["abilities"]).as_ref().clone();
+    let abilities = ability_options(data);
     let mut params = std::collections::BTreeMap::new();
     for kit in data["kits"].as_array().into_iter().flatten() {
         for a in kit["abilities"].as_array().into_iter().flatten() {
             let key = format!("{}/{}", word(kit, "id"), id(a));
             params.insert(key.clone(), &a["params"]);
-            abilities.push((key.clone(), key));
         }
         for s in kit["statuses"].as_array().into_iter().flatten() {
             let key = format!("{}/{}", word(kit, "id"), id(s));

@@ -8,6 +8,7 @@ mod listing;
 mod package;
 mod painting;
 mod parts;
+mod phases;
 mod preview;
 mod shaping;
 #[cfg(test)]
