@@ -262,3 +262,19 @@ fn a_phase_makes_it_untouchable_a_moment_and_a_spot_its_placement_lacks_is_passe
     assert_eq!(f.mind(BOSS).phasing.spot, None, "it has no roof to go to");
     assert!(distance(f.at(BOSS), start) < 30.0);
 }
+
+#[test]
+fn a_phase_starting_turns_on_a_switch_that_waits_for_it() {
+    let (mut f, p) = pulled(boss(
+        json!([{"name": "burn", "starts": {"healthBelow": 50}}]),
+        json!([]),
+    ));
+    let defs = json!([{"id": "burned", "when": {"phase": {"unit": "mean", "phase": "burn"}}}]);
+    f.cm.add_switches("main", &serde_json::from_value::<Vec<_>>(defs).unwrap(), &[]);
+    pass(&mut f, 1.0);
+    assert!(!f.cm.switch_on("main", "burned"));
+    down_to(&mut f, p, 0.4);
+    pass(&mut f, 0.5);
+    assert_eq!(phase(&f), 1);
+    assert!(f.cm.switch_on("main", "burned"));
+}

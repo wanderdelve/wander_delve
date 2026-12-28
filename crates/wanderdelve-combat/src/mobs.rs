@@ -288,6 +288,10 @@ impl<S: CombatState> Combat<S> {
             by.clear(); // NPCs did most of the work, or it's an add worth nothing: no one gets the kill
         }
         self.killed(m, &by, now);
+        self.fight_changes(m, false, false);
+        if let Some((key, id)) = self.placed_id(m) {
+            self.switch_fact(&key, crate::switches::Fact::Died(id));
+        }
         let still = Move {
             gait: "run".to_string(),
             ..Move::default()

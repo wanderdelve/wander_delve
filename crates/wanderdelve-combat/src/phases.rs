@@ -160,6 +160,11 @@ impl<S: CombatState> Combat<S> {
     /// Starts a phase or intermission for a mob fighting `t`: its rotation starts over, and it
     /// uses the ability it enters with, leaving what it was casting.
     fn enter_phase(&mut self, m: i64, t: i64, p: &Phase, now: Time) {
+        if let Some((key, id)) = self.placed_id(m)
+            && !p.name.is_empty()
+        {
+            self.switch_fact(&key, crate::switches::Fact::Phase(id, p.name.clone()));
+        }
         if let Some(d) = self.mob_mut(m) {
             d.mind.turn = 0;
             if p.untouchable > 0.0 {

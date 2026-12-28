@@ -186,3 +186,37 @@ fn a_copys_mobs_stay_dead_as_long_as_its_instanced_land_says_unless_their_own_pl
     assert_eq!(respawns(Some(900.0), None), [900.0; 3]);
     assert_eq!(respawns(Some(900.0), Some(60.0)), [60.0; 3]);
 }
+
+#[test]
+fn a_copy_keeps_its_switches_and_brings_in_who_waits_for_one_as_it_turns_on() {
+    use wanderdelve_protocol::rails::Position;
+    let mut fen = fen_changed(|package| {
+        let records = &mut package.lands.get_mut(FEN).unwrap().records;
+        let mut late = records.get("spawns", "goblin2").unwrap().clone();
+        late.insert("appears".into(), serde_json::json!("gate"));
+        records.insert("spawns", "goblin2", late).unwrap();
+        let gate = serde_json::json!({"when": {"entered": [[90, 90], [110, 90], [110, 110], [90, 110]]}});
+        records
+            .insert("switches", "gate", gate.as_object().unwrap().clone())
+            .unwrap();
+    });
+    let game = &mut fen.game;
+    let key = test_copy(FEN);
+    let mut c = super::tests::character(1, "Tester");
+    c.class = Some("frst0001".into());
+    c.position = Some(Position {
+        continent: key.clone(),
+        at: [150.0, 20.0, 150.0],
+        yaw: 0.0,
+    });
+    let (entered, _conn) = super::tests::enter(game, c);
+    entered.unwrap();
+    game.settle();
+    assert_eq!(mobs(game, &key).len(), 2, "one waits for the gate");
+    assert!(!game.combat.switch_on(&key, "gate"));
+    game.combat.get_mut(1).unwrap().body.at = [100.0, 20.0, 100.0];
+    game.combat.entered_areas(1);
+    assert!(game.combat.switch_on(&key, "gate"));
+    assert!(game.combat.flags(1).contains("@gate"));
+    assert_eq!(mobs(game, &key).len(), 3, "it comes in");
+}

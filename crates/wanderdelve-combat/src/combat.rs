@@ -147,6 +147,8 @@ pub struct Combat<S> {
     pub(crate) crafts: crate::professions::CraftState,
     /// The world's creatures by id, which a `summon` effect brings as adds (adds.rs).
     pub(crate) creatures: BTreeMap<String, std::sync::Arc<wanderdelve_world::Creature>>,
+    /// What each place keeps of its switches and fights, by its continent key (switches.rs).
+    pub(crate) switches: BTreeMap<String, crate::switches::PlaceSwitches>,
 }
 
 impl<S: CombatState> Combat<S> {
@@ -179,6 +181,7 @@ impl<S: CombatState> Combat<S> {
             searches: 0,
             loot: crate::loot::LootState::default(),
             lore: crate::lore::LoreState::default(),
+            switches: BTreeMap::new(),
             crafts: crate::professions::CraftState::default(),
             creatures: BTreeMap::new(),
         }

@@ -58,6 +58,7 @@ impl<S: CombatState> Combat<S> {
         }
         self.faces(t, m);
         self.size_for_group(m, t);
+        self.fight_changes(m, true, false);
         self.rally(m, t, now);
     }
 
@@ -180,6 +181,7 @@ impl<S: CombatState> Combat<S> {
         };
         d.npc_damage = 0.0; // it heals as it gets home
         let (scales, built) = (d.scales, d.built);
+        self.fight_changes(m, false, true);
         if scales {
             self.resize_for(m, built);
         }

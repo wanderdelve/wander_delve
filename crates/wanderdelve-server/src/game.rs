@@ -1142,6 +1142,7 @@ impl Game {
         }
         self.place_unit(id);
         self.combat.credit_reach(id);
+        self.combat.entered_areas(id);
         self.check_zone(id);
         if tile_of(was_at) != tile_of(r.at)
             || was_continent != self.player(id).map(|p| p.continent.clone()).unwrap_or_default()

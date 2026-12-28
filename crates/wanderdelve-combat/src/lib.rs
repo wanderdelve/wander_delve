@@ -72,6 +72,7 @@ mod stealth;
 mod suits;
 mod summons;
 mod swings;
+pub mod switches;
 mod tactics;
 mod talk;
 mod threat;
@@ -153,6 +154,8 @@ mod stats_tests;
 mod stealth_tests;
 #[cfg(test)]
 mod summons_tests;
+#[cfg(test)]
+mod switches_tests;
 #[cfg(test)]
 mod tactics_tests;
 #[cfg(test)]

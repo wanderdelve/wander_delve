@@ -40,6 +40,7 @@ impl<S: CombatState> Combat<S> {
         }
         self.loot.lootables.remove(key);
         self.loot.objects.retain(|_, o| o.continent != key);
+        self.switches.remove(key);
         let crafts = Arc::make_mut(&mut self.crafts.world);
         crafts.stations.remove(key);
         crafts.pools.remove(key);

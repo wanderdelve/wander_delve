@@ -9,6 +9,8 @@
 
 use serde::{Deserialize, Serialize};
 
+pub use wanderdelve_source::placements::{fight_flag, switch_flag};
+
 /// The records a Land's switches are.
 pub const SWITCHES: &str = "switches";
 

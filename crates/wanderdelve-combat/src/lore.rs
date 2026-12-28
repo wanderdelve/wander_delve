@@ -384,12 +384,25 @@ impl<S: CombatState> Combat<S> {
     }
 
     /// The flags a player has.
+    /// Its place's switches on and units fighting among them, as flags (switches.rs).
     pub fn flags(&self, id: i64) -> Arc<BTreeSet<String>> {
-        self.lore
+        let own = self
+            .lore
             .players
             .get(&id)
             .map(|l| l.flags.clone())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        let place = self
+            .units
+            .get(&id)
+            .map(|u| self.place_flags(&u.body.continent))
+            .unwrap_or_default();
+        if place.is_empty() {
+            return own;
+        }
+        let mut all = (*own).clone();
+        all.extend(place);
+        Arc::new(all)
     }
 
     /// Gives a player flag `flag`, or with `on` false takes it away, and keeps it. Says whether
@@ -416,7 +429,7 @@ impl<S: CombatState> Combat<S> {
     }
 
     /// Tells a player the flags it has.
-    fn send_flags(&mut self, id: i64) {
+    pub fn send_flags(&mut self, id: i64) {
         let flags = self.flags(id).iter().cloned().collect();
         self.send(id, &ServerMessage::Flags(FlagsFromServer { flags }));
     }

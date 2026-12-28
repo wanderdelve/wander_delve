@@ -239,6 +239,7 @@ impl Game {
             state.texts.secrets.insert(key.clone(), place.secrets.clone());
         }
         self.combat.add_place(&key, &place.objects);
+        self.combat.add_switches(&key, &read.switches, &read.placed);
         // The World's own mobs take their ids first.
         self.place_mobs();
         for p in &read.placed {
@@ -258,7 +259,10 @@ impl Game {
                 group_size: read.players,
                 scales_to_group: false,
             };
-            self.combat.add_placed(id, &p, c.clone(), Some(built));
+            match p.appears.is_empty() {
+                true => self.combat.add_placed(id, &p, c.clone(), Some(built)),
+                false => self.combat.hold_placed(id, &p, c.clone(), Some(built)),
+            }
         }
         let copy = Copy {
             dungeon: dungeon.into(),
@@ -664,9 +668,11 @@ impl Game {
     }
 
     /// Tells a player that's come to another continent or copy what's there: its graveyards,
-    /// lootable and readable objects, gathering nodes and zone.
+    /// lootable and readable objects, gathering nodes and zone, and its flags with the place's
+    /// switches and fights.
     pub(super) fn greet_place(&mut self, id: i64) {
         self.greet_graveyards(id);
+        self.combat.send_flags(id);
         if let Some(m) = self.combat.lootables_for(id) {
             self.send(id, &m);
         }
