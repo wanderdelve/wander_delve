@@ -76,9 +76,7 @@ pub(in crate::screens::edit) fn in_section(h: &Window, n: usize) -> [f32; 2] {
 }
 
 #[test]
-fn the_graph_is_only_a_dungeons_and_takes_the_views_place() {
-    let (_dir, h) = super::super::caves::tests::window(Harness::builder());
-    assert!(h.query_by_label("Graph").is_none(), "not on a Land");
+fn the_graph_takes_the_views_place_in_a_dungeon() {
     let (_dir, mut h) = cellar(Harness::builder());
     press(&mut h, "Graph");
     assert_eq!(h.state().0.brush.tool, Tool::Graph);
@@ -87,6 +85,38 @@ fn the_graph_is_only_a_dungeons_and_takes_the_views_place() {
     assert!(
         h.query_by_label(super::super::you::HINT).is_none(),
         "nothing to fly over"
+    );
+}
+
+#[test]
+fn on_a_land_the_graph_is_the_flow_worked_ins_once_one_is_picked() {
+    let (_dir, mut h) = super::super::caves::tests::window(Harness::builder());
+    press(&mut h, "Graph");
+    assert!(h.query_by_label_contains("No flows yet").is_some());
+    assert!(
+        h.query_by_label(super::super::you::HINT).is_some(),
+        "the Land's still flown over"
+    );
+    let editing = h.state_mut().0.editing.as_mut().unwrap();
+    editing.add_flow("Keep", &[50.0, 50.0]).unwrap();
+    editing.add_flow("Mine", &[60.0, 60.0]).unwrap();
+    editing.end_stroke();
+    h.run_ok();
+    press(&mut h, "Working in");
+    press(&mut h, "Keep");
+    assert_eq!(h.state().0.editing.as_ref().unwrap().flow(), Some("keep"));
+    assert!(h.query_by_label_contains("No sections yet").is_some());
+    h.state_mut().0.graphing.new_section = "Main floor".into();
+    h.run_ok();
+    press(&mut h, "Add section");
+    assert_eq!(graph(&h).sections.len(), 1);
+    press(&mut h, "Working in");
+    press(&mut h, "Mine");
+    assert_eq!(graph(&h).sections.len(), 0, "each flow has its own graph");
+    assert_eq!(
+        h.state().0.graphing.picked,
+        None,
+        "nothing of the keep's is picked"
     );
 }
 

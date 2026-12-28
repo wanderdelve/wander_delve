@@ -19,8 +19,7 @@ fn every_tools_settings_fit_the_panel_and_leave_the_view_its_size() {
     assert!(view.width() > 900.0, "{view:?}");
     let right = h.ctx.content_rect().right();
     let mut wide = Vec::new();
-    // On a Land, so not those only a dungeon has.
-    for tool in Tool::ALL.into_iter().filter(|t| !t.dungeon_only()) {
+    for tool in Tool::ALL {
         choose(&mut h, tool);
         assert_eq!(h.state().0.view_rect, Some(view), "{tool:?}");
         for node in h.root().children_recursive() {
@@ -40,7 +39,7 @@ fn every_tools_settings_fit_the_panel_and_leave_the_view_its_size() {
 fn pictures_of_every_tool() {
     let gpu = wanderdelve_render::Gpu::headless().unwrap();
     let (_dir, mut h) = window(Harness::builder().wgpu());
-    for tool in Tool::ALL.into_iter().filter(|t| !t.dungeon_only()) {
+    for tool in Tool::ALL {
         choose(&mut h, tool);
         picture(&mut h, &gpu, &format!("editor-tool-{tool:?}.png"));
     }

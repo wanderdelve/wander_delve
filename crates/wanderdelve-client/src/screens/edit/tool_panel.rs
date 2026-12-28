@@ -75,7 +75,7 @@ impl EditScreen {
         let indoors = self.indoors();
         let shown = |tool: &Tool| match indoors {
             true => tool.indoors(),
-            false => !tool.dungeon_only(),
+            false => true,
         };
         let groups = Tool::GROUPS
             .into_iter()
@@ -130,7 +130,7 @@ impl EditScreen {
     /// Where the pointer is on the map, across and down, and the ground's height there and the
     /// water's.
     fn under_pointer(&self) -> String {
-        if self.brush.tool == Tool::Graph {
+        if self.graph_shown() {
             return String::new();
         }
         let Some([x, y, z]) = self.under else {
@@ -172,6 +172,7 @@ impl EditScreen {
             Tool::Graveyard | Tool::Arrival => self.marker_tools(ui),
             Tool::Portal => self.portal_tools(ui),
             Tool::Linkstone => self.linkstone_tools(ui),
+            Tool::Flows => self.dungeon_flow_tools(ui),
             Tool::Graph => self.graph_tools(ui),
             Tool::Gather => self.gather_tools(ui),
             Tool::Zone => self.zone_tools(ui),

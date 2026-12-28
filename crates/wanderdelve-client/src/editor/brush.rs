@@ -38,6 +38,8 @@ pub enum Tool {
     Arrival,
     Portal,
     Linkstone,
+    /// A Land's dungeon flows: where each is, and which one's worked in.
+    Flows,
     /// A dungeon's graph: its sections, spaces, paths and routes.
     Graph,
     Gather,
@@ -79,7 +81,7 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Tool; 60] = [
+    pub const ALL: [Tool; 61] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -109,6 +111,7 @@ impl Tool {
         Tool::Arrival,
         Tool::Portal,
         Tool::Linkstone,
+        Tool::Flows,
         Tool::Graph,
         Tool::Gather,
         Tool::Zone,
@@ -147,6 +150,7 @@ impl Tool {
         (
             "Plan",
             &[
+                Tool::Flows,
                 Tool::Graph,
                 Tool::Zone,
                 Tool::Location,
@@ -248,11 +252,6 @@ impl Tool {
         )
     }
 
-    /// Whether it works only in a dungeon.
-    pub fn dungeon_only(self) -> bool {
-        self == Tool::Graph
-    }
-
     pub fn name(self) -> &'static str {
         match self {
             Tool::Raise => "Raise",
@@ -284,6 +283,7 @@ impl Tool {
             Tool::Arrival => "Arrivals",
             Tool::Portal => "Portals",
             Tool::Linkstone => "Linkstones",
+            Tool::Flows => "Dungeon flows",
             Tool::Graph => "Graph",
             Tool::Gather => "Gathering",
             Tool::Zone => "Zones",
@@ -366,6 +366,9 @@ impl Tool {
             }
             Tool::Portal => {
                 "Click to add a portal's end, or one to pick it  ·  drag it to move, its handle to face  ·  you come out 4 ft in front of it  ·  Delete takes away"
+            }
+            Tool::Flows => {
+                "Click the ground to add a flow, or one to work in it  ·  drag to move one holding only a graph  ·  Delete takes away an empty one"
             }
             Tool::Graph => {
                 "Click in a section to add a space, or on a space or path to pick it  ·  drag from one space to another to join them by a path  ·  drag elsewhere to pan, scroll to zoom"
@@ -485,6 +488,7 @@ impl Tool {
                 | Tool::Location
                 | Tool::Road
                 | Tool::Place
+                | Tool::Flows
                 | Tool::Unit
                 | Tool::Finds
                 | Tool::Review
@@ -636,6 +640,7 @@ impl Brush {
             | Tool::Arrival
             | Tool::Portal
             | Tool::Linkstone
+            | Tool::Flows
             | Tool::Graph
             | Tool::Gather
             | Tool::Zone

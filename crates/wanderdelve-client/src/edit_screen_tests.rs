@@ -2288,6 +2288,44 @@ fn places_are_placed_named_routed_hidden_from_the_map_and_taken_away() {
     assert!(records_saved(&mut harness, &dir, "dungeons").is_empty());
 }
 
+#[test]
+fn flows_are_added_by_a_click_named_dragged_and_taken_away() {
+    let dir = package();
+    let mut harness = opened(&dir);
+    click(&mut harness, "Dungeon flows");
+    wait_for(&mut harness, "No flows yet: add one with the Dungeon flows tool");
+    let m = middle(&harness);
+    hold(&mut harness, m + egui::vec2(-80.0, 0.0));
+    wait_for(&mut harness, "Working in this flow");
+    retype(&mut harness, "Name", "Old keep");
+    let flows = records_saved(&mut harness, &dir, "flows");
+    assert_eq!(flows.len(), 1);
+    assert_eq!(flows[0]["name"], "Old keep");
+    let was = flows[0]["at"].clone();
+    drag(
+        &mut harness,
+        m + egui::vec2(-80.0, 0.0),
+        m + egui::vec2(-80.0, 40.0),
+    );
+    let now = records_saved(&mut harness, &dir, "flows")[0]["at"].clone();
+    assert!(
+        now[2].as_f64().unwrap() < was[2].as_f64().unwrap() - 20.0,
+        "dragged toward the camera: {was} to {now}"
+    );
+    hold(&mut harness, m + egui::vec2(80.0, 0.0));
+    let flows = records_saved(&mut harness, &dir, "flows");
+    assert_eq!(flows.len(), 2);
+    assert!(
+        flows.iter().any(|f| f["name"] == "Flow 1"),
+        "named for its number"
+    );
+    harness.key_press(egui::Key::Delete);
+    testing::settle(&mut harness);
+    let flows = records_saved(&mut harness, &dir, "flows");
+    assert_eq!(flows.len(), 1, "the one picked is gone");
+    assert_eq!(flows[0]["name"], "Old keep");
+}
+
 /// Package `hills` as `package` makes it, with creature wolf (levels 2-6) and NPC kind townsman.
 fn with_kinds() -> tempfile::TempDir {
     use serde_json::json;

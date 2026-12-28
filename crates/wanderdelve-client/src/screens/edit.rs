@@ -195,6 +195,8 @@ pub struct EditScreen {
     roads: roads::Roading,
     /// The Places tool's kind and clicks.
     placing: places::Placing,
+    /// The Dungeon flows tool's clicks.
+    dungeon_flows: dungeon_flows::Flowing,
     /// The Mobs and NPCs tool's kinds, clicks and list.
     uniting: units::Uniting,
     /// The Units tool's Switches window, on an instanced Land.
@@ -266,6 +268,7 @@ mod cave_draft;
 mod cave_hands;
 mod cave_joins;
 mod caves;
+mod dungeon_flows;
 #[cfg(test)]
 mod dungeon_tests;
 mod erosion;
@@ -358,6 +361,12 @@ impl EditScreen {
         EditScreen::open(folder, Some(wanderdelve_world::dungeons::ground_name(id)))
     }
 
+    /// Whether the Graph tool's graph is shown in the view's place: in an old dungeon, or on a Land
+    /// with a flow picked.
+    fn graph_shown(&self) -> bool {
+        self.brush.tool == Tool::Graph && (self.indoors() || self.flow_picked().is_some())
+    }
+
     /// Whether it's a dungeon that's open.
     fn indoors(&self) -> bool {
         self.editing.as_ref().is_some_and(|e| e.dungeon().is_some())
@@ -440,6 +449,7 @@ impl EditScreen {
             roading: Default::default(),
             roads: Default::default(),
             placing: Default::default(),
+            dungeon_flows: Default::default(),
             uniting: Default::default(),
             switching: Default::default(),
             finds: Default::default(),
@@ -719,6 +729,7 @@ impl EditScreen {
             Tool::Location => self.location_keys(ui),
             Tool::Road => self.road_keys(ui),
             Tool::Place => self.place_keys(ui),
+            Tool::Flows => self.flow_keys(ui),
             Tool::Path => self.path_keys(ui),
             Tool::Forces => self.force_keys(ui),
             Tool::Unit => self.unit_keys(ui),
@@ -777,6 +788,11 @@ impl EditScreen {
             Tool::NpcPlans => self.planning.npcs.escape(),
             Tool::Unit => self.unit_escape(),
             Tool::Place => self.placing.markers.picked.take().is_some(),
+            Tool::Flows => {
+                let working = self.flow_picked().is_some();
+                self.work_in(None);
+                working
+            }
             Tool::Road => self.roading.escape(),
             Tool::Location => self.region_escape() || self.locating.escape(),
             Tool::Pick if self.pasting.take().is_some() => true,
@@ -950,6 +966,7 @@ impl EditScreen {
         self.location_input(camera, rect, input);
         self.road_input(ui.ctx(), camera, rect, input);
         self.place_input(camera, rect, input);
+        self.flow_input(camera, rect, input);
         self.planning_input(camera, rect, input);
         self.way_input(input);
         self.measure_input(input);
@@ -996,6 +1013,7 @@ impl EditScreen {
         self.draw_locations(ui.painter(), camera, rect, pointer);
         self.draw_roads(ui.painter(), camera, rect, pointer);
         self.draw_places(ui.painter(), camera, rect);
+        self.draw_flows(ui.painter(), camera, rect);
         self.draw_planning(ui.painter(), camera, rect, pointer);
         self.draw_finds(ui.painter(), camera, rect, pointer, input.clicked);
         self.draw_review(ui.painter(), camera, rect, pointer);
@@ -1193,7 +1211,7 @@ impl Screen for EditScreen {
             });
         }
         // The graph's view isn't flown over.
-        if self.editing.is_some() && self.brush.tool != Tool::Graph {
+        if self.editing.is_some() && !self.graph_shown() {
             let in_rock = self.within() == Within::Rock;
             ui.label(theme::muted(if in_rock { you::ROCK_HINT } else { you::HINT }));
         }
@@ -1208,6 +1226,7 @@ impl Screen for EditScreen {
         self.zone_window(ui.ctx());
         self.location_window(ui.ctx());
         self.place_window(ui.ctx());
+        self.flow_window(ui.ctx());
         self.planning_window(ui.ctx());
         self.find_window(ui.ctx());
         self.review_window(ui.ctx());
@@ -1224,8 +1243,8 @@ impl Screen for EditScreen {
         self.water_window(ui.ctx());
         self.cave_window(ui.ctx());
         self.keys(ui);
-        // A dungeon's graph takes the view's place.
-        match self.brush.tool == Tool::Graph && self.indoors() {
+        // A dungeon's graph, or a flow's, takes the view's place.
+        match self.graph_shown() {
             true => self.graph_view(ui),
             false => self.view(ui, shared),
         }
