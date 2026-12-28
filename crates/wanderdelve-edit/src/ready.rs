@@ -128,9 +128,11 @@ impl Editing {
     }
 
     /// What on the Land is worth a look but doesn't keep it from being ready: of a flow, the
-    /// creatures whose group's tags leave them out; of an instanced Land, a boundary unusually big.
+    /// creatures whose group's tags leave them out; of an instanced Land, a boundary unusually
+    /// big, and mobs mostly not elite.
     pub fn noted(&mut self) -> Vec<Found> {
         let mut out: Vec<Found> = self.boundary_noted().into_iter().collect();
+        out.extend(self.elites_noted());
         let units = self.in_each_flow(|e| staged("units", e.groups_noted()).collect());
         out.extend(units.unwrap_or_default());
         out
@@ -158,6 +160,56 @@ impl Editing {
                 lines: vec![ring],
                 ..Found::default()
             }
+        })
+    }
+
+    /// Of an instanced Land, its mobs that come for players, bosses aside, when fewer than half are
+    /// elite: a dungeon's pulls are elite, and the mobs that aren't only dress it. Rings those
+    /// that aren't.
+    fn elites_noted(&mut self) -> Option<Found> {
+        let settings = &self.package.lands.get(&self.land)?.settings;
+        if !wanderdelve_world::source::is_instanced(settings) {
+            return None;
+        }
+        let (mut elites, mut others) = (0, Vec::new());
+        for u in self.units() {
+            if u.is_npc() {
+                continue;
+            }
+            let Some(kind) = self.unit_kind(false, &u.creature) else {
+                continue;
+            };
+            let own = u
+                .settings
+                .get("classification")
+                .and_then(serde_json::Value::as_str);
+            let class = own.unwrap_or(&kind.classification);
+            if kind.aggro <= 0.0 || class == "boss" {
+                continue;
+            }
+            if class == "elite" {
+                elites += 1;
+            } else {
+                let (x, y, z) = u.at;
+                let y = y.or_else(|| self.terrain().height_at(x, z)).unwrap_or(0.0);
+                others.push([x, y, z]);
+            }
+        }
+        let all = elites + others.len();
+        (elites * 2 < all).then(|| Found {
+            kind: "dungeon",
+            stage: "units",
+            id: "elites".into(),
+            name: "its mobs".into(),
+            why: "few-elites".into(),
+            say: format!(
+                "only {elites} of its {all} mobs that come for players are elite: a dungeon's pulls \
+                 are elite, and the mobs that aren't only dress it"
+            ),
+            fixes: vec!["set the mobs in its pulls to elite, with Classification".into()],
+            at: others.first().map(|p| [p[0], p[2]]),
+            spots: others,
+            ..Found::default()
         })
     }
 

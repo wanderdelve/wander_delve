@@ -205,3 +205,42 @@ fn an_instanced_land_with_an_unusually_big_boundary_is_noted() {
     let (_dir, mut e) = open();
     assert_eq!(e.noted(), [], "a Land that isn't instanced");
 }
+
+#[test]
+fn an_instanced_land_whose_mobs_are_mostly_not_elite_is_noted() {
+    let mut package = hills();
+    for c in [
+        json!({"id": "lizard", "name": "Lizard"}),
+        json!({"id": "brute", "name": "Brute", "classification": "elite"}),
+        json!({"id": "king", "name": "King", "classification": "boss"}),
+        json!({"id": "frog", "name": "Frog", "reaction": "neutral"}),
+    ] {
+        let id = c["id"].as_str().unwrap().to_string();
+        package.records.insert("creatures", &id, fields(c)).unwrap();
+    }
+    let mut land = crate::testing::flat(1);
+    let square = json!([[0, 0], [4000, 0], [4000, 4000], [0, 4000]]);
+    land.settings =
+        fields(json!({"name": "Fen", "instanced": {"levels": [1, 2], "players": 1, "boundary": square}}));
+    let (_dir, mut e) = opened(package, land);
+    let mut put = |kind: &str, x: f64| {
+        e.place_unit(&Who::Creature(kind.into()), &[x, 100.0], 0.0)
+            .unwrap()
+    };
+    let lizards: Vec<_> = (0..3).map(|k| put("lizard", 100.0 + 50.0 * k as f64)).collect();
+    put("brute", 400.0);
+    put("king", 500.0);
+    put("frog", 600.0);
+    let noted = e.noted();
+    assert_eq!(whys(&noted), [("dungeon", "few-elites")]);
+    assert_eq!(
+        noted[0].say,
+        "only 1 of its 4 mobs that come for players are elite: a dungeon's pulls are elite, and the mobs \
+         that aren't only dress it"
+    );
+    assert_eq!(noted[0].spots.len(), 3, "the lizards ringed");
+    let ids: Vec<String> = lizards[..2].iter().map(|u| u.id.clone()).collect();
+    e.change_units(&ids, &fields(json!({"classification": "elite"})))
+        .unwrap();
+    assert_eq!(e.noted(), [], "3 of 4 elite");
+}
