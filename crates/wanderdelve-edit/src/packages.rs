@@ -5,9 +5,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::dungeons::DungeonRow;
 use serde_json::Value;
-use wanderdelve_source::Dungeon;
 use wanderdelve_source::files::Folder;
 use wanderdelve_source::land::{Chunk, Land};
 use wanderdelve_source::manifest::{Dependency, Holds, Manifest, Version, is_slug};
@@ -51,7 +49,6 @@ pub fn holds(folder: &Folder, manifest: &Manifest) -> Result<Holds, String> {
     Ok(Holds {
         records: kinds("records")?,
         lands: kinds("lands")?,
-        dungeons: kinds("dungeons")?,
         assets: kinds(assets::DIR)?,
     })
 }
@@ -62,7 +59,6 @@ pub struct Contents {
     pub manifest: Manifest,
     /// Its Lands, each with its key and its name.
     pub lands: Vec<(String, String)>,
-    pub dungeons: Vec<DungeonRow>,
     /// How many of its own records or assets it has of each kind it holds any of. A structure's
     /// old versions aren't counted.
     pub counts: BTreeMap<String, usize>,
@@ -96,15 +92,9 @@ pub fn contents(path: &Path) -> Result<Contents, String> {
         let name = settings.get("name").and_then(Value::as_str).unwrap_or(&key);
         lands.push((key.clone(), name.to_string()));
     }
-    let mut dungeons = Vec::new();
-    for id in holds.dungeons {
-        let settings = Dungeon::settings(&folder, &id).map_err(|e| e.to_string())?;
-        dungeons.push(DungeonRow::of(&id, &settings));
-    }
     Ok(Contents {
         manifest,
         lands,
-        dungeons,
         counts,
     })
 }

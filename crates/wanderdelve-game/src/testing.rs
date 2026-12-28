@@ -67,14 +67,21 @@ pub fn take_away(release: &Path) -> Vec<u8> {
 }
 
 /// A step from a made-up major 0 of the package format, which there's never been, that marks
-/// what it upgrades: for tests of upgrading, since there's no older major yet.
-pub const STEPS: &[Step] = &[Step {
-    from: 0,
-    apply: |raw| {
-        raw.manifest.insert("name".into(), json!("Upgraded"));
-        Ok(())
+/// what it upgrades, and then the app's own: for tests of upgrading, with a release made in this
+/// app's format but said to be in major 0.
+pub const STEPS: &[Step] = &[
+    Step {
+        from: 0,
+        apply: |raw| {
+            raw.manifest.insert("name".into(), json!("Upgraded"));
+            Ok(())
+        },
     },
-}];
+    Step {
+        from: 1,
+        apply: wanderdelve_formats::STEPS[0].apply,
+    },
+];
 
 /// A package `slug` at version 1.0 needing `needs`, a World if `world`, released in the made-up
 /// major 0 into folder `packages`, with its source and first build in `dir`: where it went, and

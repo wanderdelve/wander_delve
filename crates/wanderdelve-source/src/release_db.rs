@@ -1,4 +1,4 @@
-//! A release's `records.sqlite`: its records, each Land's and dungeon's settings and records, and every asset's
+//! A release's `records.sqlite`: its records, each Land's settings and records, and every asset's
 //! metadata, in one file, so reading them reads one indexed file instead of one small file each.
 //!
 //! A release comes from anyone, so its file is opened as SQLite advises for untrusted databases: in
@@ -20,7 +20,6 @@ use serde_json::{Map, Value};
 
 use std::sync::Arc;
 
-use crate::dungeon::DUNGEONS;
 use crate::manifest::Version;
 use crate::records::{Records, Texts};
 use crate::{Error, FORMAT, check_format};
@@ -41,14 +40,7 @@ pub(crate) const SCHEMA: [&str; 4] = [
     "CREATE TABLE assets (kind TEXT NOT NULL, id TEXT NOT NULL, meta TEXT NOT NULL, written TEXT, PRIMARY KEY (kind, id)) WITHOUT ROWID",
 ];
 
-/// The tables a release with dungeons has besides. One without hasn't got them, so it opens in apps
-/// from before there were dungeons.
-pub(crate) const DUNGEON_SCHEMA: [&str; 2] = [
-    "CREATE TABLE dungeons (dungeon TEXT NOT NULL PRIMARY KEY, settings TEXT NOT NULL) WITHOUT ROWID",
-    "CREATE TABLE dungeon_records (dungeon TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, record TEXT NOT NULL, written TEXT, PRIMARY KEY (dungeon, kind, id)) WITHOUT ROWID",
-];
-
-/// Lands or dungeons, each one's settings and records by its key.
+/// Lands, each one's settings and records by its key.
 type Spaces = BTreeMap<String, (Box<str>, Arc<Texts>)>;
 
 /// What a release's records file holds, read.
@@ -57,8 +49,6 @@ pub struct Contents {
     pub records: Records,
     /// Each Land's settings and records, by its key.
     pub lands: BTreeMap<String, (Map<String, Value>, Records)>,
-    /// Each dungeon's settings and records, by its id.
-    pub dungeons: BTreeMap<String, (Map<String, Value>, Records)>,
     /// Each asset's metadata, its `file` among it, by kind and id.
     pub assets: BTreeMap<(String, String), Map<String, Value>>,
     /// Each asset's metadata's stamp, where it has one, by kind and id.
@@ -72,12 +62,10 @@ pub struct Stored {
     records: Arc<Texts>,
     /// Each Land's settings and records, by its key.
     lands: Spaces,
-    /// Each dungeon's settings and records, by its id.
-    dungeons: Spaces,
     /// Each asset's metadata, by kind and id.
     assets: BTreeMap<(String, String), Box<str>>,
     /// Each record's, Land record's and asset's stamp, where it has one: by kind and id, a Land
-    /// record's kind `lands/<land>/<kind>`, a dungeon's `dungeons/<id>/<kind>`, an asset's `assets/<kind>`.
+    /// record's kind `lands/<land>/<kind>`, an asset's `assets/<kind>`.
     written: BTreeMap<(String, String), Box<str>>,
 }
 
@@ -92,8 +80,8 @@ impl Stored {
         self.records.clone()
     }
 
-    /// The records in folder `dir` of the package's source: `records`, or a Land's or dungeon's.
-    /// None where it hasn't that Land or dungeon.
+    /// The records in folder `dir` of the package's source: `records`, or a Land's. None where it
+    /// hasn't that Land.
     pub(crate) fn records_in(&self, dir: &str) -> Records {
         if dir == "records" {
             return self.records();
@@ -117,11 +105,10 @@ impl Stored {
             .unwrap_or_default()
     }
 
-    /// The Land or dungeon whose folder in the package's source is `dir`.
+    /// The Land whose folder in the package's source is `dir`.
     fn space(&self, dir: &str) -> Option<&(Box<str>, Arc<Texts>)> {
         match dir.split_once('/')? {
             ("lands", key) => self.lands.get(key),
-            (DUNGEONS, id) => self.dungeons.get(id),
             _ => None,
         }
     }
@@ -131,19 +118,9 @@ impl Stored {
         self.lands.get(key).map(|(settings, _)| parse(settings))
     }
 
-    /// Dungeon `id`'s settings, or None where it hasn't that dungeon.
-    pub fn dungeon_settings(&self, id: &str) -> Option<Map<String, Value>> {
-        self.dungeons.get(id).map(|(settings, _)| parse(settings))
-    }
-
     /// Its Lands' keys, in order.
     pub fn lands(&self) -> impl Iterator<Item = &str> {
         self.lands.keys().map(String::as_str)
-    }
-
-    /// Its dungeons' ids, in order.
-    pub fn dungeons(&self) -> impl Iterator<Item = &str> {
-        self.dungeons.keys().map(String::as_str)
     }
 
     /// The assets of kind `kind`, by id in order: each one's metadata and stamp.
@@ -174,17 +151,14 @@ impl Stored {
             records: self.records(),
             ..Contents::default()
         };
-        let read = |dir: &str, spaces: &Spaces| {
-            spaces
-                .iter()
-                .map(|(key, (settings, _))| {
-                    let records = self.records_in(&format!("{dir}/{key}/records"));
-                    (key.clone(), (parse(settings), records))
-                })
-                .collect()
-        };
-        out.lands = read("lands", &self.lands);
-        out.dungeons = read(DUNGEONS, &self.dungeons);
+        out.lands = self
+            .lands
+            .iter()
+            .map(|(key, (settings, _))| {
+                let records = self.records_in(&format!("lands/{key}/records"));
+                (key.clone(), (parse(settings), records))
+            })
+            .collect();
         for ((kind, id), meta) in &self.assets {
             out.assets.insert((kind.clone(), id.clone()), parse(meta));
             if let Some(w) = self.written.get(&(format!("assets/{kind}"), id.clone())) {
@@ -291,12 +265,6 @@ pub fn write(contents: &Contents) -> Result<Vec<u8>, Error> {
             }
         }
         write_spaces(&tx, "land", &contents.lands)?;
-        if !contents.dungeons.is_empty() {
-            for create in DUNGEON_SCHEMA {
-                tx.execute(create, []).map_err(sql)?;
-            }
-            write_spaces(&tx, "dungeon", &contents.dungeons)?;
-        }
         for ((kind, id), meta) in &contents.assets {
             let written = stamp(contents.asset_written.get(&(kind.clone(), id.clone())));
             tx.execute(
@@ -372,11 +340,7 @@ pub fn read(bytes: &[u8]) -> Result<Stored, Error> {
         .collect::<Result<_, _>>()
         .map_err(sql)?;
     drop(schema);
-    let has_dungeons = have.len() > SCHEMA.len();
     let mut want: Vec<&str> = SCHEMA.to_vec();
-    if has_dungeons {
-        want.extend(DUNGEON_SCHEMA);
-    }
     want.sort_by_key(|s| s.split(' ').nth(2).unwrap_or(""));
     if have.iter().map(Option::as_deref).collect::<Vec<_>>()
         != want.iter().map(|s| Some(*s)).collect::<Vec<_>>()
@@ -421,7 +385,7 @@ pub fn read(bytes: &[u8]) -> Result<Stored, Error> {
         records.insert(&kind, &id, &object(format!("{kind}/{id}"), json)?);
         stamp(format!("{kind}/{id}"), kind, &id, written)?;
     }
-    // The Lands or dungeons of tables `<what>s` and `<what>_records`.
+    // The Lands of tables `<what>s` and `<what>_records`.
     let mut spaces = |what: &str| -> Result<Spaces, Error> {
         let mut found: BTreeMap<String, (Box<str>, Texts)> = BTreeMap::new();
         for row in rows(
@@ -447,8 +411,7 @@ pub fn read(bytes: &[u8]) -> Result<Stored, Error> {
             let at = format!("{what}s/{key}/{kind}/{id}");
             let record = object(at.clone(), json)?;
             let Some((_, texts)) = found.get_mut(&key) else {
-                let named = if what == "land" { "Land" } else { what };
-                return Err(Error::Invalid(key, format!("has records but isn't a {named}")));
+                return Err(Error::Invalid(key, "has records but isn't a Land".into()));
             };
             texts.insert(&kind, &id, &record);
             stamp(at, format!("{what}s/{key}/{kind}"), &id, written)?;
@@ -459,10 +422,6 @@ pub fn read(bytes: &[u8]) -> Result<Stored, Error> {
             .collect())
     };
     let lands = spaces("land")?;
-    let dungeons = match has_dungeons {
-        true => spaces("dungeon")?,
-        false => Spaces::new(),
-    };
     for row in rows(
         "SELECT kind, id, meta, COALESCE(written, '') FROM assets ORDER BY kind, id",
         4,
@@ -485,7 +444,6 @@ pub fn read(bytes: &[u8]) -> Result<Stored, Error> {
     }
     out.records = Arc::new(records);
     out.lands = lands;
-    out.dungeons = dungeons;
     Ok(out)
 }
 
@@ -528,11 +486,6 @@ mod tests {
         c.lands
             .insert("main".into(), (map(json!({"name": "Main"})), land));
         c.lands.insert("isle".into(), (Map::new(), Default::default()));
-        let mut cellar = crate::records::Records::default();
-        cellar.insert("spawns", "s1", map(json!({"id": "s1"}))).unwrap();
-        cellar.set_written("spawns", "s1", map(json!({"build": "0.1.0+ddddddd"})));
-        c.dungeons
-            .insert("cellar".into(), (map(json!({"name": "Cellar"})), cellar));
         c.assets
             .insert(("scores".into(), "vale/a".into()), map(json!({"file": "a.mid"})));
         let stamp = |build: &str| map(json!({"build": build, "at": "2026-12-10T07:30:00Z"}));
@@ -592,19 +545,6 @@ mod tests {
     }
 
     #[test]
-    fn only_a_release_with_dungeons_has_their_tables() {
-        let mut none = contents();
-        none.dungeons.clear();
-        let bytes = write(&none).unwrap();
-        let back = read(&bytes).unwrap();
-        assert_eq!(back.contents(), none);
-        assert_eq!(back.dungeons().count(), 0);
-        let has = |bytes: &[u8]| String::from_utf8_lossy(bytes).contains("CREATE TABLE dungeons");
-        assert!(!has(&bytes));
-        assert!(has(&write(&contents()).unwrap()));
-    }
-
-    #[test]
     fn a_stamp_that_isnt_an_object_is_refused() {
         let bytes = write(&contents()).unwrap();
         let bad = altered(
@@ -638,8 +578,11 @@ mod tests {
             read(&altered(&bytes, &format!("PRAGMA user_version = {newer_minor}"))),
             Err(Error::Newer(_))
         ));
-        // A file from before formats had a minor reads as that major's first.
-        assert!(read(&altered(&bytes, "PRAGMA user_version = 1")).is_ok());
+        // A file from before formats had a minor is that major's first, here an older one.
+        assert!(matches!(
+            read(&altered(&bytes, "PRAGMA user_version = 1")),
+            Err(Error::Older(v)) if v == Version { major: 1, minor: 0 }
+        ));
         assert_eq!(format_of(1), Version { major: 1, minor: 0 });
         assert_eq!(
             format_of(user_version(Version { major: 3, minor: 7 })),
@@ -673,14 +616,7 @@ mod tests {
             "isn't a Land",
         );
         refused(
-            &altered(
-                &bytes,
-                "INSERT INTO dungeon_records VALUES ('nowhere', 'spawns', 's', '{}', NULL)",
-            ),
-            "isn't a dungeon",
-        );
-        refused(
-            &altered(&bytes, "DROP TABLE dungeon_records"),
+            &altered(&bytes, "DROP TABLE land_records"),
             "holds tables other than a release's",
         );
         // Damaged pages: whatever's wrong, it's an error, never a crash.

@@ -41,9 +41,6 @@ pub struct Holds {
     pub records: Vec<String>,
     /// Its Lands' keys.
     pub lands: Vec<String>,
-    /// Its dungeons' ids, left out where it has none.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub dungeons: Vec<String>,
     /// The kinds of its assets.
     pub assets: Vec<String>,
 }
@@ -102,11 +99,17 @@ impl Manifest {
             .map_err(|e| Error::Json(MANIFEST.to_string(), e))?
             .get("format")
             .and_then(|v| format_in(v).ok());
-        if let Some(format) = format.filter(|f| f.major > 0) {
-            check_format(format)?;
+        let older = format.filter(|f| f.major > 0 && f.major + 1 == FORMAT.major && !folder.is_release());
+        match (older, format.filter(|f| f.major > 0)) {
+            (Some(_), _) => older_source(folder)?,
+            (None, Some(format)) => check_format(format)?,
+            (None, None) => {}
         }
-        let manifest: Manifest =
+        let mut manifest: Manifest =
             serde_json::from_slice(&bytes).map_err(|e| Error::Json(MANIFEST.to_string(), e))?;
+        if older.is_some() {
+            manifest.format = FORMAT;
+        }
         manifest.check()?;
         Ok(manifest)
     }
@@ -179,6 +182,21 @@ impl Manifest {
         folder
             .walk(&format!("records/{WORLD}"))
             .is_ok_and(|files| files.iter().any(|f| f.ends_with(".json")))
+    }
+}
+
+/// Refused where the source in `folder`, in the major before this app's, holds what this major
+/// hasn't got. One that doesn't is this major's but for the format it says, which it's written in
+/// next. Format 2.0 took away old dungeons, `dungeons/<id>/`: each is an instanced Land now.
+fn older_source(folder: &Folder) -> Result<(), Error> {
+    match folder.folders("dungeons")?.first() {
+        Some(id) => Err(Error::Invalid(
+            format!("dungeons/{id}"),
+            format!(
+                "is an old dungeon, which format {FORMAT} hasn't got: rebuild it as an instanced Land in an app from before {FORMAT}, or take it away"
+            ),
+        )),
+        None => Ok(()),
     }
 }
 
@@ -342,15 +360,45 @@ mod tests {
     }
 
     #[test]
+    fn a_source_of_the_major_before_is_read_as_this_one_but_for_an_old_dungeon() {
+        let (_dir, f) = folder();
+        let before = format!(
+            r#"{{"slug":"x","name":"X","version":"1.0","format":"{}.17"}}"#,
+            FORMAT.major - 1
+        );
+        f.write(MANIFEST, before.as_bytes()).unwrap();
+        let m = Manifest::read(&f).unwrap();
+        assert_eq!(m.format, FORMAT, "written in this one next");
+        f.write("dungeons/cellar/dungeon.json", b"{}").unwrap();
+        let why = Manifest::read(&f).unwrap_err().to_string();
+        assert!(
+            why.contains("dungeons/cellar") && why.contains("instanced Land"),
+            "{why}"
+        );
+    }
+
+    #[test]
     fn a_format_of_a_major_alone_is_its_first_minor() {
         let (_dir, f) = folder();
-        f.write(MANIFEST, br#"{"slug":"x","name":"X","version":"1.0","format":1}"#)
-            .unwrap();
+        let whole = format!(
+            r#"{{"slug":"x","name":"X","version":"1.0","format":{}}}"#,
+            FORMAT.major
+        );
+        f.write(MANIFEST, whole.as_bytes()).unwrap();
         let m = Manifest::read(&f).unwrap();
-        assert_eq!(m.format, Version { major: 1, minor: 0 });
+        assert_eq!(
+            m.format,
+            Version {
+                major: FORMAT.major,
+                minor: 0
+            }
+        );
         m.write(&f).unwrap();
         let text = String::from_utf8(f.read(MANIFEST).unwrap().unwrap()).unwrap();
-        assert!(text.contains("\"format\": \"1.0\""), "{text}");
+        assert!(
+            text.contains(&format!("\"format\": \"{}.0\"", FORMAT.major)),
+            "{text}"
+        );
         for bad in [r#""1""#, r#""x.y""#, "-1", "true"] {
             let text = format!(r#"{{"slug":"x","name":"X","version":"1.0","format":{bad}}}"#);
             f.write(MANIFEST, text.as_bytes()).unwrap();
@@ -421,14 +469,14 @@ mod tests {
         let (_dir, f) = folder();
         f.write(
             MANIFEST,
-            br#"{"slug":"x","kind":"world","name":"X","version":"1.0","format":1}"#,
+            br#"{"slug":"x","kind":"world","name":"X","version":"1.0","format":2}"#,
         )
         .unwrap();
         let m = Manifest::read(&f).unwrap();
         assert_eq!(m, {
             let mut m = Manifest::new("x", "X");
             m.version = "1.0".parse().unwrap();
-            m.format = "1.0".parse().unwrap();
+            m.format = "2.0".parse().unwrap();
             m.old_kind = Some("world".to_string());
             m
         });

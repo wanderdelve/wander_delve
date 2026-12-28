@@ -42,8 +42,25 @@ pub(crate) fn run_majors<T>(
     Ok(())
 }
 
-/// Every step there is, in order of `from`. None yet: format 1 is the first.
-pub const STEPS: &[Step] = &[];
+/// Every step there is, in order of `from`.
+pub const STEPS: &[Step] = &[Step {
+    from: 1,
+    apply: drop_old_dungeons,
+}];
+
+/// 1 to 2: old dungeons go, with nothing kept of them. Each was a `dungeons/<id>/` of its own,
+/// with its settings and records in the records file's `dungeons` and `dungeon_records` tables and
+/// its ids in the manifest's `holds.dungeons`. A dungeon is an instanced Land now, which a release
+/// in format 1 can hold already.
+fn drop_old_dungeons(raw: &mut Raw) -> Result<(), String> {
+    raw.tables.remove("dungeons");
+    raw.tables.remove("dungeon_records");
+    raw.files.retain(|path, _| !path.starts_with("dungeons/"));
+    if let Some(serde_json::Value::Object(holds)) = raw.manifest.get_mut("holds") {
+        holds.remove("dungeons");
+    }
+    Ok(())
+}
 
 /// Runs every step in `steps` from `raw`'s major to `to`'s, in order, and gives it format `to`.
 /// A release in `to`'s major takes its minor with nothing changed, since a minor only adds. One

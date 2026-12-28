@@ -106,7 +106,6 @@ mod tests {
             records: all(records),
             lands: all(lands),
             assets: all(assets),
-            ..Holds::default()
         }
     }
 

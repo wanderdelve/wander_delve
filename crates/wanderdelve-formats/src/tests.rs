@@ -100,6 +100,45 @@ fn steps_run_one_major_at_a_time_in_order() {
 }
 
 #[test]
+fn format_1_s_old_dungeons_go_on_the_way_to_2() {
+    let dir = tempfile::tempdir().unwrap();
+    let (path, release) = released(dir.path());
+    let mut raw = Raw::read(&path).unwrap();
+    raw.format = version(1, 17);
+    let table = |create: &str, columns: &[&str], row: &[&str]| crate::Table {
+        create: create.to_string(),
+        columns: columns.iter().map(|c| c.to_string()).collect(),
+        rows: vec![row.iter().map(|c| Cell::Text(c.to_string())).collect()],
+    };
+    raw.tables.insert(
+        "dungeons".into(),
+        table(
+            "CREATE TABLE dungeons (dungeon TEXT NOT NULL PRIMARY KEY, settings TEXT NOT NULL) WITHOUT ROWID",
+            &["dungeon", "settings"],
+            &["cellar", "{}"],
+        ),
+    );
+    raw.tables.insert(
+        "dungeon_records".into(),
+        table(
+            "CREATE TABLE dungeon_records (dungeon TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, record TEXT NOT NULL, written TEXT, PRIMARY KEY (dungeon, kind, id)) WITHOUT ROWID",
+            &["dungeon", "kind", "id", "record", "written"],
+            &["cellar", "spawns", "s1", "{}", ""],
+        ),
+    );
+    raw.files
+        .insert("dungeons/cellar/placements/0_0.jsonl".into(), b"{}\n".to_vec());
+    raw.manifest["holds"]["dungeons"] = json!(["cellar"]);
+    run(&mut raw, crate::STEPS, FORMAT).unwrap();
+    assert_eq!(raw.format, FORMAT);
+    assert!(!raw.tables.contains_key("dungeons") && !raw.tables.contains_key("dungeon_records"));
+    assert!(raw.files.keys().all(|f| !f.starts_with("dungeons/")));
+    assert!(raw.manifest["holds"].get("dungeons").is_none());
+    let written = raw.write().unwrap();
+    assert_eq!(written.hash, release.hash, "the rest as it was");
+}
+
+#[test]
 fn a_major_nothing_upgrades_or_a_newer_format_is_refused() {
     let dir = tempfile::tempdir().unwrap();
     let (path, _) = released(dir.path());
@@ -348,10 +387,12 @@ fn a_raw_release_zips_as_it_is_and_reads_back_the_same() {
     assert_eq!(Raw::read(&old).unwrap(), raw);
     assert_eq!(crate::peek(&old).unwrap().format, version(0, 0));
     assert!(upgrade(&old).is_err(), "nothing upgrades format 0");
-    let step = [Step {
-        from: 0,
-        apply: |_| Ok(()),
-    }];
-    let up = crate::upgrade_through(&old, &step, &Default::default()).unwrap();
+    let steps: Vec<Step> = (0..FORMAT.major)
+        .map(|from| Step {
+            from,
+            apply: |_| Ok(()),
+        })
+        .collect();
+    let up = crate::upgrade_through(&old, &steps, &Default::default()).unwrap();
     assert_eq!(up.manifest.format, FORMAT);
 }

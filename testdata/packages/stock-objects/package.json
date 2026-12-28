@@ -2,6 +2,6 @@
   "slug": "stock-objects",
   "name": "Stock objects",
   "version": "1.0",
-  "format": "1.17",
+  "format": "2.0",
   "dependencies": []
 }

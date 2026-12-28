@@ -2,6 +2,6 @@
   "slug": "test-mine",
   "name": "Cane",
   "version": "0.1",
-  "format": "1.17",
+  "format": "2.0",
   "dependencies": []
 }

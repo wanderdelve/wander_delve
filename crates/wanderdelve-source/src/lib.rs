@@ -1,11 +1,10 @@
 //! A package's source, as authors keep it in git (`.agents/package-source.md`), read and written whole
 //! (`package`): its manifest
-//! (`manifest`), its records (`records`), its assets (`assets`), its dungeons (`dungeon`), its Lands (`land`), their ground's grid files (`grid`) their placements (`placements`) and their cave networks (`caves`), sets of packages played together (`set`), and the files they're kept in (`files`), read only inside
+//! (`manifest`), its records (`records`), its assets (`assets`), its Lands (`land`), their ground's grid files (`grid`) their placements (`placements`) and their cave networks (`caves`), sets of packages played together (`set`), and the files they're kept in (`files`), read only inside
 //! the package's folder.
 
 pub mod assets;
 pub mod caves;
-pub mod dungeon;
 pub mod edit;
 pub mod files;
 pub mod grid;
@@ -25,7 +24,6 @@ pub mod written;
 pub mod zipped;
 
 pub use caves::{Cave, Caves, Span, Voxels};
-pub use dungeon::Dungeon;
 pub use land::{Chunk, Ground, Land};
 pub use manifest::{Dependency, Manifest, Version};
 pub use package::Package;
@@ -35,11 +33,12 @@ pub use set::{Member, PackageSet};
 
 /// The version of the source format this crate reads and writes, `major.minor`. A new minor
 /// version only adds to the format, so this app reads every older minor of its major as it is. A
-/// new major version renames, takes away or changes something, and a package in an older major is
-/// upgraded to this one before it's read. Bump it whenever what defines the format changes,
+/// new major version renames, takes away or changes something, and a release in an older major is
+/// upgraded to this one before it's read. A source of the major before is read too, but for what
+/// that major had that this one hasn't (`manifest::older_source`), and written in this one. Bump it whenever what defines the format changes,
 /// which `the_format_moves_with_what_defines_it` checks: the record schemas in `schema/`, the
 /// records file's tables and the manifest's fields.
-pub const FORMAT: Version = Version { major: 1, minor: 17 };
+pub const FORMAT: Version = Version { major: 2, minor: 0 };
 
 /// Refused where this app can't read a package in format `format`: one newer than this app's, or
 /// one of an older major, which has to be upgraded first.
@@ -131,8 +130,8 @@ mod tests {
 
     /// The format `FORMAT_HASH` was taken in, and the hash of what defined it then.
     const FORMAT_HASH: (&str, &str) = (
-        "1.17",
-        "6e3640e58bbd59b4342200b93039d02d1f4ae0769355284ac44fcedc2bc5f5b7",
+        "2.0",
+        "7ee8e5c88e638b462928ef3c7593524a3e65eeaa5146d1b708fde834d1204ec5",
     );
 
     /// The schemas that aren't a package's: the messages client and server speak.
@@ -169,10 +168,7 @@ mod tests {
             shape_of(&mut schema);
             text.push_str(&format!("{name}\n{schema}\n"));
         }
-        for create in crate::release_db::SCHEMA
-            .iter()
-            .chain(&crate::release_db::DUNGEON_SCHEMA)
-        {
+        for create in crate::release_db::SCHEMA {
             text.push_str(&format!("{create}\n"));
         }
         let mut manifest = crate::Manifest::new("x", "X");
@@ -181,10 +177,7 @@ mod tests {
             version: Some(manifest.version),
             hash: Some("a".repeat(64)),
         });
-        manifest.holds = Some(crate::manifest::Holds {
-            dungeons: vec!["d".into()],
-            ..Default::default()
-        });
+        manifest.holds = Some(crate::manifest::Holds::default());
         let mut fields = serde_json::to_value(&manifest).unwrap();
         fields["format"] = json!("");
         text.push_str(&fields.to_string());
