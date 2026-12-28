@@ -109,6 +109,10 @@
               "additionalProperties": false
             }
           },
+          "atmosphere": {
+            "$ref": "common.schema.json#/$defs/atmosphere",
+            "description": "the light and fog over the zone, where no location or region says"
+          },
           "score": {
             "$ref": "common.schema.json#/$defs/scoreRef",
             "description": "the score for the zone, where none of its locations or regions names one"
@@ -269,6 +273,14 @@
             },
             "description": "Its region's outline's corners: the land round it it stands for, grown over the land so its zone's regions cover the zone.",
             "minItems": 3
+          },
+          "atmosphere": {
+            "$ref": "common.schema.json#/$defs/atmosphere",
+            "description": "the light and fog in the location"
+          },
+          "regionAtmosphere": {
+            "$ref": "common.schema.json#/$defs/atmosphere",
+            "description": "the light and fog in the rest of its region, round the location; inside the outline too, if the location has none"
           },
           "score": {
             "$ref": "common.schema.json#/$defs/scoreRef",

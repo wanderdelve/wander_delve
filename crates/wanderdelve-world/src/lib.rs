@@ -9,6 +9,9 @@
 
 pub mod achievements;
 pub mod areas;
+pub mod atmospheres;
+#[cfg(test)]
+mod atmospheres_tests;
 pub mod bodies;
 pub mod bodybase;
 pub mod boundary;

@@ -35,6 +35,10 @@
           "name": {
             "type": "string"
           },
+          "atmosphere": {
+            "$ref": "common.schema.json#/$defs/atmosphere",
+            "description": "the light and fog over the continent, where no zone, biome or place says"
+          },
           "score": {
             "$ref": "common.schema.json#/$defs/scoreRef",
             "description": "the score for the continent, where nothing more specific names one"
@@ -179,6 +183,10 @@
         "type": "string",
         "pattern": "^[a-z0-9]+(-[a-z0-9]+)*:[a-z0-9]+(-[a-z0-9]+)*$"
       }
+    },
+    "atmosphere": {
+      "$ref": "common.schema.json#/$defs/atmosphere",
+      "description": "the light and fog everywhere no Land, zone, biome or place says"
     },
     "score": {
       "$ref": "common.schema.json#/$defs/scoreRef",

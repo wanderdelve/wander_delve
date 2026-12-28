@@ -27,6 +27,67 @@
       "type": "string",
       "pattern": "^#[0-9a-f]{6}$"
     },
+    "atmosphere": {
+      "type": "object",
+      "description": "a place's ambient light and fog: in a cave all its light but placed lights, on the surface a tint over the day's light and fog by share",
+      "additionalProperties": false,
+      "properties": {
+        "light": {
+          "$ref": "#/$defs/color",
+          "description": "its ambient light's colour, sRGB; a cave's cool dark #585d72 where left out"
+        },
+        "strength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "how bright its ambient light is, 1 where left out"
+        },
+        "shade": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 4
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 4
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "description": "how much of its light falls on what faces down and what faces up, [0.5, 1.2] where left out"
+        },
+        "fog": {
+          "$ref": "#/$defs/color",
+          "description": "its fog's colour, sRGB; a cave's #0c0d12 where left out"
+        },
+        "fogFt": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "description": "where its fog starts and where nothing shows through it, ft; [20, 160] where left out"
+        },
+        "share": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "on the surface, how much it tints the day's light and fog, 0.5 where left out; caves and a black sky take it whole"
+        }
+      }
+    },
     "colors": {
       "type": "array",
       "description": "[main, trim]",

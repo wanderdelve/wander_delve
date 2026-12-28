@@ -37,6 +37,8 @@ pub struct Dungeon {
     pub boundary: Option<crate::boundary::Boundary>,
     /// An instanced Land's switches, which each copy keeps.
     pub switches: Vec<crate::switches::Switch>,
+    /// The light and fog over it where no zone, biome or place says.
+    pub atmosphere: Option<crate::atmospheres::Atmosphere>,
 }
 
 /// A way into a dungeon and out of it.
@@ -422,6 +424,7 @@ struct Kept {
     respawn: f64,
     #[serde(default)]
     boundary: Vec<[f64; 2]>,
+    atmosphere: Option<crate::atmospheres::Atmosphere>,
 }
 
 /// Reads a dungeon's settings, or says why they don't read.
@@ -432,7 +435,10 @@ fn read_kept(settings: serde_json::Map<String, serde_json::Value>) -> Result<Kep
 /// Why an instanced Land's `instanced` settings, `settings`, don't read, if they don't.
 pub fn instanced_problem(settings: &serde_json::Value) -> Option<String> {
     let settings = settings.as_object()?.clone();
-    read_kept(settings).err().map(|e| e.to_string())
+    match read_kept(settings) {
+        Err(e) => Some(e.to_string()),
+        Ok(kept) => kept.atmosphere.and_then(|a| a.problem()),
+    }
 }
 
 /// A dungeon's copies can be reset unless it says.
@@ -672,6 +678,7 @@ pub fn dungeons_in(source: &Source) -> BTreeMap<String, Dungeon> {
                 land,
                 boundary: crate::boundary::Boundary::of(kept.boundary),
                 switches: Vec::new(),
+                atmosphere: kept.atmosphere,
             },
         );
     }

@@ -26,6 +26,9 @@ pub struct CaveTheme {
     pub rock_texture: Option<String>,
     #[serde(default)]
     pub floor_texture: Option<String>,
+    /// The light and fog in its networks' caves, or None for a cave's cool dark.
+    #[serde(default)]
+    pub atmosphere: Option<wanderdelve_world::atmospheres::Atmosphere>,
 }
 
 /// The ground textures on the rock and the floors of each of `GRAINS`, where a theme names none.
@@ -46,6 +49,7 @@ impl CaveTheme {
             grain: if hewn { "mined" } else { "jagged" }.into(),
             rock_texture: None,
             floor_texture: None,
+            atmosphere: None,
         }
     }
 

@@ -11,6 +11,10 @@
   ],
   "additionalProperties": false,
   "properties": {
+    "atmosphere": {
+      "$ref": "common.schema.json#/$defs/atmosphere",
+      "description": "the light and fog in its networks' caves, unless a network gives its own"
+    },
     "rock": {
       "$ref": "#/$defs/rgb",
       "description": "its rock's colour, sRGB"

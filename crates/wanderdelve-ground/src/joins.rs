@@ -89,6 +89,7 @@ impl Style {
             grain: grain.into(),
             rock_texture,
             floor_texture,
+            atmosphere: None,
         }
     }
 }
