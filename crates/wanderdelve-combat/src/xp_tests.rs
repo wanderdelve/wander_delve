@@ -237,14 +237,16 @@ fn a_yielding_mob_kneels_counted_as_a_kill() {
 }
 
 /// A placement that classes its creature an elite gives an elite's health and is worth an elite's
-/// experience, though its creature is a normal one.
+/// experience, though its creature is a normal one; and one that makes it a solo pull gives it
+/// twice that health and half again its size, but not a boss.
 #[test]
 fn a_placement_classes_its_creature() {
-    let kill = |classification: &str| {
+    let kill = |classification: &str, solo_pull: bool| {
         let mut f = Fight::new();
         f.set_dice(0.5);
         let placed = wanderdelve_world::Placed {
             classification: classification.into(),
+            solo_pull,
             ..crate::harness::placing("p1", "gobl0001", [100.0, 50.0, 110.0], 3)
         };
         let creature = goblin("gobl0001", "Goblin", "hostile");
@@ -262,10 +264,27 @@ fn a_placement_classes_its_creature() {
                 .creature
                 .clone()
                 .unwrap();
-        (health, xp_of(&f, p), c.classification.clone())
+        (
+            health,
+            xp_of(&f, p),
+            c.classification.clone(),
+            c.look["scale"].as_f64(),
+        )
     };
-    let (normal, elite) = (kill(""), kill("elite"));
-    assert_eq!(elite.0, normal.0 * 3.0, "an elite's health");
+    let (normal, elite, field) = (kill("", false), kill("elite", false), kill("elite", true));
+    assert_eq!(
+        elite.0,
+        (normal.0 * 1.25).round(),
+        "an elite's health, built for one"
+    );
     assert_eq!(elite.1, normal.1 * 2, "an elite's experience");
     assert_eq!((normal.2.as_str(), elite.2.as_str()), ("", "elite"));
+    assert_eq!(field.0, (normal.0 * 2.5).round(), "a field elite's health");
+    assert_eq!(
+        (elite.3, field.3),
+        (None, Some(1.5)),
+        "a solo pull is half again as big"
+    );
+    let boss = (kill("boss", false), kill("boss", true));
+    assert_eq!(boss.0.0, boss.1.0, "a boss is never a solo pull");
 }

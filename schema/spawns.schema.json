@@ -323,6 +323,10 @@
             ],
             "description": "a creature's, in place of its creature's own: how tough it is, what it's worth and how its nameplate shows; a dungeon's pulls are elite"
           },
+          "soloPull": {
+            "type": "boolean",
+            "description": "a creature meant to be fought alone, not in a pull, as a field elite or a dungeon's miniboss: twice the health and damage of others of its classification, and half again as big; never a boss"
+          },
           "scalesToGroup": {
             "type": "boolean",
             "description": "whether it grows for a bigger group that fights it, its zone's when left out"

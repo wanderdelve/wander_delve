@@ -405,6 +405,8 @@ pub struct Placed {
     pub levels: Option<Levels>,
     /// A creature's classification in place of its own, or "" for its own.
     pub classification: String,
+    /// Meant to be fought alone, not in a pull: tougher and bigger. Never a boss.
+    pub solo_pull: bool,
     /// Seconds after it dies.
     pub respawn: f64,
     /// How far it strays from where it spawned, or None for the default: 30 ft for a mob, none

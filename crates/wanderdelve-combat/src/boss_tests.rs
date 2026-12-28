@@ -162,7 +162,7 @@ fn bosses_and_elites_grow_with_the_group_theyre_built_for() {
             "a boss for {size}"
         );
     }
-    for (size, want) in [(1, (3.0, 3.0)), (5, (9.0, 5.0)), (7, (12.0, 5.0))] {
+    for (size, want) in [(1, (1.25, 1.25)), (5, (9.0, 5.0)), (7, (12.0, 5.0))] {
         assert_eq!(
             (class_health(&elite, size), class_damage(&elite, size)),
             want,

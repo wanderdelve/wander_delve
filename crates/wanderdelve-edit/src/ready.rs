@@ -129,10 +129,11 @@ impl Editing {
 
     /// What on the Land is worth a look but doesn't keep it from being ready: of a flow, the
     /// creatures whose group's tags leave them out; of an instanced Land, a boundary unusually
-    /// big, and mobs mostly not elite.
+    /// big, and mobs mostly not elite; off one, elites that aren't solo pulls.
     pub fn noted(&mut self) -> Vec<Found> {
         let mut out: Vec<Found> = self.boundary_noted().into_iter().collect();
         out.extend(self.elites_noted());
+        out.extend(self.field_elites_noted());
         let units = self.in_each_flow(|e| staged("units", e.groups_noted()).collect());
         out.extend(units.unwrap_or_default());
         out
@@ -211,6 +212,42 @@ impl Editing {
             spots: others,
             ..Found::default()
         })
+    }
+
+    /// Off an instanced Land, its elites that aren't solo pulls: built for one, they're made for a
+    /// dungeon's pulls, and half as tough as a field elite fought alone.
+    fn field_elites_noted(&mut self) -> Vec<Found> {
+        let Some(land) = self.package.lands.get(&self.land) else {
+            return Vec::new();
+        };
+        if wanderdelve_world::source::is_instanced(&land.settings) {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for u in self.units() {
+            if u.is_npc() || u.solo_pull() {
+                continue;
+            }
+            let Some(kind) = self.unit_kind(false, &u.creature) else {
+                continue;
+            };
+            if u.classification(&kind) != "elite" {
+                continue;
+            }
+            out.push(Found {
+                kind: "unit",
+                id: u.id.clone(),
+                name: kind.name.clone(),
+                why: "not-solo-pull".into(),
+                say: "an elite out of a dungeon that isn't a solo pull, so it's made for a pull and half \
+                      as tough as a field elite"
+                    .into(),
+                fixes: vec!["tick Solo pull, or place it in a dungeon's pull".into()],
+                at: Some([u.at.0, u.at.2]),
+                ..Found::default()
+            });
+        }
+        out
     }
 
     /// The package's lore, origins and World's joins that aren't ready, with the Land's records as

@@ -244,3 +244,34 @@ fn an_instanced_land_whose_mobs_are_mostly_not_elite_is_noted() {
         .unwrap();
     assert_eq!(e.noted(), [], "3 of 4 elite");
 }
+
+#[test]
+fn an_elite_off_a_dungeon_is_noted_till_its_a_solo_pull_and_a_boss_cant_be_one() {
+    let mut package = hills();
+    for c in [
+        json!({"id": "ogre", "name": "Ogre", "classification": "elite"}),
+        json!({"id": "king", "name": "King", "classification": "boss"}),
+    ] {
+        let id = c["id"].as_str().unwrap().to_string();
+        package.records.insert("creatures", &id, fields(c)).unwrap();
+    }
+    let (_dir, mut e) = opened(package, crate::testing::flat(1));
+    let ogre = e
+        .place_unit(&Who::Creature("ogre".into()), &[100.0, 100.0], 0.0)
+        .unwrap();
+    let king = e
+        .place_unit(&Who::Creature("king".into()), &[300.0, 100.0], 0.0)
+        .unwrap();
+    let noted = e.noted();
+    assert_eq!(whys(&noted), [("unit", "not-solo-pull")]);
+    assert_eq!(noted[0].id, ogre.id);
+    e.change_units(std::slice::from_ref(&ogre.id), &fields(json!({"soloPull": true})))
+        .unwrap();
+    assert_eq!(e.noted(), []);
+    let refused = e.change_units(std::slice::from_ref(&king.id), &fields(json!({"soloPull": true})));
+    assert!(
+        refused
+            .unwrap_err()
+            .contains("is a boss, which can't be a solo pull")
+    );
+}

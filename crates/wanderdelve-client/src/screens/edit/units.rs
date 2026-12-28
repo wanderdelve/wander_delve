@@ -579,9 +579,17 @@ impl EditScreen {
         let flags: &[(&str, &str)] = if u.is_npc() {
             &[("innkeeper", "Innkeeper"), ("mail", "Handles mail")]
         } else {
-            &[("scalesToGroup", "Scales to its group")]
+            &[
+                ("scalesToGroup", "Scales to its group"),
+                ("soloPull", "Solo pull"),
+            ]
         };
+        let boss = kind.as_ref().is_some_and(|k| u.classification(k) == "boss");
         for (key, label) in flags {
+            // A boss can't be a solo pull.
+            if *key == "soloPull" && boss && !flag(u, key) {
+                continue;
+            }
             let mut on = flag(u, key);
             if ui.checkbox(&mut on, *label).changed() {
                 changes.insert((*key).into(), if on { json!(true) } else { Value::Null });

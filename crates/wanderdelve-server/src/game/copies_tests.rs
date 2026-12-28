@@ -672,9 +672,10 @@ fn a_copys_mobs_are_built_for_the_group_its_dungeon_is_for_unless_placed_for_the
     got.sort_by_key(|g| g.0);
     assert_eq!(got[0].0, 1, "the one placed for its own group");
     assert_eq!(got[1].0, 5, "the one built for the dungeon's");
+    // Health is a whole number, so the share comes within a little of it.
     let five = class_health(&c, 5) / class_health(&c, 1);
     assert!(
-        (got[1].1 - five).abs() < 0.01 && (got[0].1 - 1.0).abs() < 0.01,
+        (got[1].1 / five - 1.0).abs() < 0.02 && (got[0].1 - 1.0).abs() < 0.01,
         "{got:?}"
     );
     assert!(class_damage(&c, 5) > class_damage(&c, 1));

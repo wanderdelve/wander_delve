@@ -51,10 +51,16 @@ fn share_of(n: f64) -> f64 {
 const RARE_SHARES: (f64, f64) = (1.4, 1.2);
 
 /// What an elite's health and damage are times a normal mob's, by how many players it's built
-/// for: alone, a field elite, 3 times both; from 2 a healer is there, so its damage jumps and
-/// holds, and its health grows a little under one for one with each player, 1.5 a player past 5.
-const ELITE_SHARES: [(f64, f64, f64); 4] =
-    [(1.0, 3.0, 3.0), (2.0, 4.0, 5.0), (3.0, 6.0, 5.0), (5.0, 9.0, 5.0)];
+/// for: alone, ELITE_ALONE both, for pulls of two or three in a dungeon for one (a solo pull, as
+/// a field elite is, has twice that); from 2 a healer is there, so its damage jumps and holds,
+/// and its health grows a little under one for one with each player, 1.5 a player past 5.
+const ELITE_SHARES: [(f64, f64, f64); 4] = [
+    (1.0, ELITE_ALONE, ELITE_ALONE),
+    (2.0, 4.0, 5.0),
+    (3.0, 6.0, 5.0),
+    (5.0, 9.0, 5.0),
+];
+const ELITE_ALONE: f64 = 1.25;
 
 /// What a boss's health and damage are times a normal mob's, by how many players it's built for.
 /// Alone, it's about the median of the classic five-player dungeons' bosses, 6 times the health,
@@ -282,23 +288,63 @@ pub fn radius_of(u: &Unit) -> f64 {
     body_reach(c) * size_of(Some(u)) * RADIUS_SHARE
 }
 
-/// A placed mob's creature as its placement classes it: `classification` in place of its own,
-/// unless that's "".
-pub fn classed(c: Arc<Creature>, classification: &str) -> Arc<Creature> {
-    if classification.is_empty() || c.classification == classification {
+/// How much more health and damage a solo pull has than others of its classification, and how
+/// much bigger it is.
+pub const SOLO_PULL_SHARE: f64 = 2.0;
+pub const SOLO_PULL_SIZE: f64 = 1.5;
+
+/// A placed mob's creature as its placement has it: its placement's classification in place of
+/// its own, unless that's "", and as a solo pull, SOLO_PULL_SHARE its health and damage and
+/// SOLO_PULL_SIZE its size, but never a boss.
+pub fn as_placed(c: Arc<Creature>, p: &Placed) -> Arc<Creature> {
+    let classification = if p.classification.is_empty() {
+        &c.classification
+    } else {
+        &p.classification
+    };
+    let solo = p.solo_pull && classification != "boss";
+    if *classification == c.classification && !solo {
         return c;
     }
     let mut own = (*c).clone();
-    own.classification = classification.to_string();
+    own.classification = classification.clone();
+    if solo {
+        own.health = share_of(own.health) * SOLO_PULL_SHARE;
+        own.damage = share_of(own.damage) * SOLO_PULL_SHARE;
+        own.reach = body_reach(Some(&c)) * SOLO_PULL_SIZE;
+        own.look = bigger(&own.look, SOLO_PULL_SIZE);
+    }
     Arc::new(own)
+}
+
+/// A look `by` times as big: its height or scale, each of a range or list, or a scale of `by`.
+fn bigger(look: &Value, by: f64) -> Value {
+    let mut look = look.clone();
+    let Some(o) = look.as_object_mut() else {
+        return look;
+    };
+    let key = if o.contains_key("height") {
+        "height"
+    } else {
+        "scale"
+    };
+    let times = |v: &Value| v.as_f64().map_or(v.clone(), |n| Value::from(n * by));
+    let grown = match o.get(key) {
+        Some(Value::Array(many)) => Value::Array(many.iter().map(times).collect()),
+        Some(v @ Value::Number(_)) => times(v),
+        _ => Value::from(by),
+    };
+    o.insert(key.into(), grown);
+    look
 }
 
 impl<S: CombatState> Combat<S> {
     /// A mob for a creature or NPC placed by hand, where it was placed, at a level from its levels,
-    /// classed as its placement says, built for its group: its own, or its zone's. An NPC goes by its own name and title, if it
-    /// has them, in place of its kind's. What an NPC says when talked to is the server's.
+    /// as its placement has it (as_placed), built for its group: its own, or its zone's. An NPC
+    /// goes by its own name and title, if it has them, in place of its kind's. What an NPC says
+    /// when talked to is the server's.
     pub fn placed(&mut self, id: i64, p: &Placed, c: Arc<Creature>, zone: Option<ZoneGroup>) -> Unit {
-        let c = classed(c, &p.classification);
+        let c = as_placed(c, p);
         let (lo, hi) = p.levels_of(Some(&c));
         let level = (lo + ((self.roll)() * (hi - lo + 1) as f64) as i64).min(hi);
         let (size, scales) = group_of(p, zone);

@@ -55,7 +55,8 @@ delvedit creature add $W --name "Marsh Skulker" --packages $P --fields '{
 |---|---|---|
 | trivial | 0.5 | 0.5 |
 | normal | 1 | 1 |
-| elite, built for one player | 3 | 3 |
+| elite, built for one player, in a pull | 1.25 | 1.25 |
+| `soloPull` on its placement, on top: a field elite or a miniboss, half again as big | 2 | 2 |
 | boss | 10 | 2.5 |
 | `rare: true`, on top | 1.4 | 1.2 |
 

@@ -137,6 +137,23 @@ impl Unit {
             .unwrap_or_default()
     }
 
+    /// Its classification: its own, or else `kind`'s, or else normal.
+    pub fn classification<'a>(&'a self, kind: &'a UnitKind) -> &'a str {
+        let own = self.settings.get("classification").and_then(Value::as_str);
+        match own.unwrap_or(&kind.classification) {
+            "" => "normal",
+            c => c,
+        }
+    }
+
+    /// Whether it's meant to be fought alone, not in a pull.
+    pub fn solo_pull(&self) -> bool {
+        self.settings
+            .get("soloPull")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    }
+
     /// Its rest area's corners, an innkeeper's, or none.
     pub fn rest(&self) -> Vec<[f64; 2]> {
         self.settings
@@ -462,9 +479,12 @@ impl Editing {
         if u.creature.is_empty() == u.npc.is_empty() {
             return Some(format!("{} needs a creature or an NPC, not both", u.id));
         }
-        let Some(_) = self.unit_kind(u.is_npc(), u.kind()) else {
+        let Some(kind) = self.unit_kind(u.is_npc(), u.kind()) else {
             return Some(format!("{} places {}, which there isn't", u.id, u.kind()));
         };
+        if u.solo_pull() && u.classification(&kind) == "boss" {
+            return Some(format!("{} is a boss, which can't be a solo pull", u.id));
+        }
         if !u.is_npc()
             && let Some(own) = NPC_OWN.iter().find(|k| u.settings.contains_key(**k))
         {
