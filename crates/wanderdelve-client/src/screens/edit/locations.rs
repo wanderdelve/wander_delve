@@ -144,6 +144,15 @@ impl EditScreen {
         ] {
             self.music_box(ui, label, place, l.rest.get(place.field()), unset);
         }
+        use wanderdelve_edit::atmospheres::Place as Air;
+        self.atmosphere_box(
+            ui,
+            "Atmosphere",
+            Air::Location(l.id.clone()),
+            l.rest.get("atmosphere"),
+        );
+        let round = l.rest.get("regionAtmosphere");
+        self.atmosphere_box(ui, "Atmosphere round it", Air::Region(l.id.clone()), round);
         let Some(editing) = &self.editing else {
             return;
         };

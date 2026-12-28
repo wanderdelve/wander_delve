@@ -320,6 +320,7 @@ impl EditScreen {
         if let Some(to) = pick_look(ui, "Music", &scores, named("score"), unset, true) {
             self.do_cave(&json!({"op": "caveScore", "net": net, "score": to}));
         }
+        self.cave_atmosphere_box(ui, net, cave.record.get("atmosphere"));
         ui.horizontal_wrapped(|ui| {
             ui.label("Move");
             let ways = [

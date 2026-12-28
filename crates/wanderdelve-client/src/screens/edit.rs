@@ -257,6 +257,9 @@ pub struct EditScreen {
     view_rect: Option<egui::Rect>,
 }
 
+mod atmospheres;
+#[cfg(test)]
+mod atmospheres_tests;
 mod biomes;
 mod boss_spots;
 mod cave_draft;

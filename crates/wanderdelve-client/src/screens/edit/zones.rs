@@ -268,6 +268,8 @@ impl EditScreen {
         }
         let place = Place::Zone(&id);
         self.music_box(ui, "Music", place, zone.rest.get(place.field()), "the World's");
+        let air = wanderdelve_edit::atmospheres::Place::Zone(id.clone());
+        self.atmosphere_box(ui, "Atmosphere", air, zone.rest.get("atmosphere"));
         let Some(editing) = &self.editing else {
             return;
         };
