@@ -131,6 +131,8 @@ pub struct Creature {
     pub phases: Vec<Phase>,
     /// Phases that break into the one it's in and go back to it when they end.
     pub intermissions: Vec<Phase>,
+    /// The music for its fight, as it names it: a bare name its own package's.
+    pub boss_track: Option<String>,
     /// What it casts with, from its abilities and the world's statuses, or None with none.
     #[serde(skip)]
     pub kit: Option<Arc<Class>>,
@@ -200,6 +202,12 @@ impl Triggers {
 }
 
 impl Creature {
+    /// The boss track its fight plays: another package's as <package>:<name>, the World's own by
+    /// its name alone, as every name is seen from the World.
+    pub fn track(&self) -> Option<&str> {
+        self.boss_track.as_deref().filter(|t| !t.is_empty())
+    }
+
     /// The abilities its phases and intermissions use, beyond its own: those their tactics list
     /// and those they enter with.
     pub fn phase_abilities(&self) -> Vec<String> {
@@ -479,7 +487,7 @@ fn name_as_seen(fields: &mut Map<String, Value>, seen: &dyn Fn(&str) -> String) 
             v => each(v),
         }
     }
-    for key in ["onDeath", "stealthed"] {
+    for key in ["onDeath", "stealthed", "bossTrack"] {
         fields.get_mut(key).into_iter().for_each(&mut each);
     }
     let tactics = fields.get_mut("tactics").and_then(|t| t.get_mut("abilities"));

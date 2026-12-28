@@ -777,6 +777,9 @@
         },
         {
           "$ref": "#/$defs/server.fightSummary"
+        },
+        {
+          "$ref": "#/$defs/server.bossFight"
         }
       ]
     },
@@ -7630,6 +7633,34 @@
       ],
       "type": "object",
       "x-go": "fightSummary"
+    },
+    "server.bossFight": {
+      "additionalProperties": false,
+      "description": "A boss with a boss track near you is fighting: sent as its fight starts and as it goes into each later phase, with the phase it's in, 0 its first, and as the fight ends, `won` as it dies or `wiped` as it resets. The client plays the track in place of the place's music",
+      "properties": {
+        "type": {
+          "const": "bossFight"
+        },
+        "id": {
+          "type": "integer",
+          "description": "the boss"
+        },
+        "track": {
+          "type": "string",
+          "description": "its boss track, <package>:<name>"
+        },
+        "phase": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end": {
+          "type": "string",
+          "description": "how the fight ended, won or wiped, or empty while it goes on"
+        }
+      },
+      "required": ["type", "id", "track", "phase", "end"],
+      "type": "object",
+      "x-go": "bossFight"
     }
   },
   "$id": "messages.schema.json",

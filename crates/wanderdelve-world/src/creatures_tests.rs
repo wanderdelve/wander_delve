@@ -265,6 +265,30 @@ fn a_world_overrides_another_packages_creature() {
 }
 
 #[test]
+fn a_creature_names_the_boss_track_its_fight_plays() {
+    let w = two_lands()
+        .record(
+            "creatures",
+            "grey-wolf",
+            r#"{"$overrides":"stock-gameplay:wolf","bossTrack":"stock-audio:black-knight"}"#,
+        )
+        .record(
+            "creatures",
+            "barrow-lord",
+            r#"{"id":"barrow-lord","name":"Barrow Lord","bossTrack":"dirge"}"#,
+        )
+        .open();
+    let wolf = w.creature("stock-gameplay:wolf").unwrap();
+    assert_eq!(wolf.track(), Some("stock-audio:black-knight"));
+    assert_eq!(
+        w.creature("barrow-lord").unwrap().track(),
+        Some("dirge"),
+        "the World's own"
+    );
+    assert_eq!(w.creature("stock-gameplay:kobold-skulker").unwrap().track(), None);
+}
+
+#[test]
 fn a_world_makes_kits_of_its_own() {
     let w = two_lands()
         .record(

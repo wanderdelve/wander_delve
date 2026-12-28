@@ -588,6 +588,9 @@
   "creatures": {
     "root": {
       "props": {
+        "bossTrack": {
+          "ref": "common.schema.json#/$defs/bossTrackRef"
+        },
         "faction": {
           "refers": "faction"
         },
@@ -616,6 +619,9 @@
       }
     },
     "defs": {
+      "common.schema.json#/$defs/bossTrackRef": {
+        "refers": "asset:bosses"
+      },
       "common.schema.json#/$defs/resource": {
         "props": {
           "specializations": {

@@ -292,6 +292,10 @@
       "$ref": "factions.schema.json#/$defs/standingChanges",
       "description": "what killing one does to its killers' standing with factions: each who'd get its experience gains or loses that much"
     },
+    "bossTrack": {
+      "$ref": "common.schema.json#/$defs/bossTrackRef",
+      "description": "the music that plays for those near while it fights, in place of the place's: its intro, then the loop of the phase it's in, bridging into each later phase at a bar line, and its victory as it dies or its wipe as the fight resets"
+    },
     "phases": {
       "description": "how it fights after it starts as its own fields say: each phase in order, the next starting when one of its triggers fires, once the one before has lasted its least",
       "type": "array",

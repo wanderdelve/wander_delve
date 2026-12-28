@@ -2240,6 +2240,12 @@
       "pattern": "^(none|([a-z0-9]+(-[a-z0-9]+)*:)?[a-z0-9]+(-[a-z0-9]+)*)$",
       "description": "the score that plays in a place: a package's as <package>:<name>, such as stock-audio:market-town, a score of the world's own by its name alone, or none for silence. The most specific place you're in that names one wins: cave network, location, its region, zone, continent, then the world."
     },
+    "bossTrackRef": {
+      "x-refers": "asset:bosses",
+      "type": "string",
+      "pattern": "^([a-z0-9]+(-[a-z0-9]+)*:)?[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "a boss track, music for a boss fight: a package's as <package>:<name>, such as stock-audio:black-knight, or one of the naming package's own by its name alone"
+    },
     "loreRefs": {
       "type": "array",
       "description": "the lore entries (lore/<slug>.md) this shows players, each with the entry's version when it was last checked against it; the game never reads it",

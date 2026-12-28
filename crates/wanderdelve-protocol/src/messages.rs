@@ -3418,6 +3418,24 @@ pub struct FightSummaryFromServer {
     pub downtime: f64,
 }
 
+/// `server.bossFight`: A boss with a boss track near you is fighting: sent as its fight starts and as it goes
+/// into each later phase, with the phase it's in, 0 its first, and as the fight ends, `won` as it dies or
+/// `wiped` as it resets. The client plays the track in place of the place's music
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct BossFightFromServer {
+    /// the boss
+    #[serde(default)]
+    pub id: i64,
+    /// its boss track, <package>:<name>
+    #[serde(default)]
+    pub track: String,
+    #[serde(default)]
+    pub phase: i64,
+    /// how the fight ended, won or wiped, or empty while it goes on
+    #[serde(default)]
+    pub end: String,
+}
+
 /// `fromServer`: A message the game server sends.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
@@ -3652,6 +3670,8 @@ pub enum ServerMessage {
     Inspected(InspectedFromServer),
     #[serde(rename = "fightSummary")]
     FightSummary(FightSummaryFromServer),
+    #[serde(rename = "bossFight")]
+    BossFight(BossFightFromServer),
 }
 
 /// `fromClient`: A message a client sends.
