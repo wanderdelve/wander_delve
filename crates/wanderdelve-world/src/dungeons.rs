@@ -188,22 +188,24 @@ impl End {
         if !self.goes_in(from, to) {
             return None;
         }
-        // A little short, so the next step is from in front of it too.
+        // A little short, so the next step is from the same side of it too.
         const SHORT_FT: f64 = 0.05;
+        let face = self.face_of(from);
         let (sin, cos) = self.yaw.sin_cos();
-        let ahead = (to[0] - self.at[0]) * sin + (to[2] - self.at[2]) * cos;
-        let back = INTO_FT + SHORT_FT - ahead;
+        let ahead = face * ((to[0] - self.at[0]) * sin + (to[2] - self.at[2]) * cos);
+        let back = face * (INTO_FT + SHORT_FT - ahead);
         Some([to[0] + back * sin, to[1], to[2] + back * cos])
     }
 
-    /// Whether a step to `to`, from in front of it at `from`, comes up to its surface or goes into
-    /// it, or stays at its surface: walking into it stops you there.
+    /// Whether a step to `to`, from in front of or behind it at `from`, comes up to its surface or
+    /// goes into it, or stays at its surface: walking into it stops you there.
     pub fn touches(&self, from: [f64; 3], to: [f64; 3]) -> bool {
+        let face = self.face_of(from);
         let (sin, cos) = self.yaw.sin_cos();
-        let ahead = |p: [f64; 3]| (p[0] - self.at[0]) * sin + (p[2] - self.at[2]) * cos - INTO_FT;
+        let ahead = |p: [f64; 3]| face * ((p[0] - self.at[0]) * sin + (p[2] - self.at[2]) * cos) - INTO_FT;
         let (was, is) = (ahead(from), ahead(to));
         if was <= 0.0 {
-            return false; // from behind it
+            return false; // from within it
         }
         if is <= 0.0 {
             return self.goes_in(from, to);
@@ -213,13 +215,15 @@ impl End {
         is <= TOUCH_FT && side.abs() <= self.width / 2.0 && (-OVER_FT..=self.height + OVER_FT).contains(&up)
     }
 
-    /// Whether a step from `from` to `to`, the feet's places, goes into it, from its front.
+    /// Whether a step from `from` to `to`, the feet's places, goes into it, from its front or its
+    /// back: it looks the same from both.
     pub fn goes_in(&self, from: [f64; 3], to: [f64; 3]) -> bool {
+        let face = self.face_of(from);
         let (sin, cos) = self.yaw.sin_cos();
-        // How far in front of it, and how far to its side.
+        // How far out from it on `from`'s side, and how far to its side.
         let place = |p: [f64; 3]| {
             let (x, z) = (p[0] - self.at[0], p[2] - self.at[2]);
-            (x * sin + z * cos - INTO_FT, x * cos - z * sin)
+            (face * (x * sin + z * cos) - INTO_FT, x * cos - z * sin)
         };
         let ((was, side), (is, to_side)) = (place(from), place(to));
         if was <= 0.0 || is > 0.0 {
@@ -229,6 +233,16 @@ impl End {
         let side = side + (to_side - side) * along;
         let up = from[1] + (to[1] - from[1]) * along - self.at[1];
         side.abs() <= self.width / 2.0 && (-OVER_FT..=self.height + OVER_FT).contains(&up)
+    }
+
+    /// Which side of it `p` is on: 1 in front, -1 behind.
+    fn face_of(&self, p: [f64; 3]) -> f64 {
+        let (sin, cos) = self.yaw.sin_cos();
+        if (p[0] - self.at[0]) * sin + (p[2] - self.at[2]) * cos < 0.0 {
+            -1.0
+        } else {
+            1.0
+        }
     }
 }
 

@@ -117,7 +117,7 @@ fn another_packages_dungeon_names_things_as_the_world_does() {
 }
 
 #[test]
-fn a_portal_is_gone_into_from_its_front_between_its_sides() {
+fn a_portal_is_gone_into_from_its_front_or_back_between_its_sides() {
     let end = End::new([100.0, 10.0, 50.0], 0.0);
     let goes = |from: [f64; 3], to: [f64; 3]| end.goes_in(from, to);
     assert!(goes([100.0, 10.0, 52.0], [100.0, 10.0, 50.5]), "into it");
@@ -125,7 +125,15 @@ fn a_portal_is_gone_into_from_its_front_between_its_sides() {
         goes([103.0, 12.0, 52.0], [103.0, 12.0, 48.0]),
         "at its side, in the air"
     );
-    assert!(!goes([100.0, 10.0, 48.0], [100.0, 10.0, 52.0]), "from behind");
+    assert!(goes([100.0, 10.0, 48.0], [100.0, 10.0, 52.0]), "from behind");
+    assert!(
+        !goes([100.0, 10.0, 49.5], [100.0, 10.0, 52.0]),
+        "already past its back"
+    );
+    assert!(
+        !goes([105.0, 10.0, 48.0], [105.0, 10.0, 52.0]),
+        "beside it, from behind"
+    );
     assert!(
         !goes([100.0, 10.0, 50.5], [100.0, 10.0, 49.0]),
         "already past its front"
@@ -145,7 +153,10 @@ fn a_portal_is_gone_into_from_its_front_between_its_sides() {
     // Turned, its front faces another way; you come out that way, clear of it.
     let turned = End::new([100.0, 10.0, 50.0], std::f64::consts::FRAC_PI_2);
     assert!(turned.goes_in([103.0, 10.0, 50.0], [100.0, 10.0, 50.0]));
-    assert!(!turned.goes_in([97.0, 10.0, 50.0], [103.0, 10.0, 50.0]));
+    assert!(
+        turned.goes_in([97.0, 10.0, 50.0], [103.0, 10.0, 50.0]),
+        "from behind"
+    );
     let out = turned.clear();
     assert!(
         (out[0] - 104.0).abs() < 1e-9 && (out[2] - 50.0).abs() < 1e-9,
@@ -165,10 +176,19 @@ fn a_step_into_a_shut_portal_stops_at_its_surface_and_slides_along_it() {
         "still held: {on:?}"
     );
     assert_eq!(end.stops(at, [11.0, 4.0, 23.0]), None, "free to back off");
+    let behind = end.stops([10.0, 4.0, 18.0], [10.0, 4.0, 22.0]).unwrap();
+    assert!(
+        behind[0] == 10.0 && (behind[2] - 18.95).abs() < 1e-9,
+        "at its back: {behind:?}"
+    );
+    assert!(
+        end.stops(behind, [10.0, 4.0, 19.5]).is_some(),
+        "still held from behind"
+    );
     assert_eq!(
-        end.stops([10.0, 4.0, 18.0], [10.0, 4.0, 22.0]),
+        end.stops(behind, [10.0, 4.0, 17.0]),
         None,
-        "from behind"
+        "free to back off behind"
     );
 }
 
@@ -255,8 +275,14 @@ fn a_step_stopped_at_a_portal_s_surface_or_standing_there_touches_it() {
         "beside it"
     );
     assert!(
-        !end.touches([100.0, 10.0, 48.0], [100.0, 10.0, 51.1]),
+        end.touches([100.0, 10.0, 48.0], [100.0, 10.0, 51.1]),
         "from behind"
+    );
+    let behind = end.stops([100.0, 10.0, 40.0], [100.0, 10.0, 60.0]).unwrap();
+    assert!(end.touches(behind, behind), "standing at its back");
+    assert!(
+        !end.touches([100.0, 10.0, 46.0], [100.0, 10.0, 48.0]),
+        "short of its back"
     );
     assert!(!end.touches([100.0, 30.0, 52.0], [100.0, 30.0, 51.1]), "over it");
 }
