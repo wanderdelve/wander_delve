@@ -8,6 +8,7 @@ use serde_json::Value;
 use crate::Editing;
 use crate::groups::{FIGHTS, Group, MIXED, ROLES, masses_under};
 use crate::ready::Found;
+use crate::units::Unit;
 
 /// Where `g` is gone to and ringed.
 fn spot(g: &Group) -> Found {
@@ -17,6 +18,25 @@ fn spot(g: &Group) -> Found {
         name: g.name.clone(),
         at: Some([g.at[0], g.at[2]]),
         spots: g.points(),
+        ..Found::default()
+    }
+}
+
+/// The group unit `u` is in, if any.
+fn group_of(u: &Unit) -> Option<String> {
+    u.settings.get("group").and_then(Value::as_str).map(String::from)
+}
+
+/// Unit `u`, wrong for `why`, said as `say`, with one fix.
+fn unit_found(u: &Unit, why: &str, say: String, fix: &str) -> Found {
+    Found {
+        kind: "unit",
+        id: u.id.clone(),
+        name: format!("Unit {}", u.kind()),
+        why: why.into(),
+        say,
+        fixes: vec![fix.into()],
+        at: Some([u.at.0, u.at.2]),
         ..Found::default()
     }
 }
@@ -103,35 +123,30 @@ impl Editing {
         }
         let ids: BTreeSet<&str> = groups.iter().map(|g| g.id.as_str()).collect();
         let units = self.units();
-        let group_of =
-            |u: &crate::units::Unit| u.settings.get("group").and_then(Value::as_str).map(String::from);
         // Units are the last stage: till one is put in a group, none is looked for.
         let started = units
             .iter()
             .any(|u| group_of(u).is_some_and(|g| ids.contains(g.as_str())));
+        let in_flow = self.flow().is_some();
+        if !in_flow {
+            let ids = ids.iter().map(|id| id.to_string()).collect();
+            out.extend(self.units_in_no_group(&ids));
+        }
         for u in &units {
-            let unit = |why: &str, say: String, fix: &str| Found {
-                kind: "unit",
-                id: u.id.clone(),
-                name: format!("Unit {}", u.kind()),
-                why: why.into(),
-                say,
-                fixes: vec![fix.into()],
-                at: Some([u.at.0, u.at.2]),
-                ..Found::default()
+            // On a Land, only a flow's own creatures need its groups: those standing in its masses.
+            let at = match u.at.1 {
+                Some(y) => vec![u.at.0, y, u.at.2],
+                None => vec![u.at.0, u.at.2],
             };
-            match group_of(u) {
-                Some(group) if !ids.contains(group.as_str()) => out.push(unit(
-                    "no-group",
-                    format!("its group {group} isn't there"),
-                    "set its group to one there is, or take it away",
-                )),
-                None if started && !u.is_npc() => out.push(unit(
+            let here = self.point_at(&at).ok();
+            let ours = !in_flow || here.is_some_and(|p| masses.iter().any(|m| m.holds(p)));
+            if started && ours && !u.is_npc() && group_of(u).is_none() {
+                out.push(unit_found(
+                    u,
                     "ungrouped",
                     "it's in no group".into(),
-                    "set its group with unit change --set '{\"group\": ID}'",
-                )),
-                _ => {}
+                    "put it in a group with unit change --group ID",
+                ));
             }
         }
         if started {
@@ -147,6 +162,23 @@ impl Editing {
                         ..spot(g)
                     });
                 }
+            }
+        }
+        out
+    }
+
+    /// The units naming a group that isn't one of `groups`.
+    pub(crate) fn units_in_no_group(&self, groups: &BTreeSet<String>) -> Vec<Found> {
+        let mut out = Vec::new();
+        for u in self.units() {
+            match group_of(&u) {
+                Some(group) if !groups.contains(&group) => out.push(unit_found(
+                    &u,
+                    "no-group",
+                    format!("its group {group} isn't there"),
+                    "set its group to one there is, or take it away",
+                )),
+                _ => {}
             }
         }
         out

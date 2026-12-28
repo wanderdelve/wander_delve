@@ -208,3 +208,84 @@ fn units_are_placed_in_a_flow_s_groups_with_a_respawn_of_their_own_unless_the_la
         "a group is in a flow"
     );
 }
+
+#[test]
+fn a_land_lists_each_flow_s_stages_apart_and_sums_up_one_with_dungeon_stages() {
+    let dir = hills();
+    let mut package = Package::read(dir.path()).unwrap();
+    let goblin = json!({"id": "goblin", "name": "Goblin"});
+    let serde_json::Value::Object(goblin) = goblin else {
+        unreachable!()
+    };
+    package.records.insert("creatures", "goblin", goblin).unwrap();
+    package.write(dir.path()).unwrap();
+    let f = dir.path().to_str().unwrap();
+    let run = |flow: &str, args: &[&str]| delvedit(&[args, &[f, "--flow", flow]].concat());
+    delvedit(&["flow", "add", f, "--name", "west", "--at", "100,100"]).unwrap();
+    delvedit(&["flow", "add", f, "--name", "east", "--at", "300,100"]).unwrap();
+    let west = run("west", &["group", "add", "--at", "100,100"]).unwrap();
+    let yard = [
+        "mass", "add", "--name", "Yard", "--type", "surface", "--at", "300,100", "--size", "40,40",
+    ];
+    run("east", &yard).unwrap();
+    let g = run("east", &["group", "add", "--at", "300,100"]).unwrap();
+    let group = g["id"].as_str().unwrap();
+    fn place(at: &str) -> [&str; 6] {
+        ["unit", "place", "--creature", "goblin", "--at", at]
+    }
+    run("east", &[&place("302,100")[..], &["--group", group]].concat()).unwrap();
+    let stray = delvedit(&[&place("305,105")[..], &[f]].concat()).unwrap();
+    delvedit(&[&place("200,200")[..], &[f]].concat()).unwrap();
+    let lost = delvedit(&[&place("210,200")[..], &[f]].concat()).unwrap();
+    let lost = lost["id"].as_str().unwrap();
+    let mut package = Package::read(dir.path()).unwrap();
+    let land = package.lands.get_mut("main").unwrap();
+    let mut row = land.records.get("spawns", lost).unwrap().clone();
+    row.insert("group".into(), "nowhere-1".into());
+    land.records.insert("spawns", lost, row).unwrap();
+    package.write(dir.path()).unwrap();
+    let ready = delvedit(&["check", "ready", f]).unwrap();
+    let found: Vec<(String, String, String)> = ready["notReady"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|r| r["kind"] == "group" || r["kind"] == "unit")
+        .map(|r| {
+            let s = |k: &str| r[k].as_str().unwrap_or_default().to_string();
+            (s("flow"), s("why"), s("id"))
+        })
+        .collect();
+    let stray = stray["id"].as_str().unwrap();
+    assert_eq!(
+        found,
+        [
+            ("".into(), "no-group".into(), lost.into()),
+            ("east".into(), "ungrouped".into(), stray.into()),
+            (
+                "west".into(),
+                "massless".into(),
+                west["id"].as_str().unwrap().into()
+            ),
+        ]
+    );
+    let stages = run("east", &["dungeon", "stages"]).unwrap();
+    let row = |stage: &str| {
+        stages
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["stage"] == stage)
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(
+        (&row("units")["count"], &row("units")["notReady"]),
+        (&json!(1), &json!(1))
+    );
+    assert_eq!(
+        (&row("groups")["count"], &row("groups")["notReady"]),
+        (&json!(1), &json!(0))
+    );
+    let why = delvedit(&["dungeon", "stages", f]).unwrap_err();
+    assert!(why.to_string().contains("--flow"), "{why}");
+}

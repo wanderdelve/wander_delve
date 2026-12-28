@@ -452,7 +452,7 @@ pub enum DungeonCommand {
         #[arg(long)]
         id: String,
     },
-    /// Sums up the dungeon `--dungeon` names, a row for each design stage in order: graph, masses,
+    /// Sums up the flow `--flow` names, or the old dungeon `--dungeon` does, a row for each design stage in order: graph, masses,
     /// floor plans, groups and units, then play. Each says whether it's started, how many things it
     /// holds, and how many aren't ready or are noted, as `check ready` lists them. Changes nothing.
     Stages {
@@ -460,6 +460,9 @@ pub enum DungeonCommand {
         land: OnLand,
         #[command(flatten)]
         among: Among,
+        /// The Land's flow to sum up, by id.
+        #[arg(long, value_name = "ID", conflicts_with = "dungeon")]
+        flow: Option<String>,
     },
 }
 
@@ -484,8 +487,9 @@ pub(super) fn dungeon(command: DungeonCommand) -> Result<Printed> {
             remove_dungeon(&folder, &id).map_err(msg)?;
             return Printed::json(&json!({ "removed": id }));
         }
-        DungeonCommand::Stages { land, among } => {
+        DungeonCommand::Stages { land, among, flow } => {
             let mut e = opened_among(&land, &among)?;
+            e.pick_flow(flow.as_deref()).map_err(msg)?;
             let found = e.not_ready().map_err(msg)?;
             let noted = e.noted();
             let rows = e.dungeon_stages(&found, &noted).map_err(msg)?;

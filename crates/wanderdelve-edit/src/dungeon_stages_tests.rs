@@ -22,10 +22,10 @@ fn a_stage_reads_as_not_started_all_ready_or_how_many_arent() {
 }
 
 #[test]
-fn only_a_dungeon_has_stages() {
+fn a_land_has_stages_only_in_a_flow() {
     let dir = crate::cli_tests::hills();
     let e = crate::Editing::open(dir.path(), Some("main")).unwrap();
-    assert!(e.dungeon_stages(&[], &[]).unwrap_err().contains("only a dungeon"));
+    assert!(e.dungeon_stages(&[], &[]).unwrap_err().contains("--flow"));
 }
 
 #[test]

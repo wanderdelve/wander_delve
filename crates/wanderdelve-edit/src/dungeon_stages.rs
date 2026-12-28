@@ -54,9 +54,23 @@ impl Editing {
     /// The open dungeon's stages, in order, summed up from what it holds and `found` and `noted`,
     /// its not-ready and noted items.
     pub fn dungeon_stages(&self, found: &[Found], noted: &[Found]) -> Result<Vec<StageRow>, String> {
-        if self.dungeon().is_none() {
-            return Err("only a dungeon has design stages: open one with --dungeon".into());
+        if self.dungeon().is_none() && self.flow().is_none() {
+            return Err("design stages are a flow's: pick one with --flow".into());
         }
+        let flow = self.flow().unwrap_or_default();
+        let groups: BTreeSet<String> = self.groups()?.into_iter().map(|g| g.id).collect();
+        let units = self.units();
+        let units = match self.flow() {
+            // A flow's units are those in its groups.
+            Some(_) => units
+                .iter()
+                .filter(|u| {
+                    let group = u.settings.get("group").and_then(serde_json::Value::as_str);
+                    group.is_some_and(|g| groups.contains(g))
+                })
+                .count(),
+            None => units.len(),
+        };
         let graph = self.graph()?;
         let structures: BTreeSet<String> = self
             .dungeon_plans()
@@ -74,12 +88,15 @@ impl Editing {
                 "graph" => (graph.spaces.len(), "spaces"),
                 "masses" => (self.masses().map_or(0, |m| m.len()), "masses"),
                 "floor-plans" => (structures.len(), "structures"),
-                "groups" => (self.groups().map_or(0, |g| g.len()), "groups and patrols"),
-                "units" => (self.units().len(), "units"),
+                "groups" => (groups.len(), "groups and patrols"),
+                "units" => (units, "units"),
                 _ => (ways, "portal ends and Linkstones"),
             }
         };
-        let of = |list: &[Found], stage: &str| list.iter().filter(|f| f.stage == stage).count();
+        let of = |list: &[Found], stage: &str| {
+            let ours = |f: &&Found| f.stage == stage && f.flow == flow;
+            list.iter().filter(ours).count()
+        };
         Ok(STAGES
             .iter()
             .map(|&stage| {

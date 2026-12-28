@@ -45,6 +45,9 @@ pub struct Found {
     /// Of a dungeon, the design stage it belongs to: one of STAGES.
     #[serde(skip_serializing_if = "str::is_empty")]
     pub stage: &'static str,
+    /// On a Land, the flow whose stage it's in, by id.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub flow: String,
     pub id: String,
     pub name: String,
     /// What's wrong, in a word.
@@ -67,22 +70,17 @@ pub struct Found {
 
 impl Editing {
     /// What on the Land isn't ready: its roads, units, caves, their joins, zones, portals and
-    /// Linkstones, in that order. Last come the mobs that could attack players where they arrive.
+    /// Linkstones, in that order, then the mobs that could attack players where they arrive and
+    /// units naming a group no flow has. Last comes each flow's design stages in turn, marked with
+    /// its flow.
     /// Of a dungeon, each in its stage, in STAGES order: its graph, masses, floor plans, groups,
     /// units, and in play its portals, Linkstones, ladders, the ways through it and where players
     /// arrive.
     pub fn not_ready(&mut self) -> Result<Vec<Found>, String> {
         if self.dungeon().is_some() {
-            let mut out: Vec<Found> = staged("graph", self.graph_not_ready()).collect();
-            out.extend(staged("masses", self.masses_not_ready()));
-            out.extend(staged("floor-plans", self.floor_plans_not_ready()));
-            let (units, groups): (Vec<Found>, Vec<Found>) = self
-                .groups_not_ready()
-                .into_iter()
-                .partition(|f| f.kind == "unit");
-            out.extend(staged("groups", groups));
+            let (mut out, units) = self.design_not_ready();
             out.extend(staged("units", self.units_not_ready()));
-            out.extend(staged("units", units));
+            out.extend(units);
             out.extend(staged("play", self.portals_not_ready()));
             out.extend(staged("play", self.portal_places_not_ready()));
             out.extend(staged("play", self.linkstones_not_ready()));
@@ -102,15 +100,59 @@ impl Editing {
         out.extend(self.linkstones_not_ready());
         out.extend(self.ladders_not_ready()?);
         out.extend(self.arrivals_not_ready()?);
+        let groups = self.taken(crate::groups::GROUPS);
+        out.extend(staged("units", self.units_in_no_group(&groups)));
+        out.extend(self.in_each_flow(|e| {
+            let (mut out, units) = e.design_not_ready();
+            out.extend(units);
+            out
+        })?);
         Ok(out)
     }
 
-    /// What on the Land is worth a look but doesn't keep it from being ready: of a dungeon, the
-    /// creatures whose group's tags leave them out; of an instanced Land, a boundary unusually big.
+    /// What isn't ready of the open flow's or old dungeon's design stages, staged: its graph,
+    /// masses, floor plans and groups, then apart the units its groups find wrong.
+    fn design_not_ready(&mut self) -> (Vec<Found>, Vec<Found>) {
+        let mut out: Vec<Found> = staged("graph", self.graph_not_ready()).collect();
+        out.extend(staged("masses", self.masses_not_ready()));
+        out.extend(staged("floor-plans", self.floor_plans_not_ready()));
+        let (units, groups): (Vec<Found>, Vec<Found>) = self
+            .groups_not_ready()
+            .into_iter()
+            .partition(|f| f.kind == "unit");
+        out.extend(staged("groups", groups));
+        (out, staged("units", units).collect())
+    }
+
+    /// What `found` finds in each of the Land's flows in turn, each marked with its flow. The flow
+    /// picked before is picked again after.
+    fn in_each_flow(&mut self, mut found: impl FnMut(&mut Self) -> Vec<Found>) -> Result<Vec<Found>, String> {
+        let picked = self.flow().map(str::to_string);
+        let mut out = Vec::new();
+        for flow in self.flows() {
+            self.pick_flow(Some(&flow.id))?;
+            let id = &flow.id;
+            out.extend(found(self).into_iter().map(|f| Found {
+                flow: id.clone(),
+                ..f
+            }));
+        }
+        self.pick_flow(picked.as_deref())?;
+        Ok(out)
+    }
+
+    /// What on the Land is worth a look but doesn't keep it from being ready: of a dungeon or a
+    /// flow, the creatures whose group's tags leave them out; of an instanced Land, a boundary
+    /// unusually big.
     pub fn noted(&mut self) -> Vec<Found> {
         match self.dungeon() {
             Some(_) => staged("units", self.groups_noted()).collect(),
-            None => self.boundary_noted().into_iter().collect(),
+            None => {
+                let mut out: Vec<Found> = self.boundary_noted().into_iter().collect();
+                let units = self.in_each_flow(|e| staged("units", e.groups_noted()).collect());
+                out.extend(units.unwrap_or_default());
+                out
+            }
         }
     }
 
@@ -198,6 +240,7 @@ impl Editing {
                 Some(Found {
                     kind: "road",
                     stage: "",
+                    flow: String::new(),
                     name: format!("a {}", c.kind),
                     why: why.into(),
                     say: say.into(),
@@ -251,6 +294,7 @@ impl Editing {
                 out.push(Found {
                     kind: "cave",
                     stage: "",
+                    flow: String::new(),
                     id: net.to_string(),
                     name: net.to_string(),
                     why: why.into(),
@@ -289,6 +333,7 @@ impl Editing {
             .map(|z| Found {
                 kind: "zone",
                 stage: "",
+                flow: String::new(),
                 name: if z.name.is_empty() {
                     "a zone".into()
                 } else {
