@@ -51,6 +51,9 @@ mod stories_tests;
 mod surface;
 #[cfg(test)]
 mod surface_tests;
+mod switches;
+#[cfg(test)]
+mod switches_tests;
 
 use definitions::DefinitionCommand;
 use floor_plans::FloorPlanCommand;
@@ -76,6 +79,7 @@ use records::{
 };
 use stories::{AchievementCommand, LoreCommand};
 use surface::{BiomeCommand, ClimateCommand, GatherCommand, biome, climate, gather};
+use switches::SwitchCommand;
 
 use crate::catalog_definitions::Definition;
 use crate::erosion::Shape;
@@ -550,6 +554,12 @@ pub enum Command {
     /// aggro radius, a difficulty and tags, before any unit is placed. Each command needs --dungeon.
     #[command(subcommand)]
     Group(GroupCommand),
+    /// Lists, adds, changes and removes an instanced Land's switches: each on or off in each copy,
+    /// turned on by deaths, a group all dead, an object used, an area entered, a boss's phase or
+    /// other switches. Objects go by them with their present setting's on, off and during, and
+    /// units with their appears setting.
+    #[command(subcommand)]
+    Switch(SwitchCommand),
     /// Places Linkstones, the glowing spheres you travel between, on a Land or in a dungeon, connects
     /// them to each other, and lists, changes and removes them.
     #[command(subcommand)]
@@ -1200,6 +1210,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Mass(c) => masses::mass(c),
         Command::FloorPlan(c) => floor_plans::floor_plan(c),
         Command::Group(c) => groups::group(c),
+        Command::Switch(c) => switches::switch(c),
         Command::Linkstone(c) => linkstone(c),
         Command::Loot(c) => loot(c),
         Command::SpawnArea(c) => spawn_area(c),

@@ -10,6 +10,8 @@
 //!   not in it.
 //! - A dungeon has no way in, or has a room, mob or NPC you can't walk to from any.
 //! - A dungeon's graph has a route that goes between two spaces no path joins.
+//! - A switch's condition names something the Land hasn't got, or a unit or object goes by a
+//!   switch or fight it hasn't got.
 //!
 //! And of the package, whatever its Land: a note, a lore entry or something shown to players names
 //! a lore entry there isn't, or shows one changed since it was checked against it, the World's
@@ -37,7 +39,7 @@ fn staged(stage: &'static str, found: Vec<Found>) -> impl Iterator<Item = Found>
 /// Something wrong, to list, go to and draw.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Found {
-    /// What kind of thing it is: road, unit, cave, cave-join, zone, portal, linkstone, ladder, dungeon, room, route, space, mass, path, mark, structure, group, lore, origin, join, boundary, or in a zone's review also
+    /// What kind of thing it is: road, unit, cave, cave-join, zone, portal, linkstone, ladder, dungeon, room, route, space, mass, path, mark, structure, group, switch, object, lore, origin, join, boundary, or in a zone's review also
     /// hub, quest or object.
     pub kind: &'static str,
     /// Of a dungeon, the design stage it belongs to: one of STAGES.
@@ -91,6 +93,7 @@ impl Editing {
         }
         let mut out = self.roads_not_ready()?;
         out.extend(self.units_not_ready());
+        out.extend(self.switches_not_ready());
         out.extend(self.caves_not_ready());
         out.extend(self.joins_not_ready());
         out.extend(self.zones_not_ready());

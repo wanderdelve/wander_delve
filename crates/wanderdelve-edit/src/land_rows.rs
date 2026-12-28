@@ -52,6 +52,7 @@ identified!(
     crate::sketch::Route,
     crate::spawn_areas::SpawnArea,
     crate::units::Unit,
+    wanderdelve_world::switches::Switch,
     crate::worn::Worn,
     crate::zones::Zone,
 );

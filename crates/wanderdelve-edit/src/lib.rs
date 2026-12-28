@@ -294,6 +294,9 @@ mod structure_library_tests;
 pub mod surface;
 #[cfg(test)]
 mod surface_tests;
+pub mod switches;
+#[cfg(test)]
+mod switches_tests;
 pub mod template_parts;
 pub mod templates;
 #[cfg(test)]
