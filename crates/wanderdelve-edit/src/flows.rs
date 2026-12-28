@@ -93,8 +93,9 @@ impl Editing {
         out
     }
 
-    /// The point at `at`: [x, z] on the ground there, or [x, y, z].
-    fn flow_point(&self, at: &[f64]) -> Result<[f64; 3], String> {
+    /// The point at `at`: [x, z] on the ground there, or [x, y, z]. An old dungeon has no ground,
+    /// so there it's [x, y, z].
+    pub(crate) fn point_at(&self, at: &[f64]) -> Result<[f64; 3], String> {
         let (x, y, z) = match at {
             [x, z] => (*x, None, *z),
             [x, y, z] => (*x, Some(*y), *z),
@@ -117,7 +118,7 @@ impl Editing {
         let f = Flow {
             id: from_name(name, "flow", &taken),
             name: name.to_string(),
-            at: self.flow_point(at)?,
+            at: self.point_at(at)?,
             note: None,
             rest: Map::new(),
         };
@@ -154,7 +155,7 @@ impl Editing {
                 kind.replace('-', " ")
             ));
         }
-        f.at = self.flow_point(at)?;
+        f.at = self.point_at(at)?;
         self.put_rows(KIND, std::slice::from_ref(&f), &[])?;
         Ok(f)
     }

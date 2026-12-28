@@ -1,4 +1,4 @@
-//! Making and changing a dungeon's groups and patrols: the stage after its floor plans, where each
+//! Making and changing a flow's or old dungeon's groups and patrols: the stage after its floor plans, where each
 //! fight will be before any unit is placed. A group keeps the masses it stands in, so nothing has to
 //! work them out again, and is named for them till it's given a name. Each change is one in the
 //! stroke.
@@ -190,7 +190,8 @@ impl Editing {
             return Err(why);
         }
         self.put_rows(GROUPS, std::slice::from_ref(&g), &[])?;
-        Ok(g)
+        // As saved, with the flow it's in.
+        Ok(self.row(GROUPS, &g.id).unwrap_or(g))
     }
 
     /// The name `g` goes by: its own where it was given one, or else one made from its masses with

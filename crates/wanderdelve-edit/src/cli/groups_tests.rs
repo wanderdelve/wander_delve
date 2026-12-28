@@ -104,3 +104,37 @@ fn units_are_placed_in_a_group_listed_by_it_and_taken_out_of_it() {
     assert_eq!(ids(run(&["unit", "list", "--group", "hall-1"]).unwrap()), [b]);
     assert!(run(&["unit", "change", "--id", a]).is_err(), "nothing to change");
 }
+
+#[test]
+fn a_flow_s_groups_stand_and_patrol_on_its_land_s_ground() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    delvedit(&["flow", "add", f, "--name", "Keep", "--at", "100,100"]).unwrap();
+    delvedit(&["flow", "add", f, "--name", "Barrow", "--at", "300,100"]).unwrap();
+    let run = |args: &[&str]| delvedit(&[args, &[f, "--flow", "keep"]].concat());
+    let yard = [
+        "mass", "add", "--name", "Yard", "--type", "surface", "--at", "100,100", "--size", "80,40",
+    ];
+    run(&yard).unwrap();
+    let ground = |x: f64, z: f64| {
+        let e = crate::Editing::open(dir.path(), Some("main")).unwrap();
+        e.terrain.height_at(x, z).unwrap()
+    };
+
+    let g = run(&["group", "add", "--at", "90,100", "--difficulty", "hard"]).unwrap();
+    assert_eq!((&g["name"], &g["masses"]), (&json!("Yard 1"), &json!(["yard"])));
+    assert_eq!(
+        g["at"],
+        json!([90.0, ground(90.0, 100.0), 100.0]),
+        "on the ground there"
+    );
+    assert_eq!(g["flow"], "keep");
+    let patrol = run(&["group", "change", "--id", "yard-1", "--path", "120,100;120,110"]).unwrap();
+    assert_eq!(patrol["path"][0], json!([120.0, ground(120.0, 100.0), 100.0]));
+    assert_eq!(patrol["name"], "Yard patrol 1");
+    assert_eq!(run(&["group", "list"]).unwrap().as_array().unwrap().len(), 1);
+    let theirs = delvedit(&["group", "list", f, "--flow", "barrow"]).unwrap();
+    assert_eq!(theirs, json!([]), "each flow has its own groups");
+    let why = delvedit(&["group", "list", f]).unwrap_err();
+    assert!(why.to_string().contains("--flow"), "{why}");
+}

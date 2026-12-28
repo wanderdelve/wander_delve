@@ -1292,6 +1292,15 @@ fn surfaced(on: &Surfaced) -> Result<crate::Editing> {
 }
 
 /// The Land on `land` open, among the packages `among` names.
+/// The same, in the flow `at` picks.
+fn opened_among_in(at: &InFlow, among: &Among) -> Result<crate::Editing> {
+    let mut editing = opened_among(&at.land, among)?;
+    editing
+        .pick_flow(at.flow.as_deref())
+        .map_err(anyhow::Error::msg)?;
+    Ok(editing)
+}
+
 fn opened_among(land: &OnLand, among: &Among) -> Result<crate::Editing> {
     let mut editing = editing(land)?;
     if let Some(packages) = &among.packages {
