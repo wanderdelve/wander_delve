@@ -249,3 +249,26 @@ fn a_play_test_flown_to_starts_at_the_portal_or_with_none_the_linkstone() {
     editing.remove_linkstone(&stone.id).unwrap();
     assert_eq!(first_way_in(editing), None);
 }
+
+#[test]
+fn a_bosss_spot_is_placed_by_a_click_on_the_floor_and_cleared() {
+    let (_dir, mut h) = cellar(Harness::builder());
+    h.state_mut().0.brush.tool = Tool::Unit;
+    h.state_mut().0.uniting.markers.picked = Some("goblin0".into());
+    h.state_mut().0.uniting.adding = Some(units::Adding::Spot("perch".into()));
+    h.run_ok();
+    click_at(&mut h, [145.0, 10.0, 118.0]);
+    let screen = &h.state().0;
+    assert_eq!(screen.problem, None);
+    assert!(screen.uniting.adding.is_none(), "placed once");
+    let spots = screen.unit_picked().unwrap().spots();
+    let [x, y, z] = spots["perch"];
+    assert!((x - 145.0).abs() < 1.0 && (z - 118.0).abs() < 1.0, "{x} {y} {z}");
+    assert_eq!(y, 10.0, "on the floor");
+    h.state_mut().0.put_boss_spot("perch", None);
+    let u = h.state().0.unit_picked().unwrap();
+    assert!(
+        u.spots().is_empty() && !u.settings.contains_key("spots"),
+        "cleared"
+    );
+}

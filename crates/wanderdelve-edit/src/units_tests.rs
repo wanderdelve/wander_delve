@@ -276,6 +276,11 @@ fn a_bosss_phases_need_their_spots_inside_its_leash_and_a_way_back_into_reach() 
         !got.iter().any(|s| s.contains("intermission 1 has")),
         "its adds dying end it"
     );
+    assert_eq!(
+        editing.unit_spots(&u),
+        [("nest".to_string(), None), ("pool".to_string(), None)],
+        "the spots its phases name, none placed"
+    );
     let got = says(
         &mut editing,
         json!({"spots": {"pool": [210, 0, 210], "nest": [400, 0, 400]},

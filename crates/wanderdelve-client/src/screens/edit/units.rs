@@ -2,7 +2,8 @@
 //! with one, each facing the way its handle points. A click on the ground places the kind chosen,
 //! a click on one picks it, dragging one moves it, and its handle turns it. The one picked's window
 //! sets what the old editor's mob and NPC panels did, and trainers; a mob's patrol is laid by
-//! clicks, an innkeeper's rest area and a mob's leash region drawn as polygons. A list that filters jumps to each.
+//! clicks, an innkeeper's rest area and a mob's leash region drawn as polygons, and a boss's spots placed by
+//! clicks (`boss_spots.rs`). A list that filters jumps to each.
 
 use super::tool_panel::next_row;
 use serde_json::{Map, Value, json};
@@ -36,6 +37,8 @@ pub(super) enum Adding {
     Patrol,
     Rest(Polygon),
     Leash(Polygon),
+    /// A boss's spot, by name, put where the ground's clicked.
+    Spot(String),
 }
 
 impl Adding {
@@ -43,14 +46,14 @@ impl Adding {
     fn polygon_mut(&mut self) -> Option<&mut Polygon> {
         match self {
             Adding::Rest(p) | Adding::Leash(p) => Some(p),
-            Adding::Patrol => None,
+            Adding::Patrol | Adding::Spot(_) => None,
         }
     }
 
     fn polygon(&self) -> Option<&Polygon> {
         match self {
             Adding::Rest(p) | Adding::Leash(p) => Some(p),
-            Adding::Patrol => None,
+            Adding::Patrol | Adding::Spot(_) => None,
         }
     }
 }
@@ -74,6 +77,8 @@ pub(super) struct Uniting {
     /// The picked mob's patrol as it's walked in a dungeon, for the unit and the edits it was
     /// worked out for.
     pub(super) walked: Option<((Unit, [u64; 2]), Walked)>,
+    /// The picked boss's spot being dragged, by name.
+    pub(super) spot_held: Option<String>,
 }
 
 /// A unit's settings key as words, or "".
@@ -154,7 +159,7 @@ impl EditScreen {
             .collect()
     }
 
-    fn unit_picked(&self) -> Option<Unit> {
+    pub(super) fn unit_picked(&self) -> Option<Unit> {
         let id = self.uniting.markers.picked.as_ref()?;
         self.editing.as_ref()?.unit(id)
     }
@@ -486,6 +491,7 @@ impl EditScreen {
             self.patrol(ui, u);
             ui.separator();
             self.leash(ui, u);
+            self.boss_spots(ui, u);
         }
         ui.separator();
         if ui.button("Remove").clicked() {
@@ -790,7 +796,7 @@ impl EditScreen {
         self.change_unit(&u.id, &Map::from_iter([("leash".into(), leash)]));
     }
 
-    fn change_unit(&mut self, id: &str, changes: &Map<String, Value>) {
+    pub(super) fn change_unit(&mut self, id: &str, changes: &Map<String, Value>) {
         let Some(editing) = &mut self.editing else {
             return;
         };
@@ -837,6 +843,9 @@ impl EditScreen {
         if self.brush.tool != Tool::Unit || self.busy() {
             return;
         }
+        if self.boss_spot_input(camera, rect, pointer) {
+            return;
+        }
         let Some(editing) = self.editing.as_ref() else {
             return;
         };
@@ -848,6 +857,7 @@ impl EditScreen {
                 Adding::Rest(polygon) | Adding::Leash(polygon) => {
                     pointer.lay(polygon, &view);
                 }
+                Adding::Spot(_) => {} // boss_spot_input has it
                 Adding::Patrol => {
                     if pointer.pressed
                         && let (Some(hit), Some(u)) = (ground, self.unit_picked())
@@ -1041,6 +1051,7 @@ impl EditScreen {
                     painter.line_segment([a, b], egui::Stroke::new(2.0, LEASH));
                 }
             }
+            super::boss_spots::draw_boss_spots(painter, &view, u, at, self.uniting.spot_held.as_deref());
         }
         if let Some(polygon) = self.uniting.adding.as_ref().and_then(Adding::polygon) {
             polygon.draw(painter, &view, pointer, PICKED);

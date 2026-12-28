@@ -748,6 +748,29 @@ impl Editing {
         out
     }
 
+    /// The spots unit `u` has or its creature's phases name, by name, each where it is or None
+    /// where it has none.
+    pub fn unit_spots(&mut self, u: &Unit) -> Vec<(String, Option<[f64; 3]>)> {
+        let mut out: Vec<(String, Option<[f64; 3]>)> =
+            u.spots().into_iter().map(|(name, at)| (name, Some(at))).collect();
+        if u.is_npc() {
+            return out;
+        }
+        let Some(r) = self.among().named("creatures", u.kind()) else {
+            return out;
+        };
+        let Ok(c) = serde_json::from_value::<wanderdelve_world::Creature>(Value::Object(r.clone())) else {
+            return out;
+        };
+        for p in c.phases.iter().chain(&c.intermissions) {
+            if !p.spot.is_empty() && !out.iter().any(|(n, _)| *n == p.spot) {
+                out.push((p.spot.clone(), None));
+            }
+        }
+        out.sort_by(|a, b| a.0.cmp(&b.0));
+        out
+    }
+
     /// What unit `u` is called: its own name, or its kind's.
     pub fn unit_name(&mut self, u: &Unit) -> String {
         let own = u.settings.get("name").and_then(Value::as_str);

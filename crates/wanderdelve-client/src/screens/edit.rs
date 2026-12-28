@@ -256,6 +256,7 @@ pub struct EditScreen {
 }
 
 mod biomes;
+mod boss_spots;
 mod cave_draft;
 mod cave_hands;
 mod cave_joins;
