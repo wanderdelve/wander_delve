@@ -41,6 +41,10 @@ pub struct MarkChange {
     pub note: Option<String>,
 }
 
+/// How far the ground under a lifted surface mass can be from where it's lifted to, ft: a mass is
+/// flat, and the ground under it can slope.
+pub const UNSHAPED_FT: f64 = 20.0;
+
 /// `text` trimmed, or None where it's empty.
 fn given(text: &str) -> Option<String> {
     Some(text.trim().to_string()).filter(|n| !n.is_empty())
@@ -291,9 +295,26 @@ impl Editing {
         self.put_rows(MARKS, &[], std::slice::from_ref(&k))
     }
 
-    /// What isn't ready of the open dungeon's masses, once it has any: graph spaces with no mass,
-    /// masses with no space, graph paths with no marking, and markings whose ends aren't in their
-    /// masses or whose path isn't there.
+    /// How far the ground under lifted surface mass `m` is from where it's lifted to, ft, at worst,
+    /// where that's more than UNSHAPED_FT: the ground isn't shaped to it yet. None for any other
+    /// mass, or where there's no ground.
+    fn unshaped_by(&self, m: &Mass) -> Option<f64> {
+        if !(m.is_surface() && m.lifted) {
+            return None;
+        }
+        let mut under = m.outline();
+        under.push([m.at[0], m.at[2]]);
+        let off = under
+            .iter()
+            .filter_map(|&[x, z]| self.terrain.height_at(x, z))
+            .map(|y| (y - m.at[1]).abs())
+            .fold(0.0, f64::max);
+        (off > UNSHAPED_FT).then_some(off)
+    }
+
+    /// What isn't ready of the flow's or old dungeon's masses, once it has any: graph spaces with
+    /// no mass, masses with no space, lifted surface masses the ground isn't shaped to, graph paths
+    /// with no marking, and markings whose ends aren't in their masses or whose path isn't there.
     pub(crate) fn masses_not_ready(&self) -> Vec<Found> {
         let (Ok(masses), Ok(marks), Ok(graph)) = (self.masses(), self.marks(), self.graph()) else {
             return Vec::new();
@@ -324,6 +345,17 @@ impl Editing {
                 spots: vec![m.at],
                 ..Found::default()
             };
+            if let Some(off) = self.unshaped_by(m) {
+                out.push(Found {
+                    why: "unshaped".into(),
+                    say: format!(
+                        "it's lifted to {:.0} ft, and the ground under it is {off:.0} ft from that",
+                        m.at[1]
+                    ),
+                    fixes: vec!["shape the ground up to it, or lower it".into()],
+                    ..spot(m)
+                });
+            }
             // A mass with no space is a spare room, found while massing.
             match &m.space {
                 Some(space) if graph.space(space).is_none() => out.push(Found {

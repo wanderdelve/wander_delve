@@ -430,3 +430,32 @@ fn from_a_surface_mass_a_door_leads_into_a_structure_a_hole_into_a_cave_and_stai
             .contains("a ladder goes between a mass and one under it")
     );
 }
+
+#[test]
+fn a_lifted_surface_mass_isnt_ready_till_the_ground_comes_within_20_ft_of_it() {
+    let dir = hills();
+    let mut e = Editing::open(dir.path(), Some("main")).unwrap();
+    e.add_flow("Keep", &[100.0, 100.0]).unwrap();
+    e.pick_flow(Some("keep")).unwrap();
+    let y = e.terrain.height_at(100.0, 100.0).unwrap();
+    e.add_mass("Yard", &typed(MassType::Surface, &[100.0, 100.0], None))
+        .unwrap();
+    let unshaped = |e: &Editing| {
+        whys(e)
+            .into_iter()
+            .filter(|(_, _, why)| why == "unshaped")
+            .count()
+    };
+    assert_eq!(unshaped(&e), 0, "on the ground, it's where the ground is");
+    let lift = |to: f64| MassChange {
+        at: Some(vec![100.0, to, 100.0]),
+        ..MassChange::default()
+    };
+    e.change_mass("yard", &lift(y + 5.0)).unwrap();
+    assert_eq!(unshaped(&e), 0, "within 20 ft, the ground can slope under it");
+    e.change_mass("yard", &lift(y + 60.0)).unwrap();
+    let found = e.masses_not_ready();
+    let f = found.iter().find(|f| f.why == "unshaped").unwrap();
+    assert_eq!((f.kind, f.id.as_str()), ("mass", "yard"));
+    assert!(f.say.contains("lifted to"), "{}", f.say);
+}
