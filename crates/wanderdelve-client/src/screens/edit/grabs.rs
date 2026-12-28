@@ -83,6 +83,10 @@ impl EditScreen {
             Tool::Portal => thing(markers::under(&self.portal_markers(), px, &view).is_some()),
             Tool::Linkstone => thing(markers::under(&self.linkstone_markers(), px, &view).is_some()),
             Tool::Place => thing(markers::under(&self.place_markers(), px, &view).is_some()),
+            Tool::Unit if self.switching.setting.is_some() => thing(match &self.switching.setting {
+                Some(super::switches::Setting::Area(_, polygon)) => polygon.grabs(&view, px),
+                _ => false,
+            }),
             Tool::Unit => thing(match &self.uniting.adding {
                 Some(Adding::Rest(polygon) | Adding::Leash(polygon)) => polygon.grabs(&view, px),
                 Some(Adding::Patrol | Adding::Spot(_)) => false,

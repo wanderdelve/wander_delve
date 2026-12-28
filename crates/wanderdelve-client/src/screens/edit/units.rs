@@ -216,6 +216,9 @@ impl EditScreen {
         if ui.selectable_label(self.uniting.listing, "List…").clicked() {
             self.uniting.listing = !self.uniting.listing;
         }
+        if self.has_switches() && ui.selectable_label(self.switching.open, "Switches…").clicked() {
+            self.switching.open = !self.switching.open;
+        }
     }
 
     /// The list of mobs and NPCs, filtered, each a click away from being picked and looked at.
@@ -492,6 +495,7 @@ impl EditScreen {
             ui.separator();
             self.leash(ui, u);
             self.boss_spots(ui, u);
+            self.unit_appears(ui, u);
         }
         ui.separator();
         if ui.button("Remove").clicked() {
@@ -827,6 +831,9 @@ impl EditScreen {
     /// Escape stops laying a patrol or drawing a rest area or leash, then lets the unit picked
     /// go.
     pub(super) fn unit_escape(&mut self) -> bool {
+        if self.switching.setting.take().is_some() {
+            return true;
+        }
         if let Some(p) = self.uniting.adding.as_mut().and_then(Adding::polygon_mut)
             && p.take_last()
         {
@@ -843,7 +850,7 @@ impl EditScreen {
         if self.brush.tool != Tool::Unit || self.busy() {
             return;
         }
-        if self.boss_spot_input(camera, rect, pointer) {
+        if self.switch_input(camera, rect, pointer) || self.boss_spot_input(camera, rect, pointer) {
             return;
         }
         let Some(editing) = self.editing.as_ref() else {
@@ -1055,6 +1062,9 @@ impl EditScreen {
         }
         if let Some(polygon) = self.uniting.adding.as_ref().and_then(Adding::polygon) {
             polygon.draw(painter, &view, pointer, PICKED);
+        }
+        if self.switching.open {
+            super::switches::draw_switch_areas(&self.switching, &editing.switches(), painter, &view, pointer);
         }
     }
 }

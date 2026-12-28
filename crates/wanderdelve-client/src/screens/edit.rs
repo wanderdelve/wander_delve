@@ -197,6 +197,8 @@ pub struct EditScreen {
     placing: places::Placing,
     /// The Mobs and NPCs tool's kinds, clicks and list.
     uniting: units::Uniting,
+    /// The Units tool's Switches window, on an instanced Land.
+    switching: switches::Switching,
     finds: finds::Review,
     /// What isn't ready on the Land, and the Review, Find a way and Measure tools' work.
     ready: ready::Readiness,
@@ -296,6 +298,9 @@ mod settings;
 mod slabs;
 mod spawn_areas;
 mod structures;
+mod switches;
+#[cfg(test)]
+mod switches_tests;
 mod templates;
 mod tool_panel;
 mod units;
@@ -433,6 +438,7 @@ impl EditScreen {
             roads: Default::default(),
             placing: Default::default(),
             uniting: Default::default(),
+            switching: Default::default(),
             finds: Default::default(),
             ready: Default::default(),
             lights: Default::default(),
@@ -1208,6 +1214,7 @@ impl Screen for EditScreen {
         self.quest_window(ui.ctx(), shared);
         self.unit_window(ui.ctx());
         self.unit_list_window(ui.ctx());
+        self.switch_window(ui.ctx());
         self.spawn_window(ui.ctx());
         self.outlined_window(ui.ctx());
         self.water_window(ui.ctx());

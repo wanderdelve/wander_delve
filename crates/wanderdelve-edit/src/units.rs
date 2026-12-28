@@ -771,6 +771,19 @@ impl Editing {
         out
     }
 
+    /// The names of unit `u`'s creature's phases and intermissions, which a switch can wait for;
+    /// those with no name are left out.
+    pub fn unit_phase_names(&mut self, u: &Unit) -> Vec<String> {
+        let Some(r) = self.among().named("creatures", u.kind()) else {
+            return Vec::new();
+        };
+        let Ok(c) = serde_json::from_value::<wanderdelve_world::Creature>(Value::Object(r.clone())) else {
+            return Vec::new();
+        };
+        let all = c.phases.iter().chain(&c.intermissions);
+        all.map(|p| p.name.clone()).filter(|n| !n.is_empty()).collect()
+    }
+
     /// What unit `u` is called: its own name, or its kind's.
     pub fn unit_name(&mut self, u: &Unit) -> String {
         let own = u.settings.get("name").and_then(Value::as_str);

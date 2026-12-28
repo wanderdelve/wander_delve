@@ -440,20 +440,43 @@ impl EditScreen {
             let named = self.editing.as_mut().map(Editing::flags).unwrap_or_default();
             form::owned(named.into_iter().map(|f| (f.id, f.name)).collect())
         });
+        let flags = flags.clone();
+        let (switches, units) = match self.has_switches() {
+            false => (Vec::new(), Vec::new()),
+            true => {
+                let e = self.editing.as_mut().expect("open");
+                let switches = e
+                    .switches()
+                    .iter()
+                    .map(|s| (s.id.clone(), s.shown().to_string()))
+                    .collect();
+                let units: Vec<_> = e.units().into_iter().filter(|u| !u.is_npc()).collect();
+                let units = units
+                    .iter()
+                    .map(|u| (u.id.clone(), format!("{} ({})", e.unit_name(u), u.id)));
+                (switches, units.collect())
+            }
+        };
         let said = p.settings.as_ref().and_then(|s| s.get("present"));
-        if flags.is_empty() && said.is_none() {
+        if flags.is_empty() && switches.is_empty() && units.is_empty() && said.is_none() {
             return;
         }
         let mut present = said.and_then(|v| v.as_object()).cloned().unwrap_or_default();
-        let fields = [
+        let mut fields = vec![
             form::multi("if", flags.clone()).label("Only with"),
-            form::multi("unless", flags.clone()).label("Not with"),
+            form::multi("unless", flags).label("Not with"),
         ];
+        if !switches.is_empty() || !units.is_empty() {
+            fields.extend(super::switches::present_switch_fields(
+                form::owned(switches),
+                form::owned(units),
+            ));
+        }
         let key = ui.scope_id().with(("present", &p.kind, &p.id));
         let changed = egui::CollapsingHeader::new("Who it's there for")
             .default_open(said.is_some())
             .show(ui, |ui| {
-                ui.weak("Characters by their flags. Creatures take no notice of it once it's only for some.");
+                ui.weak("Characters by their flags, and in a copy by its switches and fights. Creatures take no notice of it once it's only for some.");
                 form::draw(ui, key, &fields, &mut present)
             });
         if changed.body_returned == Some(true) {
