@@ -35,6 +35,7 @@
 ## Designing a dungeon
 
 - **Flow:** a dungeon's design stages (graph, masses, spaces, groups and units) tied to a point in a Land. A Land can hold several, and a flow takes up whatever space its contents do. Whether to instance the Land is a separate choice. The old editor's Flow view of a zone's story is something else.
+- **Mass:** a plain box or round a dungeon's space will fill, in a flow or an old dungeon. A structure or cave mass has a floor and a ceiling. A surface mass, such as a clearing, is open to the sky and stands on the ground, unless it's lifted to say where the ground is to rise.
 - **Graph:** a dungeon's first design stage, its sections, spaces, paths and routes.
 - **Section:** a part of a dungeon, holding spaces in order.
 - **Space:** a place a group might stand: a room, a clearing, a ledge or a cavern. Not "room", which is a structure's.
