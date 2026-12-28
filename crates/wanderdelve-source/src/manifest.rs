@@ -99,17 +99,11 @@ impl Manifest {
             .map_err(|e| Error::Json(MANIFEST.to_string(), e))?
             .get("format")
             .and_then(|v| format_in(v).ok());
-        let older = format.filter(|f| f.major > 0 && f.major + 1 == FORMAT.major && !folder.is_release());
-        match (older, format.filter(|f| f.major > 0)) {
-            (Some(_), _) => older_source(folder)?,
-            (None, Some(format)) => check_format(format)?,
-            (None, None) => {}
+        if let Some(format) = format.filter(|f| f.major > 0) {
+            check_format(format)?;
         }
-        let mut manifest: Manifest =
+        let manifest: Manifest =
             serde_json::from_slice(&bytes).map_err(|e| Error::Json(MANIFEST.to_string(), e))?;
-        if older.is_some() {
-            manifest.format = FORMAT;
-        }
         manifest.check()?;
         Ok(manifest)
     }
@@ -182,21 +176,6 @@ impl Manifest {
         folder
             .walk(&format!("records/{WORLD}"))
             .is_ok_and(|files| files.iter().any(|f| f.ends_with(".json")))
-    }
-}
-
-/// Refused where the source in `folder`, in the major before this app's, holds what this major
-/// hasn't got. One that doesn't is this major's but for the format it says, which it's written in
-/// next. Format 2.0 took away old dungeons, `dungeons/<id>/`: each is an instanced Land now.
-fn older_source(folder: &Folder) -> Result<(), Error> {
-    match folder.folders("dungeons")?.first() {
-        Some(id) => Err(Error::Invalid(
-            format!("dungeons/{id}"),
-            format!(
-                "is an old dungeon, which format {FORMAT} hasn't got: rebuild it as an instanced Land in an app from before {FORMAT}, or take it away"
-            ),
-        )),
-        None => Ok(()),
     }
 }
 
@@ -360,21 +339,14 @@ mod tests {
     }
 
     #[test]
-    fn a_source_of_the_major_before_is_read_as_this_one_but_for_an_old_dungeon() {
+    fn a_source_in_an_older_major_isnt_read() {
         let (_dir, f) = folder();
-        let before = format!(
+        let older = format!(
             r#"{{"slug":"x","name":"X","version":"1.0","format":"{}.17"}}"#,
             FORMAT.major - 1
         );
-        f.write(MANIFEST, before.as_bytes()).unwrap();
-        let m = Manifest::read(&f).unwrap();
-        assert_eq!(m.format, FORMAT, "written in this one next");
-        f.write("dungeons/cellar/dungeon.json", b"{}").unwrap();
-        let why = Manifest::read(&f).unwrap_err().to_string();
-        assert!(
-            why.contains("dungeons/cellar") && why.contains("instanced Land"),
-            "{why}"
-        );
+        f.write(MANIFEST, older.as_bytes()).unwrap();
+        assert!(matches!(Manifest::read(&f), Err(Error::Older(v)) if v.major + 1 == FORMAT.major));
     }
 
     #[test]
@@ -416,7 +388,7 @@ mod tests {
             format!(r#"{{"slug":"y","version":"1.0","hash":"{hash}"}}"#),
         ] {
             let text =
-                format!(r#"{{"slug":"x","name":"X","version":"1.0","format":1,"dependencies":[{dep}]}}"#);
+                format!(r#"{{"slug":"x","name":"X","version":"1.0","format":2,"dependencies":[{dep}]}}"#);
             f.write(MANIFEST, text.as_bytes()).unwrap();
             assert!(Manifest::read(&f).is_ok(), "{dep}");
         }
@@ -428,7 +400,7 @@ mod tests {
         let hash = "a".repeat(64);
         let release = |records: &str| {
             format!(
-                r#"{{"slug":"x","name":"X","version":"1.0","format":1,"dependencies":[{{"slug":"y","version":"1.0","hash":"{hash}"}}],"holds":{{"records":[{records}],"lands":[],"assets":[]}}}}"#
+                r#"{{"slug":"x","name":"X","version":"1.0","format":2,"dependencies":[{{"slug":"y","version":"1.0","hash":"{hash}"}}],"holds":{{"records":[{records}],"lands":[],"assets":[]}}}}"#
             )
         };
         f.write(MANIFEST, release(r#""world""#).as_bytes()).unwrap();
@@ -443,21 +415,21 @@ mod tests {
         let (_dir, f) = folder();
         assert!(matches!(Manifest::read(&f), Err(Error::Invalid(..))));
         let cases = [
-            r#"{"slug":"Bad","name":"X","version":"1.0","format":1}"#,
-            r#"{"slug":"x","name":" ","version":"1.0","format":1}"#,
+            r#"{"slug":"Bad","name":"X","version":"1.0","format":2}"#,
+            r#"{"slug":"x","name":" ","version":"1.0","format":2}"#,
             r#"{"slug":"x","name":"X","version":"1.0","format":0}"#,
-            r#"{"slug":"x","name":"X","version":"1.0","format":1,"dependencies":[{"slug":"y"}]}"#,
-            r#"{"slug":"x","name":"X","version":"1.0","format":1,"dependencies":[{"slug":"x","version":"1.0"}]}"#,
-            r#"{"slug":"x","name":"X","version":"1.0","format":1,"dependencies":[{"slug":"y","hash":"abc"}]}"#,
-            r#"{"slug":"x","name":"X","version":"1.0","format":1,"dependencies":[{"slug":"y","version":"1.0","hash":"abc"}]}"#,
+            r#"{"slug":"x","name":"X","version":"1.0","format":2,"dependencies":[{"slug":"y"}]}"#,
+            r#"{"slug":"x","name":"X","version":"1.0","format":2,"dependencies":[{"slug":"x","version":"1.0"}]}"#,
+            r#"{"slug":"x","name":"X","version":"1.0","format":2,"dependencies":[{"slug":"y","hash":"abc"}]}"#,
+            r#"{"slug":"x","name":"X","version":"1.0","format":2,"dependencies":[{"slug":"y","version":"1.0","hash":"abc"}]}"#,
         ];
         for case in cases {
             f.write(MANIFEST, case.as_bytes()).unwrap();
             assert!(matches!(Manifest::read(&f), Err(Error::Invalid(..))), "{case}");
         }
         for case in [
-            r#"{"slug":"x","name":"X","version":"1.0.0","format":1}"#,
-            r#"{"slug":"x","name":"X","version":"1.0","format":1,"extra":1}"#,
+            r#"{"slug":"x","name":"X","version":"1.0.0","format":2}"#,
+            r#"{"slug":"x","name":"X","version":"1.0","format":2,"extra":1}"#,
         ] {
             f.write(MANIFEST, case.as_bytes()).unwrap();
             assert!(matches!(Manifest::read(&f), Err(Error::Json(..))), "{case}");

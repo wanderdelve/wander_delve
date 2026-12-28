@@ -225,7 +225,7 @@ fn every_model_is_written_into_its_folder() {
     std::fs::create_dir_all(&package).unwrap();
     std::fs::write(
         package.join("package.json"),
-        r#"{"slug": "stock-models", "kind": "assets", "name": "Stock models", "version": "0.1", "format": 1, "dependencies": []}"#,
+        r#"{"slug": "stock-models", "kind": "assets", "name": "Stock models", "version": "0.1", "format": 2, "dependencies": []}"#,
     )
     .unwrap();
     let assets = package.join("assets");

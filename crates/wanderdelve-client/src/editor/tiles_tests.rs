@@ -323,7 +323,7 @@ fn whats_placed_stands_as_in_play_for_lamps_to_be_shaded_by() {
     std::fs::create_dir_all(&objects).unwrap();
     let write = |path: std::path::PathBuf, json: serde_json::Value| std::fs::write(path, json.to_string());
     let manifest =
-        serde_json::json!({"slug": "own", "kind": "assets", "name": "Own", "version": "0.1", "format": 1});
+        serde_json::json!({"slug": "own", "kind": "assets", "name": "Own", "version": "0.1", "format": 2});
     write(dir.path().join("own/package.json"), manifest).unwrap();
     let meta = serde_json::json!({"name": "Boulder", "file": "boulder.object.json"});
     write(objects.join("boulder.json"), meta).unwrap();

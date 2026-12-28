@@ -232,7 +232,7 @@ fn packages() -> tempfile::TempDir {
         write(
             root,
             &format!("{slug}/package.json"),
-            format!(r#"{{"slug": "{slug}", "kind": "assets", "name": "{slug}", "version": "0.1", "format": 1, "dependencies": []}}"#).as_bytes(),
+            format!(r#"{{"slug": "{slug}", "kind": "assets", "name": "{slug}", "version": "0.1", "format": 2, "dependencies": []}}"#).as_bytes(),
         );
     }
     dir

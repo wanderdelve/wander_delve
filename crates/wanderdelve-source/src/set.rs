@@ -376,7 +376,7 @@ mod tests {
             .unwrap();
         std::io::Write::write_all(
             &mut zip,
-            br#"{"slug":"stock-fonts","name":"F","version":"0.1.0","format":1}"#,
+            br#"{"slug":"stock-fonts","name":"F","version":"0.1.0","format":2}"#,
         )
         .unwrap();
         zip.finish().unwrap();

@@ -34,8 +34,7 @@ pub use set::{Member, PackageSet};
 /// The version of the source format this crate reads and writes, `major.minor`. A new minor
 /// version only adds to the format, so this app reads every older minor of its major as it is. A
 /// new major version renames, takes away or changes something, and a release in an older major is
-/// upgraded to this one before it's read. A source of the major before is read too, but for what
-/// that major had that this one hasn't (`manifest::older_source`), and written in this one. Bump it whenever what defines the format changes,
+/// upgraded to this one before it's read. Bump it whenever what defines the format changes,
 /// which `the_format_moves_with_what_defines_it` checks: the record schemas in `schema/`, the
 /// records file's tables and the manifest's fields.
 pub const FORMAT: Version = Version { major: 2, minor: 0 };

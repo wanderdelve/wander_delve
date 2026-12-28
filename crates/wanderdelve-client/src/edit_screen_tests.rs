@@ -580,7 +580,7 @@ pub(crate) fn with_biomes() -> (tempfile::TempDir, std::path::PathBuf) {
     let installed = dir.path().join("installed");
     let root = installed.join("bio");
     std::fs::create_dir_all(root.join("assets/biomes")).unwrap();
-    let manifest = json!({"slug": "bio", "name": "Bio", "version": "1.0", "format": 1});
+    let manifest = json!({"slug": "bio", "name": "Bio", "version": "1.0", "format": 2});
     std::fs::write(root.join("package.json"), manifest.to_string()).unwrap();
     for (id, tags) in [("grass", ["flat", "temperate"]), ("woods", ["woods", "green"])] {
         let meta = json!({"name": id, "file": format!("{id}.biome.json")});
