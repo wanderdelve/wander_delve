@@ -13,7 +13,7 @@ pub const KIT_LISTS: [(&str, &str); 2] = [("abilities", "ability"), ("statuses",
 /// The kinds of record whose creatures pick abilities.
 const PICKERS: [&str; 2] = ["creatures", "npcs"];
 
-/// The ids of the abilities record `r` picks, its death's too.
+/// The ids of the abilities record `r` picks, its death's and its phases' too.
 fn picks(r: &Map<String, Value>) -> impl Iterator<Item = &str> {
     let listed = r
         .get("abilities")
@@ -21,7 +21,17 @@ fn picks(r: &Map<String, Value>) -> impl Iterator<Item = &str> {
         .into_iter()
         .flatten()
         .filter_map(|p| p.as_str().or_else(|| p.get("id")?.as_str()));
-    listed.chain(r.get("onDeath").and_then(Value::as_str))
+    let phased = ["phases", "intermissions"]
+        .into_iter()
+        .filter_map(|k| r.get(k)?.as_array())
+        .flatten()
+        .flat_map(|p| {
+            let tactics = p["tactics"]["abilities"].as_array().into_iter().flatten();
+            tactics.chain(p.get("enter")).filter_map(Value::as_str)
+        });
+    listed
+        .chain(r.get("onDeath").and_then(Value::as_str))
+        .chain(phased)
 }
 
 impl Catalog {

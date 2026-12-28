@@ -126,12 +126,95 @@ pub struct Creature {
     /// What it drops, or None for the default.
     pub loot: Option<Loot>,
     pub tactics: Tactics,
+    /// How it fights after it starts as these fields say: each in order, the next starting when
+    /// one of its triggers fires, once the one before has lasted its least.
+    pub phases: Vec<Phase>,
+    /// Phases that break into the one it's in and go back to it when they end.
+    pub intermissions: Vec<Phase>,
     /// What it casts with, from its abilities and the world's statuses, or None with none.
     #[serde(skip)]
     pub kit: Option<Arc<Class>>,
 }
 
+/// The least a phase lasts before the next can start, when it doesn't say.
+pub const PHASE_LEAST_SECONDS: f64 = 4.0;
+
+/// One stage of a boss's fight, or an intermission that breaks into one.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Phase {
+    pub name: String,
+    pub starts: Triggers,
+    /// An intermission's: what ends it, its phase seconds counted from when it began.
+    pub ends: Triggers,
+    /// An intermission's: it comes again this many seconds after it last ended, or never at 0.
+    pub every: f64,
+    /// The least it lasts before the next can start, PHASE_LEAST_SECONDS when None.
+    pub min_seconds: Option<f64>,
+    /// How it picks its abilities while it lasts, or None to keep what it had.
+    pub tactics: Option<Tactics>,
+    /// An ability it uses as it starts, or "".
+    pub enter: String,
+    /// One of its placement's spots, which it goes to and fights from, or "".
+    pub spot: String,
+    /// At its spot nothing can target or hurt it.
+    pub away: bool,
+    /// Seconds it can't be targeted or hurt as it starts.
+    pub untouchable: f64,
+}
+
+impl Phase {
+    /// The least it lasts, in seconds.
+    pub fn least(&self) -> f64 {
+        self.min_seconds.unwrap_or(PHASE_LEAST_SECONDS)
+    }
+}
+
+/// What can start or end a phase: whichever comes first. None fires with none set.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Triggers {
+    /// Its health under this share of its most, in percent.
+    pub health_below: Option<f64>,
+    /// Seconds since the fight began.
+    pub fight_seconds: Option<f64>,
+    /// Seconds since the phase it's in began.
+    pub phase_seconds: Option<f64>,
+    /// The adds it brought since the phase it's in began all dead.
+    pub adds_dead: bool,
+}
+
+impl Triggers {
+    /// Whether any is set.
+    pub fn any(&self) -> bool {
+        self.health_below.is_some()
+            || self.fight_seconds.is_some()
+            || self.phase_seconds.is_some()
+            || self.adds_dead
+    }
+
+    /// Whether one can fire with the boss out of reach: one of time or adds.
+    pub fn without_harm(&self) -> bool {
+        self.fight_seconds.is_some() || self.phase_seconds.is_some() || self.adds_dead
+    }
+}
+
 impl Creature {
+    /// The abilities its phases and intermissions use, beyond its own: those their tactics list
+    /// and those they enter with.
+    pub fn phase_abilities(&self) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for p in self.phases.iter().chain(&self.intermissions) {
+            let listed = p.tactics.iter().flat_map(|t| t.abilities.iter());
+            for id in listed.chain((!p.enter.is_empty()).then_some(&p.enter)) {
+                if !out.contains(id) {
+                    out.push(id.clone());
+                }
+            }
+        }
+        out
+    }
+
     /// Whether a mob of it built for `size` players has ability `id`: every one unless its pick
     /// gives group sizes that leave `size` out.
     pub fn has_for(&self, id: &str, size: i64) -> bool {
@@ -319,6 +402,8 @@ pub struct Placed {
     pub patrol: Option<Patrol>,
     /// Where it may fight, in place of the usual distance from home.
     pub leash: Option<Leash>,
+    /// Named places its creature's phases send it to, [x, y, z] in continent feet.
+    pub spots: BTreeMap<String, [f64; 3]>,
     /// The group it aggroes with on its continent, or "" for none: engaging one engages the others
     /// within PACK_FT of it.
     pub pack: String,
@@ -649,6 +734,13 @@ pub fn kit_of(
     for pick in &c.abilities {
         add(&mut kit, &mut used, pick);
     }
+    for id in c.phase_abilities() {
+        let pick = AbilityPick {
+            id,
+            ..AbilityPick::default()
+        };
+        add(&mut kit, &mut used, &pick);
+    }
     if !c.on_death.is_empty() {
         let pick = AbilityPick {
             id: c.on_death.clone(),
@@ -818,6 +910,28 @@ mod tests {
                 ..AbilityPick::default()
             })
             .collect()
+    }
+
+    #[test]
+    fn a_creature_s_kit_has_what_its_phases_use_and_a_placement_its_spots() {
+        let mut c: Creature = serde_json::from_value(json!({
+            "id": "hydr0001", "abilities": ["stock-gameplay:beast/bite"],
+            "phases": [{"starts": {"healthBelow": 50}, "enter": "stock-gameplay:beast/frenzy",
+                "tactics": {"type": "priority", "abilities": ["stock-gameplay:beast/rend"]}}],
+            "intermissions": [{"starts": {"fightSeconds": 30}, "ends": {"addsDead": true},
+                "spot": "pool", "away": true, "minSeconds": 0}]
+        }))
+        .unwrap();
+        assert_eq!(c.phases[0].least(), PHASE_LEAST_SECONDS);
+        assert_eq!(c.intermissions[0].least(), 0.0);
+        assert!(c.intermissions[0].ends.without_harm() && !c.phases[0].starts.without_harm());
+        let kit = kit_of(&mut c, &[], &[], &crate::kits::stock_kits()).unwrap();
+        for id in ["beast/bite", "beast/frenzy", "beast/rend"] {
+            assert!(kit.ability(&format!("stock-gameplay:{id}")).is_some(), "{id}");
+        }
+        let p: Placed =
+            serde_json::from_value(json!({"at": [0, 0, 0], "spots": {"pool": [5, -4, 6]}})).unwrap();
+        assert_eq!(p.spots["pool"], [5.0, -4.0, 6.0]);
     }
 
     #[test]

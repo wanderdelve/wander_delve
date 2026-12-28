@@ -177,6 +177,21 @@
             },
             "description": "an innkeeper's rest area, its corners [x, z] in continent feet, where characters are resting; in place of restArea"
           },
+          "spots": {
+            "type": "object",
+            "description": "named places a placed boss's phases send it to, each [x, y, z] in continent feet",
+            "propertyNames": {
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            }
+          },
           "leash": {
             "type": "object",
             "description": "where a placed mob may fight: it gives up and goes home once it stands outside, in place of the usual 150 ft from home; its targets can be anywhere",

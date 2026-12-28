@@ -156,6 +156,61 @@ fn units_keep_kit_parameters_in_range_and_drop_unused_tactics() {
 }
 
 #[test]
+fn a_creature_s_phases_start_by_something_and_use_abilities_there_are() {
+    use crate::{catalog_definitions::Definition::Creature, catalog_items_tests::catalog, testing::fields};
+    let (_dir, mut c) = catalog();
+    c.set_record(
+        "kits",
+        "beast",
+        Some(fields(json!({"abilities":[{"id":"howl"},{"id":"bite"}]}))),
+    )
+    .unwrap();
+    let r = c
+        .add_definition(
+            Creature,
+            "Hydra",
+            &fields(json!({"abilities":["beast/bite"],
+                "phases":[{"name":"Rage","starts":{"healthBelow":50},"enter":"beast/howl",
+                    "tactics":{"type":"priority","abilities":["beast/howl","beast/bite"]}}],
+                "intermissions":[{"starts":{"fightSeconds":30},"every":60,"ends":{"phaseSeconds":10},
+                    "spot":"pool","away":true}]})),
+        )
+        .unwrap();
+    let id = r["id"].as_str().unwrap();
+    assert_eq!(r["phases"][0]["enter"], "beast/howl");
+    for (bad, says) in [
+        (json!({"phases":[{"starts":{}}]}), "needs something to start it"),
+        (
+            json!({"phases":[{"starts":{"healthBelow":120}}]}),
+            "a health share",
+        ),
+        (
+            json!({"phases":[{"starts":{"addsDead":true},"enter":"beast/sing"}]}),
+            "no kit ability",
+        ),
+        (
+            json!({"phases":[{"starts":{"addsDead":true},"tactics":{"type":"rotation"}}]}),
+            "tactical order",
+        ),
+        (
+            json!({"phases":[{"starts":{"addsDead":true},"every":30}]}),
+            "only an intermission",
+        ),
+        (
+            json!({"phases":[{"starts":{"addsDead":true},"away":true}]}),
+            "needs a spot",
+        ),
+        (
+            json!({"intermissions":[{"starts":{"fightSeconds":5}}]}),
+            "needs something to end it",
+        ),
+    ] {
+        let err = c.change_definition(Creature, id, &fields(bad)).unwrap_err();
+        assert!(err.contains(says), "{err}");
+    }
+}
+
+#[test]
 fn plan_revisions_follow_placed_structures_through_undo() {
     use crate::{catalog::Catalog, catalog_definitions::Definition::Structure, testing::fields};
     let dir = package(&["east", "west"]);

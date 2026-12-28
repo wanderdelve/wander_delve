@@ -47,6 +47,65 @@ impl Catalog {
             "factions":self.nameable("factions"),"items":self.nameable("items")})
     }
 
+    /// Whether a creature's phases and intermissions can be played: each starts by something, an
+    /// intermission ends by something, healths are shares, tactics are of a kind there is, and
+    /// the abilities they use are there.
+    fn check_phases(&mut self, c: &Creature, from: &str) -> Result<(), String> {
+        let lists = [("phase", &c.phases), ("intermission", &c.intermissions)];
+        for (kind, list) in lists {
+            for (i, p) in list.iter().enumerate() {
+                let named = match p.name.as_str() {
+                    "" => format!("{kind} {}", i + 1),
+                    n => format!("{kind} {n}"),
+                };
+                let intermission = kind == "intermission";
+                if !p.starts.any() {
+                    return Err(format!("{named} needs something to start it"));
+                }
+                if intermission && !p.ends.any() {
+                    return Err(format!("{named} needs something to end it"));
+                }
+                for t in [&p.starts, &p.ends] {
+                    if t.health_below.is_some_and(|h| !(h > 0.0 && h < 100.0)) {
+                        return Err(format!("{named}: a health share is over 0 and under 100"));
+                    }
+                }
+                if !intermission && (p.every != 0.0 || p.ends.any()) {
+                    return Err(format!("{named}: only an intermission ends or comes again"));
+                }
+                if p.away && p.spot.is_empty() {
+                    return Err(format!("{named} is away, so it needs a spot to be away at"));
+                }
+                let mut ids: Vec<String> = Vec::new();
+                if let Some(t) = &p.tactics {
+                    match t.r#type.as_str() {
+                        "random" => {}
+                        "rotation" | "priority" if !t.abilities.is_empty() => {}
+                        "rotation" | "priority" => {
+                            return Err(format!("{named}: give abilities in tactical order"));
+                        }
+                        _ => return Err(format!("{named}: choose random, priority or rotation tactics")),
+                    }
+                    ids.extend(t.abilities.iter().cloned());
+                }
+                if !p.enter.is_empty() {
+                    ids.push(p.enter.clone());
+                }
+                for id in ids {
+                    self.check_pick(
+                        &mut AbilityPick {
+                            id,
+                            ..Default::default()
+                        },
+                        from,
+                    )
+                    .map_err(|e| format!("{named}: {e}"))?;
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn check_pick(&mut self, pick: &mut AbilityPick, from: &str) -> Result<(), String> {
         let id = &wanderdelve_source::names::qualify(from, &pick.id);
         if pick.id.is_empty() {
@@ -147,6 +206,7 @@ impl Catalog {
             return Err(format!("unknown {} field {key}", what.kind()));
         }
         let c: Creature = serde_json::from_value(json!(r)).map_err(|e| e.to_string())?;
+        self.check_phases(&c, from)?;
         if r.contains_key("creatureType") && !CATEGORIES.contains(&c.creature_type.as_str()) {
             return Err("choose a creature category".into());
         }

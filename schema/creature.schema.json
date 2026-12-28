@@ -291,6 +291,106 @@
     "reputation": {
       "$ref": "factions.schema.json#/$defs/standingChanges",
       "description": "what killing one does to its killers' standing with factions: each who'd get its experience gains or loses that much"
+    },
+    "phases": {
+      "description": "how it fights after it starts as its own fields say: each phase in order, the next starting when one of its triggers fires, once the one before has lasted its least",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/phase"
+      }
+    },
+    "intermissions": {
+      "description": "phases that break into the one it's in and go back to it when they end, and can come again",
+      "type": "array",
+      "items": {
+        "allOf": [
+          {
+            "$ref": "#/$defs/phase"
+          },
+          {
+            "required": ["ends"]
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "triggers": {
+      "description": "what can start or end a phase: whichever comes first",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "healthBelow": {
+          "description": "its health under this share of its most, in percent",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 100
+        },
+        "fightSeconds": {
+          "description": "this many seconds since the fight began",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "phaseSeconds": {
+          "description": "this many seconds since the phase it's in began",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "addsDead": {
+          "description": "the adds it brought since the phase it's in began all dead",
+          "const": true
+        }
+      }
+    },
+    "phase": {
+      "type": "object",
+      "required": ["starts"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "starts": {
+          "$ref": "#/$defs/triggers"
+        },
+        "ends": {
+          "$ref": "#/$defs/triggers",
+          "description": "an intermission's: what ends it, its phaseSeconds counted from when it began"
+        },
+        "every": {
+          "description": "an intermission's: it comes again this many seconds after it last ended",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "minSeconds": {
+          "description": "the least it lasts before the next can start, 4 when left out",
+          "type": "number",
+          "minimum": 0
+        },
+        "tactics": {
+          "$ref": "#/properties/tactics",
+          "description": "how it picks its abilities while it lasts, in place of what it had; left out, it keeps what it had"
+        },
+        "enter": {
+          "$ref": "common.schema.json#/$defs/abilityRef",
+          "description": "an ability it uses as the phase starts, such as a roar, a heal or a summon"
+        },
+        "spot": {
+          "description": "the name of one of its placement's spots: it goes there as the phase starts and fights from there till it ends",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "away": {
+          "description": "at its spot it's out of reach: nothing can target or hurt it till the phase ends",
+          "type": "boolean"
+        },
+        "untouchable": {
+          "description": "seconds it can't be targeted or hurt as the phase starts",
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
     }
   }
 }
