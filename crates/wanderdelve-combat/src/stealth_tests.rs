@@ -190,6 +190,36 @@ fn a_mob_doesnt_notice_a_stealthed_player_until_it_sees_them() {
     assert!(!hidden(&f, p), "still stealthed in combat");
 }
 
+/// A mob whose creature sees stealth notices a stealthed player anywhere in its aggro radius, behind
+/// it as well, but no further.
+#[test]
+fn a_stealth_seer_notices_a_stealthed_player_as_if_they_werent() {
+    let (mut f, p, goblin) = sneaking_with(true);
+    in_plain_sight(&mut f, goblin);
+    let d = f.cm.get_mut(goblin).unwrap().mob.as_mut().unwrap();
+    let mut c = (**d.creature.as_ref().unwrap()).clone();
+    c.sees_stealth = true;
+    d.creature = Some(Arc::new(c));
+    f.use_(p, "hide");
+    f.pass(0.1);
+    let radius = aggro_radius(f.cm.get(goblin).unwrap(), f.cm.get(p).unwrap());
+    f.walk_to(p, 100.0, 200.0 + radius + 2.0); // behind it, just past its radius
+    f.pass(0.2);
+    assert_eq!(
+        f.mind(goblin).mode,
+        "",
+        "it noticed you past its {radius:.0} ft radius"
+    );
+    f.walk_to(p, 100.0, 200.0 + radius - 2.0);
+    f.pass(0.2);
+    assert_eq!(
+        f.mind(goblin).mode,
+        "fight",
+        "it didn't notice you hidden behind it {:.0} ft off",
+        radius - 2.0
+    );
+}
+
 /// A player whose statuses take a share off being noticed is noticed only nearer.
 #[test]
 fn being_noticed_from_less_far() {

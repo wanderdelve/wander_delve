@@ -114,6 +114,8 @@ pub struct Creature {
     pub social: bool,
     /// aquatic stays in deep water, hydrophobic out of it, amphibious and "" go in and out.
     pub water: String,
+    /// It sees players in stealth as if they weren't.
+    pub sees_stealth: bool,
     /// The stealth status it spawns with and takes up again as it resets, if any.
     pub stealthed: String,
     /// The levels it suggests: what a placement of it that sets none is put up at.

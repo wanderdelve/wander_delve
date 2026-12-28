@@ -129,6 +129,10 @@
     "onDeath": {
       "$ref": "common.schema.json#/$defs/abilityRef"
     },
+    "seesStealth": {
+      "type": "boolean",
+      "description": "it sees players in stealth as if they weren't, out to its whole aggro radius, and while a player is in stealth it shows a mark over it saying so"
+    },
     "stealthed": {
       "description": "The stealth status it spawns with and takes up again as it resets: a world's own, by id, or one from any kit, <kit>/<name>.",
       "anyOf": [

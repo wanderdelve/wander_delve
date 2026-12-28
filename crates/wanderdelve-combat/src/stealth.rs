@@ -39,6 +39,14 @@ pub(crate) fn stealth_of(u: &Unit) -> Option<(&StatusKey, &Held)> {
         .find(|(_, h)| effect_of(&h.def, "stealth").is_some())
 }
 
+/// Whether a mob's creature sees through stealth.
+pub fn sees_stealth(u: &Unit) -> bool {
+    u.mob
+        .as_ref()
+        .and_then(|m| m.creature.as_deref())
+        .is_some_and(|c| c.sees_stealth)
+}
+
 pub(crate) fn stealthed(u: &Unit) -> bool {
     stealth_of(u).is_some()
 }
@@ -73,7 +81,8 @@ pub(crate) fn counts_as_stealthed(u: &Unit, now: Time) -> bool {
 }
 
 impl<S: CombatState> Combat<S> {
-    /// How a watcher sees a unit. Players see stealthed players, and mobs mobs, but a player sees
+    /// How a watcher sees a unit. Players see stealthed players, and mobs mobs, and a mob whose
+    /// creature sees stealth sees everyone; but a player sees
     /// a stealthed mob, and a mob a stealthed player, only near enough: nearer by each level the
     /// hider's level and stealth have over the watcher's level and detection, and nearer still
     /// behind the watcher. A watcher that sees it already (`seeing`) keeps seeing it
@@ -90,6 +99,9 @@ impl<S: CombatState> Combat<S> {
         }
         if w.body.continent != h.body.continent {
             return SHADE_HIDDEN;
+        }
+        if sees_stealth(w) {
+            return SHADE_SEEN;
         }
         let other = |u: i64, stat: &str| self.stats_of(u, None, now).other(stat);
         let gap = (level_of(h) - level_of(w)) as f64 + other(hider, "stealth") - other(watcher, "detection");
