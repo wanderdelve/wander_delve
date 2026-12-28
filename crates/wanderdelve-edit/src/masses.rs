@@ -389,17 +389,33 @@ impl Editing {
     }
 }
 
-/// Why marking `k` from `from` to `to` can't be, being stairs or a hole between masses that aren't
-/// one over the other: they go only between a room and one under it.
+/// Why marking `k` from `from` to `to` can't be. From a surface mass, a door leads only into a
+/// structure mass and a hole only into a cave mass. Stairs, ladders and holes go between a mass and
+/// one under it, but stairs and ladders from a surface mass climb a cliff to wherever.
 pub fn unstacked(k: &Mark, from: &Mass, to: &Mass) -> Option<String> {
-    if !matches!(k.kind, MarkKind::Stairs | MarkKind::Hole) {
-        return None;
+    let names = format!("{} and {}", from.name, to.name);
+    let surface = from.is_surface() || to.is_surface();
+    let both = |kind: MassType| from.kind == kind || to.kind == kind;
+    match k.kind {
+        MarkKind::Door if surface && !both(MassType::Structure) => {
+            return Some(format!(
+                "a door from a surface mass leads into a structure mass, and neither of {names} is one"
+            ));
+        }
+        MarkKind::Hole if surface && !both(MassType::Cave) => {
+            return Some(format!(
+                "a hole from a surface mass leads into a cave mass, and neither of {names} is one"
+            ));
+        }
+        MarkKind::Stairs | MarkKind::Ladder if surface => return None,
+        MarkKind::Stairs | MarkKind::Ladder | MarkKind::Hole => {}
+        MarkKind::Door | MarkKind::Gap => return None,
     }
     let rule = match k.kind {
         MarkKind::Stairs => "stairs go",
+        MarkKind::Ladder => "a ladder goes",
         _ => "a hole goes",
     };
-    let names = format!("{} and {}", from.name, to.name);
     if (from.at[1] - to.at[1]).abs() < 0.01 {
         return Some(format!(
             "{rule} between a mass and one under it, and {names} stand at one height"

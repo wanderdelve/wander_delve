@@ -234,7 +234,7 @@ pub enum MarkCommand {
 /// What to set of a marking.
 #[derive(clap::Args, Debug)]
 pub struct MarkSettings {
-    /// What will go there: door, stairs, hole or gap. A new one is a door unless it says.
+    /// What will go there: door, stairs, ladder, hole or gap. A new one is a door unless it says.
     #[arg(long, value_parser = MarkKind::named)]
     kind: Option<MarkKind>,
     /// The graph path it stands for; empty takes it away.

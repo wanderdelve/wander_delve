@@ -365,3 +365,68 @@ fn stairs_left_between_masses_no_longer_one_over_the_other_arent_ready() {
         found[0].say
     );
 }
+
+#[test]
+fn from_a_surface_mass_a_door_leads_into_a_structure_a_hole_into_a_cave_and_stairs_or_a_ladder_climb_anywhere()
+ {
+    let dir = hills();
+    let mut e = Editing::open(dir.path(), Some("main")).unwrap();
+    e.add_flow("Keep", &[100.0, 100.0]).unwrap();
+    e.pick_flow(Some("keep")).unwrap();
+    let y = e.terrain.height_at(100.0, 100.0).unwrap();
+    let add = |e: &mut Editing, name: &str, kind: MassType, at: [f64; 3], height: Option<f64>| {
+        e.add_mass(name, &typed(kind, &at, height)).unwrap();
+    };
+    add(&mut e, "Yard", MassType::Surface, [100.0, y, 100.0], None);
+    add(&mut e, "Ledge", MassType::Surface, [140.0, y + 30.0, 100.0], None);
+    add(&mut e, "Hall", MassType::Structure, [100.0, y, 120.0], Some(16.0));
+    add(
+        &mut e,
+        "Loft",
+        MassType::Structure,
+        [100.0, y + 16.0, 120.0],
+        Some(10.0),
+    );
+    add(
+        &mut e,
+        "Den",
+        MassType::Cave,
+        [100.0, y - 30.0, 100.0],
+        Some(12.0),
+    );
+    let mark = |e: &mut Editing, from: (&str, [f64; 3]), to: (&str, [f64; 3]), kind: MarkKind| {
+        let change = MarkChange {
+            kind: Some(kind),
+            ..MarkChange::default()
+        };
+        e.add_mark(end(from.0, from.1), end(to.0, to.1), &change)
+    };
+    let (yard, hall) = (("yard", [100.0, y, 108.0]), ("hall", [100.0, y, 110.0]));
+    let den = ("den", [100.0, y - 18.0, 100.0]);
+    let ledge = ("ledge", [125.0, y + 30.0, 100.0]);
+    let loft = ("loft", [100.0, y + 16.0, 120.0]);
+
+    assert!(mark(&mut e, yard, hall, MarkKind::Door).is_ok());
+    let why = mark(&mut e, yard, den, MarkKind::Door).unwrap_err();
+    assert!(why.contains("into a structure mass"), "{why}");
+    let why = mark(&mut e, yard, ledge, MarkKind::Door).unwrap_err();
+    assert!(why.contains("into a structure mass"), "{why}");
+    assert!(mark(&mut e, yard, ("den", [100.0, y - 18.0, 100.0]), MarkKind::Hole).is_ok());
+    let why = mark(&mut e, yard, hall, MarkKind::Hole).unwrap_err();
+    assert!(why.contains("into a cave mass"), "{why}");
+    assert!(mark(&mut e, ("yard", [110.0, y, 100.0]), ledge, MarkKind::Ladder).is_ok());
+    assert!(mark(&mut e, ("yard", [115.0, y, 100.0]), ledge, MarkKind::Stairs).is_ok());
+    assert!(mark(&mut e, ("yard", [118.0, y, 100.0]), ledge, MarkKind::Gap).is_ok());
+
+    // Between rooms, a ladder goes up through a floor, as stairs do.
+    let up = ("hall", [100.0, y, 120.0]);
+    assert_eq!(
+        mark(&mut e, up, loft, MarkKind::Ladder).unwrap().kind,
+        MarkKind::Ladder
+    );
+    let why = mark(&mut e, up, ("den", [100.0, y - 18.0, 100.0]), MarkKind::Ladder);
+    assert!(
+        why.unwrap_err()
+            .contains("a ladder goes between a mass and one under it")
+    );
+}

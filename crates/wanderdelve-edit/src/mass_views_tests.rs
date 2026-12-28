@@ -146,7 +146,7 @@ fn the_viewer_page_holds_every_mass_and_marking_and_nothing_to_download() {
         "a floor, a ceiling and four walls each"
     );
     assert_eq!(data["lines"][0]["color"], "#f58029");
-    assert_eq!(data["legend"].as_array().unwrap().len(), 4);
+    assert_eq!(data["legend"].as_array().unwrap().len(), 5);
     let scene = super::scene(&masses, &[mark]);
     assert_eq!(scene.labels[0].at, [0.0, 20.0, 0.0], "over its ceiling's middle");
     assert!(

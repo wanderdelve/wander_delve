@@ -166,6 +166,20 @@ pub fn draft(masses: &[Mass], marks: &[Mark], wall: f64, usual: &str) -> (Vec<Dr
                     holes[high.0].push(json!({"op": "hole", "walkable": true,
                         "rect": [round(x - h), round(z - h), round(x + h), round(z + h)]}));
                 }
+                MarkKind::Ladder => {
+                    // A ladder climbs through a hole in the floor above, and is put up by hand.
+                    let [x, _, z] = *high.1;
+                    let h = HOLE_FT / 2.0;
+                    holes[high.0].push(json!({"op": "hole", "walkable": true,
+                        "rect": [round(x - h), round(z - h), round(x + h), round(z + h)]}));
+                    unsettled.push(Unsettled {
+                        structure: String::new(),
+                        kind: "mark",
+                        id: k.id.clone(),
+                        why: "ladder",
+                        say: "its hole is cut, and its ladder is to be put up through it by hand".into(),
+                    });
+                }
                 MarkKind::Door | MarkKind::Gap => {}
             }
         }

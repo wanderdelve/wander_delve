@@ -293,3 +293,15 @@ fn a_door_from_a_round_to_a_box_beside_it_drafts_a_floor_across_the_gap() {
         });
     assert_eq!(across, None);
 }
+
+#[test]
+fn a_ladder_cuts_a_hole_in_the_floor_above_and_is_put_up_by_hand() {
+    let hall = mass("hall", "hall", [0.0, 0.0, 0.0], [60.0, 40.0], 16.0);
+    let loft = mass("loft", "loft", [0.0, 20.0, 0.0], [60.0, 40.0], 12.0);
+    let ladder = mark("ladder", "hall", [20.0, 0.0, 10.0], "loft", [20.0, 20.0, 10.0]);
+    let (drafts, unsettled) = draft(&[hall, loft], &[ladder], 2.0, "Keep");
+    assert_eq!(whys(&unsettled), [("hall-loft", "ladder")]);
+    let pieces = drafts[0].plan["floors"][1]["pieces"].as_array().unwrap();
+    assert!(pieces.iter().any(|p| p["op"] == "hole"), "{pieces:?}");
+    assert_eq!(drafts[0].plan["connections"], json!([]));
+}

@@ -332,14 +332,17 @@ pub enum MarkKind {
     #[default]
     Door,
     Stairs,
+    /// Climbed, not walked: up a cliff, or through a hole in a floor.
+    Ladder,
     Hole,
     Gap,
 }
 
 impl MarkKind {
-    pub const ALL: [(MarkKind, &'static str); 4] = [
+    pub const ALL: [(MarkKind, &'static str); 5] = [
         (MarkKind::Door, "door"),
         (MarkKind::Stairs, "stairs"),
+        (MarkKind::Ladder, "ladder"),
         (MarkKind::Hole, "hole"),
         (MarkKind::Gap, "gap"),
     ];
@@ -371,8 +374,8 @@ pub struct MarkEnd {
     pub at: [f64; 3],
 }
 
-/// A marking: where a door, stairs, a hole or a gap between two masses will go, from a point in
-/// one to a point in the other.
+/// A marking: where a door, stairs, a ladder, a hole or a gap between two masses will go, from a
+/// point in one to a point in the other.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Mark {
     pub id: String,

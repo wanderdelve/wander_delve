@@ -100,10 +100,11 @@ fn a_marking_has_a_length_and_a_climb_and_kinds_go_by_name() {
     assert_eq!(climb, 12.0);
     assert_eq!(MarkKind::named("hole"), Ok(MarkKind::Hole));
     assert_eq!(MarkKind::Gap.name(), "gap");
+    assert_eq!(MarkKind::named("ladder"), Ok(MarkKind::Ladder));
     assert!(
-        MarkKind::named("ladder")
+        MarkKind::named("rope")
             .unwrap_err()
-            .contains("door, stairs, hole, gap")
+            .contains("door, stairs, ladder, hole, gap")
     );
 }
 
