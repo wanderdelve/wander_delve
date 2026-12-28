@@ -305,3 +305,22 @@ fn a_ladder_cuts_a_hole_in_the_floor_above_and_is_put_up_by_hand() {
     assert!(pieces.iter().any(|p| p["op"] == "hole"), "{pieces:?}");
     assert_eq!(drafts[0].plan["connections"], json!([]));
 }
+
+#[test]
+fn only_structure_masses_are_drafted() {
+    let (mut masses, marks) = hall_and_tower();
+    let typed = |id: &str, kind: &str, at: [f64; 3], height: f64| -> Mass {
+        serde_json::from_value(json!({"id": id, "name": id, "type": kind, "at": at,
+            "size": [20.0, 20.0], "height": height}))
+        .unwrap()
+    };
+    masses.push(typed("yard", "surface", [0.0, 0.0, 40.0], 0.0));
+    masses.push(typed("den", "cave", [0.0, -30.0, 0.0], 12.0));
+    let (drafts, _) = draft(&masses, &marks, 2.0, "Keep");
+    assert_eq!(drafts.len(), 1);
+    assert_eq!(
+        drafts[0].plan["floors"].as_array().unwrap().len(),
+        1,
+        "the hall's floor only"
+    );
+}

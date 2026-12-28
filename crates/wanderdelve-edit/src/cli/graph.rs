@@ -241,8 +241,7 @@ pub(super) fn graph(command: GraphCommand) -> Result<Printed> {
         GraphCommand::Show { land, json } => {
             let editing = editing_in(&land)?;
             let graph = editing.graph().map_err(msg)?;
-            // Masses come to a flow with #736; till then a flow's graph shows without them.
-            let masses = editing.masses().unwrap_or_default();
+            let masses = editing.masses().map_err(msg)?;
             match json {
                 true => Printed::json(&serde_json::to_value(&graph)?),
                 false => Ok(Printed {

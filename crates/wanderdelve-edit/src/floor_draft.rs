@@ -12,7 +12,7 @@
 use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
-use wanderdelve_world::masses::{Cut, Mark, MarkKind, Mass, Shape};
+use wanderdelve_world::masses::{Cut, Mark, MarkKind, Mass, MassType, Shape};
 
 /// How steeply drafted stairs climb, degrees.
 pub const STAIRS_DEG: f64 = 40.0;
@@ -49,11 +49,16 @@ pub struct Unsettled {
 }
 
 /// `masses` and `marks` drafted as structure plans, each mass a wall-width `wall` from the next,
-/// those that name no structure going in one called `usual`; and what it couldn't settle.
+/// those that name no structure going in one called `usual`; and what it couldn't settle. Only
+/// structure masses are drafted: a surface mass stays an outline built to by hand, and a cave mass
+/// is a cave's.
 pub fn draft(masses: &[Mass], marks: &[Mark], wall: f64, usual: &str) -> (Vec<Draft>, Vec<Unsettled>) {
     let mut out = Vec::new();
     let mut unsettled = Vec::new();
-    let usable: Vec<&Mass> = masses.iter().filter(|m| m.refusal().is_none()).collect();
+    let usable: Vec<&Mass> = masses
+        .iter()
+        .filter(|m| m.kind == MassType::Structure && m.refusal().is_none())
+        .collect();
     let structure_of = |m: &Mass| m.structure.clone().unwrap_or_else(|| usual.to_string());
     let prints: BTreeMap<String, String> = usable.iter().map(|m| (m.id.clone(), fingerprint(m))).collect();
     let mut by_structure: BTreeMap<String, Vec<&Mass>> = BTreeMap::new();
