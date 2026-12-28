@@ -49,6 +49,7 @@ mod numbers;
 #[cfg(test)]
 mod numbers_tests;
 mod patrol;
+pub mod phases;
 mod placed;
 mod places;
 pub mod professions;
@@ -124,6 +125,8 @@ mod minds_tests;
 mod moves_tests;
 #[cfg(test)]
 mod patrol_tests;
+#[cfg(test)]
+mod phases_tests;
 #[cfg(test)]
 mod placed_tests;
 #[cfg(test)]

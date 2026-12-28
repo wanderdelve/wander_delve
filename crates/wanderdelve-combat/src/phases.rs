@@ -1,0 +1,200 @@
+//! Boss phases: how a fighting mob whose creature lists phases changes how it fights partway
+//! through. Its own fields are the phase it starts in. Each listed phase starts, in order, when one
+//! of its triggers fires, once the one it's in has lasted its least, so a blow past two health
+//! shares still plays each in turn. Entering one can use an ability. An intermission breaks into
+//! the phase it's in and goes back to it when it ends, and can come again. It all starts over
+//! when the fight does, since a mob's mind does.
+
+use wanderdelve_world::{Creature, Phase, Tactics, Triggers};
+
+use crate::combat::Combat;
+use crate::state::CombatState;
+use crate::time::{Time, seconds, secs};
+
+/// Where a mob is in its phases.
+#[derive(Debug, Clone, Default)]
+pub struct Phasing {
+    /// When its fight began.
+    pub fight_since: Time,
+    /// The phase it's in: 0 its own fields, n its creature's phases[n - 1].
+    pub phase: usize,
+    pub phase_since: Time,
+    /// The intermission it's in, by its place in its creature's list, and when it began.
+    pub interlude: Option<usize>,
+    pub interlude_since: Time,
+    /// When each intermission last ended, by its place, None for one that hasn't come.
+    pub interludes_ended: Vec<Option<Time>>,
+    /// Whether it's had an add alive since what it's in began.
+    pub had_adds: bool,
+}
+
+/// What a phase's triggers ask about, as they are now.
+struct Now {
+    health: f64,
+    fight: f64,
+    phase: f64,
+    adds_dead: bool,
+}
+
+/// Whether one of `t`'s triggers fires.
+fn fires(t: &Triggers, n: &Now) -> bool {
+    t.health_below.is_some_and(|h| n.health < h)
+        || t.fight_seconds.is_some_and(|s| n.fight >= s)
+        || t.phase_seconds.is_some_and(|s| n.phase >= s)
+        || (t.adds_dead && n.adds_dead)
+}
+
+impl Phasing {
+    /// Its phases as they start, with its fight beginning at `now`.
+    pub fn begun(now: Time) -> Phasing {
+        Phasing {
+            fight_since: now,
+            phase_since: now,
+            ..Phasing::default()
+        }
+    }
+
+    /// The phase or intermission it's in, or None in its own fields.
+    pub fn current<'a>(&self, c: &'a Creature) -> Option<&'a Phase> {
+        match self.interlude {
+            Some(i) => c.intermissions.get(i),
+            None => self.phase.checked_sub(1).and_then(|p| c.phases.get(p)),
+        }
+    }
+
+    /// How it picks its abilities now: what the intermission it's in says, or else the latest
+    /// phase up to the one it's in that says, or else its creature's own.
+    pub fn tactics<'a>(&self, c: &'a Creature) -> &'a Tactics {
+        if let Some(t) = self
+            .interlude
+            .and_then(|i| c.intermissions.get(i))
+            .and_then(|p| p.tactics.as_ref())
+        {
+            return t;
+        }
+        c.phases[..self.phase.min(c.phases.len())]
+            .iter()
+            .rev()
+            .find_map(|p| p.tactics.as_ref())
+            .unwrap_or(&c.tactics)
+    }
+}
+
+impl<S: CombatState> Combat<S> {
+    /// Moves a fighting mob on through its phases: ends the intermission it's in when that's over,
+    /// or starts its next phase or an intermission when its time has come.
+    pub(crate) fn step_phases(&mut self, m: i64, t: i64, now: Time) {
+        let Some(c) = self.mob_of(m).and_then(|d| d.creature.clone()) else {
+            return;
+        };
+        if c.phases.is_empty() && c.intermissions.is_empty() {
+            return;
+        }
+        let adds = self.live_adds(m);
+        let Some(u) = self.units.get_mut(&m) else {
+            return;
+        };
+        let health = 100.0 * u.health / u.max_health.max(1.0);
+        let Some(d) = u.mob.as_mut() else {
+            return;
+        };
+        let p = &mut d.mind.phasing;
+        p.interludes_ended.resize(c.intermissions.len(), None);
+        p.had_adds |= adds > 0;
+        let mut n = Now {
+            health,
+            fight: secs(now.sub(p.fight_since)),
+            phase: secs(now.sub(p.phase_since)),
+            adds_dead: p.had_adds && adds == 0,
+        };
+        if let Some(i) = p.interlude {
+            let it = &c.intermissions[i];
+            n.phase = secs(now.sub(p.interlude_since));
+            if n.phase >= it.least() && fires(&it.ends, &n) {
+                p.interlude = None;
+                p.interludes_ended[i] = Some(now);
+                p.had_adds = false;
+                self.debug_line(m, format!("phases: back from intermission {}", i + 1));
+            }
+            return;
+        }
+        let least = p.phase.checked_sub(1).map_or(0.0, |k| c.phases[k].least());
+        if n.phase < least {
+            return;
+        }
+        if let Some(next) = c.phases.get(p.phase)
+            && fires(&next.starts, &n)
+        {
+            p.phase += 1;
+            p.phase_since = now;
+            p.had_adds = false;
+            p.interlude = None;
+            let k = p.phase;
+            self.debug_line(m, format!("phases: phase {k}"));
+            self.enter_phase(m, t, next, now);
+            return;
+        }
+        for (i, it) in c.intermissions.iter().enumerate() {
+            let due = match p.interludes_ended[i] {
+                Some(ended) => it.every > 0.0 && !now.before(ended.add(seconds(it.every))),
+                None => fires(&it.starts, &n),
+            };
+            if due {
+                p.interlude = Some(i);
+                p.interlude_since = now;
+                p.had_adds = false;
+                self.debug_line(m, format!("phases: intermission {}", i + 1));
+                self.enter_phase(m, t, it, now);
+                return;
+            }
+        }
+    }
+
+    /// Starts a phase or intermission for a mob fighting `t`: its rotation starts over, and it
+    /// uses the ability it enters with, leaving what it was casting.
+    fn enter_phase(&mut self, m: i64, t: i64, p: &Phase, now: Time) {
+        if let Some(d) = self.mob_mut(m) {
+            d.mind.turn = 0;
+        }
+        if p.enter.is_empty() {
+            return;
+        }
+        self.stop_cast(m);
+        if !self.try_ability(m, t, &p.enter, now) {
+            self.debug_line(m, format!("phases: couldn't use {} to start", p.enter));
+        }
+    }
+
+    /// How many adds a mob brought are alive.
+    pub(crate) fn live_adds(&self, s: i64) -> usize {
+        let summoner = self.uref(s);
+        self.mob_ids()
+            .into_iter()
+            .filter(|m| {
+                self.units.get(m).is_some_and(|u| {
+                    !u.body.dead
+                        && u.mob
+                            .as_ref()
+                            .and_then(|d| d.add)
+                            .is_some_and(|a| a.summoner == summoner)
+                })
+            })
+            .count()
+    }
+
+    /// Whether a fighting mob picks ability `id` at random now: one its phase's tactics list, or
+    /// with none listed, any of its own but those only its phases use.
+    pub(crate) fn in_phase_pool(&self, m: i64, id: &str) -> bool {
+        let Some(c) = self.mob_of(m).and_then(|d| d.creature.as_ref()) else {
+            return true;
+        };
+        let t = self
+            .mob_of(m)
+            .map(|d| d.mind.phasing.tactics(c))
+            .unwrap_or(&c.tactics);
+        if !t.abilities.is_empty() {
+            return t.abilities.iter().any(|a| a == id);
+        }
+        c.abilities.iter().any(|p| p.id == id) || !c.phase_abilities().iter().any(|a| a == id)
+    }
+}

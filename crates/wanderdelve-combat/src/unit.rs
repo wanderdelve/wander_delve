@@ -364,6 +364,8 @@ pub struct Mind {
     pub chase_ft: f64,
     pub chase_at: Time,
     pub chase_re: i64,
+    /// Where it is in its creature's phases.
+    pub phasing: crate::phases::Phasing,
 }
 
 /// A player's breath and fatigue (water.go).

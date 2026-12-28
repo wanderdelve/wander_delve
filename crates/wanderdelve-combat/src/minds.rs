@@ -50,6 +50,7 @@ impl<S: CombatState> Combat<S> {
             target: t,
             swing_at: now,
             threat: [(t, 0.0)].into(),
+            phasing: crate::phases::Phasing::begun(now),
             ..Mind::default()
         };
         if d.patrols() {
@@ -357,6 +358,9 @@ impl<S: CombatState> Combat<S> {
                         d.mind.told = t;
                     }
                     self.tell_aggro(m, t);
+                }
+                if self.units[&m].fighter.is_some() {
+                    self.step_phases(m, t, now);
                 }
                 let t_at = self.units[&t].body.at;
                 if self.units[&m].fighter.is_some() {

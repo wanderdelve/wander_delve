@@ -20,23 +20,23 @@ impl<S: CombatState> Combat<S> {
     /// Has a fighting mob use an ability on its target now, as its tactics pick, and says whether
     /// it did (tactics.go's useAbility).
     pub(crate) fn use_tactics(&mut self, m: i64, t: i64, now: Time) -> bool {
-        let Some(c) = self.mob_of(m).and_then(|d| d.creature.clone()) else {
+        let Some(d) = self.mob_of(m) else {
             return false;
         };
-        match c.tactics.r#type.as_str() {
+        let Some(c) = d.creature.clone() else {
+            return false;
+        };
+        let tactics = d.mind.phasing.tactics(&c).clone();
+        match tactics.r#type.as_str() {
             "priority" => {
-                return c
-                    .tactics
-                    .abilities
-                    .iter()
-                    .any(|id| self.try_ability(m, t, id, now));
+                return tactics.abilities.iter().any(|id| self.try_ability(m, t, id, now));
             }
             "rotation" => {
-                if c.tactics.abilities.is_empty() {
+                if tactics.abilities.is_empty() {
                     return false;
                 }
                 let turn = self.mob_of(m).map_or(0, |d| d.mind.turn);
-                let id = &c.tactics.abilities[turn % c.tactics.abilities.len()];
+                let id = &tactics.abilities[turn % tactics.abilities.len()];
                 if !self.try_ability(m, t, id, now) {
                     return false;
                 }
@@ -52,7 +52,14 @@ impl<S: CombatState> Combat<S> {
             .get(&m)
             .and_then(|u| u.fighter.as_ref())
             .and_then(|f| f.class.as_ref())
-            .map(|class| class.abilities.iter().map(|a| a.id.clone()).collect())
+            .map(|class| {
+                class
+                    .abilities
+                    .iter()
+                    .map(|a| a.id.clone())
+                    .filter(|id| self.in_phase_pool(m, id))
+                    .collect()
+            })
             .unwrap_or_default();
         let ready: Vec<String> = ids
             .into_iter()
