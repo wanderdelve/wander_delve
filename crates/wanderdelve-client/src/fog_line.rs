@@ -20,17 +20,18 @@ const STEP_FT: f64 = 8.0;
 /// How wide the fog's texture repeats along it, in feet.
 const REPEAT_FT: f64 = 30.0;
 
-/// The fog's colour, sRGB, and how opaque it is at its thickest.
+/// The fog's colour, sRGB, where the atmosphere names none, and how opaque it is at its thickest.
 const FOG: [f32; 3] = [0.82, 0.84, 0.87];
 const OPACITY: f32 = 0.55;
 
 /// The fog line's curtain near `you`, [x, y, z], on ground whose height at (x, z) `height` gives,
-/// `seconds` into play: none where you're far from it.
+/// `seconds` into play, in the fog of atmosphere `air`: none where you're far from it.
 pub fn shapes(
     boundary: &Boundary,
     you: [f64; 3],
     height: &dyn Fn(f64, f64) -> Option<f64>,
     seconds: f32,
+    air: &wanderdelve_render::frame::Air,
 ) -> Option<Shape> {
     let near = |a: [f64; 2], b: [f64; 2]| to_segment(a, b, [you[0], you[2]]);
     let segments: Vec<_> = boundary
@@ -53,7 +54,7 @@ pub fn shapes(
     for (a, b) in segments {
         curtain(&mut mesh, a, b, you[1], height);
     }
-    let [r, g, b] = FOG;
+    let [r, g, b] = colour(air);
     Some(Shape {
         geometry: Geometry::Mesh(Arc::new(mesh)),
         look: ShapeLook {
@@ -100,6 +101,15 @@ fn curtain(mesh: &mut Mesh, a: [f64; 2], b: [f64; 2], y: f64, height: &dyn Fn(f6
 }
 
 /// How far p is from the segment from a to b.
+/// The curtain's colour: the fog of the atmosphere round you, where it names one.
+pub fn colour(air: &wanderdelve_render::frame::Air) -> [f32; 3] {
+    match air.dark {
+        Some(dark) => dark.fog,
+        None if air.tint.fog_share > 0.0 => air.tint.fog,
+        None => FOG,
+    }
+}
+
 fn to_segment(a: [f64; 2], b: [f64; 2], p: [f64; 2]) -> f64 {
     let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
     let long2 = dx * dx + dz * dz;
@@ -113,6 +123,7 @@ fn to_segment(a: [f64; 2], b: [f64; 2], p: [f64; 2]) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use wanderdelve_render::frame::Air;
 
     /// A square 400 ft on a side, its corner at the origin, on flat ground at 20 ft.
     fn square() -> Boundary {
@@ -126,16 +137,39 @@ mod tests {
     #[test]
     fn the_curtain_shows_only_near_the_fog_line_and_whole_up_close() {
         let b = square();
-        assert!(shapes(&b, [200.0, 20.0, 200.0], &flat, 0.0).is_none(), "far off");
-        let near = shapes(&b, [200.0, 20.0, 30.0], &flat, 0.0).unwrap();
+        assert!(
+            shapes(&b, [200.0, 20.0, 200.0], &flat, 0.0, &Air::default()).is_none(),
+            "far off"
+        );
+        let near = shapes(&b, [200.0, 20.0, 30.0], &flat, 0.0, &Air::default()).unwrap();
         assert_eq!(near.look.color[3], OPACITY, "20 ft from it");
-        let farther = shapes(&b, [200.0, 20.0, 100.0], &flat, 0.0).unwrap();
+        let farther = shapes(&b, [200.0, 20.0, 100.0], &flat, 0.0, &Air::default()).unwrap();
         assert!(farther.look.color[3] < OPACITY && farther.look.color[3] > 0.0);
     }
 
     #[test]
+    fn the_curtain_takes_the_fog_of_the_atmosphere_round_you() {
+        assert_eq!(colour(&Air::default()), FOG);
+        let mut air = Air::default();
+        air.tint.fog = [0.1, 0.2, 0.3];
+        air.tint.fog_share = 0.5;
+        assert_eq!(colour(&air), [0.1, 0.2, 0.3]);
+        air.dark = Some(Default::default());
+        assert_eq!(
+            colour(&air),
+            wanderdelve_world::atmospheres::CAVE_FOG,
+            "a black sky's whole"
+        );
+        let near = shapes(&square(), [200.0, 20.0, 30.0], &flat, 0.0, &air).unwrap();
+        assert_eq!(
+            &near.look.color[..3],
+            &wanderdelve_world::atmospheres::CAVE_FOG[..]
+        );
+    }
+
+    #[test]
     fn the_curtain_stands_on_the_ground_along_the_near_fog_line_only() {
-        let near = shapes(&square(), [200.0, 20.0, 30.0], &flat, 0.0).unwrap();
+        let near = shapes(&square(), [200.0, 20.0, 30.0], &flat, 0.0, &Air::default()).unwrap();
         let Geometry::Mesh(mesh) = &near.geometry else {
             panic!("a mesh")
         };

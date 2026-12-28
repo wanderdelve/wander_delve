@@ -442,6 +442,7 @@ impl Session {
             sky.ghost = GHOST_GREY;
         }
         let motes = crate::node_lights::motes(&standing, &camera, self.scene.now());
+        let air_now = self.atmospheres.now();
         let off_bodies =
             crate::motes::off_bodies(&self.loot.bodies, &self.scene.shown, &camera, self.scene.now());
         let ground = &walking.ground;
@@ -467,7 +468,7 @@ impl Session {
             .chain(crate::linkstones::shapes(&walking.linkstones, self.scene.now()))
             .chain(ground.boundary().and_then(|b| {
                 let height = |x: f64, z: f64| ground.height_at(x, z).ok().flatten();
-                crate::fog_line::shapes(b, walking.walker.at, &height, self.scene.now() as f32)
+                crate::fog_line::shapes(b, walking.walker.at, &height, self.scene.now() as f32, &air_now)
             }));
         self.stage.shapes.lock().expect("shapes").extend(shapes);
         let marks = crate::quest_view::marks(rect.height(), &self.scene, &self.quests, &standing, &camera);

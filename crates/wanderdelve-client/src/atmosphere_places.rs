@@ -206,6 +206,11 @@ impl Atmospheres {
         self.now
     }
 
+    /// What it's drawn in now.
+    pub fn now(&self) -> Air {
+        self.now
+    }
+
     fn look(&mut self, here: &Here) -> Air {
         if self.places.as_ref().is_none_or(|p| p.land() != here.land) {
             self.places = Some(Places::read(here.source, here.land, here.ground, here.own));
