@@ -188,8 +188,9 @@ pub fn draft(masses: &[Mass], marks: &[Mark], wall: f64, usual: &str) -> (Vec<Dr
                 MarkKind::Door | MarkKind::Gap => {}
             }
         }
+        let ours: Vec<String> = here.iter().map(|m| m.id.clone()).collect();
         for (n, f) in floors.iter().enumerate() {
-            match floor_plan(f, &holes[n], marks, wall, &prints, &mut unsettled) {
+            match floor_plan(f, &holes[n], marks, &ours, wall, &prints, &mut unsettled) {
                 Ok(floor) => plan_floors.push(floor),
                 Err(why) => unsettled.push(Unsettled {
                     structure: String::new(),
@@ -409,11 +410,13 @@ fn wall_heights(walls: &mut [Value], masses: &[&Mass], floor: f64, wall: f64) {
 }
 
 /// Floor `f` drafted: its pieces, walls round them and between its masses, openings for the door
-/// and gap markings on it, `holes` cut for the hole markings over it, and its rooms.
+/// and gap markings on it, `holes` cut for the hole markings over it, and its rooms. `ours` are the
+/// ids of its structure's masses: a door to any other mass opens the outer wall.
 fn floor_plan(
     f: &DraftFloor,
     holes: &[Value],
     marks: &[Mark],
+    ours: &[String],
     wall: f64,
     prints: &BTreeMap<String, String>,
     unsettled: &mut Vec<Unsettled>,
@@ -489,21 +492,32 @@ fn floor_plan(
             MarkKind::Gap => GAP_FT,
             _ => continue,
         };
-        if !(here(&k.from.mass) && here(&k.to.mass)) || bridged.contains(&k.id) {
+        // Out of the structure, as to a surface mass, it opens the outer wall.
+        let ours = |id: &str| ours.iter().any(|o| o == id);
+        let (from, to) = (here(&k.from.mass), here(&k.to.mass));
+        let outward = (from && !ours(&k.to.mass)) || (to && !ours(&k.from.mass));
+        if !(from && to || outward) || bridged.contains(&k.id) {
             continue;
         }
         let middle = [
             (k.from.at[0] + k.to.at[0]) / 2.0,
             (k.from.at[2] + k.to.at[2]) / 2.0,
         ];
+        // A door out may reach far out of the structure: its end inside is by the wall too.
+        let mut near = vec![middle];
+        if outward {
+            let inside = if from { k.from.at } else { k.to.at };
+            near.push([inside[0], inside[2]]);
+        }
         let walls = floor["walls"].as_array_mut().ok_or("no walls")?;
         let nearest = walls
             .iter_mut()
-            .map(|w| {
-                let d = crate::plan_walls::Wall::read(w).map(|wl| wl.near(middle));
-                (d, w)
+            .flat_map(|w| {
+                let wall = crate::plan_walls::Wall::read(w).ok();
+                let d = near.iter().filter_map(|p| Some(wall.as_ref()?.near(*p)));
+                let d = d.min_by(|a, b| a.0.total_cmp(&b.0));
+                d.map(|d| (d, w))
             })
-            .filter_map(|(d, w)| Some((d.ok()?, w)))
             .min_by(|a, b| a.0.0.total_cmp(&b.0.0));
         match nearest {
             Some(((off, share), w)) if off <= wall => {
@@ -825,27 +839,47 @@ pub fn drafted_from(ids: &[String], print: impl Fn(&str) -> Option<String>) -> S
         .join(".")
 }
 
+/// Whether a plan's `draft` record says it's drafted for `owner`: each of the owner's fields,
+/// such as its dungeon, or its Land and flow, is the draft's.
+pub fn drafted_for(draft: &Value, owner: &Value) -> bool {
+    let fields = owner.as_object().into_iter().flatten();
+    owner.is_object() && fields.into_iter().all(|(k, v)| draft.get(k) == Some(v))
+}
+
 /// `n` to the nearest tenth of a foot.
 fn round(n: f64) -> f64 {
     (n * 10.0).round() / 10.0
 }
 
 impl crate::Editing {
-    /// What isn't ready in the open dungeon's drafted plans: rooms whose masses have changed or gone
-    /// since they were drafted, what the draft couldn't settle, and masses no room records. Nothing
-    /// before a plan's drafted.
-    pub fn floor_plans_not_ready(&self) -> Vec<crate::ready::Found> {
-        use crate::ready::Found;
-        let Some(dungeon) = self.dungeon().map(str::to_string) else {
+    /// Whom plans are drafted for here, as a drafted plan's `draft` records it: the old dungeon
+    /// open, or the Land and the flow picked in it. None outside both.
+    pub fn draft_owner(&self) -> Option<Value> {
+        match (self.dungeon(), self.flow()) {
+            (Some(dungeon), _) => Some(json!({"dungeon": dungeon})),
+            (None, Some(flow)) => Some(json!({"land": self.land(), "flow": flow})),
+            _ => None,
+        }
+    }
+
+    /// The plans drafted for here, by id, with their fields.
+    pub fn drafted_plans(&self) -> Vec<(String, serde_json::Map<String, Value>)> {
+        let Some(owner) = self.draft_owner() else {
             return Vec::new();
         };
-        let plans: Vec<(String, serde_json::Map<String, Value>)> = self
-            .package
-            .records
-            .of("structures")
-            .filter(|(_, p)| p.get("draft").is_some_and(|d| d["dungeon"] == json!(dungeon)))
+        let plans = self.package.records.of("structures");
+        plans
+            .filter(|(_, p)| p.get("draft").is_some_and(|d| drafted_for(d, &owner)))
             .map(|(id, p)| (id.to_string(), p.clone()))
-            .collect();
+            .collect()
+    }
+
+    /// What isn't ready in the plans drafted for the flow or old dungeon: rooms whose masses have
+    /// changed or gone since they were drafted, what the draft couldn't settle, and structure
+    /// masses no room records. Nothing before a plan's drafted.
+    pub fn floor_plans_not_ready(&self) -> Vec<crate::ready::Found> {
+        use crate::ready::Found;
+        let plans = self.drafted_plans();
         if plans.is_empty() {
             return Vec::new();
         }
@@ -917,7 +951,8 @@ impl crate::Editing {
                 });
             }
         }
-        for m in masses.iter().filter(|m| !recorded.contains(&m.id)) {
+        let drafted = |m: &&Mass| m.kind == MassType::Structure && !recorded.contains(&m.id);
+        for m in masses.iter().filter(drafted) {
             out.push(Found {
                 kind: "mass",
                 id: m.id.clone(),

@@ -4,7 +4,7 @@
 
 use super::dungeon_flows::{At, at};
 use super::placing::point;
-use super::{InFlow, OnLand, Printed, editing, editing_in, saved};
+use super::{InFlow, Printed, editing_in, saved};
 use crate::masses::{Cut, MarkChange, MarkEnd, MarkKind, MassChange, MassType};
 use anyhow::Result;
 use clap::Subcommand;
@@ -50,12 +50,12 @@ pub enum MassCommand {
     /// Markings, each where a door, stairs, a hole or a gap between two masses will go.
     #[command(subcommand)]
     Mark(MarkCommand),
-    /// Drafts the dungeon's structure plans from its masses, a plan for each structure they name, and
-    /// places each new one in the dungeon where its masses are. Prints each plan, and what the draft
-    /// couldn't settle. A structure already drafted is left alone unless `--replace` is given.
+    /// Drafts structure plans from the structure masses, a plan for each structure they name, and
+    /// places each new one where its masses are. Prints each plan, and what the draft couldn't
+    /// settle. A structure already drafted is left alone unless `--replace` is given.
     Draft {
         #[command(flatten)]
-        land: OnLand,
+        land: InFlow,
         /// Drafts again the structures already drafted, losing what's changed in them since.
         #[arg(long)]
         replace: bool,
@@ -64,7 +64,7 @@ pub enum MassCommand {
     /// list, once it's been seen to by hand in the plan.
     Settled {
         #[command(flatten)]
-        land: OnLand,
+        land: InFlow,
         /// The mass, marking or structure it's about.
         #[arg(long)]
         id: String,
@@ -546,41 +546,101 @@ fn mark(command: MarkCommand) -> Result<Printed> {
     }
 }
 
-/// The field a drafted plan keeps the dungeon and structure it was drafted for in.
+/// The field a drafted plan keeps whom and which structure it was drafted for in.
 const DRAFT: &str = "draft";
 
-/// Drafts `land`'s dungeon's structure plans from its masses, writes them, and places the new ones.
-fn draft(land: &OnLand, replace: bool) -> Result<Printed> {
+/// Drafts structure plans from the structure masses `land` opens, in a flow or an old dungeon,
+/// writes them, and places the new ones.
+fn draft(land: &InFlow, replace: bool) -> Result<Printed> {
     use crate::catalog_definitions::Definition;
     use serde_json::Value;
     let msg = anyhow::Error::msg;
-    let first = editing(land)?;
-    let id = first
-        .dungeon()
-        .ok_or_else(|| anyhow::anyhow!("only a dungeon has masses: open one with --dungeon"))?
-        .to_string();
+    let first = editing_in(land)?;
     let masses = first.masses().map_err(msg)?;
+    let owner = owner(&first)?;
     if masses.is_empty() {
-        anyhow::bail!("the dungeon has no masses to draft from");
+        anyhow::bail!("there are no masses to draft from");
     }
     let marks = first.marks().map_err(msg)?;
+    let (wall, usual) = match (first.dungeon(), first.flow()) {
+        (Some(id), _) => {
+            let row = crate::dungeons::dungeons(&land.land.folder)
+                .map_err(msg)?
+                .into_iter()
+                .find(|d| d.id == id)
+                .ok_or_else(|| anyhow::anyhow!("there's no dungeon {id}"))?;
+            (row.wall_width, row.name)
+        }
+        (None, flow) => {
+            let flow = flow.unwrap_or_default();
+            let named = first.flows().into_iter().find(|f| f.id == flow);
+            let name = named.map_or(flow.to_string(), |f| f.name);
+            (wanderdelve_world::masses::WALL_WIDTH_FT, name)
+        }
+    };
     drop(first);
-    let row = crate::dungeons::dungeons(&land.folder)
-        .map_err(msg)?
-        .into_iter()
-        .find(|d| d.id == id)
-        .ok_or_else(|| anyhow::anyhow!("there's no dungeon {id}"))?;
-    let (drafts, unsettled) = crate::floor_draft::draft(&masses, &marks, row.wall_width, &row.name);
-    let mut catalog = crate::catalog::Catalog::open(&land.folder).map_err(msg)?;
+    let (drafts, unsettled) = crate::floor_draft::draft(&masses, &marks, wall, &usual);
+    let mark_of = |d: &crate::floor_draft::Draft| {
+        let mut mark = owner.clone();
+        mark["structure"] = json!(d.structure);
+        mark
+    };
+    // The plans drafted before, each refused unless they're to be drafted again.
+    let mut catalog = crate::catalog::Catalog::open(&land.land.folder).map_err(msg)?;
+    let mut before = Vec::new();
+    for d in &drafts {
+        let mark = mark_of(d);
+        let found = catalog
+            .definitions(Definition::Structure)
+            .map_err(msg)?
+            .into_iter()
+            .find(|n| {
+                catalog.definition(Definition::Structure, &n.id).is_ok_and(|f| {
+                    f.get(DRAFT)
+                        .is_some_and(|d| crate::floor_draft::drafted_for(d, &mark))
+                })
+            });
+        if let Some(n) = &found
+            && !replace
+        {
+            anyhow::bail!(
+                "{} is drafted already, as {}: --replace drafts it again, losing what's changed in it since",
+                d.structure,
+                n.id
+            );
+        }
+        before.push(found.map(|n| n.id));
+    }
+    // A plan drafted again stands where its anchor now is. It's taken down first, or changing a plan
+    // in use would keep the old one standing as a frozen revision.
+    let redrafted: Vec<&String> = before.iter().flatten().collect();
+    if !redrafted.is_empty() {
+        let mut editing = editing_in(land)?;
+        let slug = format!("{}:", editing.slug());
+        let standing: Vec<String> = editing
+            .structures()
+            .into_iter()
+            .filter(|p| {
+                redrafted
+                    .iter()
+                    .any(|id| p.structure.strip_prefix(&slug).unwrap_or(&p.structure) == id.as_str())
+            })
+            .map(|p| p.id)
+            .collect();
+        if !standing.is_empty() {
+            editing.remove_structures(&standing).map_err(msg)?;
+            editing.save().map_err(msg)?;
+        }
+        catalog = crate::catalog::Catalog::open(&land.land.folder).map_err(msg)?;
+    }
     let mut written = Vec::new();
     let all_unsettled: Vec<Value> = unsettled
         .iter()
         .map(|u| json!({"kind": u.kind, "id": u.id, "why": u.why, "say": u.say}))
         .collect();
-    for d in &drafts {
-        let mark = json!({"dungeon": id, "structure": d.structure});
+    for (d, before) in drafts.iter().zip(&before) {
         let mut fields = d.plan.as_object().cloned().unwrap_or_default();
-        let mut kept = mark.clone();
+        let mut kept = mark_of(d);
         // Each draft keeps what wasn't settled in it, till it's settled.
         let own: Vec<Value> = unsettled
             .iter()
@@ -589,68 +649,37 @@ fn draft(land: &OnLand, replace: bool) -> Result<Printed> {
             .collect();
         kept["unsettled"] = json!(own);
         fields.insert(DRAFT.into(), kept);
-        let before = catalog
-            .definitions(Definition::Structure)
-            .map_err(msg)?
-            .into_iter()
-            .find(|n| {
-                catalog
-                    .definition(Definition::Structure, &n.id)
-                    .is_ok_and(|f| drafted_for(&f, &mark))
-            });
         let plan = match before {
-            Some(n) if !replace => anyhow::bail!(
-                "{} is drafted already, as {}: --replace drafts it again, losing what's changed in it since",
-                d.structure,
-                n.id
-            ),
-            Some(n) => catalog.change_definition(Definition::Structure, &n.id, &fields),
+            Some(id) => catalog.change_definition(Definition::Structure, id, &fields),
             None => catalog.add_definition(Definition::Structure, &d.structure, &fields),
         }
         .map_err(msg)?;
         written.push(plan["id"].as_str().unwrap_or_default().to_string());
     }
     catalog.save().map_err(msg)?;
-    let mut editing = editing(land)?;
+    let mut editing = editing_in(land)?;
     let mut out = Vec::new();
     for (d, plan) in drafts.iter().zip(&written) {
-        // A plan drafted again stands where its anchor now is.
-        let before: Vec<String> = editing
-            .structures()
-            .into_iter()
-            .filter(|p| &p.structure == plan)
-            .map(|p| p.id)
-            .collect();
-        if !before.is_empty() {
-            editing.remove_structures(&before).map_err(msg)?;
-        }
         let placed = editing.place_structure(plan, &d.at, 0.0).map_err(msg)?;
         out.push(json!({"structure": d.structure, "plan": plan, "placed": placed.id, "at": placed.at}));
     }
     saved(editing, json!({"drafted": out, "unsettled": all_unsettled}))
 }
 
-/// Whether plan `fields` was drafted for the dungeon and structure `mark` names.
-fn drafted_for(fields: &serde_json::Map<String, serde_json::Value>, mark: &serde_json::Value) -> bool {
-    fields
-        .get(DRAFT)
-        .is_some_and(|d| d["dungeon"] == mark["dungeon"] && d["structure"] == mark["structure"])
-}
-
-/// Takes what the draft couldn't settle about `id` off the dungeon's drafted plans, once it's been
-/// seen to by hand.
-fn settled(land: &OnLand, id: &str) -> Result<Printed> {
+/// Takes what the draft couldn't settle about `id` off the plans drafted for the flow or old
+/// dungeon `land` opens, once it's been seen to by hand.
+fn settled(land: &InFlow, id: &str) -> Result<Printed> {
     use crate::catalog_definitions::Definition;
     let msg = anyhow::Error::msg;
-    let dungeon = editing(land)?
-        .dungeon()
-        .ok_or_else(|| anyhow::anyhow!("only a dungeon has masses: open one with --dungeon"))?
-        .to_string();
-    let mut catalog = crate::catalog::Catalog::open(&land.folder).map_err(msg)?;
+    let owner = owner(&editing_in(land)?)?;
+    let mut catalog = crate::catalog::Catalog::open(&land.land.folder).map_err(msg)?;
     let mut taken = 0;
     for n in catalog.definitions(Definition::Structure).map_err(msg)? {
         let fields = catalog.definition(Definition::Structure, &n.id).map_err(msg)?;
-        let Some(draft) = fields.get(DRAFT).filter(|d| d["dungeon"] == json!(dungeon)) else {
+        let Some(draft) = fields
+            .get(DRAFT)
+            .filter(|d| crate::floor_draft::drafted_for(d, &owner))
+        else {
             continue;
         };
         let list = draft["unsettled"].as_array().cloned().unwrap_or_default();
@@ -671,4 +700,11 @@ fn settled(land: &OnLand, id: &str) -> Result<Printed> {
     }
     catalog.save().map_err(msg)?;
     Printed::json(&json!({ "settled": id, "taken": taken }))
+}
+
+/// Whom plans are drafted for in `editing`: its old dungeon, or its Land and flow.
+fn owner(editing: &crate::Editing) -> Result<serde_json::Value> {
+    editing
+        .draft_owner()
+        .ok_or_else(|| anyhow::anyhow!("masses are in a flow: pick one with --flow"))
 }

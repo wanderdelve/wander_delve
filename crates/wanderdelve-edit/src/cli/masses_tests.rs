@@ -218,7 +218,7 @@ fn a_draft_writes_and_places_a_plan_for_the_masses_and_redrafts_only_when_told()
     let dir = hills();
     let f = dir.path().to_str().unwrap();
     let why = delvedit(&["mass", "draft", f]).unwrap_err();
-    assert!(why.to_string().contains("only a dungeon"), "{why}");
+    assert!(why.to_string().contains("--flow"), "{why}");
     new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
     let on = ["--dungeon", "cellar"];
     let run = |words: &[&str], rest: &[&str]| delvedit(&[words, &[f], rest, &on[..]].concat());

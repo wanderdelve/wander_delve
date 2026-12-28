@@ -285,12 +285,21 @@ impl crate::Editing {
             .map(|(_, r)| Value::Object(r.clone()))
     }
 
-    /// The open dungeon's placed structures as the floor plan view draws them, and the plans it
-    /// couldn't read: those of other packages, or missing.
+    /// The old dungeon's placed structures, or those drafted for the flow, as the floor plan view
+    /// draws them, and the plans it couldn't read: those of other packages, or missing.
     pub fn dungeon_plans(&self) -> (Plans, Vec<String>) {
         let mut out = Plans::default();
         let mut unread = Vec::new();
-        for p in self.structures() {
+        // In a flow, only what's drafted for it: the Land has other structures.
+        let drafted: Option<Vec<String>> = self
+            .flow()
+            .map(|_| self.drafted_plans().into_iter().map(|(id, _)| id).collect());
+        let slug = format!("{}:", self.slug());
+        let ours = |id: &str| {
+            let own = id.strip_prefix(&slug).unwrap_or(id);
+            drafted.as_ref().is_none_or(|d| d.iter().any(|o| o == own))
+        };
+        for p in self.structures().into_iter().filter(|p| ours(&p.structure)) {
             let Some(plan) = self.own_plan(&p.structure) else {
                 unread.push(p.structure.clone());
                 continue;
