@@ -161,6 +161,15 @@ pub(super) fn draw(ui: &mut egui::Ui, v: &mut Value, kind: Kind, c: &Choices) {
     ui.collapsing("Abilities and tactics", |ui| abilities(ui, v, data));
     if !npc {
         ui.collapsing("Phases", |ui| {
+            let track = [select("bossTrack", options(&data["bossTracks"]))
+                .none("None")
+                .label("Boss track")];
+            form::draw(
+                ui,
+                ui.scope_id().with("track"),
+                &track,
+                v.as_object_mut().unwrap(),
+            );
             super::phases::draw(ui, v, form::owned(ability_options(data)))
         });
     }

@@ -168,3 +168,36 @@ fn npcs_and_professions_naming_a_faction_keep_it() {
         c.remove_faction(id, true).unwrap();
     }
 }
+
+#[test]
+fn a_creature_picks_its_boss_track_from_the_packages_by_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let installed = dir.path().join("installed");
+    Package::new(Manifest::new("tunes", "Tunes"))
+        .write(&installed.join("tunes"))
+        .unwrap();
+    let bosses = installed.join("tunes/assets/bosses");
+    std::fs::create_dir_all(bosses.join("knight")).unwrap();
+    std::fs::write(
+        bosses.join("knight.json"),
+        r#"{"name": "Black knight", "file": "knight.boss.json"}"#,
+    )
+    .unwrap();
+    std::fs::write(bosses.join("knight.boss.json"), "{}").unwrap();
+    std::fs::write(bosses.join("knight/phase-1.json"), r#"{"file": "phase-1.mid"}"#).unwrap();
+    let mut manifest = Manifest::new("vale", "Vale");
+    manifest.dependencies.push(wanderdelve_source::Dependency {
+        slug: "tunes".into(),
+        version: Some("0.1".parse().unwrap()),
+        hash: None,
+    });
+    Package::new(manifest).write(&dir.path().join("vale")).unwrap();
+    let mut c = Catalog::open(&dir.path().join("vale")).unwrap();
+    c.read_among(&[installed]).unwrap();
+    let tracks = &c.unit_choices()["bossTracks"];
+    assert_eq!(
+        *tracks,
+        json!([{"id": "tunes:knight", "name": "Black knight"}]),
+        "not its parts"
+    );
+}

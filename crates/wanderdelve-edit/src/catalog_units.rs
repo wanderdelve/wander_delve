@@ -44,7 +44,8 @@ impl Catalog {
             .collect::<Vec<_>>();
         json!({"categories":CATEGORIES,"bodies":self.bodies(),"kits":kits,
             "abilities":self.nameable("abilities"),"statuses":self.nameable("statuses"),
-            "factions":self.nameable("factions"),"items":self.nameable("items")})
+            "factions":self.nameable("factions"),"items":self.nameable("items"),
+            "bossTracks":self.boss_tracks()})
     }
 
     /// Whether a creature's phases and intermissions can be played: each starts by something, an

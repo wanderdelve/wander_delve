@@ -91,6 +91,31 @@ impl Catalog {
         out.into_iter().collect()
     }
 
+    /// The boss tracks a creature can name, each with its name: the package's own by its id, others'
+    /// as `<package>:<id>`, by name.
+    pub fn boss_tracks(&self) -> Vec<crate::naming::Named> {
+        let mut out = Vec::new();
+        let own = self.slug().to_string();
+        for m in self.set().into_iter().flat_map(|s| s.members()) {
+            for a in wanderdelve_source::assets::list_top(&m.folder, "bosses").unwrap_or_default() {
+                let name = a
+                    .meta
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or(&a.id)
+                    .to_string();
+                let id = match m.slug() == own {
+                    true => a.id.clone(),
+                    false => format!("{}:{}", m.slug(), a.id),
+                };
+                out.push(crate::naming::Named { id, name });
+            }
+        }
+        out.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
+        out.dedup_by(|a, b| a.id == b.id);
+        out
+    }
+
     /// Adds an origin named `name`, built on the humanoid body. Gives its id, eight letters and
     /// digits.
     pub fn add_origin(&mut self, name: &str) -> Result<String, String> {
