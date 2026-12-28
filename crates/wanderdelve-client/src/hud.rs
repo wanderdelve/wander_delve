@@ -189,6 +189,34 @@ pub struct FrameView {
     pub under: String,
     /// Its main resource's share and colour, under its health, for your own frame.
     pub resource: Option<(f32, Color32)>,
+    /// The stars after its name, for a rare, elite or boss mob.
+    pub marks: Vec<Mark>,
+}
+
+/// A star after a mob's name and level, for how it ranks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mark {
+    /// A rare mob's: a star's outline.
+    Rare,
+    /// An elite mob's: a gold star.
+    Elite,
+    /// A boss's: a gold star in a ring.
+    Boss,
+}
+
+/// The stars a unit's frame shows after its name: a rare's outline first, then an elite's or a
+/// boss's.
+pub fn marks_of(unit: &Character) -> Vec<Mark> {
+    let mut marks = Vec::new();
+    if unit.rare {
+        marks.push(Mark::Rare);
+    }
+    match unit.classification.as_str() {
+        "elite" => marks.push(Mark::Elite),
+        "boss" => marks.push(Mark::Boss),
+        _ => {}
+    }
+    marks
 }
 
 /// Unit `unit`'s frame, `your_level` yours, its statuses' names from `book`.
@@ -244,6 +272,7 @@ pub fn frame_view(scene: &Scene, book: &Book, unit: &Character, your_level: i64)
         statuses,
         under: String::new(),
         resource: None,
+        marks: marks_of(unit),
     }
 }
 
@@ -322,14 +351,14 @@ impl FrameLook {
     }
 
     /// Writes `text`, with a dark shadow round it where there's no box behind it to read on.
-    fn text(&self, painter: &Painter, at: Pos2, align: Align2, text: &str, px: f32, color: Color32) {
+    fn text(&self, painter: &Painter, at: Pos2, align: Align2, text: &str, px: f32, color: Color32) -> Rect {
         if !self.boxed {
             let shadow = Color32::from_black_alpha(color.a().min(220));
             for d in [vec2(1.0, 1.0), vec2(-1.0, 1.0), vec2(1.0, -1.0), vec2(-1.0, -1.0)] {
                 painter.text(at + d, align, text, FontId::proportional(px), shadow);
             }
         }
-        painter.text(at, align, text, FontId::proportional(px), color);
+        painter.text(at, align, text, FontId::proportional(px), color)
     }
 
     /// How far a frame's bar sits under its top: its name's line and a little more.
@@ -376,7 +405,7 @@ pub fn draw_frame(painter: &Painter, at: Pos2, view: &FrameView, look: &FrameLoo
     let rect = Rect::from_min_size(at, vec2(look.width, frame_height(view, look)));
     look.back(painter, rect, |c| c);
     let inner = rect.shrink(look.pad);
-    look.text(
+    let name = look.text(
         painter,
         inner.left_top(),
         Align2::LEFT_TOP,
@@ -384,6 +413,14 @@ pub fn draw_frame(painter: &Painter, at: Pos2, view: &FrameView, look: &FrameLoo
         look.name_px,
         view.color,
     );
+    let size = look.name_px;
+    for (k, mark) in view.marks.iter().enumerate() {
+        let center = pos2(
+            name.right() + 3.0 + size * (k as f32 + 0.5) + 2.0 * k as f32,
+            name.center().y,
+        );
+        draw_mark(painter, center, size * 0.5, *mark);
+    }
     let bar = Rect::from_min_size(
         inner.left_top() + vec2(0.0, look.name_h()),
         vec2(inner.width(), look.health_h),
@@ -434,6 +471,52 @@ pub fn draw_frame(painter: &Painter, at: Pos2, view: &FrameView, look: &FrameLoo
         spot.x += STATUS_PX + 3.0;
     }
     (rect, tiles)
+}
+
+/// The gold of an elite's or a boss's star, and the silver of a rare's outline.
+const STAR_GOLD: Color32 = Color32::from_rgb(0xff, 0xd2, 0x4a);
+const STAR_SILVER: Color32 = Color32::from_rgb(0xd8, 0xe0, 0xe8);
+
+/// A five-pointed star's points round `center`, `r` to its tips, point up.
+pub fn star_points(center: Pos2, r: f32) -> Vec<Pos2> {
+    (0..10)
+        .map(|k| {
+            let reach = if k % 2 == 0 { r } else { r * 0.42 };
+            let a = std::f32::consts::PI * (k as f32 / 5.0 - 0.5);
+            center + vec2(a.cos(), a.sin()) * reach
+        })
+        .collect()
+}
+
+/// Draws a mark `r` round `center`: a filled star for an elite, in a ring for a boss, or just a
+/// star's outline for a rare. Each has a dark edge, to read on the world behind it.
+fn draw_mark(painter: &Painter, center: Pos2, r: f32, mark: Mark) {
+    let dark = Stroke::new(2.5, Color32::from_black_alpha(200));
+    let star_r = if mark == Mark::Boss { r * 0.72 } else { r };
+    let points = star_points(center, star_r);
+    if mark == Mark::Rare {
+        painter.add(egui::Shape::closed_line(points.clone(), dark));
+        painter.add(egui::Shape::closed_line(points, Stroke::new(1.2, STAR_SILVER)));
+        return;
+    }
+    if mark == Mark::Boss {
+        painter.circle_stroke(center, r, dark);
+        painter.circle_stroke(center, r, Stroke::new(1.2, STAR_GOLD));
+    }
+    // A star isn't convex, so it's filled as a fan of triangles from its middle.
+    let mut mesh = egui::Mesh::default();
+    mesh.colored_vertex(center, STAR_GOLD);
+    for p in &points {
+        mesh.colored_vertex(*p, STAR_GOLD);
+    }
+    for k in 0..10u32 {
+        mesh.add_triangle(0, 1 + k, 1 + (k + 1) % 10);
+    }
+    painter.add(egui::Shape::closed_line(
+        points,
+        Stroke::new(1.5, Color32::from_black_alpha(200)),
+    ));
+    painter.add(egui::Shape::mesh(mesh));
 }
 
 /// What the frames show that's under the pointer: each frame a click on targets, with its

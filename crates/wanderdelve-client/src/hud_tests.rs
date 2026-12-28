@@ -572,3 +572,108 @@ fn your_frame_shows_your_main_resource_under_your_health() {
     });
     out.textures_delta.clear();
 }
+
+#[test]
+fn a_mobs_frame_stars_a_rare_then_an_elite_or_a_boss() {
+    use crate::hud::{Mark, marks_of};
+    let mob = |classification: &str, rare| Character {
+        npc: true,
+        classification: classification.into(),
+        rare,
+        ..Default::default()
+    };
+    assert_eq!(marks_of(&mob("normal", false)), vec![]);
+    assert_eq!(marks_of(&mob("", true)), vec![Mark::Rare]);
+    assert_eq!(marks_of(&mob("elite", false)), vec![Mark::Elite]);
+    assert_eq!(marks_of(&mob("boss", false)), vec![Mark::Boss]);
+    assert_eq!(marks_of(&mob("elite", true)), vec![Mark::Rare, Mark::Elite]);
+    let scene = Scene::default();
+    assert_eq!(
+        frame_view(&scene, &book(), &mob("boss", false), 4).marks,
+        vec![Mark::Boss]
+    );
+}
+
+#[test]
+fn a_star_has_five_tips_round_its_middle_the_first_straight_up() {
+    let center = egui::pos2(10.0, 10.0);
+    let points = crate::hud::star_points(center, 5.0);
+    assert_eq!(points.len(), 10);
+    assert!((points[0] - egui::pos2(10.0, 5.0)).length() < 1e-4);
+    for (k, p) in points.iter().enumerate() {
+        let reach = (*p - center).length();
+        let want = if k % 2 == 0 { 5.0 } else { 2.1 };
+        assert!((reach - want).abs() < 1e-4, "{k}: {reach}");
+    }
+}
+
+#[test]
+fn a_frames_stars_draw_in_both_looks_without_changing_its_size() {
+    use crate::hud::{FrameLook, Mark, draw_frame};
+    let scene = Scene::default();
+    let mut view = frame_view(&scene, &book(), &Character::default(), 4);
+    let ctx = egui::Context::default();
+    let mut out = ctx.run_ui(Default::default(), |ui| {
+        let painter = egui::Painter::new(
+            ui.ctx().clone(),
+            egui::LayerId::background(),
+            egui::Rect::EVERYTHING,
+        );
+        for look in [FrameLook::FULL, FrameLook::MINIMAL] {
+            view.marks = vec![];
+            let (plain, _) = draw_frame(&painter, egui::Pos2::ZERO, &view, &look);
+            view.marks = vec![Mark::Rare, Mark::Boss];
+            let (marked, _) = draw_frame(&painter, egui::Pos2::ZERO, &view, &look);
+            assert_eq!(plain, marked);
+        }
+    });
+    out.textures_delta.clear();
+}
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the stars over"]
+fn picture_of_frames_stars() {
+    use crate::hud::{FrameLook, Mark, draw_frame};
+    let scene = Scene::default();
+    let book = book();
+    let mob = |name: &str, classification: &str, rare| Character {
+        npc: true,
+        name: name.into(),
+        level: 12,
+        reaction: "hostile".into(),
+        classification: classification.into(),
+        rare,
+        health: 70.0,
+        max_health: 100.0,
+        ..Default::default()
+    };
+    let mobs = [
+        mob("Fen Lurker", "normal", false),
+        mob("Old Gristle", "", true),
+        mob("Bog Brute", "elite", false),
+        mob("Grey Widow", "elite", true),
+        mob("The Hydra", "boss", false),
+    ];
+    let views: Vec<_> = mobs.iter().map(|m| frame_view(&scene, &book, m, 10)).collect();
+    assert_eq!(views[3].marks, vec![Mark::Rare, Mark::Elite]);
+    let mut harness = egui_kittest::Harness::builder()
+        .with_size(egui::vec2(420.0, 330.0))
+        .wgpu()
+        .build_ui(move |ui| {
+            crate::theme::install(ui.ctx());
+            let painter = ui.painter();
+            painter.rect_filled(ui.max_rect(), 0.0, egui::Color32::from_rgb(0x4a, 0x5a, 0x3a));
+            for (col, look) in [FrameLook::FULL, FrameLook::MINIMAL].iter().enumerate() {
+                let mut y = 8.0;
+                for view in &views {
+                    let at = egui::pos2(8.0 + col as f32 * 210.0, y);
+                    y = draw_frame(painter, at, view, look).0.bottom() + 8.0;
+                }
+            }
+        });
+    harness.run();
+    let image = harness.render().expect("the GPU draws the frames");
+    image
+        .save(crate::testing::pictures_dir().join("frame-stars.png"))
+        .unwrap();
+}
