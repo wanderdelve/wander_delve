@@ -11,6 +11,8 @@ pub mod characters;
 pub mod clutter;
 pub mod day_night;
 pub mod frame;
+#[cfg(test)]
+mod frame_tests;
 pub mod gpu;
 pub mod gpu_times;
 pub mod ground;

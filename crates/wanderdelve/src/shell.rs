@@ -590,6 +590,7 @@ impl Open {
             world.renderer.ground = view.ground;
         }
         world.renderer.within = view.within;
+        world.renderer.air = view.air;
         world.renderer.particles = view.particles;
         world.renderer.shapes = view.shapes;
         world.renderer.figures = view.figures;

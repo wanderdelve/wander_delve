@@ -904,6 +904,7 @@ impl EditScreen {
             backdrop: None,
             behind: false,
             within: self.within(),
+            air: Default::default(),
             ground: self
                 .tiles
                 .clone()

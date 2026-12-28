@@ -8,6 +8,9 @@ mod ability_stage_tests;
 pub mod ahead;
 pub mod app;
 pub mod arrange;
+pub mod atmosphere_places;
+#[cfg(test)]
+mod atmosphere_places_tests;
 pub mod audio;
 pub mod bars;
 pub mod bobber;
@@ -414,6 +417,8 @@ pub struct WorldView {
     pub behind: bool,
     /// What the camera's in.
     pub within: wanderdelve_render::Within,
+    /// The atmospheres it's drawn in.
+    pub air: wanderdelve_render::frame::Air,
     /// The ground with what's on it, or None for none, as behind a character being made.
     pub ground: Option<wanderdelve_render::ground::loader::Shared>,
     /// Ability effects' particles, if any.

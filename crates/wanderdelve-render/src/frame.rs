@@ -6,6 +6,7 @@ use glam::{Mat4, Quat, Vec3, Vec4};
 use crate::Camera;
 use crate::day_night::PATH_TILT;
 use crate::sky::{CLOUD_COVER, CLOUD_WIND, Sky, rgb};
+use wanderdelve_world::atmospheres::{Tint, Whole};
 
 /// Fog fades what's drawn into the sky's color behind it, evenly with straight-line distance from
 /// the camera, so turning doesn't move it: none at `start_ft`, as thick as it gets by `end_ft`. It
@@ -116,12 +117,93 @@ pub struct FrameUniforms {
     /// x how far colors go grey and pale, as a ghost sees them, y 1 where characters are drawn
     /// faceted; zw unused.
     pub look: Vec4,
+    /// The light in caves, linear and times its strength, w unused.
+    pub cave_light: Vec4,
+    /// How much of it falls on what faces down, x, and up, y, and where caves' fog starts, z, and
+    /// ends, w, in feet.
+    pub cave_air: Vec4,
+    /// The fog in caves, sRGB, w unused.
+    pub cave_fog: Vec4,
+    /// The colour the surface's fog takes, sRGB, and in w how much it takes it.
+    pub fog_tint: Vec4,
+}
+
+/// The atmospheres a frame is drawn in (`wanderdelve_world::atmospheres`).
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub struct Air {
+    /// In caves.
+    pub cave: Whole,
+    /// Over the surface.
+    pub tint: Tint,
+    /// Where it's dark, under a black sky, in place of the dark's steady cold light; None where no
+    /// place says.
+    pub dark: Option<Whole>,
+}
+
+impl Air {
+    /// `sky`, with its light tinted as the surface's atmosphere says: the light's colour taking its
+    /// share of the sky's colour while keeping its brightness, so day and night still turn, and the
+    /// whole times its strength.
+    pub fn tinted(&self, sky: &Sky) -> Sky {
+        let t = &self.tint;
+        let mut sky = *sky;
+        if t.light_share > 0.0 {
+            let tint = linear_to_srgb(Vec3::from(t.light));
+            let toward = |c: Vec3| {
+                let to = tint * (luma(c) / luma(tint).max(0.001));
+                c.lerp(to, t.light_share)
+            };
+            sky.sky_light.0 = toward(sky.sky_light.0);
+            sky.ground_light = toward(sky.ground_light);
+        }
+        sky.sky_light.1 *= t.strength;
+        sky
+    }
+
+    /// `fog`, as the surface's atmosphere moves its distances, no further than it was.
+    pub fn fog(&self, fog: Fog) -> Fog {
+        let t = &self.tint;
+        if t.fog_ft_share <= 0.0 || fog.end_ft <= 0.0 {
+            return fog;
+        }
+        let mix = |a: f32, b: f32| a + (b - a) * t.fog_ft_share;
+        let end_ft = mix(fog.end_ft, t.fog_ft[1]).min(fog.end_ft);
+        Fog {
+            start_ft: mix(fog.start_ft, t.fog_ft[0]).min(end_ft - 1.0).max(0.0),
+            end_ft,
+            cap: fog.cap,
+        }
+    }
+}
+
+fn luma(c: Vec3) -> f32 {
+    c.dot(Vec3::new(0.3, 0.59, 0.11))
+}
+
+/// Linear light as sRGB.
+pub fn linear_to_srgb(c: Vec3) -> Vec3 {
+    let one = |c: f32| {
+        if c <= 0.003_130_8 {
+            c * 12.92
+        } else {
+            1.055 * c.powf(1.0 / 2.4) - 0.055
+        }
+    };
+    Vec3::new(one(c.x), one(c.y), one(c.z))
 }
 
 impl FrameUniforms {
     /// The frame's uniforms, with `murk` seen in place of the sky where there's any, `seconds` since
     /// the clouds started drifting.
-    pub fn new(camera: &Camera, murk: Option<Vec3>, fog: Fog, sky: &Sky, seconds: f32) -> FrameUniforms {
+    pub fn new(
+        camera: &Camera,
+        murk: Option<Vec3>,
+        fog: Fog,
+        sky: &Sky,
+        air: &Air,
+        seconds: f32,
+    ) -> FrameUniforms {
+        let cave = &air.cave;
         FrameUniforms {
             view_projection: camera.view_projection(),
             sky_from_clip: camera.sky_from_clip(),
@@ -142,6 +224,10 @@ impl FrameUniforms {
             drift: Vec4::new(CLOUD_WIND[0] * seconds, CLOUD_WIND[1] * seconds, seconds, 0.0),
             murk: murk.map_or(Vec4::ZERO, |c| c.extend(1.0)),
             look: Vec4::new(sky.ghost, 0.0, 0.0, 0.0),
+            cave_light: Vec3::from(cave.light).extend(0.0),
+            cave_air: Vec4::new(cave.shade[0], cave.shade[1], cave.fog_ft[0], cave.fog_ft[1]),
+            cave_fog: Vec3::from(cave.fog).extend(0.0),
+            fog_tint: Vec3::from(air.tint.fog).extend(air.tint.fog_share),
         }
     }
 }

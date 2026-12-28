@@ -343,6 +343,7 @@ impl LookStep {
             backdrop: None,
             behind: false,
             within: Default::default(),
+            air: Default::default(),
             ground: None,
             figures: Some(self.figures.clone()),
             marks: Vec::new(),

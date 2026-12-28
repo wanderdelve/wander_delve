@@ -962,6 +962,22 @@ impl Session {
         let timed = wanderdelve_render::timing::part("the world's objects and ground");
         let backdrop = walking.backdrop();
         let sight_ft = walking.sight_ft();
+        let land = walking.land();
+        let here = self.source.as_ref().map(|source| crate::atmosphere_places::Here {
+            source,
+            land: &land,
+            ground: &walking.ground,
+            own: walking.dungeon.as_ref().and_then(|d| d.atmosphere.as_ref()),
+            zone: &self.maps.zone,
+            location: &self.maps.location,
+            you: walking.walker.at,
+            at: [f64::from(camera.at.x), f64::from(camera.at.z)],
+            black: walking
+                .dungeon
+                .as_ref()
+                .is_some_and(|d| d.sky.kind == wanderdelve_world::dungeons::SkyKind::Black),
+        });
+        let air = self.atmospheres.frame(dt, here);
         let drawn = walking.drawn.get_or_insert_with(|| {
             Arc::new(wanderdelve_render::objects::WithObjects {
                 inner: walking.ground.clone(),
@@ -983,6 +999,7 @@ impl Session {
             backdrop,
             behind: true,
             within: Default::default(),
+            air,
             ground: Some(drawn.clone()),
             particles: Some(self.stage.particles.clone()),
             shapes: Some(self.stage.shapes.clone()),

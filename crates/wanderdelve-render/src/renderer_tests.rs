@@ -671,6 +671,24 @@ fn inside_a_cave_its_rock_is_drawn_all_round() {
     let row: Vec<u8> = (0..320).map(|x| image.get_pixel(x, 40).0[0]).collect();
     let (lo, hi) = (row.iter().min().unwrap(), row.iter().max().unwrap());
     assert!(hi - lo > 4, "flat rock, {lo} to {hi}");
+    // In a warm, bright atmosphere it's lit warmer and brighter.
+    let mean = |image: &image::RgbaImage| {
+        let sum = image
+            .pixels()
+            .fold([0u64; 3], |s, p| [0, 1, 2].map(|i| s[i] + u64::from(p.0[i])));
+        sum.map(|c| c / u64::from(image.width() * image.height()))
+    };
+    let plain = mean(&image);
+    let warm: wanderdelve_world::atmospheres::Atmosphere =
+        serde_json::from_value(serde_json::json!({"light": "#ff6020", "strength": 2.0, "fog": "#300800"}))
+            .unwrap();
+    renderer.air.cave = warm.whole();
+    renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+    let lit = mean(&picture.read(&gpu));
+    assert!(
+        lit[0] > lit[2] * 2 && lit[0] > plain[0],
+        "warm and brighter: {lit:?} after {plain:?}"
+    );
 }
 
 /// Where `FarCave`'s floor is: well out on a continent.

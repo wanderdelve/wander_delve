@@ -354,6 +354,7 @@ impl AbilityStage {
             backdrop: None,
             behind: false,
             within: Default::default(),
+            air: Default::default(),
             ground: Some(self.lawn.clone()),
             particles: Some(self.stage.particles.clone()),
             shapes: Some(self.stage.shapes.clone()),

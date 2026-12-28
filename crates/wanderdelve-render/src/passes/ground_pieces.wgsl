@@ -34,14 +34,9 @@ struct Baked {
 @group(3) @binding(1) var paint_looks: texture_2d<f32>;
 @group(3) @binding(2) var paint_repeat: sampler;
 
-// A cave floor's light, as caves.wgsl has it: the light on cave rock, linear, and on what faces
-// down and up; walked rock's lightening; the dark it fades into, sRGB, over what feet; and how
-// its floor's texture is laid.
-const CAVE_LIGHT = vec3<f32>(0.0976, 0.1095, 0.1683);
-const CAVE_SHADE = vec2<f32>(0.5, 1.2);
+// A cave floor's light, as caves.wgsl has it, by the cave's atmosphere in the frame: walked rock's
+// lightening, and how its floor's texture is laid.
 const CAVE_WORN: f32 = 1.2;
-const CAVE_FOG = vec3<f32>(0.0471, 0.0510, 0.0706);
-const CAVE_FOG_FT = vec2<f32>(20.0, 160.0);
 const CAVE_CLOSER: f32 = 1.6;
 const CAVE_FINER: f32 = 5.3;
 const CAVE_FINE_FT = vec2<f32>(10.0, 45.0);
@@ -261,11 +256,11 @@ fn cave_shaded(own_srgb: vec3<f32>, normal: vec3<f32>, in: GroundOut) -> vec3<f3
     let texture = cave_floor_shade(in.floor.y, in.at.xz, ft);
     let own = own_srgb * CAVE_WORN;
     let matte = 1.0 - in.color.w;
-    var color = CAVE_LIGHT * own * texture * mix(CAVE_SHADE.x, CAVE_SHADE.y, normal.y * 0.5 + 0.5);
+    var color = frame.cave_light.rgb * own * texture * mix(frame.cave_air.x, frame.cave_air.y, normal.y * 0.5 + 0.5);
     color += in.placed * pow(own, vec3<f32>(2.2)) * texture;
     // What glows shines by itself, and takes that much less light.
     color = color * matte + to_linear(own_srgb) * in.color.w;
-    return mix(to_srgb(color), CAVE_FOG, smoothstep(CAVE_FOG_FT.x, CAVE_FOG_FT.y, ft));
+    return mix(to_srgb(color), frame.cave_fog.rgb, smoothstep(frame.cave_air.z, frame.cave_air.w, ft));
 }
 
 // A ground piece, the surface's colour lit by its own faces, which ease into the surface's up

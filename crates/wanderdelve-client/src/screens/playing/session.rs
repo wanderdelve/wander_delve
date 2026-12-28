@@ -217,6 +217,7 @@ pub(super) struct Session {
     pub(super) sounds: crate::world_sounds::WorldSounds,
     /// The score for where you are.
     pub(super) music: crate::music_places::Music,
+    pub(super) atmospheres: crate::atmosphere_places::Atmospheres,
     /// The stingers heard since the last frame.
     pub(super) stingers: Vec<crate::music::Kind>,
     pub(super) record_windows: crate::records_view::RecordWindows,
@@ -315,6 +316,7 @@ impl Session {
             footsteps: crate::footsteps::Footsteps::default(),
             sounds,
             music: crate::music_places::Music::default(),
+            atmospheres: Default::default(),
             stingers: Vec::new(),
             record_windows: crate::records_view::RecordWindows::default(),
             copies_window: crate::copies_view::CopiesWindow::default(),

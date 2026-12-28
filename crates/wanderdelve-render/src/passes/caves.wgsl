@@ -10,12 +10,9 @@
 // the dark with distance instead of into the sky. Inside a mouth, what lies along the ground is
 // drawn as the ground.
 
-// What cave rock's colours are lit by, linear; the dark it fades into, sRGB, and over what feet.
-const LIGHT = vec3<f32>(0.0976, 0.1095, 0.1683);
-const FOG = vec3<f32>(0.0471, 0.0510, 0.0706);
-const FOG_FT = vec2<f32>(20.0, 160.0);
-// The light on what faces down, and up.
-const SHADE = vec2<f32>(0.5, 1.2);
+// What cave rock's colours are lit by, the light on what faces down and up, and the dark it fades
+// into over what feet, are the cave's atmosphere's, in the frame (frame.cave_light, cave_air and
+// cave_fog).
 // Walkable rock's light and the grain it keeps; the cosines either side of 50 degrees, 1.5 apart.
 const WORN_LIGHT: f32 = 1.2;
 const WORN_GRAIN: f32 = 0.5;
@@ -242,7 +239,7 @@ fn fs(in: CaveOut) -> @location(0) vec4<f32> {
     let grain_share = (1.0 - to_ground) * mix(1.0, WORN_GRAIN, worn);
     let n = cave_bump(base, in.at, in.theme, stone.x, stone.y * grain_share);
     let grain = (1.0 + 0.4 * (stone.x - 0.5) * grain_share) * texture;
-    var color = LIGHT * own * grain * mix(SHADE.x, SHADE.y, n.y * 0.5 + 0.5);
+    var color = frame.cave_light.rgb * own * grain * mix(frame.cave_air.x, frame.cave_air.y, n.y * 0.5 + 0.5);
     let sun = frame.sky_misc.x;
     let day_lit = pow(own, vec3<f32>(2.2)) * DAY_LIGHT * grain * mix(DAY_SHADE.x, DAY_SHADE.y, n.y * 0.5 + 0.5);
     color = mix(color, day_lit, in.day * sun);
@@ -253,7 +250,7 @@ fn fs(in: CaveOut) -> @location(0) vec4<f32> {
         let glance = pow(1.0 - max(dot(n, to_eye), 0.0), 4.0);
         color += vec3<f32>(0.16, 0.18, 0.22) * glance;
     }
-    let shown = mix(to_srgb(color), FOG, smoothstep(FOG_FT.x, FOG_FT.y, ft));
+    let shown = mix(to_srgb(color), frame.cave_fog.rgb, smoothstep(frame.cave_air.z, frame.cave_air.w, ft));
     return vec4<f32>(shown, 1.0);
 }
 

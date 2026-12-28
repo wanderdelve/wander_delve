@@ -3,7 +3,7 @@
 use wgpu::util::DeviceExt;
 
 use crate::budget::Budget;
-use crate::frame::FrameUniforms;
+use crate::frame::{Air, FrameUniforms};
 use crate::ground::loader::Shared;
 use crate::lighting::gpu::Lights;
 use crate::lighting::halos::Halos;
@@ -26,6 +26,7 @@ use crate::passes::stretch::Stretch;
 use crate::passes::{Context, Pass, Prepare};
 use crate::sky::Sky;
 use crate::{Camera, Fog, Gpu, Settings, Within};
+use glam::Vec3;
 
 /// What the renderer draws into. Not sRGB: colors are worked out in sRGB as the old client works
 /// them out, and written as they are.
@@ -47,6 +48,8 @@ pub struct Renderer {
     pub behind: bool,
     /// What the camera's in.
     pub within: Within,
+    /// The atmospheres it's drawn in.
+    pub air: Air,
     pub sky: Sky,
     /// The scenery round a dungeon under a sky, or None: a dungeon without is in the dark.
     pub backdrop: Option<crate::scenery::Backdrop>,
@@ -123,7 +126,14 @@ impl Renderer {
         };
         let uniforms = gpu.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("frame"),
-            contents: bytemuck::bytes_of(&FrameUniforms::new(&camera, None, fog, &sky, 0.0)),
+            contents: bytemuck::bytes_of(&FrameUniforms::new(
+                &camera,
+                None,
+                fog,
+                &sky,
+                &Air::default(),
+                0.0,
+            )),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
         let frame_layout = gpu
@@ -171,6 +181,7 @@ impl Renderer {
             fogged: true,
             behind: false,
             within: Within::Air,
+            air: Air::default(),
             sky,
             backdrop: None,
             ground: None,
@@ -389,10 +400,33 @@ impl Renderer {
         let outside = self.ground.as_ref().is_none_or(|g| g.has_outside());
         // A dungeon with no sky over it is dark, and lit the same at every hour.
         let dark = !outside && self.backdrop.is_none();
-        let murk = self.within.murk().or(dark.then_some(crate::frame::NOWHERE));
-        let nowhere = dark.then(|| self.sky.nowhere());
-        let sky = nowhere.as_ref().unwrap_or(&self.sky);
-        let mut uniforms = FrameUniforms::new(camera, murk, self.fog(), sky, seconds);
+        let dark_air = self.air.dark.filter(|_| dark);
+        let murk =
+            self.within.murk().or(dark.then(|| {
+                dark_air.map_or(crate::frame::NOWHERE, |a| crate::frame::linear(Vec3::from(a.fog)))
+            }));
+        let sky = if dark {
+            let mut sky = self.sky.nowhere();
+            if let Some(a) = dark_air {
+                // Its light whole, as a cave's: from above and from below by its shade.
+                sky.sky_light = (crate::frame::linear_to_srgb(Vec3::from(a.light)), 1.0);
+                sky.ground_light =
+                    crate::frame::linear_to_srgb(Vec3::from(a.light) * a.shade[0] / a.shade[1].max(0.001));
+                sky.sky_light.1 = a.shade[1];
+            }
+            sky
+        } else {
+            self.air.tinted(&self.sky)
+        };
+        let mut fog = self.fog();
+        if let (Some(a), Within::Air, true) = (dark_air, self.within, self.fogged) {
+            fog = Fog {
+                start_ft: a.fog_ft[0],
+                end_ft: a.fog_ft[1].min(fog.end_ft.max(a.fog_ft[0] + 1.0)),
+                cap: 1.0,
+            };
+        }
+        let mut uniforms = FrameUniforms::new(camera, murk, fog, &sky, &self.air, seconds);
         uniforms.look.y = if self.settings.faceted { 1.0 } else { 0.0 };
         gpu.queue
             .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));

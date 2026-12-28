@@ -20,6 +20,10 @@ struct Frame {
     drift: vec4<f32>,
     murk: vec4<f32>,
     look: vec4<f32>,
+    cave_light: vec4<f32>,
+    cave_air: vec4<f32>,
+    cave_fog: vec4<f32>,
+    fog_tint: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -247,7 +251,20 @@ fn fogged_glowing(color: vec3<f32>, place: vec3<f32>, glow: f32) -> vec3<f32> {
     let ft = length(along);
     let fog = clamp((ft - frame.fog.x) / (frame.fog.y - frame.fog.x), 0.0, 1.0) * frame.fog.z;
     let seen = mix(graded(color), ghostly(color), glow);
-    return mix(seen, sky_color(along / max(ft, 0.0001)), fog);
+    return mix(seen, fog_color(along / max(ft, 0.0001)), fog);
+}
+
+// What far things fade into looking along `dir`: the sky behind, tinted as the place's atmosphere
+// says, its colour as dark as the sky is at night.
+fn fog_color(dir: vec3<f32>) -> vec3<f32> {
+    let sky = sky_color(dir);
+    let tint = frame.fog_tint;
+    if tint.w <= 0.0 || frame.murk.w > 0.0 {
+        return sky;
+    }
+    let luma = vec3<f32>(0.3, 0.59, 0.11);
+    let dimmed = tint.rgb * min(dot(sky, luma) / max(dot(tint.rgb, luma), 0.001), 1.0);
+    return mix(sky, dimmed, tint.w);
 }
 
 // How a matte surface of `albedo` (linear) facing `normal` looks in the sun and sky's light, as
