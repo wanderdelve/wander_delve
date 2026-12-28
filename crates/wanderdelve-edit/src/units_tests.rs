@@ -1,4 +1,4 @@
-use serde_json::json;
+use serde_json::{Value, json};
 use wanderdelve_source::Package;
 
 use crate::Editing;
@@ -6,7 +6,8 @@ use crate::testing::{fields, flat, hills, opened};
 use crate::units::{KIND, UnitFilter, Who};
 
 /// A Land of two flat chunks at 10 ft, a zone of levels 1-3 over its west half, a quest given by
-/// unit "keeper01", and creatures wolf (levels 2-6) and shark (aquatic), and NPC kind townsman.
+/// unit "keeper01", and creatures wolf (levels 2-6), hydra (a boss of phases) and shark (aquatic),
+/// and NPC kind townsman.
 fn open() -> (tempfile::TempDir, Editing) {
     let mut package = hills();
     let r = &mut package.records;
@@ -14,6 +15,16 @@ fn open() -> (tempfile::TempDir, Editing) {
         "creatures",
         "wolf",
         fields(json!({"id": "wolf", "name": "Wolf", "levels": [2, 4]})),
+    )
+    .unwrap();
+    r.insert(
+        "creatures",
+        "hydra",
+        fields(json!({"id": "hydra", "name": "Hydra", "levels": [2, 4],
+            "phases": [{"starts": {"healthBelow": 50}, "spot": "pool", "away": true},
+                {"starts": {"healthBelow": 25}}],
+            "intermissions": [{"starts": {"fightSeconds": 30}, "ends": {"addsDead": true},
+                "spot": "nest", "away": true}]})),
     )
     .unwrap();
     r.insert(
@@ -234,6 +245,52 @@ fn a_leash_holds_a_boss_on_a_caves_floor_by_its_heights() {
 }
 
 #[test]
+fn a_bosss_phases_need_their_spots_inside_its_leash_and_a_way_back_into_reach() {
+    let (_dir, mut editing) = open();
+    let u = editing
+        .place_unit(&Who::Creature("hydra".into()), &[200.0, 200.0], 0.0)
+        .unwrap();
+    let ids = vec![u.id.clone()];
+    let says = |e: &mut Editing, change: Value| -> Vec<String> {
+        let [held] = e.change_units(&ids, &fields(change)).unwrap().try_into().unwrap();
+        e.unit_problems(&held)
+            .iter()
+            .filter(|p| p.code == "spot" || p.code == "away")
+            .map(|p| format!("{}: {}", p.code, p.say))
+            .collect()
+    };
+    let got = says(&mut editing, json!({}));
+    assert!(
+        got.iter().any(|s| s.contains("spot pool, which it hasn't")),
+        "{got:?}"
+    );
+    assert!(
+        got.iter().any(|s| s.contains("spot nest, which it hasn't")),
+        "{got:?}"
+    );
+    assert!(
+        got.iter().any(|s| s.starts_with("away: its phase 1")),
+        "only health starts the phase after the away one: {got:?}"
+    );
+    assert!(
+        !got.iter().any(|s| s.contains("intermission 1 has")),
+        "its adds dying end it"
+    );
+    let got = says(
+        &mut editing,
+        json!({"spots": {"pool": [210, 0, 210], "nest": [400, 0, 400]},
+            "leash": {"corners": [[150, 150], [250, 150], [250, 250], [150, 250]]}}),
+    );
+    assert_eq!(
+        got,
+        [
+            "away: its phase 1 has it out of reach, with nothing but its health to end it",
+            "spot: its spot nest is outside its leash"
+        ]
+    );
+}
+
+#[test]
 fn units_move_and_turn_together_with_their_patrols() {
     let (_dir, mut editing) = open();
     let a = editing.place_unit(&wolf(), &[100.0, 100.0], 0.0).unwrap();
@@ -330,9 +387,9 @@ fn the_list_shows_what_each_unit_does_and_filters() {
     let kinds = editing.unit_kinds();
     assert_eq!(
         kinds.iter().map(|k| k.id.as_str()).collect::<Vec<_>>(),
-        ["shark", "townsman", "wolf"]
+        ["hydra", "shark", "townsman", "wolf"]
     );
-    assert!(kinds[1].npc);
+    assert!(kinds[2].npc);
     assert_eq!(editing.units_near([190.0, 100.0], 20.0)[0].id, keeper.id);
 }
 

@@ -4,7 +4,10 @@
 //! areas, and taking them away, each a change to the Land's spawns records in the stroke. The old
 //! checks come too: levels outside the creature's, NPC settings on a creature, a mob buried, on
 //! ground too steep, or in the wrong water, an innkeeper outside its rest area, levels far from the
-//! zone's, and patrol legs too steep to walk.
+//! zone's, and patrol legs too steep to walk. A boss's phases need the spots they name inside its
+//! leash, and a way out of any phase that has it out of reach.
+
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -126,6 +129,14 @@ impl Unit {
         serde_json::from_value(self.settings.get("leash")?.clone()).ok()
     }
 
+    /// Its named spots, which its creature's phases send it to.
+    pub fn spots(&self) -> BTreeMap<String, [f64; 3]> {
+        self.settings
+            .get("spots")
+            .and_then(|v| serde_json::from_value(v.clone()).ok())
+            .unwrap_or_default()
+    }
+
     /// Its rest area's corners, an innkeeper's, or none.
     pub fn rest(&self) -> Vec<[f64; 2]> {
         self.settings
@@ -220,6 +231,53 @@ fn problem(code: &'static str, say: impl Into<String>) -> UnitProblem {
         code,
         say: say.into(),
     }
+}
+
+/// What's wrong with how a placed creature's phases would play out from its placement: a spot
+/// they name that it lacks, or that lies outside its leash, and a phase that has it out of reach
+/// with only its health to end it, which nothing can bring down then.
+fn phase_problems(
+    c: &wanderdelve_world::Creature,
+    spots: &BTreeMap<String, [f64; 3]>,
+    leash: Option<&wanderdelve_world::Leash>,
+) -> Vec<UnitProblem> {
+    let mut out = Vec::new();
+    let lists = [("phase", &c.phases), ("intermission", &c.intermissions)];
+    for (kind, list) in lists {
+        for (i, p) in list.iter().enumerate() {
+            let named = match p.name.as_str() {
+                "" => format!("{kind} {}", i + 1),
+                n => format!("{kind} {n}"),
+            };
+            if !p.spot.is_empty() {
+                match spots.get(&p.spot) {
+                    None => out.push(problem(
+                        "spot",
+                        format!("its {named} goes to spot {}, which it hasn't", p.spot),
+                    )),
+                    Some(&at) if leash.is_some_and(|l| !l.holds(at)) => out.push(problem(
+                        "spot",
+                        format!("its spot {} is outside its leash", p.spot),
+                    )),
+                    Some(_) => {}
+                }
+            }
+            if !p.away {
+                continue;
+            }
+            let ends = match kind {
+                "intermission" => p.ends.without_harm(),
+                _ => c.phases.get(i + 1).is_some_and(|next| next.starts.without_harm()),
+            };
+            if !ends {
+                out.push(problem(
+                    "away",
+                    format!("its {named} has it out of reach, with nothing but its health to end it"),
+                ));
+            }
+        }
+    }
+    out
 }
 
 impl Editing {
@@ -628,6 +686,12 @@ impl Editing {
             }
         }
         let kind = self.unit_kind(u.is_npc(), u.kind());
+        if !u.is_npc()
+            && let Some(r) = self.among().named("creatures", u.kind())
+            && let Ok(c) = serde_json::from_value::<wanderdelve_world::Creature>(Value::Object(r.clone()))
+        {
+            out.extend(phase_problems(&c, &u.spots(), u.leash().as_ref()));
+        }
         if let Some(ground) = self.terrain.height_at(x, z) {
             let water = self.terrain.water_at(x, z);
             let swims = water.is_some_and(|w| w - ground > SWIM_FT);
