@@ -138,3 +138,73 @@ fn a_flow_s_groups_stand_and_patrol_on_its_land_s_ground() {
     let why = delvedit(&["group", "list", f]).unwrap_err();
     assert!(why.to_string().contains("--flow"), "{why}");
 }
+
+#[test]
+fn units_are_placed_in_a_flow_s_groups_with_a_respawn_of_their_own_unless_the_land_is_instanced() {
+    let dir = hills();
+    let mut package = Package::read(dir.path()).unwrap();
+    let goblin = json!({"id": "goblin", "name": "Goblin"});
+    let serde_json::Value::Object(goblin) = goblin else {
+        unreachable!()
+    };
+    package.records.insert("creatures", "goblin", goblin).unwrap();
+    package.write(dir.path()).unwrap();
+    let f = dir.path().to_str().unwrap();
+    let placed = |instanced: bool| {
+        if instanced {
+            let mut package = Package::read(dir.path()).unwrap();
+            let land = package.lands.get_mut("main").unwrap();
+            land.settings
+                .insert("instanced".into(), json!({"levels": [1, 2], "players": 1}));
+            package.write(dir.path()).unwrap();
+        }
+        let flow = if instanced { "inner" } else { "outer" };
+        let at = if instanced { "300,100" } else { "100,100" };
+        delvedit(&["flow", "add", f, "--name", flow, "--at", at]).unwrap();
+        let run = |args: &[&str]| delvedit(&[args, &[f, "--flow", flow]].concat());
+        let yard = [
+            "mass", "add", "--name", "Yard", "--type", "surface", "--at", at, "--size", "40,40",
+        ];
+        run(&yard).unwrap();
+        let g = run(&["group", "add", "--at", at]).unwrap();
+        let group = g["id"].as_str().unwrap().to_string();
+        let place = [
+            "unit",
+            "place",
+            "--creature",
+            "goblin",
+            "--at",
+            at,
+            "--group",
+            &group,
+        ];
+        let unit = run(&place).unwrap();
+        assert_eq!(unit["group"], group);
+        let listed = run(&["unit", "list", "--group", &group]).unwrap();
+        assert_eq!(listed.as_array().unwrap().len(), 1);
+        unit
+    };
+    let outside = placed(false);
+    assert_eq!(outside["respawn"], 300.0, "the usual 5 minutes in the open world");
+    let inside = placed(true);
+    assert_eq!(
+        inside.get("respawn"),
+        None,
+        "an instanced Land's copies say how long"
+    );
+    let why = delvedit(&[
+        "unit",
+        "place",
+        f,
+        "--creature",
+        "goblin",
+        "--at",
+        "100,100",
+        "--group",
+        "yard-1",
+    ]);
+    assert!(
+        why.unwrap_err().to_string().contains("--flow"),
+        "a group is in a flow"
+    );
+}

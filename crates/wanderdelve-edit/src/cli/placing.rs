@@ -332,6 +332,9 @@ pub enum UnitCommand {
         /// The dungeon group it's in, by id.
         #[arg(long)]
         group: Option<String>,
+        /// The Land's flow its group is in, by id: where --group looks.
+        #[arg(long, value_name = "ID", conflicts_with = "dungeon")]
+        flow: Option<String>,
     },
     /// Lists the creatures and NPC kinds that can be placed. Changes nothing.
     Kinds {
@@ -362,6 +365,9 @@ pub enum UnitCommand {
         /// Those in this dungeon group, by id.
         #[arg(long)]
         group: Option<String>,
+        /// The Land's flow its group is in, by id: where --group looks.
+        #[arg(long, value_name = "ID", conflicts_with = "dungeon")]
+        flow: Option<String>,
     },
     /// Lists the units within a radius of a point, nearest first. Changes nothing.
     Near {
@@ -421,6 +427,9 @@ pub enum UnitCommand {
         /// The dungeon group they're in, by id; empty takes them out of theirs.
         #[arg(long)]
         group: Option<String>,
+        /// The Land's flow its group is in, by id: where --group looks.
+        #[arg(long, value_name = "ID", conflicts_with = "dungeon")]
+        flow: Option<String>,
     },
     /// Takes units away, and saves the Land. Prints how many.
     Remove {
@@ -1368,6 +1377,7 @@ pub(super) fn unit(command: UnitCommand) -> Result<Printed> {
             y,
             yaw,
             group,
+            flow,
         } => {
             let who = match (creature, npc) {
                 (Some(c), _) => Who::Creature(c),
@@ -1379,6 +1389,7 @@ pub(super) fn unit(command: UnitCommand) -> Result<Printed> {
                 None => vec![at[0], at[1]],
             };
             let mut editing = opened_among(&land, &among)?;
+            editing.pick_flow(flow.as_deref()).map_err(msg)?;
             let mut placed = editing
                 .place_unit(&who, &at, clockwise::degrees(yaw))
                 .map_err(msg)?;
@@ -1401,8 +1412,10 @@ pub(super) fn unit(command: UnitCommand) -> Result<Printed> {
             creatures,
             role,
             group,
+            flow,
         } => {
             let mut editing = opened_among(&land, &among)?;
+            editing.pick_flow(flow.as_deref()).map_err(msg)?;
             let filter = UnitFilter {
                 text,
                 npc: (npcs || creatures).then_some(npcs),
@@ -1454,8 +1467,10 @@ pub(super) fn unit(command: UnitCommand) -> Result<Printed> {
             ids,
             set,
             group,
+            flow,
         } => {
             let mut editing = opened_among(&land, &among)?;
+            editing.pick_flow(flow.as_deref()).map_err(msg)?;
             let mut changed = Vec::new();
             if let Some(set) = set {
                 let Value::Object(changes) = serde_json::from_str(&set).context("--set")? else {
