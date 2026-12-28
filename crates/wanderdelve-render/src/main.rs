@@ -207,6 +207,7 @@ fn main() -> anyhow::Result<()> {
                 size,
                 fogged: !no_fog,
                 time: night.then_some(wanderdelve_world::dungeons::SkyTime::Midnight),
+                sky: None,
                 own: true,
                 settings: settings.unwrap_or_default(),
             };

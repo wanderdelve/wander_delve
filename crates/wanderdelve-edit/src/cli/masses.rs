@@ -431,6 +431,7 @@ fn overview(args: &OverviewArgs) -> Result<Printed> {
         size: args.size,
         fogged: false,
         time: None,
+        sky: None,
         own: false,
         settings: Default::default(),
     };
@@ -496,6 +497,7 @@ pub(super) fn from_behind(
         size,
         fogged: false,
         time: None,
+        sky: None,
         own: false,
         settings: Default::default(),
     };

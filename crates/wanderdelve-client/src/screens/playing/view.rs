@@ -437,6 +437,13 @@ impl Session {
             self.sounds(shared, walking, &camera, (dt, since), cycles);
         }
         let mut sky = cycles.map_or_else(Sky::day, |cycles| Sky::at(&sky_at(cycles)));
+        if walking
+            .dungeon
+            .as_ref()
+            .is_some_and(|d| d.sky.kind == wanderdelve_world::dungeons::SkyKind::Overcast)
+        {
+            sky = sky.overcast();
+        }
         // A ghost sees the world grey and pale, so it knows it's one.
         if self.scene.death.as_ref().is_some_and(|(d, _)| d.state == "ghost") {
             sky.ghost = GHOST_GREY;

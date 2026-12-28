@@ -14,7 +14,7 @@ fn a_dungeon_is_made_changed_listed_and_taken_away() {
     assert_eq!(
         made,
         json!({"id": id, "name": "The Old Cellar", "levels": [1, 1], "players": 1,
-            "sky": {"kind": "plain", "time": "afternoon", "scenery": "plain"}, "resettable": true, "respawn": 7200.0, "wallWidth": 2.0})
+            "sky": {"kind": "normal", "time": "afternoon", "scenery": "plain"}, "resettable": true, "respawn": 7200.0, "wallWidth": 2.0})
     );
     let again = delvedit(&["dungeon", "add", f, "--name", "The old cellar"]);
     assert!(again.is_err(), "there's one already");
@@ -39,7 +39,7 @@ fn a_dungeon_is_made_changed_listed_and_taken_away() {
         "300",
     ]);
     let want = json!({"id": id, "name": "Cellar", "levels": [10, 12], "players": 5, "sight": 300.0,
-        "sky": {"kind": "plain", "time": "afternoon", "scenery": "plain"}, "resettable": true, "respawn": 7200.0, "wallWidth": 2.0});
+        "sky": {"kind": "normal", "time": "afternoon", "scenery": "plain"}, "resettable": true, "respawn": 7200.0, "wallWidth": 2.0});
     assert_eq!(changed.unwrap(), want);
     for bad in [
         ["--levels", "0,2"],
@@ -60,13 +60,13 @@ fn a_dungeon_is_made_changed_listed_and_taken_away() {
     let sky = change(&["--time", "dusk", "--scenery", "pine-mountains"]).unwrap();
     assert_eq!(
         sky["sky"],
-        json!({"kind": "plain", "time": "dusk", "scenery": "pine-mountains"})
+        json!({"kind": "normal", "time": "dusk", "scenery": "pine-mountains"})
     );
     let dark = change(&["--sky", "black"]).unwrap();
     assert_eq!(dark["sky"]["time"], "dusk", "the rest kept");
     let read = || Package::read(dir.path()).unwrap().dungeons[id].settings.clone();
     assert_eq!(read()["sky"]["kind"], "black");
-    change(&["--sky", "plain", "--time", "afternoon", "--scenery", "plain"]).unwrap();
+    change(&["--sky", "normal", "--time", "afternoon", "--scenery", "plain"]).unwrap();
     assert!(
         read().get("sky").is_none(),
         "as it is unless it says, it's left unsaid"

@@ -44,7 +44,9 @@ fn a_views_times_are_each_parts_middle_frame() {
 
 #[test]
 fn a_dungeon_is_drawn_at_its_own_time_and_in_its_own_air_unless_told() {
-    use crate::day_night::{MIDDAY, at_time};
+    use crate::day_night::{at_time, sky_at};
+    use crate::sky::Sky;
+    let at = |time| Sky::at(&sky_at(at_time(time).unwrap()));
     use wanderdelve_world::atmospheres::Atmosphere;
     use wanderdelve_world::dungeons::{Dungeon, DungeonSky, SkyKind, SkyTime};
     let fen = Dungeon {
@@ -70,12 +72,12 @@ fn a_dungeon_is_drawn_at_its_own_time_and_in_its_own_air_unless_told() {
             ..Atmosphere::default()
         }),
     };
-    let (cycles, air) = views::sky_of(Some(&fen), None);
-    assert_eq!(cycles, at_time(SkyTime::Dusk).unwrap());
+    let (sky, air) = views::sky_of(Some(&fen), None, None);
+    assert_eq!(sky, at(SkyTime::Dusk));
     assert!(air.tint.fog_share > 0.0 && air.dark.is_none(), "{air:?}");
     assert_eq!(
-        views::sky_of(Some(&fen), Some(SkyTime::Midnight)).0,
-        at_time(SkyTime::Midnight).unwrap()
+        views::sky_of(Some(&fen), Some(SkyTime::Midnight), None).0,
+        at(SkyTime::Midnight)
     );
     let black = Dungeon {
         sky: DungeonSky {
@@ -83,10 +85,19 @@ fn a_dungeon_is_drawn_at_its_own_time_and_in_its_own_air_unless_told() {
             time: SkyTime::World,
             ..DungeonSky::default()
         },
-        ..fen
+        ..fen.clone()
     };
-    let (cycles, air) = views::sky_of(Some(&black), None);
-    assert_eq!(cycles, MIDDAY, "the World's time draws at midday");
+    let (sky, air) = views::sky_of(Some(&black), None, None);
+    assert_eq!(sky, Sky::day(), "the World's time draws at midday");
     assert!(air.dark.is_some(), "its atmosphere lights the dark");
-    assert_eq!(views::sky_of(None, None), (MIDDAY, crate::frame::Air::default()));
+    assert_eq!(
+        views::sky_of(None, None, None),
+        (Sky::day(), crate::frame::Air::default())
+    );
+    let grey = views::sky_of(Some(&fen), None, Some(SkyKind::Overcast)).0;
+    assert_eq!(
+        grey,
+        at(SkyTime::Dusk).overcast(),
+        "told the sky, at its own time"
+    );
 }

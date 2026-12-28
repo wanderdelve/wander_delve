@@ -220,7 +220,8 @@ pub enum LandCommand {
         /// The installed packages its biome is looked for among: the newest of each it depends on.
         #[arg(long, default_value = "packages")]
         packages: PathBuf,
-        /// Its kind of sky: plain, or black for the dark with nothing round it. Plain unless given.
+        /// Its kind of sky: normal, overcast, all cloud with no sun to be seen, or black for the dark
+        /// with nothing round it. Normal unless given.
         #[arg(long, value_parser = named(&SkyKind::ALL))]
         sky: Option<SkyKind>,
         /// Its time of day: dawn, morning, noon, afternoon, dusk, midnight, or world for the
@@ -364,7 +365,8 @@ pub struct DungeonSettings {
     /// How far you see in it, feet, where it's less than your own setting. 0 for as far as that.
     #[arg(long)]
     sight: Option<f64>,
-    /// Its kind of sky: plain, or black for the dark with nothing round it.
+    /// Its kind of sky: normal, overcast, all cloud with no sun to be seen, or black for the dark
+    /// with nothing round it.
     #[arg(long, value_parser = named(&SkyKind::ALL))]
     sky: Option<SkyKind>,
     /// Its time of day: dawn, morning, noon, afternoon, dusk, midnight, or world for the World's own.

@@ -119,6 +119,7 @@ pub fn floor_plan(command: FloorPlanCommand) -> Result<Printed> {
                 size,
                 fogged: false,
                 time: None,
+                sky: None,
                 own: false,
                 settings: Default::default(),
             };

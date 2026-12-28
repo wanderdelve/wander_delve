@@ -199,6 +199,10 @@ pub enum Command {
         /// given; anywhere else at midday.
         #[arg(long, value_parser = packages::named(&wanderdelve_world::dungeons::SkyTime::ALL))]
         time: Option<wanderdelve_world::dungeons::SkyTime>,
+        /// The kind of sky it's drawn under: normal, overcast or black. A dungeon or instanced
+        /// Land is drawn under its own unless given; anywhere else under a normal one.
+        #[arg(long, value_parser = packages::named(&wanderdelve_world::dungeons::SkyKind::ALL))]
+        sky: Option<wanderdelve_world::dungeons::SkyKind>,
         /// Leaves out the people and creatures placed on it.
         #[arg(long)]
         no_units: bool,
@@ -953,6 +957,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
             no_fog,
             night,
             time,
+            sky,
             no_units,
             packages,
         } => {
@@ -962,6 +967,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
                 time: night
                     .then_some(wanderdelve_world::dungeons::SkyTime::Midnight)
                     .or(time),
+                sky,
                 own: true,
                 settings: Default::default(),
             };

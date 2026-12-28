@@ -125,3 +125,31 @@ fn a_dungeons_times_of_day_fall_in_their_parts_of_the_day_under_a_full_moon() {
     let age = moon_age(at_time(SkyTime::Midnight).unwrap());
     assert!((age - 0.5).abs() < 0.05, "full at midnight: {age}");
 }
+
+#[test]
+fn an_overcast_sky_is_all_grey_cloud_with_no_sun_and_its_light_spread_from_the_whole_sky() {
+    use crate::day_night::{MIDDAY, sky_at};
+    use crate::sky::{OVERCAST_COVER, Sky};
+    let clear = Sky::at(&sky_at(MIDDAY));
+    let grey = clear.overcast();
+    assert!(grey.cover >= 1.0 && grey.cover == OVERCAST_COVER, "no gap shows");
+    assert_eq!(
+        (grey.sun_up, grey.stars, grey.glow_amount),
+        (0.0, 0.0, glam::Vec3::ZERO)
+    );
+    let spread = |c: glam::Vec3| c.max_element() - c.min_element();
+    for (g, c) in grey.bands.iter().zip(&clear.bands) {
+        assert!(spread(*g) < spread(*c) * 0.3, "greyed: {g} from {c}");
+        assert!(g.element_sum() < c.element_sum(), "and a little darker");
+    }
+    assert!(grey.sun.1 < clear.sun.1 * 0.2, "no hard light");
+    let light = |s: &Sky| s.sun.1 + s.sky_light.1;
+    assert!(
+        light(&grey) > light(&clear) * 0.6 && light(&grey) < light(&clear),
+        "dimmer, not dark"
+    );
+    assert_eq!(
+        (grey.sun_dir, grey.turn, grey.darkness),
+        (clear.sun_dir, clear.turn, clear.darkness)
+    );
+}

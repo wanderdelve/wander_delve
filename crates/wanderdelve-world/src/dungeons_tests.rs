@@ -281,7 +281,7 @@ fn a_dungeons_sky_is_plain_in_the_afternoon_over_a_plain_unless_it_says_and_a_na
         time,
         scenery: Scenery::Plain,
     };
-    assert_eq!(sky_of(None), sky(SkyKind::Plain, SkyTime::Afternoon));
+    assert_eq!(sky_of(None), sky(SkyKind::Normal, SkyTime::Afternoon));
     assert_eq!(
         sky_of(Some(json!({"scenery": "pine-mountains"}))).scenery,
         Scenery::PineMountains
@@ -293,17 +293,26 @@ fn a_dungeons_sky_is_plain_in_the_afternoon_over_a_plain_unless_it_says_and_a_na
     for (scenery, name) in Scenery::ALL {
         assert_eq!(scenery.name(), name);
     }
+    assert_eq!(sky_of(Some(json!({"kind": "overcast"}))).kind, SkyKind::Overcast);
+    assert_eq!(
+        sky_of(Some(json!({"kind": "plain"}))).kind,
+        SkyKind::Normal,
+        "as older packages call it"
+    );
+    for (kind, name) in SkyKind::ALL {
+        assert_eq!(kind.name(), name);
+    }
     assert_eq!(
         sky_of(Some(json!({"kind": "black", "time": "dusk"}))),
         sky(SkyKind::Black, SkyTime::Dusk)
     );
     assert_eq!(
         sky_of(Some(json!({"time": "world"}))),
-        sky(SkyKind::Plain, SkyTime::World)
+        sky(SkyKind::Normal, SkyTime::World)
     );
     assert_eq!(
         sky_of(Some(json!({"kind": "astral", "time": "teatime"}))),
-        sky(SkyKind::Plain, SkyTime::Afternoon),
+        sky(SkyKind::Normal, SkyTime::Afternoon),
         "one from a newer game"
     );
     for (kind, name) in SkyKind::ALL {

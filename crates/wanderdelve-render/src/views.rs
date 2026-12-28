@@ -94,6 +94,8 @@ pub struct Drawing {
     pub fogged: bool,
     /// The time of day it's drawn at. None takes a dungeon's own, with `own`, or midday.
     pub time: Option<wanderdelve_world::dungeons::SkyTime>,
+    /// The kind of sky it's drawn under. None takes a dungeon's own, with `own`, or a normal one.
+    pub sky: Option<wanderdelve_world::dungeons::SkyKind>,
     /// Whether a dungeon is drawn under its own sky, time and atmosphere, as play has it.
     pub own: bool,
     pub settings: crate::Settings,
@@ -122,27 +124,35 @@ struct Scene {
     picture: crate::Offscreen,
 }
 
-/// The moment of the day, in cycles, and the air a view is drawn in: at `time`, or `dungeon`'s own
-/// time, and in `dungeon`'s atmosphere, as play has them there. Midday where neither says, or the
-/// dungeon keeps the World's time.
+/// The sky a view is drawn under, and its air: at `time`, or `dungeon`'s own time, under `kind`, or
+/// `dungeon`'s own kind of sky, and in `dungeon`'s atmosphere, as play has them there. Midday under a
+/// normal sky where neither says; midday too where the dungeon keeps the World's time.
 pub(crate) fn sky_of(
     dungeon: Option<&wanderdelve_world::dungeons::Dungeon>,
     time: Option<wanderdelve_world::dungeons::SkyTime>,
-) -> (f64, crate::frame::Air) {
+    kind: Option<wanderdelve_world::dungeons::SkyKind>,
+) -> (crate::sky::Sky, crate::frame::Air) {
     use wanderdelve_world::dungeons::SkyKind;
     let time = time.or(dungeon.map(|d| d.sky.time));
+    let kind = kind.or(dungeon.map(|d| d.sky.kind)).unwrap_or_default();
     let cycles = time
         .and_then(crate::day_night::at_time)
         .unwrap_or(crate::day_night::MIDDAY);
-    let air = match dungeon.and_then(|d| d.atmosphere.as_ref().map(|a| (a, d.sky.kind))) {
-        Some((own, kind)) => crate::frame::Air {
+    let sky = crate::sky::Sky::at(&crate::day_night::sky_at(cycles));
+    let sky = if kind == SkyKind::Overcast {
+        sky.overcast()
+    } else {
+        sky
+    };
+    let air = match dungeon.and_then(|d| d.atmosphere.as_ref()) {
+        Some(own) => crate::frame::Air {
             tint: own.tint(),
             dark: (kind == SkyKind::Black).then(|| own.whole()),
             ..Default::default()
         },
         None => crate::frame::Air::default(),
     };
-    (cycles, air)
+    (sky, air)
 }
 
 impl Scene {
@@ -168,8 +178,8 @@ impl Scene {
         let ground = std::sync::Arc::new(place);
         let mut renderer = crate::Renderer::drawing(gpu, how.settings);
         renderer.fogged = how.fogged;
-        let (cycles, air) = sky_of(dungeon.filter(|_| how.own), how.time);
-        renderer.sky = crate::sky::Sky::at(&crate::day_night::sky_at(cycles));
+        let (sky, air) = sky_of(dungeon.filter(|_| how.own), how.time, how.sky);
+        renderer.sky = sky;
         renderer.air = air;
         renderer.ground = Some(with_objects(world, ground.clone())?);
         Ok(Scene {

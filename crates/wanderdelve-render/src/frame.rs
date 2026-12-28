@@ -5,7 +5,7 @@ use glam::{Mat4, Quat, Vec3, Vec4};
 
 use crate::Camera;
 use crate::day_night::PATH_TILT;
-use crate::sky::{CLOUD_COVER, CLOUD_WIND, Sky, rgb};
+use crate::sky::{CLOUD_WIND, Sky, rgb};
 use wanderdelve_world::atmospheres::{Tint, Whole};
 
 /// Fog fades what's drawn into the sky's color behind it, evenly with straight-line distance from
@@ -220,7 +220,7 @@ impl FrameUniforms {
             glow_amount: sky.glow_amount.extend(0.0),
             sky_misc: Vec4::new(sky.sun_up, sky.stars, sky.grade, sky.darkness),
             star_turn: star_turn(sky.turn),
-            clouds: sky.clouds.extend(CLOUD_COVER),
+            clouds: sky.clouds.extend(sky.cover),
             drift: Vec4::new(CLOUD_WIND[0] * seconds, CLOUD_WIND[1] * seconds, seconds, 0.0),
             murk: murk.map_or(Vec4::ZERO, |c| c.extend(1.0)),
             look: Vec4::new(sky.ghost, 0.0, 0.0, 0.0),

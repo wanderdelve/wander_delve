@@ -318,13 +318,16 @@ impl From<String> for Scenery {
     }
 }
 
-/// A kind of sky over a dungeon. One this game doesn't know of, a newer one's, is a plain one.
+/// A kind of sky over a dungeon. One this game doesn't know of, a newer one's, is a normal one, and
+/// so is `plain`, as older packages call it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, serde::Serialize)]
 #[serde(from = "String", into = "&'static str")]
 pub enum SkyKind {
     /// A Land's sky, over a plain fading into it.
     #[default]
-    Plain,
+    Normal,
+    /// The same, all cloud: grey, with no sun to be seen and no hard light.
+    Overcast,
     /// Nothing: the dark, past its structures.
     Black,
 }
@@ -345,14 +348,18 @@ pub enum SkyTime {
 
 impl SkyKind {
     /// The kinds, in order, and what a dungeon's file calls each.
-    pub const ALL: [(SkyKind, &str); 2] = [(SkyKind::Plain, "plain"), (SkyKind::Black, "black")];
+    pub const ALL: [(SkyKind, &str); 3] = [
+        (SkyKind::Normal, "normal"),
+        (SkyKind::Overcast, "overcast"),
+        (SkyKind::Black, "black"),
+    ];
 
     /// What a dungeon's file calls it.
     pub fn name(self) -> &'static str {
         Self::ALL
             .iter()
             .find(|(k, _)| *k == self)
-            .map_or("plain", |(_, n)| n)
+            .map_or("normal", |(_, n)| n)
     }
 }
 

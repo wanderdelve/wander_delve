@@ -32,8 +32,9 @@ pub struct Sky {
     /// How far up the sun's disc is, 0 to 1, and how bright the stars are.
     pub sun_up: f32,
     pub stars: f32,
-    /// The clouds' light, sRGB.
+    /// The clouds' light, sRGB, and the share of the sky they cover: past 1, all of it.
     pub clouds: Vec3,
+    pub cover: f32,
     /// The sun's and moon's light, sRGB, and how bright each is.
     pub sun: (Vec3, f32),
     pub moon: (Vec3, f32),
@@ -73,6 +74,26 @@ impl Sky {
         sky
     }
 
+    /// The same moment under a sky all cloud: its colours gone most of the way to a grey of their
+    /// own brightness and a little darker, no sun's disc, glow or stars, and most of the sun's light
+    /// spread from the whole sky, so nothing casts a hard light.
+    pub fn overcast(&self) -> Sky {
+        let grey = |c: Vec3, dim: f32| Vec3::splat(c.dot(LUMA) * dim).lerp(c * dim, 0.15);
+        let sun = self.sun.1;
+        Sky {
+            bands: self.bands.map(|b| grey(b, 0.8)),
+            glow_amount: Vec3::ZERO,
+            sun_up: 0.0,
+            stars: 0.0,
+            clouds: grey(self.clouds, 0.78),
+            cover: OVERCAST_COVER,
+            sun: (self.sun.0, sun * 0.12),
+            moon: (self.moon.0, self.moon.1 * 0.2),
+            sky_light: (grey(self.sky_light.0, 1.0), self.sky_light.1 * 0.85 + sun * 0.45),
+            ..*self
+        }
+    }
+
     /// The sky at a moment.
     pub fn at(at: &SkyAt) -> Sky {
         let sun_y = at.sun_dir.y;
@@ -107,6 +128,7 @@ impl Sky {
             clouds: Vec3::new(0.13, 0.15, 0.21)
                 .lerp(Vec3::ONE, daylight)
                 .lerp(Vec3::new(1.0, 0.72, 0.6), twilight * 0.6),
+            cover: CLOUD_COVER,
             sun: (rgb(0xff9a5c).lerp(rgb(0xfff6e8), warm), 1.6 * sun_up),
             moon: (
                 rgb(0xc4d4f4),
@@ -166,6 +188,10 @@ fn smoothstep(low: f32, high: f32, v: f32) -> f32 {
 /// the heights (the sine of the angle above the horizon) they thin out between, so they stay over
 /// most far peaks.
 pub const CLOUD_COVER: f32 = 0.52;
+/// An overcast sky's cover: enough that no gap shows.
+pub const OVERCAST_COVER: f32 = 1.3;
+/// How much each of red, green and blue counts toward how bright a colour looks.
+const LUMA: Vec3 = Vec3::new(0.2126, 0.7152, 0.0722);
 pub const CLOUD_WIND: [f32; 2] = [0.012, 0.004];
 
 /// The clouds' noise texture's side, and how many noise cells it repeats every.
