@@ -54,6 +54,32 @@ fn a_surface_atmosphere_brings_the_fog_in_but_never_further_out() {
 }
 
 #[test]
+fn a_frame_s_fog_is_the_surface_atmosphere_s_in_the_open_and_the_dark_s_own_in_the_dark() {
+    use crate::frame::Within;
+    let sight = Fog {
+        start_ft: 250.0,
+        end_ft: 1000.0,
+        cap: Fog::CAP,
+    };
+    let air = Air {
+        tint: atmosphere(serde_json::json!({"fogFt": [40, 380], "share": 1.0})).tint(),
+        dark: Some(atmosphere(serde_json::json!({"fogFt": [10, 90]})).whole()),
+        ..Air::default()
+    };
+    let open = air.frame_fog(sight, false, Within::Air, true);
+    assert_eq!((open.start_ft, open.end_ft), (40.0, 380.0), "the mist comes in");
+    let dark = air.frame_fog(sight, true, Within::Air, true);
+    assert_eq!((dark.start_ft, dark.end_ft, dark.cap), (10.0, 90.0, 1.0));
+    assert_eq!(
+        Air::default().frame_fog(sight, true, Within::Air, true),
+        sight,
+        "a dark with no fog of its own"
+    );
+    assert_eq!(air.frame_fog(Fog::WATER, false, Within::Water, true), Fog::WATER);
+    assert_eq!(air.frame_fog(sight, false, Within::Air, false), sight, "unfogged");
+}
+
+#[test]
 fn the_frame_carries_the_cave_s_atmosphere_and_the_surface_s_fog_tint() {
     let air = Air {
         cave: atmosphere(serde_json::json!({"fog": "#ff0000", "fogFt": [5, 50]})).whole(),

@@ -418,14 +418,7 @@ impl Renderer {
         } else {
             self.air.tinted(&self.sky)
         };
-        let mut fog = self.fog();
-        if let (Some(a), Within::Air, true) = (dark_air, self.within, self.fogged) {
-            fog = Fog {
-                start_ft: a.fog_ft[0],
-                end_ft: a.fog_ft[1].min(fog.end_ft.max(a.fog_ft[0] + 1.0)),
-                cap: 1.0,
-            };
-        }
+        let fog = self.air.frame_fog(self.fog(), dark, self.within, self.fogged);
         let mut uniforms = FrameUniforms::new(camera, murk, fog, &sky, &self.air, seconds);
         uniforms.look.y = if self.settings.faceted { 1.0 } else { 0.0 };
         gpu.queue

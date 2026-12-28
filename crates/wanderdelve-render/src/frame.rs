@@ -174,6 +174,24 @@ impl Air {
             cap: fog.cap,
         }
     }
+
+    /// A frame's fog from `fog`, the settings' or the water's, for a camera `within` and drawing
+    /// `fogged`: where it's `dark`, the dark's own fog if it has one; in the open air, moved as the
+    /// surface's atmosphere says.
+    pub fn frame_fog(&self, fog: Fog, dark: bool, within: Within, fogged: bool) -> Fog {
+        if within != Within::Air || !fogged {
+            return fog;
+        }
+        match self.dark.filter(|_| dark) {
+            Some(a) => Fog {
+                start_ft: a.fog_ft[0],
+                end_ft: a.fog_ft[1].min(fog.end_ft.max(a.fog_ft[0] + 1.0)),
+                cap: 1.0,
+            },
+            None if dark => fog,
+            None => self.fog(fog),
+        }
+    }
 }
 
 fn luma(c: Vec3) -> f32 {
