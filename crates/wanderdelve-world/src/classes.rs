@@ -46,7 +46,7 @@ fn class_from(raw: &[u8]) -> Result<Class, serde_json::Error> {
 }
 
 /// Where each of the world's classes comes from, and its JSON: its own, `classes/<id>.json` in
-/// order of path, then the other packages' that `listed` names, as the World changes them, in its order, once each. One it
+/// order of path, then the other packages' that `listed` names, naming things as the World does and as the World changes them, in its order, once each. One it
 /// names that no package has is left out, with a warning; one of its own it names is there
 /// already.
 pub(crate) fn class_sources(source: &Source, listed: &[String]) -> Vec<(String, Vec<u8>)> {
@@ -62,7 +62,7 @@ pub(crate) fn class_sources(source: &Source, listed: &[String]) -> Vec<(String, 
             own.push(id);
         }
     }
-    let others = source.others_changed("classes");
+    let others = source.others_changed_seen("classes");
     let mut seen = Vec::new();
     for id in listed {
         if own.contains(id) || seen.contains(&id) {
@@ -102,7 +102,7 @@ pub(crate) fn read_classes(source: &Source, listed: &[String]) -> Vec<Arc<Class>
 }
 
 /// Every origin there is, by id: the world's own, `origins/<id>.json`, and the other packages',
-/// `<slug>:<id>`, as the World changes them, leaving out any it can't read or that lack an id matching the file, a name or a
+/// `<slug>:<id>`, naming things as the World does, leaving out any it can't read or that lack an id matching the file, a name or a
 /// body.
 pub(crate) fn read_origins(source: &Source) -> BTreeMap<String, Origin> {
     let mut out = BTreeMap::new();
@@ -110,6 +110,7 @@ pub(crate) fn read_origins(source: &Source) -> BTreeMap<String, Origin> {
         .others_records("origins")
         .into_iter()
         .map(|(slug, id, mut v)| {
+            source.seen(slug, "origins", &mut v);
             let seen = source.as_seen(slug, &id);
             let matches = v["id"].as_str() == Some(id.as_str());
             if matches {
@@ -135,7 +136,7 @@ pub(crate) fn origin_jsons(source: &Source) -> BTreeMap<String, Value> {
     let all = source
         .own_records("origins")
         .into_iter()
-        .chain(source.others_changed("origins"));
+        .chain(source.others_changed_seen("origins"));
     all.filter(|(id, _)| origins.contains_key(id)).collect()
 }
 

@@ -317,6 +317,9 @@
               "refers": "status"
             }
           },
+          "item": {
+            "refers": "item"
+          },
           "onEnter": {
             "ref": "common.schema.json#/$defs/effect"
           },
@@ -991,6 +994,9 @@
               "refers": "status"
             }
           },
+          "item": {
+            "refers": "item"
+          },
           "onEnter": {
             "ref": "common.schema.json#/$defs/effect"
           },
@@ -1382,6 +1388,9 @@
             "items": {
               "refers": "status"
             }
+          },
+          "item": {
+            "refers": "item"
           },
           "onEnter": {
             "ref": "common.schema.json#/$defs/effect"

@@ -284,9 +284,23 @@ impl Source {
     /// `<slug>:<id>`, in its `id` field too, and with the World's change to it laid over it.
     /// Its fields name what they name as their package does.
     pub fn others_changed(&self, kind: &str) -> Vec<(String, Value)> {
+        self.others_changed_named(kind, false)
+    }
+
+    /// The other packages' records of kind `kind` as `others_changed` gives them, but with
+    /// what they name named as the World names it (`seen`), before the World's change, which
+    /// names things as the World does, is laid over them.
+    pub fn others_changed_seen(&self, kind: &str) -> Vec<(String, Value)> {
+        self.others_changed_named(kind, true)
+    }
+
+    fn others_changed_named(&self, kind: &str, named: bool) -> Vec<(String, Value)> {
         let mut changes = self.overrides(kind);
         let mut out = Vec::new();
-        for (slug, id, v) in self.others_records(kind) {
+        for (slug, id, mut v) in self.others_records(kind) {
+            if named {
+                self.seen(slug, kind, &mut v);
+            }
             let Value::Object(fields) = v else { continue };
             let seen = self.as_seen(slug, &id);
             let mut fields = match changes.remove(&seen) {

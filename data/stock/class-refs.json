@@ -290,6 +290,9 @@
             "refers": "status"
           }
         },
+        "item": {
+          "refers": "item"
+        },
         "onEnter": {
           "ref": "common.schema.json#/$defs/effect"
         },

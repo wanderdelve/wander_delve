@@ -269,6 +269,71 @@ fn another_packages_bare_sound_is_its_own() {
 }
 
 #[test]
+fn another_packages_classes_origins_and_kits_name_its_items_as_the_world_does() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut manifest = Manifest::new("small", "Small");
+    manifest
+        .dependencies
+        .push(wanderdelve_source::manifest::Dependency {
+            slug: "stock-things".into(),
+            version: Some("0.1".parse().unwrap()),
+            hash: None,
+        });
+    let mut world = Package::new(manifest);
+    world
+        .records
+        .insert("world", "settings", map(json!({"name": "Small"})))
+        .unwrap();
+    world.write(&dir.path().join("small")).unwrap();
+    let mut things = Package::new(Manifest::new("stock-things", "Things"));
+    let makes = |item: &str| json!([{"type": "makeItem", "affects": "self", "item": item}]);
+    let ability = |item: &str| json!({"id": "conj", "name": "Conjure", "effects": makes(item)});
+    let records = [
+        (
+            "classes",
+            "mage",
+            json!({"id": "mage", "abilities": [ability("water")]}),
+        ),
+        (
+            "origins",
+            "human",
+            json!({"id": "human", "name": "Human", "body": "person", "abilities": [ability("small:bread")]}),
+        ),
+        (
+            "kits",
+            "beast",
+            json!({"id": "beast", "abilities": [{"id": "conj", "ability": ability("water")}]}),
+        ),
+    ];
+    for (kind, id, v) in records {
+        things.records.insert(kind, id, map(v)).unwrap();
+    }
+    things.write(&dir.path().join("stock-things")).unwrap();
+    let set = Arc::new(PackageSet::in_folder(dir.path()).unwrap());
+    let source = Source::package(set, "small").unwrap();
+
+    let classes = source.others_changed_seen("classes");
+    assert_eq!(
+        classes[0].1["abilities"][0]["effects"],
+        makes("stock-things:water")
+    );
+    let origins = crate::classes::read_origins(&source);
+    let made = &origins["stock-things:human"].abilities[0];
+    assert_eq!(made.effects[0].item, "bread", "the World's own is bare");
+    let kits = crate::kits::read_kits(&source);
+    assert_eq!(
+        kits["stock-things:beast"].abilities[0].ability["effects"],
+        makes("stock-things:water")
+    );
+    let unnamed = source.others_changed("classes");
+    assert_eq!(
+        unnamed[0].1["abilities"][0]["effects"],
+        makes("water"),
+        "as its package names them"
+    );
+}
+
+#[test]
 fn a_world_is_played_on_the_lands_of_the_packages_it_needs_each_named_by_its_package() {
     let dir = tempfile::tempdir().unwrap();
     let mut isles = Package::new(Manifest::new("isles", "Isles"));
