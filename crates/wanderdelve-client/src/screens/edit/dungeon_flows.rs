@@ -7,6 +7,7 @@ use wanderdelve_edit::flows::Flow;
 use wanderdelve_render::camera::Camera;
 
 use super::overlay::{details, take_away};
+use super::tool_panel::next_row;
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::markers::{Act, Marker, Markers};
@@ -94,7 +95,7 @@ impl EditScreen {
         }
     }
 
-    /// The tool's row: the flow worked in, and how many there are.
+    /// The tool's row: the flow worked in, how many there are, and the flow worked in's stages.
     pub(super) fn dungeon_flow_tools(&mut self, ui: &mut egui::Ui) {
         self.flow_picker(ui);
         let n = self.flows().len();
@@ -103,6 +104,43 @@ impl EditScreen {
                 1 => "1 flow".to_string(),
                 n => format!("{n} flows"),
             });
+        }
+        self.flow_stages(ui);
+    }
+
+    /// The flow worked in's design stages, a line each as `dungeon stages` gives them, those with
+    /// anything not ready a link to the list of what isn't.
+    fn flow_stages(&mut self, ui: &mut egui::Ui) {
+        if self.flow_picked().is_none() {
+            return;
+        }
+        let found = match self.ready.found.have() {
+            Some(Ok(found)) => found.clone(),
+            _ => Vec::new(),
+        };
+        let Some(editing) = &mut self.editing else { return };
+        let noted = editing.noted();
+        let Ok(rows) = editing.dungeon_stages(&found, &noted) else {
+            return;
+        };
+        next_row(ui);
+        ui.label(theme::section("Its stages"));
+        for r in rows {
+            next_row(ui);
+            match r.not_ready {
+                0 => {
+                    ui.label(r.line());
+                }
+                _ => {
+                    if ui
+                        .link(r.line())
+                        .on_hover_text("Lists what isn't ready")
+                        .clicked()
+                    {
+                        self.ready.open = true;
+                    }
+                }
+            }
         }
     }
 

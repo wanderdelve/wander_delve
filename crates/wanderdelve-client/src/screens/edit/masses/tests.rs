@@ -73,3 +73,37 @@ fn picture_of_a_flow_s_masses() {
     (fly.at, fly.heading, fly.tilt) = (glam::Vec3::new(300.0, 140.0, 860.0), 0.0, -40.0);
     picture(&mut h, &gpu, "editor-masses.png");
 }
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screen over"]
+fn pictures_of_a_flow_s_groups_and_stages() {
+    use wanderdelve_edit::groups::{Difficulty, GroupChange};
+    let gpu = wanderdelve_render::Gpu::headless().unwrap();
+    let (_dir, mut h) = keep(Harness::builder().wgpu());
+    let e = h.state_mut().0.editing.as_mut().unwrap();
+    let y = e.masses().unwrap().iter().find(|m| m.id == "hall").unwrap().at[1];
+    let guards = GroupChange {
+        name: Some("Hall guards".into()),
+        difficulty: Some(Difficulty::Hard),
+        ..GroupChange::default()
+    };
+    e.add_group([280.0, y, 990.0], &guards).unwrap();
+    let patrol = GroupChange {
+        name: Some("Yard patrol".into()),
+        path: Some(vec![[360.0, y, 960.0], [360.0, y, 1060.0], [250.0, y, 1060.0]]),
+        ..GroupChange::default()
+    };
+    e.add_group([250.0, y, 950.0], &patrol).unwrap();
+    e.end_stroke();
+    let fly = h.state_mut().0.fly.as_mut().unwrap();
+    (fly.at, fly.heading, fly.tilt) = (glam::Vec3::new(300.0, 140.0, 860.0), 0.0, -40.0);
+    h.state_mut().0.brush.pick(Tool::Groups);
+    h.run_ok();
+    picture(&mut h, &gpu, "editor-groups.png");
+    h.state_mut().0.brush.pick(Tool::Flows);
+    for _ in 0..20 {
+        h.run_ok();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    picture(&mut h, &gpu, "editor-flows.png");
+}

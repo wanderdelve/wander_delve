@@ -2607,6 +2607,28 @@ fn units_are_placed_into_a_flow_s_group_in_its_ring_moved_between_groups_and_lis
     wait_for(&mut harness, "0 shown");
 }
 
+#[test]
+fn the_flows_tool_sums_up_the_flow_worked_in_s_stages_and_opens_what_isn_t_ready() {
+    use wanderdelve_edit::groups::GroupChange;
+    let (_dir, mut editing) = keep_yard();
+    let y = editing.masses().unwrap()[0].at[1];
+    editing
+        .add_group([2100.0, y, 3100.0], &GroupChange::default())
+        .unwrap();
+    // A group out past the yard stands in no mass.
+    editing
+        .add_group([2600.0, y, 3100.0], &GroupChange::default())
+        .unwrap();
+    editing.end_stroke();
+    let mut harness = showing(editing);
+    click(&mut harness, "Flows");
+    wait_for(&mut harness, "graph: not started");
+    wait_for(&mut harness, "masses: 1 mass, all ready");
+    wait_for(&mut harness, "groups: 2 groups and patrols, 1 not ready");
+    click(&mut harness, "groups: 2 groups and patrols, 1 not ready");
+    wait_for(&mut harness, "Flow keep");
+}
+
 /// Package `hills` as `package` makes it, with creature wolf (levels 2-6) and NPC kind townsman.
 fn with_kinds() -> tempfile::TempDir {
     use serde_json::json;
