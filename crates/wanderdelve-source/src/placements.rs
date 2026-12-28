@@ -57,8 +57,12 @@ pub struct Placement {
     pub settings: Option<Map<String, Value>>,
 }
 
-/// Which characters a placement is there for, by the flags they have, as its `present` setting says:
-/// those with every flag of `if`, and none of `unless`.
+/// Which characters a placement is there for, as its `present` setting says: those with every flag
+/// of `if`, and none of `unless`, while every switch of its instanced Land's copy in `on` is on and
+/// every one in `off` is off, and with `during` only while that placed unit is fighting.
+///
+/// The game checks switches and fights as flags its characters have: `@<switch>` while one is on in
+/// their copy, `@fight/<unit>` while that unit fights where they are.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Present {
@@ -66,6 +70,22 @@ pub struct Present {
     pub having: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub unless: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub on: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub off: Vec<String>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub during: String,
+}
+
+/// The flag a character has while switch `name` is on in its copy.
+pub fn switch_flag(name: &str) -> String {
+    format!("@{name}")
+}
+
+/// The flag a character has while placed unit `unit` fights where it is.
+pub fn fight_flag(unit: &str) -> String {
+    format!("@fight/{unit}")
 }
 
 impl Present {
@@ -83,19 +103,36 @@ impl Present {
     }
 
     fn problem(&self) -> Option<String> {
-        if self.flags().next().is_none() {
-            return Some("its present names no flag, in if or unless".into());
+        if self.flags().next().is_none() && self.switches().next().is_none() && self.during.is_empty() {
+            return Some("its present names no flag, switch or fight".into());
         }
         if self.flags().any(str::is_empty) {
             return Some("its present names an empty flag".into());
+        }
+        if self.switches().any(str::is_empty) {
+            return Some("its present names an empty switch".into());
+        }
+        if let Some(both) = self.on.iter().find(|s| self.off.contains(s)) {
+            return Some(format!(
+                "it's never present: it wants switch {both} both on and off"
+            ));
         }
         let both = self.having.iter().find(|f| self.unless.contains(f))?;
         Some(format!("it's never present: it wants {both} both had and not"))
     }
 
-    /// Whether it's there for a character with `flags`.
+    /// Whether it's there for a character with `flags`, its switches and fights among them.
     pub fn for_one_with(&self, flags: &BTreeSet<String>) -> bool {
-        self.having.iter().all(|f| flags.contains(f)) && !self.unless.iter().any(|f| flags.contains(f))
+        self.having.iter().all(|f| flags.contains(f))
+            && !self.unless.iter().any(|f| flags.contains(f))
+            && self.on.iter().all(|s| flags.contains(&switch_flag(s)))
+            && !self.off.iter().any(|s| flags.contains(&switch_flag(s)))
+            && (self.during.is_empty() || flags.contains(&fight_flag(&self.during)))
+    }
+
+    /// The switches it goes by.
+    pub fn switches(&self) -> impl Iterator<Item = &str> {
+        self.on.iter().chain(&self.off).map(String::as_str)
     }
 
     /// The flags it goes by.
@@ -603,11 +640,36 @@ mod tests {
         assert!(there(&of(serde_json::json!({"unless": ["c"]})).unwrap(), &[]));
         assert!(Present::of(&Map::new()).is_none(), "there for everyone");
         for (bad, why) in [
-            (serde_json::json!({}), "names no flag"),
+            (serde_json::json!({}), "names no flag, switch or fight"),
             (serde_json::json!({"if": [""]}), "empty flag"),
             (serde_json::json!({"if": ["a"], "unless": ["a"]}), "never present"),
             (serde_json::json!({"when": ["a"]}), "unknown field"),
             (serde_json::json!("a"), "isn't one"),
+        ] {
+            let said = of(bad).unwrap_err();
+            assert!(said.contains(why), "{said}");
+        }
+    }
+
+    #[test]
+    fn present_goes_by_its_copy_s_switches_and_a_unit_s_fight() {
+        let of = |present: Value| {
+            let settings = serde_json::json!({ "present": present });
+            Present::of(settings.as_object().unwrap()).unwrap()
+        };
+        let there = |p: &Present, flags: &[String]| p.for_one_with(&flags.iter().cloned().collect());
+        let gate = of(serde_json::json!({"off": ["raised"]})).unwrap();
+        assert!(there(&gate, &[]));
+        assert!(!there(&gate, &[switch_flag("raised")]), "gone once it's raised");
+        let plank = of(serde_json::json!({"on": ["lowered"], "if": ["a"]})).unwrap();
+        assert!(!there(&plank, &[switch_flag("lowered")]), "and the flag too");
+        assert!(there(&plank, &[switch_flag("lowered"), "a".into()]));
+        let door = of(serde_json::json!({"during": "boss"})).unwrap();
+        assert!(!there(&door, &[]));
+        assert!(there(&door, &[fight_flag("boss")]));
+        for (bad, why) in [
+            (serde_json::json!({"on": [""]}), "empty switch"),
+            (serde_json::json!({"on": ["x"], "off": ["x"]}), "both on and off"),
         ] {
             let said = of(bad).unwrap_err();
             assert!(said.contains(why), "{said}");

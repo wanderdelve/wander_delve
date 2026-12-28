@@ -311,7 +311,7 @@ fn an_object_there_for_a_flag_that_isnt_is_reported() {
             "its present names flag attic, which isn't there",
             "an unknown flag",
         ),
-        ("its present names no flag, in if or unless", "nothing said"),
+        ("its present names no flag, switch or fight", "nothing said"),
     ] {
         let said = done
             .problems

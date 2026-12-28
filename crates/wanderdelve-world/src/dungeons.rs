@@ -35,6 +35,8 @@ pub struct Dungeon {
     pub land: bool,
     /// An instanced Land's boundary, which nothing gets past, if it has one.
     pub boundary: Option<crate::boundary::Boundary>,
+    /// An instanced Land's switches, which each copy keeps.
+    pub switches: Vec<crate::switches::Switch>,
 }
 
 /// A way into a dungeon and out of it.
@@ -669,6 +671,7 @@ pub fn dungeons_in(source: &Source) -> BTreeMap<String, Dungeon> {
                 placed: Vec::new(),
                 land,
                 boundary: crate::boundary::Boundary::of(kept.boundary),
+                switches: Vec::new(),
             },
         );
     }
@@ -693,6 +696,10 @@ pub(crate) fn read_dungeons(
             false => source.dungeon_records(id, "spawns"),
         };
         dungeon.placed = read_placed(id, spawns, creatures, npcs);
+        if dungeon.land {
+            dungeon.switches =
+                crate::switches::read_switches(id, source.land_records(id, crate::switches::SWITCHES));
+        }
     }
     out
 }

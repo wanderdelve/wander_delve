@@ -347,10 +347,22 @@ fn an_instanced_land_is_a_dungeon_with_its_lands_name_and_no_continent() {
         .land(
             "fen",
             "spawns",
-            r#"[{"id": "m1", "creature": "gobl0001", "at": [12, 4, 8], "levels": 19, "pack": "a"}]"#,
+            r#"[{"id": "m1", "creature": "gobl0001", "at": [12, 4, 8], "levels": 19, "pack": "a", "group": "g1", "appears": "gate"}]"#,
+        )
+        .land(
+            "fen",
+            "switches",
+            r#"[{"id": "gate", "when": {"died": "m1"}}, {"id": "odd", "when": {"lit": "x"}}]"#,
         )
         .open();
     let fen = &w.dungeons["fen"];
+    let switches: Vec<_> = fen.switches.iter().map(|s| (&*s.id, &s.when)).collect();
+    assert_eq!(
+        switches,
+        [("gate", &crate::switches::Condition::Died("m1".into()))],
+        "one that doesn't read is left out"
+    );
+    assert_eq!((&*fen.placed[0].group, &*fen.placed[0].appears), ("g1", "gate"));
     assert!(fen.land);
     assert_eq!(fen.name, "The Hydra Fen");
     assert_eq!(fen.levels, [18, 20], "lowest first");

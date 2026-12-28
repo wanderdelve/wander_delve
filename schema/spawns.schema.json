@@ -322,6 +322,14 @@
             "type": "string",
             "description": "free-form notes on intent and backstory; the game never reads them"
           },
+          "group": {
+            "$ref": "common.schema.json#/$defs/id",
+            "description": "the dungeon group it stands in, by the group's id; a switch can turn on when all of a group are dead"
+          },
+          "appears": {
+            "$ref": "common.schema.json#/$defs/id",
+            "description": "the switch of its instanced Land it appears when; it isn't there till then"
+          },
           "pack": {
             "$ref": "common.schema.json#/$defs/id",
             "description": "placed creatures sharing it aggro together: engaging one engages the rest within 250 ft of it, each bringing in its own in turn; a pack that splits into groups further apart is an error the editors point out"

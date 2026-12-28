@@ -44,6 +44,9 @@ pub mod references;
 pub mod source;
 #[cfg(test)]
 mod source_tests;
+pub mod switches;
+#[cfg(test)]
+mod switches_tests;
 #[cfg(test)]
 mod testworld;
 pub mod upgrades;
