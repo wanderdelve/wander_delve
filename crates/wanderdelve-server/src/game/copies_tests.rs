@@ -8,9 +8,10 @@ use wanderdelve_source::testing::{self, DUNGEON};
 use wanderdelve_world::World;
 use wanderdelve_world::dungeons::{place_of, test_copy};
 
-use super::copies::{KEPT_EMPTY, Owner, RESPAWN, in_any_copy};
+use super::copies::{KEPT_EMPTY, Owner, in_any_copy};
 use super::tests::{Conn, FROST, character, enter, put_records};
 use super::{Clock, Game};
+use wanderdelve_world::dungeons::RESPAWN;
 
 /// Just inside the cellar's door, and just outside it.
 const INSIDE: [f64; 3] = [116.0, 10.0, 126.0];

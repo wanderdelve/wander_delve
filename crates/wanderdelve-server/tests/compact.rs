@@ -1000,7 +1000,7 @@ fn an_instanced_land_with_nothing_wrong_compacts() {
 
 #[test]
 fn whats_wrong_with_an_instanced_land_is_reported_with_where_it_is() {
-    let instanced = serde_json::json!({"levels": [0, 2], "players": 0, "sight": 0});
+    let instanced = serde_json::json!({"levels": [0, 2], "players": 0, "sight": 0, "respawn": 0});
     let records = [
         ("arrivals", "a1"),
         ("graveyards", "g1"),
@@ -1013,6 +1013,7 @@ fn whats_wrong_with_an_instanced_land_is_reported_with_where_it_is() {
             "lands/fen/land.json: players has to be 1 or more",
             "lands/fen/land.json: levels start at 1",
             "lands/fen/land.json: sight has to be over 0 ft",
+            "lands/fen/land.json: respawn has to be over 0 seconds",
             "lands/fen/land.json: it has no way in",
             "lands/fen/land.json: it has no boundary",
             "lands/fen/records/arrivals/a1.json: an instanced Land has no arrivals",

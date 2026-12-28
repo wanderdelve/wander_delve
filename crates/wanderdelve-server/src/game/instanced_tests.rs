@@ -18,6 +18,11 @@ struct Fen {
 }
 
 fn fen() -> Fen {
+    fen_changed(|_| {})
+}
+
+/// The fen, its World changed by `change` before it's read.
+fn fen_changed(change: impl FnOnce(&mut wanderdelve_source::Package)) -> Fen {
     let mut package = testing::fen_world();
     let spawns = &mut package.lands.get_mut(FEN).unwrap().records;
     let leash =
@@ -37,6 +42,7 @@ fn fen() -> Fen {
             ("main/arrivals", "start", r#"{"id": "start", "at": [300, 300]}"#),
         ],
     );
+    change(&mut package);
     let (dir, _, set) = testing::set_with(&mut package);
     let world = World::read_package(set, &package.manifest.slug).unwrap();
     Fen {
@@ -150,4 +156,33 @@ fn a_mob_in_a_copy_of_an_instanced_land_keeps_its_spawns_leash() {
         .collect();
     assert_eq!(leashes.len(), 1, "only goblin0 has a leash");
     assert_eq!(leashes[0].heights, Some([10.0, 30.0]));
+}
+
+#[test]
+fn a_copys_mobs_stay_dead_as_long_as_its_instanced_land_says_unless_their_own_placing_says() {
+    let respawns = |said: Option<f64>, own: Option<f64>| {
+        let mut fen = fen_changed(|package| {
+            let land = package.lands.get_mut(FEN).unwrap();
+            if let Some(said) = said {
+                land.settings["instanced"]["respawn"] = said.into();
+            }
+            let records = &mut land.records;
+            let ids: Vec<String> = records.of("spawns").map(|(id, _)| id.to_string()).collect();
+            for id in ids {
+                let mut spawn = records.get("spawns", &id).unwrap().clone();
+                match own {
+                    Some(s) => spawn.insert("respawn".into(), s.into()),
+                    None => spawn.remove("respawn"),
+                };
+                records.insert("spawns", &id, spawn).unwrap();
+            }
+        });
+        let game = &mut fen.game;
+        let copy = game.make_copy(FEN, Owner::People([1].into())).unwrap();
+        let placing = |m: &i64| game.combat.get(*m).unwrap().mob.as_ref().unwrap().placing.respawn;
+        mobs(game, &copy).iter().map(placing).collect::<Vec<f64>>()
+    };
+    assert_eq!(respawns(None, None), [wanderdelve_world::dungeons::RESPAWN; 3]);
+    assert_eq!(respawns(Some(900.0), None), [900.0; 3]);
+    assert_eq!(respawns(Some(900.0), Some(60.0)), [60.0; 3]);
 }

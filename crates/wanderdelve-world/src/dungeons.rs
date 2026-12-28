@@ -25,6 +25,8 @@ pub struct Dungeon {
     pub sky: DungeonSky,
     /// Whether a player can reset their copy of it, to have a fresh one the next time they go in.
     pub resettable: bool,
+    /// How long its mobs stay dead, in seconds, where a mob's placing doesn't say.
+    pub respawn: f64,
     /// The ways in and out of it.
     pub ways: Vec<Way>,
     /// The mobs and NPCs placed in it, each one's continent the dungeon's id.
@@ -414,6 +416,8 @@ struct Kept {
     sky: DungeonSky,
     #[serde(default = "resettable")]
     resettable: bool,
+    #[serde(default = "respawn")]
+    respawn: f64,
     #[serde(default)]
     boundary: Vec<[f64; 2]>,
 }
@@ -432,6 +436,14 @@ pub fn instanced_problem(settings: &serde_json::Value) -> Option<String> {
 /// A dungeon's copies can be reset unless it says.
 fn resettable() -> bool {
     true
+}
+
+/// How long a dungeon's mobs stay dead unless it says, in seconds: about four times the run a
+/// competent group makes without wiping, so only a lot of wipes brings them back.
+pub const RESPAWN: f64 = 2.0 * 3600.0;
+
+fn respawn() -> f64 {
+    RESPAWN
 }
 
 /// The kind of records a Land's and a dungeon's portals are, each one end.
@@ -652,6 +664,7 @@ pub fn dungeons_in(source: &Source) -> BTreeMap<String, Dungeon> {
                 sight_ft: kept.sight,
                 sky: kept.sky,
                 resettable: kept.resettable,
+                respawn: kept.respawn,
                 ways: Vec::new(),
                 placed: Vec::new(),
                 land,

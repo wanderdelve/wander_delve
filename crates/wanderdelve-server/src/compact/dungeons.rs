@@ -244,6 +244,9 @@ fn settings(dungeon: &Read, say: &mut dyn FnMut(String)) {
     if dungeon.sight_ft.is_some_and(|ft| ft <= 0.0) {
         say("sight has to be over 0 ft".into());
     }
+    if !(dungeon.respawn.is_finite() && dungeon.respawn > 0.0) {
+        say("respawn has to be over 0 seconds".into());
+    }
 }
 
 /// How far from a floor's height a portal's end in a dungeon can be and still come out on it, in feet.

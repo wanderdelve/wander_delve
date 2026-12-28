@@ -30,9 +30,6 @@ pub const KEPT_EMPTY: f64 = 3.0 * 3600.0;
 /// How long someone in a copy that isn't theirs any more has to get out, in seconds.
 pub const GET_OUT_WITHIN: f64 = 60.0;
 
-/// How long a dungeon's mob stays dead when its placing doesn't say, in seconds.
-pub const RESPAWN: f64 = 2.0 * 3600.0;
-
 /// A lootable object's looted key in any copy of its dungeon.
 pub fn in_any_copy(looted: &str) -> String {
     match looted.split_once(MARK) {
@@ -250,8 +247,9 @@ impl Game {
             };
             let mut p = p.clone();
             p.continent = key.clone();
+            // As long as the dungeon says, when its placing doesn't.
             if p.respawn <= 0.0 {
-                p.respawn = RESPAWN;
+                p.respawn = read.respawn;
             }
             self.combat.state.last_mob_id -= 1;
             let id = self.combat.state.last_mob_id;
