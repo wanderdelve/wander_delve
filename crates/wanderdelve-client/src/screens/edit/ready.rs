@@ -141,6 +141,11 @@ impl EditScreen {
                         .max_height(view.height() * 0.6)
                         .show(ui, |ui| {
                             for (n, f) in found.iter().enumerate() {
+                                // Each flow's design stages come together, under its id.
+                                let before = n.checked_sub(1).map(|b| found[b].flow.as_str());
+                                if !f.flow.is_empty() && before != Some(f.flow.as_str()) {
+                                    ui.strong(format!("Flow {}", f.flow));
+                                }
                                 let goes = f.at.is_some() || f.kind == "origin";
                                 let row = egui::Button::selectable(false, said(f)).wrap();
                                 let row = ui.push_id(n, |ui| ui.add_enabled(goes, row)).inner;
