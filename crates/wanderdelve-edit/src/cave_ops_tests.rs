@@ -107,6 +107,14 @@ fn a_networks_name_and_look_change_and_it_goes_whole() {
     );
     dig(&mut e, json!({"op":"caveScore","net":"lair","score":"drips"}));
     dig(&mut e, json!({"op":"caveScore","net":"lair","score":null}));
+    dig(
+        &mut e,
+        json!({"op":"caveAtmosphere","net":"lair","atmosphere":{"light":"#a0c0ff","fogFt":[10,80]}}),
+    );
+    for wrong in [json!({"fog": "blue"}), json!({"glow": 1}), json!(3)] {
+        let op = json!({"op":"caveAtmosphere","net":"lair","atmosphere":wrong});
+        assert!(e.cave_op(&op).is_err(), "{wrong}");
+    }
     assert!(
         e.cave_op(&json!({"op":"caveHewn","net":"lair","hewn":1}))
             .is_err()
@@ -118,6 +126,10 @@ fn a_networks_name_and_look_change_and_it_goes_whole() {
     let lair = &e.cave_networks()[0];
     assert_eq!((&lair["slug"], &lair["hewn"]), (&json!("lair"), &json!(true)));
     assert_eq!(lair["theme"], "rocks:mined");
+    assert_eq!(
+        lair["atmosphere"],
+        json!({"light": "#a0c0ff", "fogFt": [10.0, 80.0]})
+    );
     assert!(lair.get("score").is_none());
     assert_eq!(lair["entrances"][0]["net"], "lair");
     assert_eq!(lair["points"][0]["net"], "lair");

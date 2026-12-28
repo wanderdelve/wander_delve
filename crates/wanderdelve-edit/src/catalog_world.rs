@@ -1,6 +1,7 @@
 //! The World's settings: making a package a World, and changing what no other command does.
 
 use serde_json::{Map, Value, json};
+use wanderdelve_world::atmospheres::Atmosphere;
 
 use crate::catalog::Catalog;
 
@@ -58,12 +59,17 @@ impl Catalog {
             "dailyReset" => whole(0, 23),
             "notes" if !value.is_null() && !value.is_string() => Err("notes are text".into()),
             "classes" if !value.is_null() => self.check_classes(value),
-            "name" | "notes" | "classes" | "score" | "sounds" => Ok(()),
+            "atmosphere" if !value.is_null() => Atmosphere::of(Some(value))
+                .and_then(|a| a.problem().map(Err).or(Some(Ok(()))))
+                .unwrap_or_else(|| {
+                    Err("an atmosphere is light, strength, shade, fog, fogFt and share".into())
+                }),
+            "name" | "notes" | "classes" | "score" | "sounds" | "atmosphere" => Ok(()),
             "origins" => Err("origins are set with `origin offer`".into()),
             "professions" => Err("professions are set with `profession`".into()),
             "joins" => Err("joins are set with `world join`".into()),
             _ => Err(format!(
-                "{key} isn't set here: a World's name, levelCap, dailyReset, notes, classes, score or sounds"
+                "{key} isn't set here: a World's name, levelCap, dailyReset, notes, classes, score, sounds or atmosphere"
             )),
         }
     }

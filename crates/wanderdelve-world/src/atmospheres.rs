@@ -26,19 +26,19 @@ pub struct Atmosphere {
     pub light: Option<String>,
     /// How bright its ambient light is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub strength: Option<f32>,
+    pub strength: Option<f64>,
     /// How much of its light falls on what faces down, and on what faces up.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub shade: Option<[f32; 2]>,
+    pub shade: Option<[f64; 2]>,
     /// Its fog's colour, sRGB as #rrggbb.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fog: Option<String>,
     /// Where its fog starts, and where nothing shows through it, ft.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub fog_ft: Option<[f32; 2]>,
+    pub fog_ft: Option<[f64; 2]>,
     /// On the surface, how much it tints the day's light and fog.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub share: Option<f32>,
+    pub share: Option<f64>,
 }
 
 /// A colour #rrggbb as sRGB in [0, 1], or None for one that isn't.
@@ -176,28 +176,28 @@ impl Atmosphere {
 
     /// It in a cave or under a black sky, a cave's cool dark filling in what it leaves out.
     pub fn whole(&self) -> Whole {
-        let strength = self.strength.unwrap_or(1.0);
+        let strength = self.strength.unwrap_or(1.0) as f32;
         Whole {
             light: linear(self.light_srgb().unwrap_or(CAVE_LIGHT)).map(|c| c * strength),
-            shade: self.shade.unwrap_or(CAVE_SHADE),
+            shade: self.shade.map_or(CAVE_SHADE, |s| s.map(|v| v as f32)),
             fog: self.fog_srgb().unwrap_or(CAVE_FOG),
-            fog_ft: self.fog_ft.unwrap_or(CAVE_FOG_FT),
+            fog_ft: self.fog_ft.map_or(CAVE_FOG_FT, |f| f.map(|v| v as f32)),
         }
     }
 
     /// It on the surface, tinting only what it names.
     pub fn tint(&self) -> Tint {
-        let share = self.share.unwrap_or(SHARE).clamp(0.0, 1.0);
+        let share = self.share.map_or(SHARE, |s| s as f32).clamp(0.0, 1.0);
         let light = self.light_srgb();
         let fog = self.fog_srgb();
         let by = |named: bool| if named { share } else { 0.0 };
         Tint {
             light: light.map(linear).unwrap_or([0.0; 3]),
             light_share: by(light.is_some()),
-            strength: 1.0 + (self.strength.unwrap_or(1.0) - 1.0) * share,
+            strength: 1.0 + (self.strength.unwrap_or(1.0) as f32 - 1.0) * share,
             fog: fog.unwrap_or([0.0; 3]),
             fog_share: by(fog.is_some()),
-            fog_ft: self.fog_ft.unwrap_or([0.0; 2]),
+            fog_ft: self.fog_ft.map_or([0.0; 2], |f| f.map(|v| v as f32)),
             fog_ft_share: by(self.fog_ft.is_some()),
         }
     }

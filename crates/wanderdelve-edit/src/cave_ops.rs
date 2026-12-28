@@ -22,6 +22,7 @@ use wanderdelve_source::{
     land::Land,
     records::is_word,
 };
+use wanderdelve_world::atmospheres::Atmosphere;
 pub(crate) type Point = [f64; 3];
 pub(crate) const NET: &str = "cave-networks";
 pub(crate) const ENTRY: &str = "cave-entrances";
@@ -507,7 +508,7 @@ fn without_tube(land: &Land, t: &Terrain, id: &str, net: &str) -> Result<Option<
 }
 
 /// The cave operations, by the names `delvedit run` gives them.
-pub const OPS: [&str; 17] = [
+pub const OPS: [&str; 18] = [
     "caveEntrance",
     "caveSet",
     "caveRemove",
@@ -515,6 +516,7 @@ pub const OPS: [&str; 17] = [
     "caveRename",
     "caveScore",
     "caveTheme",
+    "caveAtmosphere",
     "caveHewn",
     "caveStamp",
     "caveMove",
@@ -705,6 +707,23 @@ impl Dig<'_> {
             "caveRename" => self.rename(op),
             "caveScore" => self.look(op, "score"),
             "caveTheme" => self.look(op, "theme"),
+            "caveAtmosphere" => {
+                only(op, &["net", "atmosphere"])?;
+                let net = self.network(op)?;
+                let v = match op.get("atmosphere") {
+                    Some(Value::Null) => None,
+                    Some(v) => {
+                        let a = Atmosphere::of(Some(v))
+                            .ok_or("an atmosphere is light, strength, shade, fog, fogFt and share")?;
+                        if let Some(why) = a.problem() {
+                            return Err(format!("that atmosphere's wrong: {why}"));
+                        }
+                        Some(serde_json::to_value(a).map_err(|e| e.to_string())?)
+                    }
+                    None => return Err("give atmosphere, or null to take it away".into()),
+                };
+                self.field(&net, "atmosphere", v)
+            }
             "caveHewn" => {
                 only(op, &["net", "hewn"])?;
                 let net = self.network(op)?;

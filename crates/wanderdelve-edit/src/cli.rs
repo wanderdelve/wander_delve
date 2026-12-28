@@ -2,6 +2,9 @@
 //! and prints what it found as JSON or changes the package. It knows nothing of git and has no
 //! undo: whoever runs it keeps the folder's history.
 
+mod atmospheres;
+#[cfg(test)]
+mod atmospheres_tests;
 mod clockwise;
 mod definitions;
 #[cfg(test)]
@@ -55,6 +58,7 @@ mod switches;
 #[cfg(test)]
 mod switches_tests;
 
+use atmospheres::AtmosphereCommand;
 use definitions::DefinitionCommand;
 use floor_plans::FloorPlanCommand;
 use graph::GraphCommand;
@@ -560,6 +564,11 @@ pub enum Command {
     /// units with their appears setting.
     #[command(subcommand)]
     Switch(SwitchCommand),
+    /// Shows and sets places' atmospheres, their ambient light and fog: a zone's, a location's or
+    /// its region's, a cave network's, the Land's own and the World's. A biome's and a cave theme's
+    /// are in their assets.
+    #[command(subcommand)]
+    Atmosphere(AtmosphereCommand),
     /// Places Linkstones, the glowing spheres you travel between, on a Land or in a dungeon, connects
     /// them to each other, and lists, changes and removes them.
     #[command(subcommand)]
@@ -1211,6 +1220,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::FloorPlan(c) => floor_plans::floor_plan(c),
         Command::Group(c) => groups::group(c),
         Command::Switch(c) => switches::switch(c),
+        Command::Atmosphere(c) => atmospheres::atmosphere(c),
         Command::Linkstone(c) => linkstone(c),
         Command::Loot(c) => loot(c),
         Command::SpawnArea(c) => spawn_area(c),

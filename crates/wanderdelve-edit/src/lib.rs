@@ -9,6 +9,9 @@ mod arrivals_tests;
 mod arriving;
 #[cfg(test)]
 mod arriving_tests;
+pub mod atmospheres;
+#[cfg(test)]
+mod atmospheres_tests;
 pub mod biomes;
 #[cfg(test)]
 mod biomes_tests;
