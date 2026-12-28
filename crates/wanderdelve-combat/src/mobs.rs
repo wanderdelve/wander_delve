@@ -289,6 +289,7 @@ impl<S: CombatState> Combat<S> {
         }
         self.killed(m, &by, now);
         self.fight_changes(m, false, false);
+        self.tell_boss(m, "won");
         if let Some((key, id)) = self.placed_id(m) {
             self.switch_fact(&key, crate::switches::Fact::Died(id));
         }

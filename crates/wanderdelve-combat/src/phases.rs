@@ -5,6 +5,7 @@
 //! the phase it's in and goes back to it when it ends, and can come again. It all starts over
 //! when the fight does, since a mob's mind does.
 
+use wanderdelve_protocol::messages::{BossFightFromServer, ServerMessage};
 use wanderdelve_world::{Creature, Phase, Tactics, Triggers};
 
 use crate::combat::Combat;
@@ -139,6 +140,7 @@ impl<S: CombatState> Combat<S> {
             let k = p.phase;
             self.debug_line(m, format!("phases: phase {k}"));
             self.enter_phase(m, t, next, now);
+            self.tell_boss(m, "");
             return;
         }
         for (i, it) in c.intermissions.iter().enumerate() {
@@ -287,5 +289,23 @@ impl<S: CombatState> Combat<S> {
             return t.abilities.iter().any(|a| a == id);
         }
         c.abilities.iter().any(|p| p.id == id) || !c.phase_abilities().iter().any(|a| a == id)
+    }
+}
+
+impl<S: CombatState> Combat<S> {
+    /// Tells those near mob `m`, if its creature names a boss track, how its fight stands: the
+    /// phase it's in, 0 its first, and `end`, won or wiped as it ends, or empty while it goes on.
+    pub(crate) fn tell_boss(&mut self, m: i64, end: &str) {
+        let Some(d) = self.mob_of(m) else { return };
+        let Some(track) = d.creature.as_ref().and_then(|c| c.track()).map(str::to_string) else {
+            return;
+        };
+        let message = ServerMessage::BossFight(BossFightFromServer {
+            id: m,
+            track,
+            phase: d.mind.phasing.phase as i64,
+            end: end.into(),
+        });
+        self.tell_of(m, &message);
     }
 }

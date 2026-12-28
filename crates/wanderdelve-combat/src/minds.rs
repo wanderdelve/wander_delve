@@ -59,6 +59,7 @@ impl<S: CombatState> Combat<S> {
         self.faces(t, m);
         self.size_for_group(m, t);
         self.fight_changes(m, true, false);
+        self.tell_boss(m, "");
         self.rally(m, t, now);
     }
 
@@ -171,6 +172,9 @@ impl<S: CombatState> Combat<S> {
         }
         if told != 0 {
             self.tell_aggro(m, 0);
+        }
+        if self.mode_of(m) == "fight" {
+            self.tell_boss(m, "wiped");
         }
         let Some(d) = self.units.get_mut(&m).and_then(|u| u.mob.as_mut()) else {
             return;

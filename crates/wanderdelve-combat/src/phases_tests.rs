@@ -157,6 +157,52 @@ fn a_phase_starts_by_time_or_its_adds_dying_and_all_start_over_when_the_fight_do
 }
 
 #[test]
+fn a_boss_with_a_track_tells_those_near_as_its_fight_starts_moves_on_and_ends() {
+    let mut chief = boss(json!([{"starts": {"healthBelow": 50}}]), json!([]));
+    chief.boss_track = Some("stock-audio:black-knight".into());
+    let (mut f, p) = pulled(chief.clone());
+    let told = |f: &mut Fight| -> Vec<(i64, String)> {
+        let heard = f.heard(p, &["bossFight"]);
+        assert!(
+            heard
+                .iter()
+                .all(|m| m["track"] == "stock-audio:black-knight" && m["id"] == BOSS)
+        );
+        heard
+            .iter()
+            .map(|m| {
+                (
+                    m["phase"].as_i64().unwrap(),
+                    m["end"].as_str().unwrap().to_string(),
+                )
+            })
+            .collect()
+    };
+    assert_eq!(told(&mut f), [(0, String::new())], "as it starts");
+    down_to(&mut f, p, 0.4);
+    pass(&mut f, 0.2);
+    assert_eq!(told(&mut f), [(1, String::new())], "into its next phase");
+    let now = f.now();
+    f.cm.give_up(BOSS, now);
+    assert_eq!(told(&mut f), [(1, "wiped".to_string())]);
+    pass(&mut f, 10.0);
+    let now = f.now();
+    f.cm.draw_in(BOSS, p, now);
+    pass(&mut f, 0.2);
+    assert_eq!(told(&mut f), [(0, String::new())], "over again");
+    down_to(&mut f, p, 0.0);
+    pass(&mut f, 0.2);
+    let end = told(&mut f);
+    assert_eq!(end.last().map(|(_, e)| e.as_str()), Some("won"), "{end:?}");
+
+    let (mut quiet, p) = pulled(boss(json!([]), json!([])));
+    assert!(
+        quiet.heard(p, &["bossFight"]).is_empty(),
+        "no track, nothing told"
+    );
+}
+
+#[test]
 fn an_intermission_breaks_in_goes_back_and_comes_again() {
     let (mut f, _p) = pulled(boss(
         json!([{"starts": {"fightSeconds": 60}}]),
