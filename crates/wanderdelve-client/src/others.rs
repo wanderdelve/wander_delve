@@ -20,7 +20,7 @@ const MOVING_TURN: f64 = 4.0;
 
 /// How fast a `move` goes, feet a second.
 pub fn speed_of(mv: &Move) -> f64 {
-    if mv.forward == 0 && mv.strafe == 0 {
+    let usual = if mv.forward == 0 && mv.strafe == 0 {
         0.0
     } else if mv.swim {
         SWIM_FT
@@ -30,7 +30,9 @@ pub fn speed_of(mv: &Move) -> f64 {
         BACK_FT
     } else {
         RUN_FT
-    }
+    };
+    // Slowed or hastened, the server says how much.
+    if mv.pace > 0.0 { usual * mv.pace } else { usual }
 }
 
 /// Where a character moving as `mv`, facing `yaw`, goes in `dt`: (dx, dz).

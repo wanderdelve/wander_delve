@@ -258,6 +258,20 @@ impl Motion {
         a || b
     }
 
+    /// The `pace` others are told a move `mv` of the character's goes at: its share of the usual
+    /// speed, swimming or not, or 0 at about the usual.
+    pub fn pace_shown(&self, mv: &Move) -> f64 {
+        let mut pace = 1.0 + self.pace.slowed;
+        if mv.swim {
+            pace *= 1.0 + self.swim_pace.slowed;
+        }
+        if (pace - 1.0).abs() < 0.01 {
+            0.0
+        } else {
+            pace.max(0.0)
+        }
+    }
+
     /// Whether what it holds slows it.
     pub fn slowed(&self) -> bool {
         self.pace.slowed < 0.0

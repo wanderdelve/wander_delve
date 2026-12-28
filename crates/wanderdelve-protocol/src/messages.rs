@@ -172,6 +172,10 @@ pub struct Move {
     pub jump: bool,
     #[serde(default, skip_serializing_if = "is_default")]
     pub sit: bool,
+    /// from the server: the share of the usual speed for its gait it goes at now, as when slowed; left out at
+    /// the usual speed
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub pace: f64,
 }
 
 /// `namedSpot`: A place on your continent where ghosts go, at standing on the ground.

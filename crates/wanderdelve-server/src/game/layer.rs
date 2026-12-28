@@ -530,9 +530,33 @@ impl CombatState for Layer {
         self.player(id).is_none_or(|p| p.motion.settled())
     }
 
+    /// Changes a player's speed, and tells those near as its pace changes, so they see it move
+    /// and step at the speed it goes.
     fn set_speed(&mut self, id: i64, speed: f64, swim: f64, now: Time) -> bool {
-        self.player_mut(id)
-            .is_some_and(|mut p| p.motion.set_speed(speed, swim, seconds_of(now)))
+        let Some((changed, moved)) = self.player_mut(id).map(|mut p| {
+            let changed = p.motion.set_speed(speed, swim, seconds_of(now));
+            let pace = p.motion.pace_shown(&p.mv);
+            let moved = (pace != p.mv.pace).then(|| {
+                p.mv.pace = pace;
+                ServerMessage::Moved(MovedFromServer {
+                    id,
+                    at: p.at,
+                    yaw: p.yaw,
+                    r#move: p.mv.clone(),
+                })
+            });
+            (changed, moved)
+        }) else {
+            return false;
+        };
+        if let Some(moved) = moved {
+            for o in self.near(id) {
+                if o != id {
+                    self.tell(o, &moved);
+                }
+            }
+        }
+        changed
     }
 
     fn teleported(&mut self, id: i64, until: Time) {

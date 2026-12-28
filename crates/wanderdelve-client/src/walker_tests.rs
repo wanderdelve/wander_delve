@@ -284,6 +284,7 @@ fn the_server_takes_every_step_the_walker_makes_on_real_ground() {
                 swim: walker.motion.swimming,
                 jump: controls.jump,
                 sit: false,
+                pace: 0.0,
             });
             first = false;
             since_report = 0.0;

@@ -957,6 +957,38 @@ mod tests {
     }
 
     #[test]
+    fn a_slowed_players_moves_carry_its_pace_to_those_near() {
+        let (mut game, clock, session, mut ada) = fighting();
+        let (_, mut bob) = enter(&mut game, frost(2, "Bob"));
+        ada.heard();
+        bob.heard();
+        let paces = |heard: &[Value]| -> Vec<Value> {
+            of_type(heard, "moved")
+                .iter()
+                .filter(|m| m["id"] == 1)
+                .map(|m| m["move"]["pace"].clone())
+                .collect()
+        };
+        say(&mut game, 1, session, r#"{"type": "use", "ability": "heavy"}"#);
+        pass(&mut game, &clock, 0.1);
+        assert_eq!(
+            paces(&bob.heard()),
+            [serde_json::json!(0.5)],
+            "told as it's slowed"
+        );
+        let at = game.player(1).unwrap().at;
+        let run = report(&clock, at, r#"{"forward":1,"gait":"run"}"#);
+        say(&mut game, 1, session, &run);
+        assert_eq!(
+            paces(&bob.heard()),
+            [serde_json::json!(0.5)],
+            "and as it moves, slowed"
+        );
+        pass(&mut game, &clock, 3.0);
+        assert_eq!(paces(&bob.heard()), [Value::Null], "the usual pace is left out");
+    }
+
+    #[test]
     fn a_slow_reaches_the_client_and_the_movement_checks() {
         let (mut game, clock, session, mut ada) = fighting();
         ada.heard();

@@ -261,6 +261,13 @@ fn held_mobs_dont_move_and_slowed_ones_go_slower() {
         f.pass(1.0);
         let ft = distance(from, f.at(MEAN));
         assert!(moved(ft), "{name}: moved {ft:.1} ft in a second");
+        // Others see it go, and step, at the pace it goes.
+        let pace = f.cm.get(MEAN).unwrap().body.mv.pace;
+        match name {
+            "slowed" => assert!((pace - 0.5).abs() < 0.01, "{name}: pace {pace}"),
+            "free" => assert_eq!(pace, 0.0, "{name}: the usual pace is left out"),
+            _ => {}
+        }
     }
 }
 

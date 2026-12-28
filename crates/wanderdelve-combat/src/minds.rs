@@ -268,6 +268,20 @@ pub(crate) fn speed_of(c: &Creature) -> f64 {
     if c.speed > 0.0 { c.speed } else { 1.0 }
 }
 
+/// A move's `pace` for going `speed` feet a second at `gait`, swimming or not: its share of the
+/// usual speed others see that move go at, or 0 when it's about the usual.
+pub(crate) fn pace_shown(speed: f64, gait: &str, swimming: bool) -> f64 {
+    let usual = if swimming {
+        SWIM_FT
+    } else if gait == "walk" {
+        WALK_FT
+    } else {
+        RUN_FT
+    };
+    let pace = speed / usual;
+    if (pace - 1.0).abs() < 0.01 { 0.0 } else { pace }
+}
+
 /// The places a walker goes through from `from` to within `short` of `to`, as find_path finds
 /// them, or straight there where the ground isn't known.
 fn path_on(
@@ -658,6 +672,7 @@ impl<S: CombatState> Combat<S> {
         let walking = Move {
             forward: 1,
             gait: "walk".to_string(),
+            pace: pace_shown(speed, "walk", swimming),
             ..Move::default()
         };
         self.say(m, end, yaw, walking, now);
@@ -802,6 +817,7 @@ impl<S: CombatState> Combat<S> {
             Move {
                 forward: 1,
                 gait: gait.to_string(),
+                pace: pace_shown(speed, gait, swimming),
                 ..Move::default()
             },
             now,

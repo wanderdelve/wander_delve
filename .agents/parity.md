@@ -27,6 +27,7 @@ Messages the native client uses that the Go server doesn't have:
 - `pushedBack`, a hit pushing back someone's cast or cutting their channel short. Go had no pushback.
 - `ladders`, where the ladders on your continent are. Go had no ladders.
 - `using`, and a character's `using`, someone near you busy using an object, gathering or making something, so they're shown at it. Go told only the user.
+- `move`'s `pace`, the share of the usual speed a slowed or hastened player or mob goes at, so others see it move and step at that speed. Go told no one else.
 - `copies` and `resetCopy`, your copies of dungeons with their timers, and resetting one for a fresh one next time. Go's copies weren't listed or reset on purpose.
 - `POST /reports`, an HTTP route for filing problem reports with a screenshot, which the save file keeps. The old client filed them through Rails.
 

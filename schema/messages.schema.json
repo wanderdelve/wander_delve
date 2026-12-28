@@ -809,6 +809,11 @@
         },
         "sit": {
           "type": "boolean"
+        },
+        "pace": {
+          "type": "number",
+          "minimum": 0,
+          "description": "from the server: the share of the usual speed for its gait it goes at now, as when slowed; left out at the usual speed"
         }
       },
       "required": [

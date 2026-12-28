@@ -50,6 +50,18 @@ fn speeds_and_steps_as_moves_say() {
     assert_eq!(speed_of(&running()), RUN_FT);
     let (dx, dz) = step_of(&running(), 0.0, 1.0);
     assert_eq!((dx, dz), (0.0, RUN_FT));
+    // Slowed, it goes and steps at the pace the server says.
+    let slowed = Move {
+        pace: 0.5,
+        ..running()
+    };
+    assert_eq!(speed_of(&slowed), RUN_FT / 2.0);
+    assert_eq!(step_of(&slowed, 0.0, 1.0), (0.0, RUN_FT / 2.0));
+    assert_eq!(
+        crate::cast::their_stance(&slowed, false, false).speed,
+        RUN_FT / 2.0,
+        "its legs keep pace"
+    );
     // Turning the short way round, faster on the move.
     let standing = ease_yaw(0.0, 3.0, 0.1, &Move::default());
     assert!((standing - TURN_RATE * 0.1).abs() < 1e-12);

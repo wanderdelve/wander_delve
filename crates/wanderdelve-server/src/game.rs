@@ -1135,6 +1135,7 @@ impl Game {
             if let Some(mv) = &r.mv {
                 p.mv = motion::clean(mv);
             }
+            p.mv.pace = p.motion.pace_shown(&p.mv);
             (crossed, was.0, was.1)
         };
         if crossed {
@@ -1283,6 +1284,7 @@ fn move_of(m: &ClientMove) -> Move {
         swim: m.swim,
         jump: m.jump,
         sit: m.sit,
+        pace: 0.0,
     }
 }
 
