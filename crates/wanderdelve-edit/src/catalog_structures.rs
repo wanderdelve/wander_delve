@@ -155,7 +155,7 @@ pub fn read_plan(r: &Fields) -> Result<Structure, String> {
 
 fn plan_changed(old: &Fields, new: &Fields) -> bool {
     old.keys().chain(new.keys()).any(|k| {
-        !["name", "tags", "collection", "variantSet", "dismissed"].contains(&k.as_str())
+        !["name", "tags", "collection", "variantSet", "dismissed", "draft"].contains(&k.as_str())
             && old.get(k) != new.get(k)
     })
 }
