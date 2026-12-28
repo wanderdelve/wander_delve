@@ -101,6 +101,7 @@ mod details_tests;
 pub mod draft;
 #[cfg(test)]
 mod draft_tests;
+pub mod drafting;
 pub mod drawn_caves;
 #[cfg(test)]
 mod drawn_caves_tests;
