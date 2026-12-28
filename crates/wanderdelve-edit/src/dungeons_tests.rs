@@ -14,7 +14,7 @@ fn a_dungeon_is_made_changed_listed_and_taken_away() {
     assert_eq!(
         made,
         json!({"id": id, "name": "The Old Cellar", "levels": [1, 1], "players": 1,
-            "sky": {"kind": "plain", "time": "afternoon", "scenery": "plain"}, "resettable": true, "wallWidth": 2.0})
+            "sky": {"kind": "plain", "time": "afternoon", "scenery": "plain"}, "resettable": true, "respawn": 7200.0, "wallWidth": 2.0})
     );
     let again = delvedit(&["dungeon", "add", f, "--name", "The old cellar"]);
     assert!(again.is_err(), "there's one already");
@@ -39,7 +39,7 @@ fn a_dungeon_is_made_changed_listed_and_taken_away() {
         "300",
     ]);
     let want = json!({"id": id, "name": "Cellar", "levels": [10, 12], "players": 5, "sight": 300.0,
-        "sky": {"kind": "plain", "time": "afternoon", "scenery": "plain"}, "resettable": true, "wallWidth": 2.0});
+        "sky": {"kind": "plain", "time": "afternoon", "scenery": "plain"}, "resettable": true, "respawn": 7200.0, "wallWidth": 2.0});
     assert_eq!(changed.unwrap(), want);
     for bad in [
         ["--levels", "0,2"],

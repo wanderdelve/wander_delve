@@ -240,6 +240,17 @@ pub enum LandCommand {
         #[arg(long)]
         depth: Option<f64>,
     },
+    /// Changes what's given of an instanced Land's dungeon settings, such as how long its mobs stay
+    /// dead. Prints them as changed.
+    Dungeon {
+        /// The package's source folder.
+        folder: PathBuf,
+        /// The instanced Land's key.
+        #[arg(long)]
+        land: String,
+        #[command(flatten)]
+        settings: DungeonSettings,
+    },
 }
 
 /// Where an instanced Land's first portal end stands.
@@ -319,6 +330,15 @@ pub(super) fn land(command: LandCommand) -> Result<Printed> {
             out["portal"] = super::clockwise::facings(out["portal"].take());
             Printed::json(&out)
         }
+        LandCommand::Dungeon {
+            folder,
+            land,
+            settings,
+        } => {
+            let row = crate::dungeons::change_instanced(&folder, &land, &settings.change(None))
+                .map_err(|e| anyhow!(e))?;
+            Printed::json(&serde_json::to_value(row)?)
+        }
     }
 }
 
@@ -357,6 +377,10 @@ pub struct DungeonSettings {
     /// Whether players can reset their copies of it, true or false.
     #[arg(long)]
     resettable: Option<bool>,
+    /// How long its mobs stay dead, in seconds, where a mob doesn't say: 7200 (2 hours) unless
+    /// given, about four times the run a competent group makes without wiping.
+    #[arg(long)]
+    respawn: Option<f64>,
     /// How far apart its masses are put by default, feet. Nothing has to keep to it.
     #[arg(long)]
     wall_width: Option<f64>,
@@ -385,6 +409,7 @@ impl DungeonSettings {
             time: self.time,
             scenery: self.scenery,
             resettable: self.resettable,
+            respawn: self.respawn,
             wall_width: self.wall_width,
         }
     }

@@ -84,6 +84,33 @@ fn land_instanced_makes_an_instanced_land_from_a_setup_and_prints_it() {
 }
 
 #[test]
+fn land_dungeon_changes_an_instanced_lands_settings_such_as_how_long_its_mobs_stay_dead() {
+    let dir = tempfile::tempdir().unwrap();
+    delvedit(&["new", dir.path().to_str().unwrap(), "Keep"]).unwrap();
+    let at = dir.path().join("keep");
+    let at = at.to_str().unwrap();
+    delvedit(&["land", "instanced", at, "Fen"]).unwrap();
+    delvedit(&["land", "add", at, "Moor", "--squares", "1x1"]).unwrap();
+    let change = |args: &[&str]| delvedit(&[&["land", "dungeon", at][..], args].concat());
+    let row = change(&["--land", "fen", "--respawn", "3600", "--players", "2"]).unwrap();
+    assert_eq!(
+        (&row["name"], &row["respawn"], &row["players"]),
+        (&json!("Fen"), &json!(3600.0), &json!(2))
+    );
+    let land = delvedit(&["get", at, "land", "--land", "fen"]).unwrap();
+    assert_eq!(land["instanced"]["respawn"], 3600.0);
+    let usual = change(&["--land", "fen", "--respawn", "7200"]).unwrap();
+    assert_eq!(usual["respawn"], 7200.0);
+    let land = delvedit(&["get", at, "land", "--land", "fen"]).unwrap();
+    assert!(land["instanced"].get("respawn").is_none(), "as usual, unsaid");
+    assert!(land["instanced"]["boundary"].is_array(), "the rest kept");
+    let why = change(&["--land", "fen", "--respawn", "0"]).unwrap_err();
+    assert!(why.to_string().contains("over 0 seconds"), "{why}");
+    let why = change(&["--land", "moor", "--respawn", "60"]).unwrap_err();
+    assert!(why.to_string().contains("isn't an instanced Land"), "{why}");
+}
+
+#[test]
 fn land_add_gives_the_package_flat_ground_of_the_size_asked() {
     let dir = tempfile::tempdir().unwrap();
     delvedit(&["new", dir.path().to_str().unwrap(), "Keep"]).unwrap();

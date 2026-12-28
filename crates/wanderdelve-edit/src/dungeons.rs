@@ -46,6 +46,8 @@ pub struct DungeonRow {
     pub sky: DungeonSky,
     /// Whether players can reset their copies of it.
     pub resettable: bool,
+    /// How long its mobs stay dead, in seconds, where a mob doesn't say.
+    pub respawn: f64,
     /// How far apart its masses are put by default, ft. Nothing has to keep to it.
     #[serde(rename = "wallWidth")]
     pub wall_width: f64,
@@ -64,6 +66,8 @@ pub struct DungeonChange {
     pub time: Option<SkyTime>,
     pub scenery: Option<Scenery>,
     pub resettable: Option<bool>,
+    /// How long its mobs stay dead, in seconds, where a mob doesn't say.
+    pub respawn: Option<f64>,
     /// How far apart its masses are put by default, ft.
     pub wall_width: Option<f64>,
 }
@@ -121,6 +125,16 @@ impl DungeonChange {
                 false => settings.insert("wallWidth".into(), ft.into()),
             };
         }
+        if let Some(seconds) = self.respawn {
+            if !(seconds.is_finite() && seconds > 0.0) {
+                return Err("A dungeon's mobs stay dead for over 0 seconds.".into());
+            }
+            // As it is unless it says is left unsaid.
+            match seconds == wanderdelve_world::dungeons::RESPAWN {
+                true => settings.remove("respawn"),
+                false => settings.insert("respawn".into(), seconds.into()),
+            };
+        }
         match self.resettable {
             None => {}
             // As it is unless it says is left unsaid.
@@ -153,6 +167,10 @@ impl DungeonRow {
                 .get("resettable")
                 .and_then(Value::as_bool)
                 .unwrap_or(true),
+            respawn: settings
+                .get("respawn")
+                .and_then(Value::as_f64)
+                .unwrap_or(wanderdelve_world::dungeons::RESPAWN),
             wall_width: settings
                 .get("wallWidth")
                 .and_then(Value::as_f64)
@@ -222,6 +240,34 @@ pub fn change_dungeon(folder: &Path, id: &str, change: &DungeonChange) -> Result
     let out = DungeonRow::of(id, &settings);
     let path = format!("{DUNGEONS}/{id}/dungeon.json");
     at.write(&path, &wanderdelve_source::pretty(&Value::Object(settings)))
+        .map_err(|e| e.to_string())?;
+    Ok(out)
+}
+
+/// Sets what `change` gives of instanced Land `land`'s settings, in the package in source folder
+/// `folder`. Its name is the Land's own, so `change` can't give one. Gives them as changed.
+pub fn change_instanced(folder: &Path, land: &str, change: &DungeonChange) -> Result<DungeonRow, String> {
+    if change.name.is_some() {
+        return Err("An instanced Land's name is the Land's own.".into());
+    }
+    let at = Folder::open(folder).map_err(|e| e.to_string())?;
+    let path = format!("lands/{land}/land.json");
+    let bytes = at
+        .read(&path)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| format!("the package has no Land {land}"))?;
+    let mut whole: Map<String, Value> = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+    let Some(Value::Object(settings)) = whole.get_mut(wanderdelve_world::source::INSTANCED) else {
+        return Err(format!("{land} isn't an instanced Land"));
+    };
+    change.set(settings)?;
+    let mut out = DungeonRow::of(land, settings);
+    out.name = whole
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .into();
+    at.write(&path, &wanderdelve_source::pretty(&Value::Object(whole)))
         .map_err(|e| e.to_string())?;
     Ok(out)
 }
