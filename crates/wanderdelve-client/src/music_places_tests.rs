@@ -204,6 +204,29 @@ fn packages() -> tempfile::TempDir {
             format!(r#"{{"file": "{file}.mid"}}"#).as_bytes(),
         );
     }
+    write(
+        root,
+        "stock-audio/assets/bosses/knight.json",
+        br#"{"name": "Knight", "file": "knight.boss.json"}"#,
+    );
+    write(
+        root,
+        "stock-audio/assets/bosses/knight.boss.json",
+        br#"{"name": "Knight", "soundfont": "stock-soundfonts:orchestral", "tempo": 120, "meter": [4, 4],
+            "phases": [{"loop": "phase-1.mid"}], "victory": "victory.mid"}"#,
+    );
+    for (file, beats) in [("phase-1", 4), ("victory", 2)] {
+        write(
+            root,
+            &format!("stock-audio/assets/bosses/knight/{file}.mid"),
+            &note_midi(beats),
+        );
+        write(
+            root,
+            &format!("stock-audio/assets/bosses/knight/{file}.json"),
+            format!(r#"{{"file": "{file}.mid"}}"#).as_bytes(),
+        );
+    }
     write(root, "zz-odd/assets/scores/odd.json", b"not json");
     for slug in ["stock-soundfonts", "stock-audio", "zz-odd"] {
         write(
@@ -309,6 +332,66 @@ fn play_plays_the_score_for_where_you_are_once_its_font_is_read() {
     });
     music.frame(0.5, None, &mut audio);
     assert_eq!(music.score(), None, "turned down, it stops");
+    music.stop(1.0);
+}
+
+#[test]
+fn a_boss_fight_near_you_plays_its_track_in_place_of_the_place_s_score_till_it_ends() {
+    use wanderdelve_protocol::messages::BossFightFromServer;
+    let mut world = places();
+    add(
+        &mut world,
+        "main",
+        "zones",
+        &[json!({"id": "glen", "points": square(), "score": "stock-audio:glade"})],
+    );
+    let (_dir, files) = played(&mut world);
+    let packages = packages();
+    let mut audio = audio(packages.path());
+    assert!(audio.scores.boss("stock-audio:knight").is_some(), "on the shelf");
+    let mut music = Music::new(Box::new(|| 0.0));
+    play_in(&mut music, &mut audio, &files, "glen");
+    let fight = |phase: i64, end: &str| BossFightFromServer {
+        id: -4,
+        track: "stock-audio:knight".into(),
+        phase,
+        end: end.into(),
+    };
+    music.boss_fight(&fight(0, ""));
+    let here = || Here {
+        source: &files,
+        continent: "main",
+        zone: "glen",
+        location: "",
+        cave: None,
+        at: [80.0, 80.0],
+        night: false,
+    };
+    music.frame(0.05, Some(here()), &mut audio);
+    assert_eq!(music.boss().map(|b| b.track()), Some("stock-audio:knight"));
+    assert_eq!(music.score(), None, "the place's score gives way");
+    music.boss_fight(&BossFightFromServer {
+        id: -5,
+        ..fight(0, "")
+    });
+    music.boss_fight(&fight(0, "won"));
+    for _ in 0..80 {
+        music.frame(0.05, Some(here()), &mut audio);
+    }
+    assert!(music.boss().is_none(), "its victory played");
+    music.frame(0.6, Some(here()), &mut audio);
+    assert_eq!(
+        music.score(),
+        Some("stock-audio:glade"),
+        "and the place's score comes back"
+    );
+    music.boss_fight(&fight(0, "wiped"));
+    music.boss_fight(&BossFightFromServer {
+        track: "stock-audio:nothing".into(),
+        ..fight(0, "")
+    });
+    music.frame(0.05, Some(here()), &mut audio);
+    assert!(music.boss().is_none(), "a track that isn't there plays nothing");
     music.stop(1.0);
 }
 

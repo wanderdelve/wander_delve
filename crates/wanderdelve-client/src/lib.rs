@@ -14,6 +14,9 @@ mod atmosphere_places_tests;
 pub mod audio;
 pub mod bars;
 pub mod bobber;
+pub mod boss_track;
+#[cfg(test)]
+mod boss_track_tests;
 pub mod bot;
 pub mod bubbles;
 pub mod camera_rig;

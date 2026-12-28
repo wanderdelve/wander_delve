@@ -24,6 +24,8 @@ type At = (Folder, String);
 pub struct Shelf {
     /// Each score's `score.json`, by `<package>:<name>`.
     scores: HashMap<String, At>,
+    /// Each boss track's `boss.json`, by `<package>:<name>`.
+    bosses: HashMap<String, At>,
     /// Each font's SF2, by `<package>:<name>`.
     fonts: HashMap<String, At>,
     loading: HashMap<String, Loading>,
@@ -64,6 +66,7 @@ impl Shelf {
     pub fn of(set: &PackageSet) -> Shelf {
         Shelf {
             scores: assets(set, "scores"),
+            bosses: assets(set, "bosses"),
             fonts: assets(set, "soundfonts"),
             loading: HashMap::new(),
         }
@@ -95,6 +98,25 @@ impl Shelf {
             read(&(folder.clone(), format!("{dir}/{file}"))).ok()
         })
         .map_err(|e| tracing::warn!("score {name} doesn't read: {e}"))
+        .ok()
+    }
+
+    /// The boss track `name`, read, as creatures call it (`<package>:<name>`); none where it isn't
+    /// held or doesn't read. Its parts are in the folder named for it, as a score's pieces are.
+    pub fn boss(&self, name: &str) -> Option<crate::boss_track::BossTrack> {
+        let (folder, path) = self.bosses.get(name)?;
+        let (owner, id) = name.split_once(':')?;
+        let dir = match path.rsplit_once('/') {
+            Some((dirs, _)) => format!("{dirs}/{id}"),
+            None => id.to_string(),
+        };
+        let json = read(&(folder.clone(), path.clone()))
+            .map_err(|e| tracing::warn!("boss track {name} doesn't read: {e}"))
+            .ok()?;
+        crate::boss_track::BossTrack::read(name, owner, &json, |file| {
+            read(&(folder.clone(), format!("{dir}/{file}"))).ok()
+        })
+        .map_err(|e| tracing::warn!("boss track {name} doesn't read: {e}"))
         .ok()
     }
 

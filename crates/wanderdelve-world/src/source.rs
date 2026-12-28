@@ -528,8 +528,18 @@ impl Source {
     /// `asset`. It keeps it as the stock music does, asset `<name>` of kind `scores` naming its
     /// score, its pieces in `assets/scores/<name>/`.
     pub fn score(&self, name: &str) -> Option<(Vec<u8>, String)> {
-        let meta = wanderdelve_source::assets::meta(&self.folder, "scores", name).ok()??;
+        self.music("scores", name)
+    }
+
+    /// The world's own boss track `name`: its `boss.json`, and the folder its parts are in, kept
+    /// as a score is, as asset `<name>` of kind `bosses`.
+    pub fn boss_track(&self, name: &str) -> Option<(Vec<u8>, String)> {
+        self.music("bosses", name)
+    }
+
+    fn music(&self, kind: &str, name: &str) -> Option<(Vec<u8>, String)> {
+        let meta = wanderdelve_source::assets::meta(&self.folder, kind, name).ok()??;
         let file = meta.get("file")?.as_str()?;
-        Some((self.asset(&format!("scores/{file}"))?, format!("scores/{name}")))
+        Some((self.asset(&format!("{kind}/{file}"))?, format!("{kind}/{name}")))
     }
 }

@@ -335,6 +335,9 @@ impl Session {
     pub(super) fn hear(&mut self, message: &ServerMessage) {
         let stinger = crate::music_places::stinger(message, self.scene.you.as_ref(), &self.quests.log);
         self.stingers.extend(stinger);
+        if let ServerMessage::BossFight(m) = message {
+            self.music.boss_fight(m);
+        }
         self.scene.hear(message);
         let you = self.scene.you.as_ref().map_or(0, |you| you.id);
         self.log.hear(message, you, self.scene.now());

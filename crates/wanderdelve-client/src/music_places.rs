@@ -8,13 +8,14 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use serde::Deserialize;
-use wanderdelve_protocol::messages::{Character, QuestEntry, ServerMessage};
+use wanderdelve_protocol::messages::{BossFightFromServer, Character, QuestEntry, ServerMessage};
 use wanderdelve_world::areas::in_polygon;
 use wanderdelve_world::source::Source;
 
 use kira::backend::Backend;
 
 use crate::audio::Audio;
+use crate::boss_track::{BossPlayer, BossTrack, End};
 use crate::music::{Conductor, Kind, Score, Stand};
 use crate::synth::{Font, Piece, PieceHandle, Playing};
 
@@ -242,7 +243,18 @@ pub struct Music {
     /// Seconds since play began, and when it next looks where you are.
     clock: f64,
     look_at: f64,
+    /// The boss track playing through a fight near you, in place of the place's score, and the
+    /// font it plays through.
+    boss: Option<BossPlayer>,
+    boss_font: Option<Font>,
+    /// Boss tracks read, by what creatures call them; none for one that doesn't read.
+    tracks: HashMap<String, Option<Arc<BossTrack>>>,
+    /// A fight whose track waits for its font.
+    waiting: Option<BossFightFromServer>,
 }
+
+/// How long the place's music fades as a boss track comes in, in seconds.
+const TO_BOSS_S: f64 = 1.5;
 
 impl Default for Music {
     fn default() -> Music {
@@ -260,6 +272,10 @@ impl Music {
             font: None,
             clock: 0.0,
             look_at: 0.0,
+            boss: None,
+            boss_font: None,
+            tracks: HashMap::new(),
+            waiting: None,
         }
     }
 
@@ -299,8 +315,84 @@ impl Music {
         read
     }
 
+    /// The boss track playing through a fight, if any.
+    pub fn boss(&self) -> Option<&BossPlayer> {
+        self.boss.as_ref()
+    }
+
+    /// The boss track `name` names, read once: one of a package's, or the world's own.
+    fn track_named<B: Backend>(
+        &mut self,
+        name: &str,
+        source: &Source,
+        audio: &Audio<B>,
+    ) -> Option<Arc<BossTrack>> {
+        if let Some(kept) = self.tracks.get(name) {
+            return kept.clone();
+        }
+        let read = match name.contains(':') {
+            true => audio.scores.boss(name),
+            false => source.boss_track(name).and_then(|(json, dir)| {
+                BossTrack::read(name, &source.slug, &json, |f| source.asset(&format!("{dir}/{f}")))
+                    .map_err(|e| tracing::warn!("boss track {name} doesn't read: {e}"))
+                    .ok()
+            }),
+        };
+        if read.is_none() {
+            tracing::warn!("no boss track {name}");
+        }
+        let read = read.map(Arc::new);
+        self.tracks.insert(name.to_string(), read.clone());
+        read
+    }
+
+    /// Takes in how a boss's fight near you stands, as the server said: its track starts as the
+    /// fight does, in place of the place's score, moves on with its phases, and ends with it.
+    /// Another boss's fight waits till the one playing ends.
+    pub fn boss_fight(&mut self, m: &BossFightFromServer) {
+        let end = match m.end.as_str() {
+            "won" => Some(End::Won),
+            "wiped" => Some(End::Wiped),
+            _ => None,
+        };
+        let phase = usize::try_from(m.phase).unwrap_or(0);
+        if let Some(b) = self.boss.as_mut().filter(|b| b.id == m.id) {
+            b.hear(phase, end);
+            return;
+        }
+        if end.is_some() {
+            self.waiting = self.waiting.take().filter(|w| w.id != m.id);
+            return;
+        }
+        if self.boss.is_none() {
+            self.waiting = Some(m.clone());
+        }
+    }
+
+    /// Starts the fight waiting, once its track and font are read.
+    fn start_waiting<B: Backend>(&mut self, source: &Source, audio: &mut Audio<B>) {
+        let Some(m) = self.waiting.clone() else { return };
+        let Some(track) = self.track_named(&m.track, source, audio) else {
+            self.waiting = None;
+            return;
+        };
+        let Some(font) = audio.scores.font(&track.soundfont) else {
+            return;
+        };
+        self.waiting = None;
+        self.conductor.stop(TO_BOSS_S);
+        self.boss_font = Some(font.clone());
+        let phase = usize::try_from(m.phase).unwrap_or(0);
+        let mut stand = Through {
+            audio,
+            font: Some(font),
+        };
+        self.boss = Some(BossPlayer::start(track, m.id, phase, self.clock, &mut stand));
+    }
+
     /// Moves the music on `dt` seconds, for where you are, or none out of the world. It plays
-    /// only while there's sound and the music's turned up.
+    /// only while there's sound and the music's turned up. A boss track plays in place of the
+    /// place's score till it ends.
     pub fn frame<B: Backend>(&mut self, dt: f64, here: Option<Here>, audio: &mut Audio<B>) {
         self.clock += dt;
         let muted = audio.volumes().is_some_and(|v| v.master == 0 || v.music == 0);
@@ -308,7 +400,23 @@ impl Music {
             if self.conductor.score().is_some() {
                 self.conductor.stop(1.0);
             }
+            if let Some(mut b) = self.boss.take() {
+                b.stop(1.0);
+            }
             return;
+        }
+        if self.waiting.is_some()
+            && let Some(here) = &here
+        {
+            self.start_waiting(here.source, audio);
+        }
+        if let Some(boss) = self.boss.as_mut() {
+            let font = self.boss_font.clone();
+            boss.tick(self.clock, &mut Through { audio, font });
+            if !boss.done() {
+                return;
+            }
+            self.boss = None;
         }
         if let Some(here) = here
             && self.clock >= self.look_at
