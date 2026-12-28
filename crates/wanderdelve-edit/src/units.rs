@@ -158,6 +158,8 @@ pub struct UnitKind {
     /// aquatic, amphibious or hydrophobic, if it says.
     pub water: Option<String>,
     pub rare: bool,
+    /// A creature's classification, "" for a normal one.
+    pub classification: String,
     /// How near a creature notices a player of its own level, ft: 0 for an NPC, or one that
     /// doesn't come for players.
     pub aggro: f64,
@@ -177,6 +179,11 @@ impl UnitKind {
             levels,
             water: r.get("water").and_then(Value::as_str).map(String::from),
             rare: r.get("rare").and_then(Value::as_bool).unwrap_or(false),
+            classification: r
+                .get("classification")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .into(),
             aggro: aggro_of(npc, r),
             sees_stealth: r.get("seesStealth").and_then(Value::as_bool).unwrap_or(false),
         }

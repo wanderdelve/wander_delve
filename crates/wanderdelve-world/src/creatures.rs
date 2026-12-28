@@ -403,6 +403,8 @@ pub struct Placed {
     pub yaw: f64,
     /// The levels it's put up at, or None for its creature's.
     pub levels: Option<Levels>,
+    /// A creature's classification in place of its own, or "" for its own.
+    pub classification: String,
     /// Seconds after it dies.
     pub respawn: f64,
     /// How far it strays from where it spawned, or None for the default: 30 ft for a mob, none

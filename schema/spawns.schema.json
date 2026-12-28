@@ -314,6 +314,15 @@
             "minimum": 1,
             "description": "how many players it's built for, its zone's when left out"
           },
+          "classification": {
+            "enum": [
+              "trivial",
+              "normal",
+              "elite",
+              "boss"
+            ],
+            "description": "a creature's, in place of its creature's own: how tough it is, what it's worth and how its nameplate shows; a dungeon's pulls are elite"
+          },
           "scalesToGroup": {
             "type": "boolean",
             "description": "whether it grows for a bigger group that fights it, its zone's when left out"

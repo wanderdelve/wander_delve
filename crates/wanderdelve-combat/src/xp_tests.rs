@@ -235,3 +235,37 @@ fn a_yielding_mob_kneels_counted_as_a_kill() {
         back.body
     );
 }
+
+/// A placement that classes its creature an elite gives an elite's health and is worth an elite's
+/// experience, though its creature is a normal one.
+#[test]
+fn a_placement_classes_its_creature() {
+    let kill = |classification: &str| {
+        let mut f = Fight::new();
+        f.set_dice(0.5);
+        let placed = wanderdelve_world::Placed {
+            classification: classification.into(),
+            ..crate::harness::placing("p1", "gobl0001", [100.0, 50.0, 110.0], 3)
+        };
+        let creature = goblin("gobl0001", "Goblin", "hostile");
+        f.cm.add_placed(-2, &placed, std::sync::Arc::new(creature), None);
+        let health = f.cm.get(-2).unwrap().max_health;
+        let p = f.enter(1, Some(class_of(frost())), 3);
+        let now = f.now();
+        f.cm.harm(Some(p), -2, 1e6, &mut Default::default(), None, now);
+        let c =
+            f.cm.get(-2)
+                .unwrap()
+                .mob
+                .as_ref()
+                .unwrap()
+                .creature
+                .clone()
+                .unwrap();
+        (health, xp_of(&f, p), c.classification.clone())
+    };
+    let (normal, elite) = (kill(""), kill("elite"));
+    assert_eq!(elite.0, normal.0 * 3.0, "an elite's health");
+    assert_eq!(elite.1, normal.1 * 2, "an elite's experience");
+    assert_eq!((normal.2.as_str(), elite.2.as_str()), ("", "elite"));
+}

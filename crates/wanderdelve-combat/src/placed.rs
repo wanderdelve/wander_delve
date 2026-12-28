@@ -282,11 +282,23 @@ pub fn radius_of(u: &Unit) -> f64 {
     body_reach(c) * size_of(Some(u)) * RADIUS_SHARE
 }
 
+/// A placed mob's creature as its placement classes it: `classification` in place of its own,
+/// unless that's "".
+pub fn classed(c: Arc<Creature>, classification: &str) -> Arc<Creature> {
+    if classification.is_empty() || c.classification == classification {
+        return c;
+    }
+    let mut own = (*c).clone();
+    own.classification = classification.to_string();
+    Arc::new(own)
+}
+
 impl<S: CombatState> Combat<S> {
     /// A mob for a creature or NPC placed by hand, where it was placed, at a level from its levels,
-    /// built for its group: its own, or its zone's. An NPC goes by its own name and title, if it
+    /// classed as its placement says, built for its group: its own, or its zone's. An NPC goes by its own name and title, if it
     /// has them, in place of its kind's. What an NPC says when talked to is the server's.
     pub fn placed(&mut self, id: i64, p: &Placed, c: Arc<Creature>, zone: Option<ZoneGroup>) -> Unit {
+        let c = classed(c, &p.classification);
         let (lo, hi) = p.levels_of(Some(&c));
         let level = (lo + ((self.roll)() * (hi - lo + 1) as f64) as i64).min(hi);
         let (size, scales) = group_of(p, zone);

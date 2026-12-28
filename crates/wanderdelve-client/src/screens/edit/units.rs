@@ -460,6 +460,13 @@ impl EditScreen {
                 }
                 ui.end_row();
             }
+            if !u.is_npc() {
+                let own = kind.as_ref().map_or("", |k| k.classification.as_str());
+                if let Some(c) = classification_field(ui, u, own) {
+                    changes.insert("classification".into(), c);
+                }
+                ui.end_row();
+            }
             let texts: &[(&str, &str)] = if u.is_npc() {
                 &[("name", "Name"), ("title", "Title"), ("faction", "Faction")]
             } else {
@@ -1190,4 +1197,38 @@ impl EditScreen {
             super::switches::draw_switch_areas(&self.switching, &editing.switches(), painter, &view, pointer);
         }
     }
+}
+
+/// The classifications a placement can give its creature.
+const CLASSIFICATIONS: [&str; 4] = ["trivial", "normal", "elite", "boss"];
+
+/// A mob's classification, its creature's own (`own`, "" for normal) unless it sets one: the
+/// value to set when one's picked, null for its creature's.
+fn classification_field(ui: &mut egui::Ui, u: &Unit, own: &str) -> Option<Value> {
+    let label = ui.label("Classification");
+    let set = u
+        .settings
+        .get("classification")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let own = if own.is_empty() { "normal" } else { own };
+    let theirs = format!("Its creature's ({own})");
+    let mut picked = set.to_string();
+    egui::ComboBox::from_id_salt(("unit", "classification"))
+        .selected_text(if set.is_empty() { theirs.as_str() } else { set })
+        .show_ui(ui, |ui| {
+            ui.selectable_value(&mut picked, String::new(), theirs.as_str());
+            for c in CLASSIFICATIONS {
+                ui.selectable_value(&mut picked, c.to_string(), c);
+            }
+        })
+        .response
+        .labelled_by(label.id);
+    (picked != set).then(|| {
+        if picked.is_empty() {
+            Value::Null
+        } else {
+            json!(picked)
+        }
+    })
 }
