@@ -362,6 +362,9 @@ impl<S: CombatState> Combat<S> {
                 if self.units[&m].fighter.is_some() {
                     self.step_phases(m, t, now);
                 }
+                if self.fight_from_spot(m, t, RUN_FT * speed_of(&c), dt, now) {
+                    return;
+                }
                 let t_at = self.units[&t].body.at;
                 if self.units[&m].fighter.is_some() {
                     let face = (t_at[0] - at[0]).atan2(t_at[2] - at[2]);

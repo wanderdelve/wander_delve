@@ -7,7 +7,8 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 use wanderdelve_world::Creature;
 
-use crate::harness::{Fight, class_of, frost, goblin};
+use crate::combat::distance;
+use crate::harness::{Fight, class_of, frost, goblin, placing};
 
 const BOSS: i64 = -2;
 
@@ -38,7 +39,16 @@ fn boss(phases: Value, intermissions: Value) -> Creature {
 
 /// A fight with the boss pulled onto a player who won't die.
 fn pulled(c: Creature) -> (Fight, i64) {
-    let mut f = Fight::goblins_alone(0.99, c);
+    pulled_with(c, json!({}))
+}
+
+/// pulled, with the boss's placement having `spots`.
+fn pulled_with(c: Creature, spots: Value) -> (Fight, i64) {
+    let mut f = Fight::new();
+    f.set_dice(0.99);
+    let mut at = placing("mean", &c.id, [100.0, 0.0, 140.0], 1);
+    at.spots = serde_json::from_value(spots).unwrap();
+    f.cm.add_placed(BOSS, &at, Arc::new(c), None);
     f.cm.set_creatures(&[Arc::new(goblin("imp0001", "Imp", "hostile"))]);
     let p = f.enter(1, Some(class_of(frost())), 1);
     let u = f.cm.get_mut(p).unwrap();
@@ -172,4 +182,83 @@ fn an_intermission_breaks_in_goes_back_and_comes_again() {
         Some(0),
         "five seconds after it ended, it comes again"
     );
+}
+
+#[test]
+fn an_away_phase_takes_the_boss_to_its_spot_out_of_reach_till_it_ends() {
+    let (mut f, p) = pulled_with(
+        boss(
+            json!([]),
+            json!([{"starts": {"fightSeconds": 1}, "ends": {"phaseSeconds": 6}, "spot": "pool", "away": true,
+                    "tactics": {"type": "priority", "abilities": ["bolt"]}}]),
+        ),
+        json!({"pool": [100, 0, 170]}),
+    );
+    pass(&mut f, 1.2);
+    let now = f.now();
+    assert!(
+        f.cm.out_of_reach(BOSS, now),
+        "it's away as the intermission starts"
+    );
+    pass(&mut f, 3.0);
+    assert!(
+        distance(f.at(BOSS), [100.0, 0.0, 170.0]) < 1.0,
+        "it went to its spot"
+    );
+    assert!(
+        used(&f, "bolt"),
+        "it fights from there with its intermission's tactics"
+    );
+    let before = f.health(BOSS);
+    let now = f.now();
+    f.cm.harm(Some(p), BOSS, 50.0, &mut Default::default(), None, now);
+    assert_eq!(f.health(BOSS), before, "nothing hurts it there");
+    assert!(f.cm.untargetable(BOSS, now), "nothing targets it there");
+    let snare: wanderdelve_rules::combat::Status =
+        serde_json::from_value(json!({"id": "snar0001", "kind": "debuff"})).unwrap();
+    assert!(
+        f.cm.immune_to_status(BOSS, &snare, p, now),
+        "nothing puts a status on it there"
+    );
+    let area = crate::effect_areas::EffectShape {
+        center: [100.0, 0.0, 170.0],
+        continent: "main".into(),
+        affects: "enemies".into(),
+        radius: 30.0,
+        from: p,
+        ..Default::default()
+    };
+    assert!(
+        !f.cm.in_effect_area(&area).contains(&BOSS),
+        "no area reaches it there"
+    );
+    pass(&mut f, 3.2);
+    let now = f.now();
+    assert!(
+        !f.cm.out_of_reach(BOSS, now),
+        "back in reach as the intermission ends"
+    );
+    assert_eq!(f.mind(BOSS).phasing.spot, None, "and free to leave its spot");
+    f.cm.harm(Some(p), BOSS, 50.0, &mut Default::default(), None, now);
+    assert!(f.health(BOSS) < before);
+}
+
+#[test]
+fn a_phase_makes_it_untouchable_a_moment_and_a_spot_its_placement_lacks_is_passed_over() {
+    let (mut f, p) = pulled(boss(
+        json!([{"starts": {"fightSeconds": 1}, "untouchable": 2, "spot": "roof"}]),
+        json!([]),
+    ));
+    let start = f.at(BOSS);
+    pass(&mut f, 1.2);
+    let now = f.now();
+    assert!(f.cm.out_of_reach(BOSS, now), "untouchable as the phase starts");
+    let before = f.health(BOSS);
+    f.cm.harm(Some(p), BOSS, 50.0, &mut Default::default(), None, now);
+    assert_eq!(f.health(BOSS), before);
+    pass(&mut f, 2.0);
+    let now = f.now();
+    assert!(!f.cm.out_of_reach(BOSS, now), "only for its two seconds");
+    assert_eq!(f.mind(BOSS).phasing.spot, None, "it has no roof to go to");
+    assert!(distance(f.at(BOSS), start) < 30.0);
 }

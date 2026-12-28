@@ -26,6 +26,11 @@ pub struct Phasing {
     pub interludes_ended: Vec<Option<Time>>,
     /// Whether it's had an add alive since what it's in began.
     pub had_adds: bool,
+    /// Where what it's in has it fight from, if anywhere, and whether it's out of reach there.
+    pub spot: Option<[f64; 3]>,
+    pub away: bool,
+    /// Till when nothing can target or hurt it, as a phase starts.
+    pub untouchable_to: Time,
 }
 
 /// What a phase's triggers ask about, as they are now.
@@ -114,7 +119,9 @@ impl<S: CombatState> Combat<S> {
                 p.interlude = None;
                 p.interludes_ended[i] = Some(now);
                 p.had_adds = false;
+                let back = p.phase.checked_sub(1).and_then(|k| c.phases.get(k)).cloned();
                 self.debug_line(m, format!("phases: back from intermission {}", i + 1));
+                self.take_spot(m, back.as_ref());
             }
             return;
         }
@@ -155,7 +162,11 @@ impl<S: CombatState> Combat<S> {
     fn enter_phase(&mut self, m: i64, t: i64, p: &Phase, now: Time) {
         if let Some(d) = self.mob_mut(m) {
             d.mind.turn = 0;
+            if p.untouchable > 0.0 {
+                d.mind.phasing.untouchable_to = now.add(seconds(p.untouchable));
+            }
         }
+        self.take_spot(m, Some(p));
         if p.enter.is_empty() {
             return;
         }
@@ -163,6 +174,81 @@ impl<S: CombatState> Combat<S> {
         if !self.try_ability(m, t, &p.enter, now) {
             self.debug_line(m, format!("phases: couldn't use {} to start", p.enter));
         }
+    }
+
+    /// Has a mob fight from the spot of its placement that phase `p` names, out of reach there if
+    /// it says, or from wherever it likes with none.
+    fn take_spot(&mut self, m: i64, p: Option<&Phase>) {
+        let Some(d) = self.mob_mut(m) else {
+            return;
+        };
+        let named = p.map_or("", |p| p.spot.as_str());
+        let spot = d.placing.spots.get(named).copied();
+        if spot.is_none() && !named.is_empty() {
+            let line = format!("phases: its placement has no spot {named}");
+            self.debug_line(m, line);
+            return;
+        }
+        let d = self.mob_mut(m).expect("a mob");
+        d.mind.phasing.spot = spot;
+        d.mind.phasing.away = spot.is_some() && p.is_some_and(|p| p.away);
+        d.mind.path = None;
+    }
+
+    /// Whether nothing can target or hurt a mob now: it's away at its phase's spot, or a phase has
+    /// just made it untouchable.
+    pub(crate) fn out_of_reach(&self, v: i64, now: Time) -> bool {
+        self.mob_of(v).is_some_and(|d| {
+            let p = &d.mind.phasing;
+            (p.away && d.mind.mode == "fight") || now.before(p.untouchable_to)
+        })
+    }
+
+    /// Has a fighting mob with a spot to fight from go straight there, over anything, and fight
+    /// from it: it uses its abilities and swings at its target in reach, but never leaves it.
+    /// False if it has no spot.
+    pub(crate) fn fight_from_spot(&mut self, m: i64, t: i64, speed: f64, dt: f64, now: Time) -> bool {
+        let Some(spot) = self.mob_of(m).and_then(|d| d.mind.phasing.spot) else {
+            return false;
+        };
+        let at = self.units[&m].body.at;
+        let gap = crate::combat::distance(at, spot);
+        if gap > 0.5 {
+            let share = (speed * dt / gap).min(1.0);
+            let to = [0, 1, 2].map(|i| at[i] + (spot[i] - at[i]) * share);
+            let yaw = (spot[0] - at[0]).atan2(spot[2] - at[2]);
+            let mv = wanderdelve_protocol::messages::Move {
+                forward: 1,
+                gait: "run".to_string(),
+                ..Default::default()
+            };
+            self.say(m, to, yaw, mv, now);
+            return true;
+        }
+        let t_at = self.units[&t].body.at;
+        let face = (t_at[0] - at[0]).atan2(t_at[2] - at[2]);
+        self.say(m, at, face, crate::minds::still(), now);
+        if self.casting(m, now) || self.use_tactics(m, t, now) {
+            return true;
+        }
+        let reach = self.reach_to(m, t);
+        let swing_at = self.mob_of(m).map_or(Time::ZERO, |d| d.mind.swing_at);
+        if crate::combat::distance(at, t_at) <= reach
+            && !now.before(swing_at)
+            && wanderdelve_rules::combat::can_swing(&self.controls_on(m))
+        {
+            let speed = self
+                .mob_of(m)
+                .and_then(|d| d.creature.as_ref())
+                .map_or(0.0, |c| c.attack.speed);
+            let every = self.mob_swing_every(m, speed, now);
+            if let Some(d) = self.mob_mut(m) {
+                d.mind.swing_at = now.add(seconds(every));
+            }
+            let n = self.swing_damage(m);
+            self.mob_swing(m, t, n, now);
+        }
+        true
     }
 
     /// How many adds a mob brought are alive.

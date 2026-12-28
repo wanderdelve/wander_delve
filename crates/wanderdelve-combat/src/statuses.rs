@@ -550,6 +550,7 @@ impl<S: CombatState> Combat<S> {
         let quiet = u.statuses.is_empty()
             && u.max_health == u.base.max_health
             && !u.untargetable
+            && !self.out_of_reach(v, now)
             && (!o
                 || (self.state.motion_settled(v)
                     && u.fighter.as_ref().is_none_or(|f| f.controls.is_empty())));
@@ -684,6 +685,9 @@ impl<S: CombatState> Combat<S> {
         if v == from {
             return false;
         }
+        if self.out_of_reach(v, now) && self.enemies(v, from) {
+            return true;
+        }
         if s.kind == "debuff" && self.immunities(v, now, &|e| e.all || e.harmful) {
             return true;
         }
@@ -701,6 +705,7 @@ impl<S: CombatState> Combat<S> {
         // A player lying dead can be picked, to bring it back.
         if (self.dead(v) && (!u.player || u.death.state != crate::death::Life::Dead))
             || u.mob.as_ref().is_some_and(|m| m.mind.mode == "home")
+            || self.out_of_reach(v, now)
         {
             return true;
         }

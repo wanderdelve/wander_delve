@@ -357,6 +357,10 @@ impl<S: CombatState> Combat<S> {
         ctx: Option<&HitContext>,
         now: Time,
     ) {
+        if n > 0.0 && u != Some(on) && self.out_of_reach(on, now) {
+            h.avoided = "immune".to_string();
+            return;
+        }
         let Some(v) = self.units.get(&on) else {
             return;
         };

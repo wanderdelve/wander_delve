@@ -661,6 +661,9 @@ impl<S: CombatState> Combat<S> {
             if u.body.continent != a.continent || !self.on_side(a, v) || !a.counts(u) {
                 continue;
             }
+            if self.enemies(a.from, v) && self.out_of_reach(v, self.now()) {
+                continue;
+            }
             if a.attacking != 0
                 && u.mob
                     .as_ref()
