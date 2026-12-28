@@ -45,6 +45,7 @@ pub(super) fn draw(ui: &mut egui::Ui, v: &mut Value, kind: Kind, c: &Choices) {
             select("reaction", opts(&["hostile", "neutral"])),
             check("rare"),
             check("social"),
+            check("seesStealth").label("Sees through stealth"),
             select("water", opts(&["aquatic", "amphibious", "hydrophobic"])).none("In and out"),
             whole("variants").min(1.).max(16.),
             check("skinnable"),
