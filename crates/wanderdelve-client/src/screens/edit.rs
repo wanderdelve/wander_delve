@@ -197,6 +197,8 @@ pub struct EditScreen {
     placing: places::Placing,
     /// The Masses tool's state.
     massing: masses::Massing,
+    /// The flow to work in once the Land's read again.
+    flow_to_pick: Option<String>,
     /// The Dungeon flows tool's clicks.
     dungeon_flows: dungeon_flows::Flowing,
     /// The Mobs and NPCs tool's kinds, clicks and list.
@@ -454,6 +456,7 @@ impl EditScreen {
             placing: Default::default(),
             dungeon_flows: Default::default(),
             massing: Default::default(),
+            flow_to_pick: None,
             uniting: Default::default(),
             switching: Default::default(),
             finds: Default::default(),
@@ -548,6 +551,11 @@ impl EditScreen {
                     tiles.set_objects(drawn);
                 }
                 self.tiles = Some(Arc::new(tiles));
+                let mut editing = editing;
+                if let Some(flow) = self.flow_to_pick.take() {
+                    // A flow taken away since is no longer worked in.
+                    let _ = editing.pick_flow(Some(&flow));
+                }
                 self.editing = Some(editing);
                 self.show_biomes();
             }
@@ -1112,6 +1120,23 @@ impl EditScreen {
         Nav::open(records)
     }
 
+    /// Reads the Land again as it's saved, with the same view, tool and flow worked in.
+    fn read_again(&mut self) {
+        let Some(editing) = &self.editing else {
+            return;
+        };
+        let folder = editing.folder().to_path_buf();
+        let mut again = EditScreen::open(&folder, Some(editing.land().to_string()));
+        again.flow_to_pick = editing.flow().map(str::to_string);
+        again.title.clone_from(&self.title);
+        again.fly = self.fly.take();
+        again.you = self.you.take();
+        again.brush.pick(self.brush.tool);
+        again.fogged = self.fogged;
+        again.lights.night = self.lights.night;
+        *self = again;
+    }
+
     /// Asks to save the Land before its records open.
     fn ask_to_save_first(&mut self, ctx: &egui::Context) -> Nav {
         // Nothing half done is saved.
@@ -1178,14 +1203,7 @@ impl Screen for EditScreen {
         if !shared.written.remove(&folder) {
             return;
         }
-        let mut again = EditScreen::open(&folder, Some(editing.land().to_string()));
-        again.title.clone_from(&self.title);
-        again.fly = self.fly.take();
-        again.you = self.you.take();
-        again.brush.pick(self.brush.tool);
-        again.fogged = self.fogged;
-        again.lights.night = self.lights.night;
-        *self = again;
+        self.read_again();
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {

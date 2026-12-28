@@ -2405,6 +2405,92 @@ fn masses_are_drawn_by_drags_changed_marked_between_and_taken_away() {
     assert_eq!(records_saved(&mut harness, &dir, "masses").len(), 1);
 }
 
+#[test]
+fn a_flow_s_structure_masses_are_drafted_and_drafted_again_and_what_wasn_t_settled_is_marked_seen_to() {
+    use wanderdelve_edit::masses::{MarkChange, MarkEnd, MarkKind, MassChange, MassType};
+    let dir = package();
+    let mut editing = Editing::open(dir.path(), None).unwrap();
+    editing.add_flow("Keep", &[2100.0, 3000.0]).unwrap();
+    editing.pick_flow(Some("keep")).unwrap();
+    let mass = |at: [f64; 2], size: [f64; 2], kind: MassType, height: Option<f64>| MassChange {
+        at: Some(at.to_vec()),
+        size: Some(size),
+        kind: Some(kind),
+        height,
+        ..MassChange::default()
+    };
+    editing
+        .add_mass(
+            "Hall",
+            &mass([2100.0, 3000.0], [40.0, 30.0], MassType::Structure, Some(16.0)),
+        )
+        .unwrap();
+    editing
+        .add_mass(
+            "Loft",
+            &mass([2100.0, 3000.0], [40.0, 30.0], MassType::Structure, Some(10.0)),
+        )
+        .unwrap();
+    let hall = editing
+        .masses()
+        .unwrap()
+        .into_iter()
+        .find(|m| m.id == "hall")
+        .unwrap();
+    let up = MassChange {
+        at: Some(vec![2100.0, hall.at[1] + 16.0, 3000.0]),
+        ..MassChange::default()
+    };
+    editing.change_mass("loft", &up).unwrap();
+    let y = hall.at[1];
+    let ladder = MarkChange {
+        kind: Some(MarkKind::Ladder),
+        ..MarkChange::default()
+    };
+    let from = MarkEnd {
+        mass: "hall".into(),
+        at: [2105.0, y, 3005.0],
+    };
+    let to = MarkEnd {
+        mass: "loft".into(),
+        at: [2105.0, y + 16.0, 3005.0],
+    };
+    editing.add_mark(from, to, &ladder).unwrap();
+    editing.end_stroke();
+    let mut harness = showing(editing);
+    click(&mut harness, "Masses");
+    click(&mut harness, "Draft structures");
+    wait_for(&mut harness, "Draft again");
+    let structures = records_saved(&mut harness, &dir, "placed-structures");
+    assert_eq!(structures.len(), 1, "the keep's structure stands");
+    let read = Package::read(dir.path()).unwrap();
+    let plans: Vec<_> = read.records.of("structures").collect();
+    assert_eq!(plans.len(), 1);
+    let unsettled = plans[0].1["draft"]["unsettled"].as_array().unwrap().clone();
+    assert!(!unsettled.is_empty(), "a ladder's put up by hand");
+    let id = unsettled[0]["id"].as_str().unwrap().to_string();
+    let say = unsettled[0]["say"].as_str().unwrap();
+    wait_for(&mut harness, &format!("{id}: {say}"));
+    click(&mut harness, "Settled");
+    wait_for(&mut harness, "Draft again");
+    let read = Package::read(dir.path()).unwrap();
+    let plan = read.records.of("structures").next().unwrap().1.clone();
+    assert!(
+        plan["draft"]["unsettled"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|u| u["id"] != id.as_str())
+    );
+    click(&mut harness, "Draft again");
+    wait_for(&mut harness, &format!("{id}: {say}"));
+    assert_eq!(
+        records_saved(&mut harness, &dir, "placed-structures").len(),
+        1,
+        "drafted again in place"
+    );
+}
+
 /// Package `hills` as `package` makes it, with creature wolf (levels 2-6) and NPC kind townsman.
 fn with_kinds() -> tempfile::TempDir {
     use serde_json::json;

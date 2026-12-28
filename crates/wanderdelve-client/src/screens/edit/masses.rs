@@ -19,6 +19,8 @@ use crate::theme;
 const DRAG_FT: f64 = 2.0;
 /// How near a marking's line a click picks it, points.
 const MARK_PX: f32 = 8.0;
+/// How far off what's gone to is looked at from, ft.
+const LOOK_FROM_FT: f32 = 200.0;
 /// The height a new structure or cave mass takes, ft.
 pub(super) const NEW_HEIGHT_FT: f64 = 16.0;
 
@@ -237,6 +239,119 @@ impl EditScreen {
             marks.len(),
             if marks.len() == 1 { "" } else { "s" },
         ));
+        self.draft_row(ui);
+    }
+
+    /// What the draft couldn't settle, in the flow worked in: an id it's about and what it says.
+    fn unsettled(&self) -> Vec<(String, String)> {
+        let Some(e) = &self.editing else { return Vec::new() };
+        let mut out = Vec::new();
+        for (_, plan) in e.drafted_plans() {
+            let list = plan.get("draft").and_then(|d| d.get("unsettled"));
+            for u in list.and_then(serde_json::Value::as_array).into_iter().flatten() {
+                let text = |k: &str| {
+                    u.get(k)
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or_default()
+                        .to_string()
+                };
+                out.push((text("id"), text("say")));
+            }
+        }
+        out
+    }
+
+    /// The flow's structures: drafting them from its structure masses, or again, and what the draft
+    /// couldn't settle, each a link to go to and a button to mark it seen to.
+    fn draft_row(&mut self, ui: &mut egui::Ui) {
+        let (masses, marks) = self.masses_here();
+        if !masses.iter().any(|m| m.kind == MassType::Structure) {
+            return;
+        }
+        next_row(ui);
+        let drafted = self
+            .editing
+            .as_ref()
+            .is_some_and(|e| !e.drafted_plans().is_empty());
+        let text = if drafted {
+            "Draft again"
+        } else {
+            "Draft structures"
+        };
+        let tip = match drafted {
+            true => {
+                "Saves the Land, then drafts its structure masses again over the plans drafted before, losing what's changed in them since"
+            }
+            false => {
+                "Saves the Land, then drafts its structure masses into structure plans standing where they are"
+            }
+        };
+        if ui.button(text).on_hover_text(tip).clicked() {
+            self.draft_structures(drafted);
+        }
+        for (id, say) in self.unsettled() {
+            next_row(ui);
+            let at = masses
+                .iter()
+                .find(|m| m.id == id)
+                .map(|m| [m.at[0], m.at[2]])
+                .or_else(|| {
+                    marks
+                        .iter()
+                        .find(|k| k.id == id)
+                        .map(|k| [k.from.at[0], k.from.at[2]])
+                });
+            if ui.link(format!("{id}: {say}")).clicked()
+                && let Some(at) = at
+            {
+                self.look_near(at, LOOK_FROM_FT);
+            }
+            if ui
+                .small_button("Settled")
+                .on_hover_text("Seen to by hand")
+                .clicked()
+            {
+                self.settle(&id);
+            }
+        }
+    }
+
+    /// Saves the Land, drafts the flow's structure masses on it as saved, and reads it again. Plans
+    /// drafted before are drafted again where `replace`.
+    fn draft_structures(&mut self, replace: bool) {
+        self.save();
+        let Some(e) = &self.editing else { return };
+        if self.problem.is_some() {
+            return;
+        }
+        let (folder, land, flow) = (
+            e.folder().to_path_buf(),
+            e.land().to_string(),
+            e.flow().map(str::to_string),
+        );
+        let open = || {
+            let mut e = wanderdelve_edit::Editing::open(&folder, Some(&land))?;
+            e.pick_flow(flow.as_deref())?;
+            Ok(e)
+        };
+        match wanderdelve_edit::drafting::draft(&folder, &open, replace) {
+            Ok(_) => self.read_again(),
+            Err(e) => self.problem = Some(e),
+        }
+    }
+
+    /// Saves the Land, marks what the draft couldn't settle about `id` as seen to, and reads it
+    /// again.
+    fn settle(&mut self, id: &str) {
+        self.save();
+        let Some(e) = &self.editing else { return };
+        let (Some(owner), None) = (e.draft_owner(), &self.problem) else {
+            return;
+        };
+        match wanderdelve_edit::drafting::settled(e.folder(), &owner, id) {
+            Ok(_) => self.read_again(),
+            Err(e) => self.problem = Some(e),
+        }
     }
 
     /// The tool's presses, drags and clicks over the view.
