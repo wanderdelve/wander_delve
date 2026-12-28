@@ -377,3 +377,23 @@ fn a_placed_mob_refills_when_its_spawn_area_does() {
     assert_eq!(refills, [("p1", true), ("p2", false), ("p3", false)]);
     assert_eq!(w.placed[0].spawn_area, "den");
 }
+
+#[test]
+fn another_packages_boss_names_its_own_kit_in_its_phases_as_the_world_sees_it() {
+    let mut fields = json!({
+        "abilities": ["fen/acidSpray", "stock-gameplay:beast/bite"],
+        "phases": [{"starts": {"healthBelow": 50}, "enter": "fen/growHead",
+                    "tactics": {"type": "priority", "abilities": ["fen/acidSpray", "stock-gameplay:beast/bite"]}}],
+        "intermissions": [{"starts": {"healthBelow": 60}, "ends": {"phaseSeconds": 20}, "enter": "fen/raiseDrowned"}]
+    });
+    let seen = |s: &str| wanderdelve_source::names::qualify("hydra-fen", s);
+    crate::creatures::name_as_seen(fields.as_object_mut().unwrap(), &|s| {
+        if s.contains(':') { s.to_string() } else { seen(s) }
+    });
+    assert_eq!(fields["phases"][0]["enter"], "hydra-fen:fen/growHead");
+    assert_eq!(
+        fields["phases"][0]["tactics"]["abilities"],
+        json!(["hydra-fen:fen/acidSpray", "stock-gameplay:beast/bite"])
+    );
+    assert_eq!(fields["intermissions"][0]["enter"], "hydra-fen:fen/raiseDrowned");
+}

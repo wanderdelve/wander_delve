@@ -469,13 +469,30 @@ impl Placed {
 }
 
 /// Names what a creature's fields name as the World sees them, by `seen`: its abilities, its
-/// abilities on death and stealthed, its tactics' abilities and the items it drops.
-fn name_as_seen(fields: &mut Map<String, Value>, seen: &dyn Fn(&str) -> String) {
+/// abilities on death and stealthed, its tactics' abilities, each phase's and intermission's
+/// entering ability and tactics' abilities, and the items it drops.
+pub(crate) fn name_as_seen(fields: &mut Map<String, Value>, seen: &dyn Fn(&str) -> String) {
     let mut each = |v: &mut Value| {
         if let Value::String(s) = v {
             *s = seen(s);
         }
     };
+    for key in ["phases", "intermissions"] {
+        for phase in fields
+            .get_mut(key)
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            phase.get_mut("enter").into_iter().for_each(&mut each);
+            let tactics = phase.get_mut("tactics").and_then(|t| t.get_mut("abilities"));
+            tactics
+                .and_then(Value::as_array_mut)
+                .into_iter()
+                .flatten()
+                .for_each(&mut each);
+        }
+    }
     for pick in fields
         .get_mut("abilities")
         .and_then(Value::as_array_mut)
