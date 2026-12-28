@@ -107,7 +107,8 @@ pub enum ObjectCommand {
         /// taken away by null. `text` is what it says when it's read. `texts` is what's written on
         /// its signs, by each sign's name on its kind, as {"name": "GUILD"}. `colors` are its own, as
         /// ["#aa2020"], for those its kind lets a placement set, in order. `present` says who it's
-        /// there for by their flags, as {"if": ["a"], "unless": ["b"]}.
+        /// there for by their flags, as {"if": ["a"], "unless": ["b"]}, and by an instanced Land's
+        /// switches and a placed unit's fight, as {"on": ["gate"], "off": ["bridge"], "during": "boss"}.
         change: String,
     },
     /// Takes objects away, and saves the Land. Prints how many.
