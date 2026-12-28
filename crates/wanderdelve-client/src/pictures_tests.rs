@@ -72,6 +72,11 @@ fn pictures_of_the_credits() {
         let release = wanderdelve_source::release::build(&stock).unwrap();
         release.write_to(&shared.folders.packages()).unwrap();
     };
+    let manifest = wanderdelve_source::testing::stock_folder().join("stock-gameplay/package.json");
+    let manifest: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(manifest).unwrap()).unwrap();
+    let stock = format!("Stock gameplay {}", manifest["version"].as_str().unwrap());
+    let stock = stock.as_str();
     let (_dir, shared) = fresh();
     install(&shared);
     picture("credits", Start::default(), shared, |h| click(h, "Credits"));
@@ -79,13 +84,13 @@ fn pictures_of_the_credits() {
     install(&shared);
     picture("credits-stock-gameplay", Start::default(), shared, |h| {
         click(h, "Credits");
-        click(h, "Stock gameplay 1.1");
+        click(h, stock);
     });
     let (_dir, shared) = fresh();
     install(&shared);
     phone_screen("credits-stock-gameplay", Start::default(), shared, |h| {
         click(h, "Credits");
-        click(h, "Stock gameplay 1.1");
+        click(h, stock);
     });
 }
 
@@ -219,11 +224,11 @@ fn pictures_of_making_a_character() {
     };
     shot("new-origin", &[]);
     shot("new-class", &["Elf"]);
-    shot("new-look", &["Elf", "Cleric"]);
+    shot("new-look", &["Elf", "Paladin"]);
     let (_dir, shared) = fresh();
     let draft = Draft::new("ember", "Emberwake", "Nev", details.clone());
     phone_screen("new-look", OriginStep::new(draft), shared, |h| {
-        for step in ["Elf", "Cleric"] {
+        for step in ["Elf", "Paladin"] {
             h.get_by_role_and_label(egui::accesskit::Role::Button, step)
                 .click();
             h.run();
@@ -1106,10 +1111,10 @@ fn pictures_of_manage() {
         crate::screens::manage::ManageScreen::default(),
         shared,
         |h| {
-            h.get_by_label_contains("First ").click();
+            h.get_by_label_contains("First").click();
         },
     );
-    for (name, picked) in [("manage", "First "), ("manage-new", "+ New Game")] {
+    for (name, picked) in [("manage", "First"), ("manage-new", "+ New Game")] {
         let (dir, shared) = fresh();
         crate::worlds_tests::game_in(dir.path(), "first", "First");
         crate::worlds_tests::newer_small(dir.path());
@@ -1152,8 +1157,8 @@ fn pictures_of_manage() {
         crate::screens::manage::ManageScreen::default(),
         shared,
         |h| {
-            h.get_by_label_contains("First ").click();
-            h.run();
+            h.get_by_label_contains("First").click();
+            crate::testing::wait_until_shows(h, "Users and characters");
             click(h, "Users and characters");
             crate::testing::wait_until_shows(h, "Ada");
             h.get_by_label_contains("Ada").click();
@@ -1164,8 +1169,8 @@ fn pictures_of_manage() {
     crate::worlds_tests::newer_small(dir.path());
     let manage = crate::screens::manage::ManageScreen::default();
     picture("manage-upgrade", manage, shared, |h| {
-        h.get_by_label_contains("First ").click();
-        crate::testing::wait_for(h, "Upgrade");
+        h.get_by_label_contains("First").click();
+        crate::testing::wait_for(h, "Upgrade…");
     });
 }
 

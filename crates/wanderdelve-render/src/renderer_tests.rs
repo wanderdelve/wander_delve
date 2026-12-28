@@ -23,6 +23,7 @@ fn draws_the_sky_pale_at_the_horizon_and_bluer_up_high() {
             "sea",
             "scenery",
             "ground",
+            "object marks",
             "moving",
             "shapes",
             "particles",
@@ -2793,8 +2794,8 @@ fn timing_the_passes_draws_the_same_picture_and_gives_each_its_time() {
     assert_eq!(names, timed.timed());
     assert_eq!(
         names.len(),
-        timed.passes().len() + 3,
-        "objects in three, and the halos"
+        timed.passes().len() + 4,
+        "objects in four, and the halos"
     );
     assert!(
         times.iter().all(|(_, ms)| *ms >= 0.0 && *ms < 1000.0),
