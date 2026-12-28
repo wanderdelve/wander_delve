@@ -2494,8 +2494,12 @@ fn a_flow_s_structure_masses_are_drafted_and_drafted_again_and_what_wasn_t_settl
 /// Package `hills` as `package` makes it, open with a flow Keep worked in round the view's middle
 /// at the start, holding a yard 400 ft across.
 fn keep_yard() -> (tempfile::TempDir, Editing) {
+    keep_yard_in(package())
+}
+
+/// The package in `dir` as `keep_yard` makes it.
+fn keep_yard_in(dir: tempfile::TempDir) -> (tempfile::TempDir, Editing) {
     use wanderdelve_edit::masses::{MassChange, MassType};
-    let dir = package();
     let mut editing = Editing::open(dir.path(), None).unwrap();
     editing.add_flow("Keep", &[2100.0, 3100.0]).unwrap();
     editing.pick_flow(Some("keep")).unwrap();
@@ -2560,6 +2564,47 @@ fn groups_and_patrols_are_placed_by_clicks_named_tagged_dragged_and_taken_away()
         1,
         "the patrol picked is gone"
     );
+}
+
+#[test]
+fn units_are_placed_into_a_flow_s_group_in_its_ring_moved_between_groups_and_listed_by_group() {
+    use wanderdelve_edit::groups::GroupChange;
+    let (dir, mut editing) = keep_yard_in(with_kinds());
+    let y = editing.masses().unwrap()[0].at[1];
+    let named = |name: &str| GroupChange {
+        name: Some(name.into()),
+        radius: Some(30.0),
+        ..GroupChange::default()
+    };
+    // The view's middle looks at about (2040, 3146).
+    editing.add_group([2040.0, y, 3146.0], &named("Gate")).unwrap();
+    editing.add_group([2250.0, y, 3146.0], &named("Well")).unwrap();
+    editing.end_stroke();
+    let mut harness = showing(editing);
+    click(&mut harness, "Mobs and NPCs");
+    type_into(&mut harness, "Kind", "wol");
+    click(&mut harness, "Wolf (creature, 2-6)");
+    click(&mut harness, "Into group");
+    click(&mut harness, "Gate");
+    let m = middle(&harness);
+    hold(&mut harness, m + egui::vec2(0.0, 150.0));
+    wait_until_shows(&mut harness, "a unit placed in Gate stands in its ring");
+    assert!(
+        records_saved(&mut harness, &dir, "spawns").is_empty(),
+        "outside the ring"
+    );
+    hold(&mut harness, m);
+    let spawns = records_saved(&mut harness, &dir, "spawns");
+    assert_eq!(spawns.len(), 1);
+    assert_eq!(spawns[0]["group"], "gate");
+    click(&mut harness, "Group");
+    click(&mut harness, "Well");
+    let spawns = records_saved(&mut harness, &dir, "spawns");
+    assert_eq!(spawns[0]["group"], "well");
+    click(&mut harness, "List…");
+    click(&mut harness, "In group");
+    click(&mut harness, "Gate");
+    wait_for(&mut harness, "0 shown");
 }
 
 /// Package `hills` as `package` makes it, with creature wolf (levels 2-6) and NPC kind townsman.

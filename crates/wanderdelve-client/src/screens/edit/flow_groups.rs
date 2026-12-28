@@ -367,7 +367,8 @@ impl EditScreen {
     /// difficulty's colour with its name, a patrol's path as a line through its stops, the picked
     /// one white; and the patrol being drawn.
     pub(super) fn draw_groups(&self, painter: &egui::Painter, camera: &Camera, rect: egui::Rect) {
-        if self.brush.tool != Tool::Groups {
+        // Units are placed in their rings.
+        if !matches!(self.brush.tool, Tool::Groups | Tool::Unit) {
             return;
         }
         let Some(editing) = &self.editing else { return };

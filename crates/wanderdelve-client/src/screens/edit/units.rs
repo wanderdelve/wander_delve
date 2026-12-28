@@ -79,6 +79,10 @@ pub(super) struct Uniting {
     pub(super) walked: Option<((Unit, [u64; 2]), Walked)>,
     /// The picked boss's spot being dragged, by name.
     pub(super) spot_held: Option<String>,
+    /// The flow worked in's group new units go in, by id.
+    pub(super) into: Option<String>,
+    /// The list's group to show, by id.
+    in_group: Option<String>,
 }
 
 /// A unit's settings key as words, or "".
@@ -219,6 +223,99 @@ impl EditScreen {
         if self.has_switches() && ui.selectable_label(self.switching.open, "Switches…").clicked() {
             self.switching.open = !self.switching.open;
         }
+        self.group_new_units_go_in(ui);
+    }
+
+    /// Picks the flow worked in's group new units go in, where a flow's worked in and has any.
+    fn group_new_units_go_in(&mut self, ui: &mut egui::Ui) {
+        let groups = self.flow_groups();
+        if groups.is_empty() {
+            self.uniting.into = None;
+            return;
+        }
+        next_row(ui);
+        if self
+            .uniting
+            .into
+            .as_ref()
+            .is_some_and(|id| !groups.iter().any(|g| &g.id == id))
+        {
+            self.uniting.into = None;
+        }
+        let shown = groups
+            .iter()
+            .find(|g| Some(&g.id) == self.uniting.into.as_ref())
+            .map_or("none".to_string(), |g| g.name.clone());
+        let into = &mut self.uniting.into;
+        egui::ComboBox::from_label("Into group")
+            .selected_text(shown)
+            .show_ui(ui, |ui| {
+                ui.selectable_value(into, None, "none");
+                for g in &groups {
+                    ui.selectable_value(into, Some(g.id.clone()), &g.name);
+                }
+            });
+    }
+
+    /// The group unit `u` is in, picked among the flow worked in's, where one's worked in.
+    fn unit_group(&mut self, ui: &mut egui::Ui, u: &Unit) {
+        let now = u
+            .settings
+            .get("group")
+            .and_then(Value::as_str)
+            .map(str::to_string);
+        let groups = self.flow_groups();
+        if groups.is_empty() {
+            if let Some(g) = &now {
+                ui.label(format!("In group {g}"));
+            }
+            return;
+        }
+        let shown = match groups.iter().find(|g| Some(&g.id) == now.as_ref()) {
+            Some(g) => g.name.clone(),
+            None => now.clone().unwrap_or_else(|| "none".into()),
+        };
+        let mut picked = now.clone();
+        ui.horizontal(|ui| {
+            egui::ComboBox::from_label("Group")
+                .selected_text(shown)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut picked, None, "none");
+                    for g in &groups {
+                        ui.selectable_value(&mut picked, Some(g.id.clone()), &g.name);
+                    }
+                });
+        });
+        if picked != now
+            && let Some(editing) = &mut self.editing
+        {
+            let done = editing
+                .group_units(std::slice::from_ref(&u.id), picked.as_deref().unwrap_or(""))
+                .map(drop);
+            editing.end_stroke();
+            self.keep(done);
+        }
+    }
+
+    /// The flow worked in's groups and patrols, none where no flow's worked in.
+    fn flow_groups(&self) -> Vec<wanderdelve_edit::groups::Group> {
+        match &self.editing {
+            Some(e) if e.flow().is_some() => e.groups().unwrap_or_default(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Where a unit placed at (x, z) into group `id` stands: on the group's floor, within its ring.
+    fn in_ring(&self, id: &str, at: [f64; 2]) -> Result<[f64; 3], String> {
+        let g = self
+            .flow_groups()
+            .into_iter()
+            .find(|g| g.id == id)
+            .ok_or_else(|| format!("there's no group {id} in the flow"))?;
+        if (at[0] - g.at[0]).hypot(at[1] - g.at[2]) > g.radius {
+            return Err(format!("a unit placed in {} stands in its ring", g.name));
+        }
+        Ok([at[0], g.at[1], at[1]])
     }
 
     /// The list of mobs and NPCs, filtered, each a click away from being picked and looked at.
@@ -231,6 +328,7 @@ impl EditScreen {
         };
         let mut open = true;
         let mut jump = None;
+        let groups = self.flow_groups();
         egui::Window::new("Mobs and NPCs")
             .open(&mut open)
             .resizable(false)
@@ -248,11 +346,26 @@ impl EditScreen {
                     ui.selectable_value(&mut self.uniting.npcs, Some(false), "Mobs");
                     ui.selectable_value(&mut self.uniting.npcs, Some(true), "NPCs");
                 });
+                if !groups.is_empty() {
+                    let shown = groups
+                        .iter()
+                        .find(|g| Some(&g.id) == self.uniting.in_group.as_ref())
+                        .map_or("any".to_string(), |g| g.name.clone());
+                    let in_group = &mut self.uniting.in_group;
+                    egui::ComboBox::from_label("In group")
+                        .selected_text(shown)
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(in_group, None, "any");
+                            for g in &groups {
+                                ui.selectable_value(in_group, Some(g.id.clone()), &g.name);
+                            }
+                        });
+                }
                 let filter = UnitFilter {
                     text: Some(self.uniting.filter.trim().to_string()).filter(|t| !t.is_empty()),
                     npc: self.uniting.npcs,
                     role: None,
-                    group: None,
+                    group: self.uniting.in_group.clone().filter(|_| !groups.is_empty()),
                 };
                 let Some(editing) = &mut self.editing else {
                     return;
@@ -309,6 +422,7 @@ impl EditScreen {
         for p in &problems {
             ui.label(egui::RichText::new(&p.say).color(if warns(p.code) { WARN } else { RED }));
         }
+        self.unit_group(ui, u);
         let mut changes = Map::new();
         let id = |key: &str| egui::Id::unique(("unit", key.to_string()));
         egui::Grid::new("unit fields").num_columns(2).show(ui, |ui| {
@@ -897,14 +1011,30 @@ impl EditScreen {
                     } else {
                         Who::Creature(k.id.clone())
                     };
-                    let placed = match &self.uniting.planned {
-                        Some((id, _)) => editing.place_npc_plan(id, &k.id, &at, 0.0),
-                        None => match floor {
+                    let into = self.uniting.into.clone();
+                    let ring = into.as_deref().map(|id| self.in_ring(id, at)).transpose();
+                    let editing = self.editing.as_mut().expect("open");
+                    let placed = match (&self.uniting.planned, ring) {
+                        (_, Err(e)) => Err(e),
+                        (Some((id, _)), _) => editing.place_npc_plan(id, &k.id, &at, 0.0),
+                        (None, Ok(Some(spot))) => editing.place_unit(&who, &spot, 0.0),
+                        (None, Ok(None)) => match floor {
                             Some(y) => editing.place_unit(&who, &[at[0], y, at[1]], 0.0),
                             None => editing.place_unit(&who, &at, 0.0),
                         },
                     };
-                    placed.map(|u| {
+                    // A unit its group refuses is taken away again.
+                    let grouped = placed.and_then(|u| match &into {
+                        Some(g) => match editing.group_units(std::slice::from_ref(&u.id), g) {
+                            Ok(mut us) => Ok(us.remove(0)),
+                            Err(e) => {
+                                let _ = editing.remove_units(&[u.id]);
+                                Err(e)
+                            }
+                        },
+                        None => Ok(u),
+                    });
+                    grouped.map(|u| {
                         self.uniting.planned = None;
                         self.uniting.markers.picked = Some(u.id);
                         editing.end_stroke();
