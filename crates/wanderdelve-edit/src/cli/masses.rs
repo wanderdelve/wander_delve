@@ -430,7 +430,8 @@ fn overview(args: &OverviewArgs) -> Result<Printed> {
     let how = Drawing {
         size: args.size,
         fogged: false,
-        night: false,
+        time: None,
+        own: false,
         settings: Default::default(),
     };
     let shown = Shown {
@@ -494,7 +495,8 @@ pub(super) fn from_behind(
     let how = Drawing {
         size,
         fogged: false,
-        night: false,
+        time: None,
+        own: false,
         settings: Default::default(),
     };
     let shown = Shown {

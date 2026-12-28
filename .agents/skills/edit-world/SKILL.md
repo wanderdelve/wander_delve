@@ -67,6 +67,7 @@ delvedit map $W --from 0,0 --to 8000,8000 --ft-per-px 16 --flow --out flow.png
 delvedit details $W --at 800,800 --radius 200 --packages $P           # everything there
 delvedit render $W views.json --out renders --packages $P           # with its people and creatures; --no-units leaves them out
 delvedit render $W views.json --out renders --packages $P --dungeon ID   # a dungeon, with its creatures
+delvedit render $W views.json --out renders --packages $P --time dusk    # at a time of day; a dungeon or instanced Land is drawn at its own time and atmosphere unless given, anywhere else at midday
 delvedit picture $W object:ID creature:ID --person --out row.png --packages $P   # by themselves, on a lawn
 ```
 

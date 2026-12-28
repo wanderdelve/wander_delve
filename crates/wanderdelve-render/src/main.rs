@@ -206,7 +206,8 @@ fn main() -> anyhow::Result<()> {
             let how = views::Drawing {
                 size,
                 fogged: !no_fog,
-                night,
+                time: night.then_some(wanderdelve_world::dungeons::SkyTime::Midnight),
+                own: true,
                 settings: settings.unwrap_or_default(),
             };
             for file in views::draw(&gpu, &world, &continent, &list, &out, how)? {

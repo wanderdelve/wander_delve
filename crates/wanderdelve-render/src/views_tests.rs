@@ -41,3 +41,52 @@ fn a_views_times_are_each_parts_middle_frame() {
     assert_eq!(views::middle(&frames), [("sky", 2.0), ("objects", 8.0)]);
     assert!(views::middle(&[]).is_empty());
 }
+
+#[test]
+fn a_dungeon_is_drawn_at_its_own_time_and_in_its_own_air_unless_told() {
+    use crate::day_night::{MIDDAY, at_time};
+    use wanderdelve_world::atmospheres::Atmosphere;
+    use wanderdelve_world::dungeons::{Dungeon, DungeonSky, SkyKind, SkyTime};
+    let fen = Dungeon {
+        id: "fen".into(),
+        name: "Fen".into(),
+        levels: [1, 1],
+        players: 1,
+        sight_ft: None,
+        sky: DungeonSky {
+            time: SkyTime::Dusk,
+            ..DungeonSky::default()
+        },
+        resettable: false,
+        respawn: 0.0,
+        ways: Vec::new(),
+        placed: Vec::new(),
+        land: true,
+        boundary: None,
+        switches: Vec::new(),
+        atmosphere: Some(Atmosphere {
+            fog: Some("#405040".into()),
+            share: Some(0.8),
+            ..Atmosphere::default()
+        }),
+    };
+    let (cycles, air) = views::sky_of(Some(&fen), None);
+    assert_eq!(cycles, at_time(SkyTime::Dusk).unwrap());
+    assert!(air.tint.fog_share > 0.0 && air.dark.is_none(), "{air:?}");
+    assert_eq!(
+        views::sky_of(Some(&fen), Some(SkyTime::Midnight)).0,
+        at_time(SkyTime::Midnight).unwrap()
+    );
+    let black = Dungeon {
+        sky: DungeonSky {
+            kind: SkyKind::Black,
+            time: SkyTime::World,
+            ..DungeonSky::default()
+        },
+        ..fen
+    };
+    let (cycles, air) = views::sky_of(Some(&black), None);
+    assert_eq!(cycles, MIDDAY, "the World's time draws at midday");
+    assert!(air.dark.is_some(), "its atmosphere lights the dark");
+    assert_eq!(views::sky_of(None, None), (MIDDAY, crate::frame::Air::default()));
+}

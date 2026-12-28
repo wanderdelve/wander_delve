@@ -387,7 +387,7 @@ pub struct DungeonSettings {
 }
 
 /// Reads one of `all` by its name, refusing any other.
-fn named<T: Copy + Send + Sync + 'static>(
+pub(crate) fn named<T: Copy + Send + Sync + 'static>(
     all: &'static [(T, &'static str)],
 ) -> impl Fn(&str) -> std::result::Result<T, String> + Clone {
     move |s: &str| {

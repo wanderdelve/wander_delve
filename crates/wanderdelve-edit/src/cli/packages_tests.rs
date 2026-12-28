@@ -81,6 +81,23 @@ fn land_instanced_makes_an_instanced_land_from_a_setup_and_prints_it() {
     assert!(bad.to_string().contains("one of"), "{bad}");
     let bad = delvedit(&["land", "instanced", at, "Bog", "--size", "800"]).unwrap_err();
     assert!(bad.to_string().contains("WIDTHxDEPTH"), "{bad}");
+    let bad = delvedit(&["render", at, "views.json", "--out", "x", "--time", "teatime"]).unwrap_err();
+    assert!(
+        bad.to_string().contains("one of"),
+        "render's times are a dungeon's: {bad}"
+    );
+    let both = delvedit(&[
+        "render",
+        at,
+        "views.json",
+        "--out",
+        "x",
+        "--time",
+        "dusk",
+        "--night",
+    ])
+    .unwrap_err();
+    assert!(both.to_string().contains("cannot be used with"), "{both}");
 }
 
 #[test]

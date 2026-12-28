@@ -191,9 +191,14 @@ pub enum Command {
         /// Leaves the fog out.
         #[arg(long)]
         no_fog: bool,
-        /// Draws the views at midnight, not midday.
-        #[arg(long)]
+        /// Draws the views at midnight, as --time midnight.
+        #[arg(long, conflicts_with = "time")]
         night: bool,
+        /// The time of day it's drawn at: dawn, morning, noon, afternoon, dusk or midnight. A
+        /// dungeon or instanced Land is drawn at its own, and under its own atmosphere, unless
+        /// given; anywhere else at midday.
+        #[arg(long, value_parser = packages::named(&wanderdelve_world::dungeons::SkyTime::ALL))]
+        time: Option<wanderdelve_world::dungeons::SkyTime>,
         /// Leaves out the people and creatures placed on it.
         #[arg(long)]
         no_units: bool,
@@ -947,13 +952,17 @@ pub fn run(cli: Cli) -> Result<Printed> {
             size,
             no_fog,
             night,
+            time,
             no_units,
             packages,
         } => {
             let how = wanderdelve_render::views::Drawing {
                 size,
                 fogged: !no_fog,
-                night,
+                time: night
+                    .then_some(wanderdelve_world::dungeons::SkyTime::Midnight)
+                    .or(time),
+                own: true,
                 settings: Default::default(),
             };
             let place = match dungeon {
