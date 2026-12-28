@@ -174,6 +174,7 @@ impl EditScreen {
             Tool::Linkstone => self.linkstone_tools(ui),
             Tool::Flows => self.dungeon_flow_tools(ui),
             Tool::Graph => self.graph_tools(ui),
+            Tool::Masses => self.mass_tools(ui),
             Tool::Gather => self.gather_tools(ui),
             Tool::Zone => self.zone_tools(ui),
             Tool::Location => self.location_tools(ui),

@@ -138,7 +138,12 @@ impl EditScreen {
                 .map(drop);
             self.keep(done);
         }
-        ui.add(egui::Label::new(theme::muted("The Graph tool edits its stages while it's picked.")).wrap());
+        ui.add(
+            egui::Label::new(theme::muted(
+                "The Graph and Masses tools edit its stages while it's picked.",
+            ))
+            .wrap(),
+        );
         ui.add(egui::Label::new(theme::muted("Drag it to move it while it holds only a graph.")).wrap());
         ui.separator();
         if ui
@@ -213,7 +218,7 @@ impl EditScreen {
 
     /// The flows over the view, each a diamond with its name, the one worked in white.
     pub(super) fn draw_flows(&self, painter: &egui::Painter, camera: &Camera, rect: egui::Rect) {
-        if !matches!(self.brush.tool, Tool::Flows | Tool::Graph) {
+        if !matches!(self.brush.tool, Tool::Flows | Tool::Graph | Tool::Masses) {
             return;
         }
         let Some(editing) = &self.editing else { return };

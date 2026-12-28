@@ -2326,6 +2326,85 @@ fn flows_are_added_by_a_click_named_dragged_and_taken_away() {
     assert_eq!(flows[0]["name"], "Old keep");
 }
 
+#[test]
+fn masses_are_drawn_by_drags_changed_marked_between_and_taken_away() {
+    let dir = package();
+    let mut harness = opened(&dir);
+    click(&mut harness, "Masses");
+    wait_for(&mut harness, "No flows yet: add one with the Dungeon flows tool");
+    click(&mut harness, "Dungeon flows");
+    let m = middle(&harness);
+    hold(&mut harness, m + egui::vec2(0.0, -120.0));
+    click(&mut harness, "Masses");
+    wait_for(&mut harness, "0 masses, 0 markings");
+    drag(
+        &mut harness,
+        m + egui::vec2(-120.0, -30.0),
+        m + egui::vec2(-20.0, 30.0),
+    );
+    wait_for(&mut harness, "Picked mass mass-1");
+    retype(&mut harness, "Name", "Hall");
+    let masses = records_saved(&mut harness, &dir, "masses");
+    assert_eq!(masses.len(), 1);
+    let hall = &masses[0];
+    // A structure, as unsaid.
+    assert_eq!(
+        (&hall["name"], &hall["type"], &hall["height"]),
+        (
+            &serde_json::json!("Hall"),
+            &serde_json::Value::Null,
+            &serde_json::json!(16.0)
+        )
+    );
+    assert_eq!(hall["flow"], "flow-1");
+    assert!(hall["size"][0].as_f64().unwrap() > 20.0, "{hall}");
+    let was = hall["at"].clone();
+    drag(
+        &mut harness,
+        m + egui::vec2(-70.0, 0.0),
+        m + egui::vec2(-70.0, 30.0),
+    );
+    let now = records_saved(&mut harness, &dir, "masses")[0]["at"].clone();
+    assert!(
+        now[2].as_f64().unwrap() < was[2].as_f64().unwrap() - 20.0,
+        "dragged toward the camera: {was} to {now}"
+    );
+    drag(
+        &mut harness,
+        m + egui::vec2(-70.0, 30.0),
+        m + egui::vec2(-70.0, 0.0),
+    );
+    click(&mut harness, "New type");
+    click(&mut harness, "surface");
+    drag(
+        &mut harness,
+        m + egui::vec2(20.0, -30.0),
+        m + egui::vec2(120.0, 30.0),
+    );
+    let masses = records_saved(&mut harness, &dir, "masses");
+    let yard = masses.iter().find(|m| m["type"] == "surface").unwrap();
+    assert_eq!(yard.get("height"), None, "open to the sky");
+    click(&mut harness, "Mark ways");
+    hold(&mut harness, m + egui::vec2(-70.0, 0.0));
+    wait_for(&mut harness, "From mass-1: click where it goes to");
+    hold(&mut harness, m + egui::vec2(70.0, 0.0));
+    let marks = records_saved(&mut harness, &dir, "mass-marks");
+    assert_eq!(marks.len(), 1);
+    assert_eq!(
+        marks[0]["kind"], "door",
+        "a door from a structure out to the yard"
+    );
+    harness.key_press(egui::Key::Delete);
+    testing::settle(&mut harness);
+    assert!(records_saved(&mut harness, &dir, "mass-marks").is_empty());
+    click(&mut harness, "Draw masses");
+    hold(&mut harness, m + egui::vec2(-70.0, 0.0));
+    wait_for(&mut harness, "Picked mass mass-1");
+    harness.key_press(egui::Key::Delete);
+    testing::settle(&mut harness);
+    assert_eq!(records_saved(&mut harness, &dir, "masses").len(), 1);
+}
+
 /// Package `hills` as `package` makes it, with creature wolf (levels 2-6) and NPC kind townsman.
 fn with_kinds() -> tempfile::TempDir {
     use serde_json::json;

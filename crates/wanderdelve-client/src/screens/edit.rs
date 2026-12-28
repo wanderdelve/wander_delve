@@ -195,6 +195,8 @@ pub struct EditScreen {
     roads: roads::Roading,
     /// The Places tool's kind and clicks.
     placing: places::Placing,
+    /// The Masses tool's state.
+    massing: masses::Massing,
     /// The Dungeon flows tool's clicks.
     dungeon_flows: dungeon_flows::Flowing,
     /// The Mobs and NPCs tool's kinds, clicks and list.
@@ -284,6 +286,7 @@ mod linkstones;
 mod locations;
 mod looks;
 mod markers;
+mod masses;
 mod measure;
 mod objects;
 mod outlined;
@@ -450,6 +453,7 @@ impl EditScreen {
             roads: Default::default(),
             placing: Default::default(),
             dungeon_flows: Default::default(),
+            massing: Default::default(),
             uniting: Default::default(),
             switching: Default::default(),
             finds: Default::default(),
@@ -730,6 +734,7 @@ impl EditScreen {
             Tool::Road => self.road_keys(ui),
             Tool::Place => self.place_keys(ui),
             Tool::Flows => self.flow_keys(ui),
+            Tool::Masses => self.mass_keys(ui),
             Tool::Path => self.path_keys(ui),
             Tool::Forces => self.force_keys(ui),
             Tool::Unit => self.unit_keys(ui),
@@ -776,6 +781,7 @@ impl EditScreen {
             Tool::Portal => self.portaling.markers.picked.take().is_some(),
             Tool::Linkstone => self.linking.markers.picked.take().is_some(),
             Tool::Graph => self.graphing.escape(),
+            Tool::Masses => self.massing.escape(),
             Tool::Zone => self.zoning.escape(),
             Tool::SpawnArea => self.spawn_escape(),
             Tool::Area | Tool::Worn => self.outlined_escape(),
@@ -967,6 +973,7 @@ impl EditScreen {
         self.road_input(ui.ctx(), camera, rect, input);
         self.place_input(camera, rect, input);
         self.flow_input(camera, rect, input);
+        self.mass_input(camera, rect, input);
         self.planning_input(camera, rect, input);
         self.way_input(input);
         self.measure_input(input);
@@ -1014,6 +1021,7 @@ impl EditScreen {
         self.draw_roads(ui.painter(), camera, rect, pointer);
         self.draw_places(ui.painter(), camera, rect);
         self.draw_flows(ui.painter(), camera, rect);
+        self.draw_masses(ui.painter(), camera, rect);
         self.draw_planning(ui.painter(), camera, rect, pointer);
         self.draw_finds(ui.painter(), camera, rect, pointer, input.clicked);
         self.draw_review(ui.painter(), camera, rect, pointer);
@@ -1227,6 +1235,7 @@ impl Screen for EditScreen {
         self.location_window(ui.ctx());
         self.place_window(ui.ctx());
         self.flow_window(ui.ctx());
+        self.mass_window(ui.ctx());
         self.planning_window(ui.ctx());
         self.find_window(ui.ctx());
         self.review_window(ui.ctx());

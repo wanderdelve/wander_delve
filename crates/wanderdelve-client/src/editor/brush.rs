@@ -42,6 +42,8 @@ pub enum Tool {
     Flows,
     /// A dungeon's graph: its sections, spaces, paths and routes.
     Graph,
+    /// A flow's masses, and the markings of the ways between them.
+    Masses,
     Gather,
     Zone,
     Location,
@@ -81,7 +83,7 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Tool; 61] = [
+    pub const ALL: [Tool; 62] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -113,6 +115,7 @@ impl Tool {
         Tool::Linkstone,
         Tool::Flows,
         Tool::Graph,
+        Tool::Masses,
         Tool::Gather,
         Tool::Zone,
         Tool::Location,
@@ -152,6 +155,7 @@ impl Tool {
             &[
                 Tool::Flows,
                 Tool::Graph,
+                Tool::Masses,
                 Tool::Zone,
                 Tool::Location,
                 Tool::Area,
@@ -285,6 +289,7 @@ impl Tool {
             Tool::Linkstone => "Linkstones",
             Tool::Flows => "Dungeon flows",
             Tool::Graph => "Graph",
+            Tool::Masses => "Masses",
             Tool::Gather => "Gathering",
             Tool::Zone => "Zones",
             Tool::Location => "Locations",
@@ -369,6 +374,9 @@ impl Tool {
             }
             Tool::Flows => {
                 "Click the ground to add a flow, or one to work in it  ·  drag to move one holding only a graph  ·  Delete takes away an empty one"
+            }
+            Tool::Masses => {
+                "Drag over the ground to draw a mass, or click one to pick it  ·  drag one picked to move it  ·  Mark ways: click in one mass, then another  ·  Delete takes away"
             }
             Tool::Graph => {
                 "Click in a section to add a space, or on a space or path to pick it  ·  drag from one space to another to join them by a path  ·  drag elsewhere to pan, scroll to zoom"
@@ -489,6 +497,7 @@ impl Tool {
                 | Tool::Road
                 | Tool::Place
                 | Tool::Flows
+                | Tool::Masses
                 | Tool::Unit
                 | Tool::Finds
                 | Tool::Review
@@ -642,6 +651,7 @@ impl Brush {
             | Tool::Linkstone
             | Tool::Flows
             | Tool::Graph
+            | Tool::Masses
             | Tool::Gather
             | Tool::Zone
             | Tool::Location

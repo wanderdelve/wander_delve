@@ -88,6 +88,7 @@ impl EditScreen {
                 _ => false,
             }),
             Tool::Flows => thing(markers::under(&self.flow_markers(), px, &view).is_some()),
+            Tool::Masses if self.mass_takes(hit.is_some()) => Takes::Tool,
             Tool::Unit => thing(match &self.uniting.adding {
                 Some(Adding::Rest(polygon) | Adding::Leash(polygon)) => polygon.grabs(&view, px),
                 Some(Adding::Patrol | Adding::Spot(_)) => false,
