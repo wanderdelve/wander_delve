@@ -83,6 +83,19 @@ Fight in one of these styles, or have a reason not to:
 - Add `onDeath`, `aggroRadius`, `speed` or `resists` only when the idea needs them.
 - Loot is gold, junk and rolled gear unless the request says. `loot-table` makes a table to share.
 
+### Phases, for a boss
+
+A boss fights as its own fields say until its `phases` take over, each in order. Give each phase `starts`, a set of triggers where whichever comes first starts it: `healthBelow` (a percent), `fightSeconds`, `phaseSeconds` (since the phase before began) or `addsDead` (the adds it brought in that phase are all dead). A phase lasts at least `minSeconds`, 4 when left out, before the next can start, so one big blow can't skip a phase.
+
+- `tactics` replaces its tactics while the phase lasts. A phase without one keeps what it had. Abilities only a phase uses don't need to be in `abilities`.
+- `enter` is an ability it uses as the phase starts: a roar, a heal or a summon. For anything else, like hitting harder, have that ability put a status on it.
+- `untouchable` is how many seconds nothing can target or hurt it as the phase starts.
+- `spot` names a spot on its placement. It goes straight there and fights from there till the phase ends, using its abilities and swinging at whoever's in reach. With `away` it's out of reach there: nothing targets it, hurts it, reaches it with an area or puts a status on it. Give its placement the spots with `unit change --id ID --set '{"spots": {"perch": [X, Y, Z]}}'`, inside its leash.
+- `intermissions` take the same fields. One breaks into the phase it's in and goes back when one of its `ends` triggers fires, `phaseSeconds` counting from when it began. With `every` it comes again that many seconds after it last ended.
+- An enrage is a phase that starts on `fightSeconds`, entering with an ability that puts a hard-hitting status on it.
+
+Every phase starts over when the fight resets. `unit check` flags a spot the placement lacks or keeps outside its leash, and an away phase with nothing but health to end it, since nothing can hurt it then: end it with time or adds.
+
 ## Names
 
 - The id is the name in lowercase with dashes, such as `marsh-skulker`. Never change one that's in use, since spawns point at it.
