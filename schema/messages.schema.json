@@ -92,6 +92,10 @@
           "type": "boolean",
           "description": "a rare mob, for its tooltip"
         },
+        "seesStealth": {
+          "type": "boolean",
+          "description": "a mob that sees through stealth, which shows a mark over it while you're stealthed"
+        },
         "variants": {
           "type": "integer",
           "minimum": 1,

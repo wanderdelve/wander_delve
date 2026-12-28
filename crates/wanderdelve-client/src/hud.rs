@@ -1440,7 +1440,25 @@ pub fn plates(
             Color32::WHITE
         };
         name_over(painter, name_at, &c.name, size, color, alpha);
+        if shows_seer_mark(c, you) {
+            seer_mark(painter, name_at - vec2(0.0, size * 2.0), size);
+        }
     }
+}
+
+/// Whether `unit` shows the mark of a mob that sees through stealth over its name: a living one,
+/// while `you` are stealthed.
+pub fn shows_seer_mark(unit: &Character, you: &Character) -> bool {
+    unit.sees_stealth && !unit.dead && !you.stealth.is_empty()
+}
+
+/// A glowing ball, its middle at `at`, as wide as a name `size` high: pale blue-white, haloed.
+fn seer_mark(painter: &Painter, at: Pos2, size: f32) {
+    let r = size * 0.45;
+    for (k, a) in [(2.4, 30), (1.7, 60), (1.25, 110)] {
+        painter.circle_filled(at, r * k, Color32::from_rgba_unmultiplied(120, 190, 255, a));
+    }
+    painter.circle_filled(at, r, Color32::from_rgb(215, 240, 255));
 }
 
 /// Whether `unit`'s nameplate has a health bar: one that's alive and has health, but a friendly

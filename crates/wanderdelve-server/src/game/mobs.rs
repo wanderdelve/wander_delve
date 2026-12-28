@@ -99,6 +99,7 @@ impl Game {
         if let Some(k) = &m.creature {
             c.npc = k.npc;
             c.classification = k.classification.clone();
+            c.sees_stealth = k.sees_stealth;
         }
         c.talk = self.combat.talk_of(id);
         c.skinnable = c.dead && self.combat.can_be_skinned(id);

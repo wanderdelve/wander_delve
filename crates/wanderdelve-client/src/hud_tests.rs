@@ -493,6 +493,32 @@ fn a_friendly_npc_shows_its_bar_only_once_its_hurt_or_targeted() {
 }
 
 #[test]
+fn a_stealth_seer_shows_its_mark_only_while_youre_stealthed() {
+    use crate::hud::shows_seer_mark;
+    let seer = |sees_stealth: bool, dead: bool| Character {
+        id: 7,
+        sees_stealth,
+        dead,
+        ..Default::default()
+    };
+    let you = |stealth: &str| Character {
+        id: 1,
+        stealth: stealth.into(),
+        ..Default::default()
+    };
+    assert!(
+        shows_seer_mark(&seer(true, false), &you("seen")),
+        "you're stealthed"
+    );
+    assert!(!shows_seer_mark(&seer(true, false), &you("")), "you aren't");
+    assert!(
+        !shows_seer_mark(&seer(false, false), &you("seen")),
+        "it can't see you"
+    );
+    assert!(!shows_seer_mark(&seer(true, true), &you("seen")), "it's dead");
+}
+
+#[test]
 fn your_frame_shows_your_main_resource_under_your_health() {
     use wanderdelve_rules::combat::Resource;
     let resource = |key: &str, kind: &str| Resource {

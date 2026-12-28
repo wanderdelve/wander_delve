@@ -62,6 +62,9 @@ pub struct Character {
     /// a rare mob, for its tooltip
     #[serde(default, skip_serializing_if = "is_default")]
     pub rare: bool,
+    /// a mob that sees through stealth, which shows a mark over it while you're stealthed
+    #[serde(default, rename = "seesStealth", skip_serializing_if = "is_default")]
+    pub sees_stealth: bool,
     /// a mob's: how many looks its creature has, 8 when left out. It looks like one of them, by its id.
     #[serde(default, skip_serializing_if = "is_default")]
     pub variants: i64,

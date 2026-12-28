@@ -680,6 +680,33 @@ fn a_copys_mobs_are_built_for_the_group_its_dungeon_is_for_unless_placed_for_the
     assert!(class_damage(&c, 5) > class_damage(&c, 1));
 }
 
+#[test]
+fn a_mob_that_sees_through_stealth_is_shown_as_one() {
+    let mut cellar = cellar_changed(None, |package| {
+        let cellar = package.lands.get_mut(DUNGEON).unwrap();
+        let mut spawn = cellar.records.get("spawns", "goblin0").unwrap().clone();
+        spawn.insert("creature".into(), serde_json::json!("seer"));
+        cellar.records.insert("spawns", "goblin0", spawn).unwrap();
+        let seer =
+            serde_json::json!({"id": "seer", "name": "Seer", "reaction": "hostile", "seesStealth": true});
+        package
+            .records
+            .insert("creatures", "seer", seer.as_object().unwrap().clone())
+            .unwrap();
+    });
+    let game = &mut cellar.game;
+    let _conn = play(game, 1, "Ada");
+    go_in(game, 1).unwrap();
+    let key = place(game, 1);
+    let shown: Vec<_> = mobs(game, &key)
+        .into_iter()
+        .filter_map(|m| game.mob_shown(m))
+        .map(|c| (c.name, c.sees_stealth))
+        .collect();
+    assert!(shown.contains(&("Seer".into(), true)), "{shown:?}");
+    assert!(shown.iter().any(|(n, s)| n != "Seer" && !s), "{shown:?}");
+}
+
 /// The copies a player's told of, as `copies` lists them.
 fn copies_told(conn: &mut Conn) -> Vec<serde_json::Value> {
     let heard = conn.heard();
