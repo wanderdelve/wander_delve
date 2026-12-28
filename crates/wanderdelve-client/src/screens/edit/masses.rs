@@ -151,7 +151,7 @@ impl EditScreen {
     }
 
     /// The mass under point (x, z) on the ground, the smallest where several are.
-    fn mass_under(&self, at: [f64; 2]) -> Option<Mass> {
+    pub(super) fn mass_under(&self, at: [f64; 2]) -> Option<Mass> {
         let (masses, _) = self.masses_here();
         masses
             .into_iter()
@@ -777,7 +777,8 @@ impl EditScreen {
     /// with its name, the picked one white; the markings as lines between their ends; and what's
     /// being drawn.
     pub(super) fn draw_masses(&self, painter: &egui::Painter, camera: &Camera, rect: egui::Rect) {
-        if self.brush.tool != Tool::Masses {
+        // The later stages stand in them.
+        if !matches!(self.brush.tool, Tool::Masses | Tool::Groups | Tool::Unit) {
             return;
         }
         let Some(editing) = &self.editing else { return };

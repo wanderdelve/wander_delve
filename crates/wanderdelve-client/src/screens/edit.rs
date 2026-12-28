@@ -197,9 +197,11 @@ pub struct EditScreen {
     placing: places::Placing,
     /// The Masses tool's state.
     massing: masses::Massing,
+    /// The Groups tool's state.
+    grouping: flow_groups::Grouping,
     /// The flow to work in once the Land's read again.
     flow_to_pick: Option<String>,
-    /// The Dungeon flows tool's clicks.
+    /// The Flows tool's clicks.
     dungeon_flows: dungeon_flows::Flowing,
     /// The Mobs and NPCs tool's kinds, clicks and list.
     uniting: units::Uniting,
@@ -278,6 +280,7 @@ mod dungeon_tests;
 mod erosion;
 mod finds;
 mod flow;
+mod flow_groups;
 mod gathering;
 mod grabs;
 mod graph;
@@ -456,6 +459,7 @@ impl EditScreen {
             placing: Default::default(),
             dungeon_flows: Default::default(),
             massing: Default::default(),
+            grouping: Default::default(),
             flow_to_pick: None,
             uniting: Default::default(),
             switching: Default::default(),
@@ -743,6 +747,7 @@ impl EditScreen {
             Tool::Place => self.place_keys(ui),
             Tool::Flows => self.flow_keys(ui),
             Tool::Masses => self.mass_keys(ui),
+            Tool::Groups => self.group_keys(ui),
             Tool::Path => self.path_keys(ui),
             Tool::Forces => self.force_keys(ui),
             Tool::Unit => self.unit_keys(ui),
@@ -790,6 +795,7 @@ impl EditScreen {
             Tool::Linkstone => self.linking.markers.picked.take().is_some(),
             Tool::Graph => self.graphing.escape(),
             Tool::Masses => self.massing.escape(),
+            Tool::Groups => self.grouping.escape(),
             Tool::Zone => self.zoning.escape(),
             Tool::SpawnArea => self.spawn_escape(),
             Tool::Area | Tool::Worn => self.outlined_escape(),
@@ -982,6 +988,7 @@ impl EditScreen {
         self.place_input(camera, rect, input);
         self.flow_input(camera, rect, input);
         self.mass_input(camera, rect, input);
+        self.group_input(camera, rect, input);
         self.planning_input(camera, rect, input);
         self.way_input(input);
         self.measure_input(input);
@@ -1030,6 +1037,7 @@ impl EditScreen {
         self.draw_places(ui.painter(), camera, rect);
         self.draw_flows(ui.painter(), camera, rect);
         self.draw_masses(ui.painter(), camera, rect);
+        self.draw_groups(ui.painter(), camera, rect);
         self.draw_planning(ui.painter(), camera, rect, pointer);
         self.draw_finds(ui.painter(), camera, rect, pointer, input.clicked);
         self.draw_review(ui.painter(), camera, rect, pointer);
@@ -1254,6 +1262,7 @@ impl Screen for EditScreen {
         self.place_window(ui.ctx());
         self.flow_window(ui.ctx());
         self.mass_window(ui.ctx());
+        self.group_window(ui.ctx());
         self.planning_window(ui.ctx());
         self.find_window(ui.ctx());
         self.review_window(ui.ctx());

@@ -44,6 +44,8 @@ pub enum Tool {
     Graph,
     /// A flow's masses, and the markings of the ways between them.
     Masses,
+    /// A flow's groups and patrols.
+    Groups,
     Gather,
     Zone,
     Location,
@@ -83,7 +85,7 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Tool; 62] = [
+    pub const ALL: [Tool; 63] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -116,6 +118,7 @@ impl Tool {
         Tool::Flows,
         Tool::Graph,
         Tool::Masses,
+        Tool::Groups,
         Tool::Gather,
         Tool::Zone,
         Tool::Location,
@@ -156,6 +159,7 @@ impl Tool {
                 Tool::Flows,
                 Tool::Graph,
                 Tool::Masses,
+                Tool::Groups,
                 Tool::Zone,
                 Tool::Location,
                 Tool::Area,
@@ -287,9 +291,10 @@ impl Tool {
             Tool::Arrival => "Arrivals",
             Tool::Portal => "Portals",
             Tool::Linkstone => "Linkstones",
-            Tool::Flows => "Dungeon flows",
+            Tool::Flows => "Flows",
             Tool::Graph => "Graph",
             Tool::Masses => "Masses",
+            Tool::Groups => "Groups",
             Tool::Gather => "Gathering",
             Tool::Zone => "Zones",
             Tool::Location => "Locations",
@@ -374,6 +379,9 @@ impl Tool {
             }
             Tool::Flows => {
                 "Click the ground to add a flow, or one to work in it  ·  drag to move one holding only a graph  ·  Delete takes away an empty one"
+            }
+            Tool::Groups => {
+                "Click in a mass to place a group, or on one to pick it  ·  drag one to move it  ·  Draw patrols: click each stop, then Finish patrol  ·  Delete takes away"
             }
             Tool::Masses => {
                 "Drag over the ground to draw a mass, or click one to pick it  ·  drag one picked to move it  ·  Mark ways: click in one mass, then another  ·  Delete takes away"
@@ -498,6 +506,7 @@ impl Tool {
                 | Tool::Place
                 | Tool::Flows
                 | Tool::Masses
+                | Tool::Groups
                 | Tool::Unit
                 | Tool::Finds
                 | Tool::Review
@@ -652,6 +661,7 @@ impl Brush {
             | Tool::Flows
             | Tool::Graph
             | Tool::Masses
+            | Tool::Groups
             | Tool::Gather
             | Tool::Zone
             | Tool::Location

@@ -2292,8 +2292,8 @@ fn places_are_placed_named_routed_hidden_from_the_map_and_taken_away() {
 fn flows_are_added_by_a_click_named_dragged_and_taken_away() {
     let dir = package();
     let mut harness = opened(&dir);
-    click(&mut harness, "Dungeon flows");
-    wait_for(&mut harness, "No flows yet: add one with the Dungeon flows tool");
+    click(&mut harness, "Flows");
+    wait_for(&mut harness, "No flows yet: add one with the Flows tool");
     let m = middle(&harness);
     hold(&mut harness, m + egui::vec2(-80.0, 0.0));
     wait_for(&mut harness, "Working in this flow");
@@ -2331,8 +2331,8 @@ fn masses_are_drawn_by_drags_changed_marked_between_and_taken_away() {
     let dir = package();
     let mut harness = opened(&dir);
     click(&mut harness, "Masses");
-    wait_for(&mut harness, "No flows yet: add one with the Dungeon flows tool");
-    click(&mut harness, "Dungeon flows");
+    wait_for(&mut harness, "No flows yet: add one with the Flows tool");
+    click(&mut harness, "Flows");
     let m = middle(&harness);
     hold(&mut harness, m + egui::vec2(0.0, -120.0));
     click(&mut harness, "Masses");
@@ -2488,6 +2488,77 @@ fn a_flow_s_structure_masses_are_drafted_and_drafted_again_and_what_wasn_t_settl
         records_saved(&mut harness, &dir, "placed-structures").len(),
         1,
         "drafted again in place"
+    );
+}
+
+/// Package `hills` as `package` makes it, open with a flow Keep worked in round the view's middle
+/// at the start, holding a yard 400 ft across.
+fn keep_yard() -> (tempfile::TempDir, Editing) {
+    use wanderdelve_edit::masses::{MassChange, MassType};
+    let dir = package();
+    let mut editing = Editing::open(dir.path(), None).unwrap();
+    editing.add_flow("Keep", &[2100.0, 3100.0]).unwrap();
+    editing.pick_flow(Some("keep")).unwrap();
+    let yard = MassChange {
+        at: Some(vec![2100.0, 3100.0]),
+        size: Some([600.0, 600.0]),
+        kind: Some(MassType::Surface),
+        ..MassChange::default()
+    };
+    editing.add_mass("Yard", &yard).unwrap();
+    editing.end_stroke();
+    (dir, editing)
+}
+
+#[test]
+fn groups_and_patrols_are_placed_by_clicks_named_tagged_dragged_and_taken_away() {
+    let (dir, editing) = keep_yard();
+    let mut harness = showing(editing);
+    click(&mut harness, "Groups");
+    wait_for(&mut harness, "0 groups, 0 patrols");
+    let m = middle(&harness);
+    hold(&mut harness, m + egui::vec2(-60.0, 0.0));
+    retype(&mut harness, "Name", "Gate guards");
+    click(&mut harness, "Tag to add");
+    click(&mut harness, "archer");
+    click(&mut harness, "Add tag");
+    wait_for(&mut harness, "archer ×");
+    let groups = records_saved(&mut harness, &dir, "groups");
+    assert_eq!(groups[0]["tags"], serde_json::json!(["archer"]));
+    assert_eq!(groups.len(), 1);
+    assert_eq!(
+        (&groups[0]["name"], &groups[0]["flow"]),
+        (&serde_json::json!("Gate guards"), &serde_json::json!("keep"))
+    );
+    assert_eq!(groups[0]["masses"], serde_json::json!(["yard"]));
+    let was = groups[0]["at"].clone();
+    drag(
+        &mut harness,
+        m + egui::vec2(-60.0, 0.0),
+        m + egui::vec2(-60.0, 30.0),
+    );
+    let now = records_saved(&mut harness, &dir, "groups")[0]["at"].clone();
+    assert!(
+        now[2].as_f64().unwrap() < was[2].as_f64().unwrap() - 10.0,
+        "dragged toward the camera: {was} to {now}"
+    );
+    click(&mut harness, "Draw patrols");
+    wait_for(&mut harness, "Click where it starts");
+    for dx in [-160.0, -100.0, -40.0] {
+        hold(&mut harness, m + egui::vec2(dx, -60.0));
+    }
+    wait_for(&mut harness, "2 stops");
+    click(&mut harness, "Finish patrol");
+    wait_for(&mut harness, "1 group, 1 patrol");
+    let groups = records_saved(&mut harness, &dir, "groups");
+    let patrol = groups.iter().find(|g| g["path"].is_array()).unwrap();
+    assert_eq!(patrol["path"].as_array().unwrap().len(), 2);
+    harness.key_press(egui::Key::Delete);
+    testing::settle(&mut harness);
+    assert_eq!(
+        records_saved(&mut harness, &dir, "groups").len(),
+        1,
+        "the patrol picked is gone"
     );
 }
 

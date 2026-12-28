@@ -1,4 +1,4 @@
-//! The Dungeon flows tool: the Land's flows as markers on the ground, each a dungeon's design
+//! The Flows tool: the Land's flows as markers on the ground, each a dungeon's design
 //! stages tied to a point. A click on the ground adds one, a click on one picks it to work in, and
 //! dragging one moves it while it holds only a graph. The flow picked is the one the Graph tool and
 //! the other stages work in, and the panel picks it too.
@@ -15,7 +15,7 @@ use crate::theme;
 /// A flow's colour on the view.
 const FLOW: egui::Color32 = egui::Color32::from_rgb(230, 150, 90);
 
-/// The Dungeon flows tool's state: the markers' clicks.
+/// The Flows tool's state: the markers' clicks.
 #[derive(Default)]
 pub(super) struct Flowing {
     pub(super) markers: Markers,
@@ -72,7 +72,7 @@ impl EditScreen {
     pub(super) fn flow_picker(&mut self, ui: &mut egui::Ui) {
         let flows = self.flows();
         if flows.is_empty() {
-            ui.label(theme::muted("No flows yet: add one with the Dungeon flows tool"));
+            ui.label(theme::muted("No flows yet: add one with the Flows tool"));
             return;
         }
         let picked = self.flow_picked();
@@ -140,7 +140,7 @@ impl EditScreen {
         }
         ui.add(
             egui::Label::new(theme::muted(
-                "The Graph and Masses tools edit its stages while it's picked.",
+                "The Graph, Masses and Groups tools edit its stages while it's picked.",
             ))
             .wrap(),
         );
@@ -218,7 +218,10 @@ impl EditScreen {
 
     /// The flows over the view, each a diamond with its name, the one worked in white.
     pub(super) fn draw_flows(&self, painter: &egui::Painter, camera: &Camera, rect: egui::Rect) {
-        if !matches!(self.brush.tool, Tool::Flows | Tool::Graph | Tool::Masses) {
+        if !matches!(
+            self.brush.tool,
+            Tool::Flows | Tool::Graph | Tool::Masses | Tool::Groups
+        ) {
             return;
         }
         let Some(editing) = &self.editing else { return };
