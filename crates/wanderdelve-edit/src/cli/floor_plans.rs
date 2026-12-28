@@ -56,11 +56,12 @@ fn read(land: &OnLand) -> Result<(wanderdelve_render::plans::Plans, String, Vec<
 pub fn floor_plan(command: FloorPlanCommand) -> Result<Printed> {
     match command {
         FloorPlanCommand::Picture(pin) => {
-            let (plans, id, unread) = read(&pin.land)?;
-            let world = wanderdelve_world::World::open_among(&pin.land.folder, &pin.packages)
-                .map_err(|e| anyhow::anyhow!("couldn't read {}: {e}", pin.land.folder.display()))?;
+            let land = &pin.land.land;
+            let (plans, id, unread) = read(land)?;
+            let world = wanderdelve_world::World::open_among(&land.folder, &pin.packages)
+                .map_err(|e| anyhow::anyhow!("couldn't read {}: {e}", land.folder.display()))?;
             let layer = wanderdelve_ground::Layer::Structures;
-            let drawn = super::masses::from_behind(&pin, &world, &id, Vec::new(), layer)?;
+            let drawn = super::masses::from_behind(&pin, &world, &id, (Vec::new(), Vec::new()), layer)?;
             Printed::json(&json!({ "out": drawn, "floors": plans.floors.len(), "unread": unread }))
         }
         FloorPlanCommand::Viewer { land, out } => {
@@ -103,6 +104,7 @@ pub fn floor_plan(command: FloorPlanCommand) -> Result<Printed> {
                 figures: Vec::new(),
                 shapes: wanderdelve_render::plans::shapes(&plans),
                 layer: wanderdelve_ground::Layer::Bare,
+                floors: Vec::new(),
             };
             let gpu = wanderdelve_render::Gpu::headless()?;
             let drawn = wanderdelve_render::views::draw_shown(&gpu, &world, &id, &views, &out, how, shown)?;

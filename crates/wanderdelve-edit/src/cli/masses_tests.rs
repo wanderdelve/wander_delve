@@ -112,7 +112,7 @@ fn masses_and_markings_are_added_changed_listed_and_taken_away() {
 }
 
 #[test]
-fn a_picture_of_masses_is_of_a_dungeon() {
+fn a_picture_of_masses_is_of_a_flow_or_an_old_dungeon() {
     let dir = hills();
     let f = dir.path().to_str().unwrap();
     let out = dir.path().join("view.png");
@@ -126,17 +126,17 @@ fn a_picture_of_masses_is_of_a_dungeon() {
         out.to_str().unwrap(),
     ])
     .unwrap_err();
-    assert!(why.to_string().contains("only a dungeon"), "{why}");
+    assert!(why.to_string().contains("--flow"), "{why}");
 }
 
 #[test]
-fn an_overview_needs_a_dungeon_with_masses() {
+fn an_overview_needs_a_flow_or_old_dungeon_with_masses() {
     let dir = hills();
     let f = dir.path().to_str().unwrap();
     let out = dir.path().join("overview");
     let out = out.to_str().unwrap();
     let why = delvedit(&["mass", "overview", f, "--out", out]).unwrap_err();
-    assert!(why.to_string().contains("only a dungeon"), "{why}");
+    assert!(why.to_string().contains("--flow"), "{why}");
     new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
     let packages = dir.path().join("none");
     let args = ["mass", "overview", f, "--dungeon", "cellar", "--out", out];
@@ -178,13 +178,13 @@ fn an_overview_draws_each_view_of_the_masses_labelled() {
 }
 
 #[test]
-fn a_viewer_page_is_written_for_a_dungeons_masses() {
+fn a_viewer_page_is_written_for_a_flow_s_or_old_dungeon_s_masses() {
     let dir = hills();
     let f = dir.path().to_str().unwrap();
     let out = dir.path().join("cellar.html");
     let out_s = out.to_str().unwrap();
     let why = delvedit(&["mass", "viewer", f, "--out", out_s]).unwrap_err();
-    assert!(why.to_string().contains("only a dungeon"), "{why}");
+    assert!(why.to_string().contains("--flow"), "{why}");
     new_dungeon(dir.path(), "Cellar", &DungeonChange::default()).unwrap();
     let on = ["--dungeon", "cellar"];
     let why = delvedit(&[&["mass", "viewer", f, "--out", out_s][..], &on[..]].concat()).unwrap_err();
@@ -388,4 +388,61 @@ fn a_flow_s_masses_have_a_type_and_a_surface_mass_is_lifted_by_a_height() {
     assert!(why.to_string().contains("structure, cave, surface"), "{why}");
     let listed = run(&["mass", "list"]).unwrap();
     assert_eq!(listed["masses"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn a_flow_s_viewer_page_is_titled_for_it_and_shows_a_surface_mass_open_to_the_sky() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    delvedit(&["flow", "add", f, "--name", "Old Keep", "--at", "100,100"]).unwrap();
+    let on = ["--flow", "old-keep"];
+    let yard = [
+        "mass", "add", f, "--name", "Yard", "--type", "surface", "--at", "100,100", "--size", "40,20",
+    ];
+    delvedit(&[&yard[..], &on[..]].concat()).unwrap();
+    let out = dir.path().join("keep.html");
+    delvedit(
+        &[
+            &["mass", "viewer", f, "--out", out.to_str().unwrap()][..],
+            &on[..],
+        ]
+        .concat(),
+    )
+    .unwrap();
+    let page = std::fs::read_to_string(&out).unwrap();
+    assert!(page.contains("Old Keep"), "titled for the flow");
+    assert!(page.contains("a surface mass on the ground"));
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_flow_s_overview_draws_its_masses_on_the_land_s_ground() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    delvedit(&["flow", "add", f, "--name", "Keep", "--at", "100,100"]).unwrap();
+    let on = ["--flow", "keep"];
+    for add in [
+        &[
+            "mass", "add", f, "--name", "Hall", "--at", "100,100", "--size", "60,30", "--height", "20",
+        ][..],
+        &[
+            "mass", "add", f, "--name", "Yard", "--type", "surface", "--at", "100,140", "--size", "40,40",
+        ][..],
+    ] {
+        delvedit(&[add, &on[..]].concat()).unwrap();
+    }
+    let out = dir.path().join("overview");
+    let packages = dir.path().join("none");
+    let args = [
+        "mass",
+        "overview",
+        f,
+        "--out",
+        out.to_str().unwrap(),
+        "--size",
+        "320x200",
+    ];
+    let drawn =
+        delvedit(&[&args[..], &on[..], &["--packages", packages.to_str().unwrap()]].concat()).unwrap();
+    assert_eq!(drawn.as_array().unwrap().len(), 5, "{drawn}");
 }

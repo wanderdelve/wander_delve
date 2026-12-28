@@ -69,20 +69,21 @@ pub enum MassCommand {
         #[arg(long)]
         id: String,
     },
-    /// Writes a page that shows the dungeon's masses whole, labelled, to turn, pan and zoom round in a
+    /// Writes a page that shows the masses whole, labelled, to turn, pan and zoom round in a
     /// browser: one file that downloads nothing. Prints the file.
     Viewer {
         #[command(flatten)]
-        land: OnLand,
+        land: InFlow,
         /// The page's file, such as castle.html.
         #[arg(long)]
         out: std::path::PathBuf,
     },
-    /// Draws the dungeon's masses whole, from above at each corner and from straight over them, each
-    /// mass labelled with its name. Prints the files. Changes nothing.
+    /// Draws the masses whole, from above at each corner and from straight over them, each mass
+    /// labelled with its name. On a Land they stand on its ground. Prints the files. Changes nothing.
     Overview(OverviewArgs),
-    /// Draws the dungeon as play does, from behind a person standing at a pin, to see the masses'
-    /// size round someone. Prints the file. Changes nothing.
+    /// Draws the masses as play does, from behind a person standing at a pin, to see their size
+    /// round someone. On a Land the person stands on its ground or a mass's floor. Prints the file.
+    /// Changes nothing.
     Picture(PinArgs),
 }
 
@@ -90,7 +91,7 @@ pub enum MassCommand {
 #[derive(clap::Args, Debug)]
 pub struct PinArgs {
     #[command(flatten)]
-    pub land: OnLand,
+    pub land: InFlow,
     /// Where the person stands, X,Y,Z in feet.
     #[arg(long, value_parser = point, allow_hyphen_values = true)]
     pub at: [f64; 3],
@@ -115,7 +116,7 @@ pub struct PinArgs {
 #[derive(clap::Args, Debug)]
 pub struct OverviewArgs {
     #[command(flatten)]
-    land: OnLand,
+    land: InFlow,
     /// The folder the pictures go in, one for each view.
     #[arg(long)]
     out: std::path::PathBuf,
@@ -326,29 +327,38 @@ pub(super) fn mass(command: MassCommand) -> Result<Printed> {
         }
         MassCommand::Mark(c) => mark(c),
         MassCommand::Picture(pin) => {
-            let (world, id, masses, marks) = read_masses(&pin.land, &pin.packages)?;
-            let shapes = wanderdelve_render::masses::shapes(&masses, &marks);
-            let drawn = from_behind(&pin, &world, &id, shapes, wanderdelve_ground::Layer::Masses)?;
-            Printed::json(&json!({ "out": drawn, "masses": masses.len(), "marks": marks.len() }))
+            let seen = read_masses(&pin.land, &pin.packages)?;
+            let (masses, marks) = (seen.masses.len(), seen.marks.len());
+            let drawn = from_behind(
+                &pin,
+                &seen.world,
+                &seen.id,
+                (seen.shapes, seen.floors),
+                seen.layer,
+            )?;
+            Printed::json(&json!({ "out": drawn, "masses": masses, "marks": marks }))
         }
         MassCommand::Overview(args) => overview(&args),
         MassCommand::Draft { land, replace } => draft(&land, replace),
         MassCommand::Settled { land, id } => settled(&land, &id),
         MassCommand::Viewer { land, out } => {
-            let editing = editing(&land)?;
-            let id = editing
-                .dungeon()
-                .ok_or_else(|| anyhow::anyhow!("only a dungeon has masses: open one with --dungeon"))?
-                .to_string();
+            let editing = editing_in(&land)?;
             let masses = editing.masses().map_err(msg)?;
             if masses.is_empty() {
-                anyhow::bail!("the dungeon has no masses to show");
+                anyhow::bail!("there are no masses to show");
             }
             let marks = editing.marks().map_err(msg)?;
-            let title = crate::dungeons::dungeons(&land.folder)
-                .ok()
-                .and_then(|all| all.into_iter().find(|d| d.id == id))
-                .map_or(id, |d| d.name);
+            let title = match (editing.dungeon(), editing.flow()) {
+                (Some(id), _) => crate::dungeons::dungeons(&land.land.folder)
+                    .ok()
+                    .and_then(|all| all.into_iter().find(|d| d.id == id))
+                    .map_or(id.to_string(), |d| d.name),
+                (None, flow) => {
+                    let flow = flow.unwrap_or_default();
+                    let named = editing.flows().into_iter().find(|f| f.id == flow);
+                    named.map_or(flow.to_string(), |f| f.name)
+                }
+            };
             let groups = editing.groups().map_err(msg)?;
             let page = crate::mass_views::viewer(&title, &masses, &marks, &groups);
             std::fs::write(&out, page)?;
@@ -357,38 +367,66 @@ pub(super) fn mass(command: MassCommand) -> Result<Printed> {
     }
 }
 
-/// The dungeon `land` opens, as a World among `packages` sees it, with its id and its masses and
-/// markings.
-type Masses = (
-    wanderdelve_world::World,
-    String,
-    Vec<crate::masses::Mass>,
-    Vec<crate::masses::Mark>,
-);
+/// What the masses' pictures draw: the place, as a World among the packages sees it, by the id it's
+/// drawn by; the masses and markings; the shapes they're drawn with; the floors to stand on that the
+/// place doesn't keep, as slabs' records; and what of the place is drawn.
+struct Seen {
+    world: wanderdelve_world::World,
+    id: String,
+    masses: Vec<crate::masses::Mass>,
+    marks: Vec<crate::masses::Mark>,
+    shapes: Vec<wanderdelve_render::shapes::Shape>,
+    floors: Vec<serde_json::Value>,
+    layer: wanderdelve_ground::Layer,
+}
 
-fn read_masses(land: &OnLand, packages: &std::path::Path) -> Result<Masses> {
+/// The masses `land` opens, in its flow on a Land or in an old dungeon, as the World among
+/// `packages` sees them. An old dungeon is drawn as its masses' floors only; a Land is drawn whole,
+/// with its flow's masses' floors to stand on too.
+fn read_masses(land: &InFlow, packages: &std::path::Path) -> Result<Seen> {
     use anyhow::Context;
-    let editing = editing(land)?;
-    let id = editing
-        .dungeon()
-        .ok_or_else(|| anyhow::anyhow!("only a dungeon has masses: open one with --dungeon"))?
-        .to_string();
-    let world = wanderdelve_world::World::open_among(&land.folder, packages)
-        .with_context(|| format!("couldn't read {}", land.folder.display()))?;
-    let (masses, marks) = wanderdelve_world::masses::masses_in(&world.source, &id);
-    Ok((world, id, masses, marks))
+    let editing = editing_in(land)?;
+    let masses = editing.masses().map_err(anyhow::Error::msg)?;
+    let masses: Vec<_> = masses.into_iter().filter(|m| m.refusal().is_none()).collect();
+    let marks = editing.marks().map_err(anyhow::Error::msg)?;
+    let folder = &land.land.folder;
+    let world = wanderdelve_world::World::open_among(folder, packages)
+        .with_context(|| format!("couldn't read {}", folder.display()))?;
+    let mut shapes = wanderdelve_render::masses::shapes(&masses, &marks);
+    let (id, floors, layer) = match editing.dungeon() {
+        Some(id) => (id.to_string(), Vec::new(), wanderdelve_ground::Layer::Masses),
+        None => {
+            let ground = |x: f64, z: f64| editing.terrain.height_at(x, z);
+            shapes.extend(wanderdelve_render::masses::outlines(&masses, ground));
+            let floors = masses.iter().filter_map(|m| m.floor_slab()).collect();
+            (
+                editing.land().to_string(),
+                floors,
+                wanderdelve_ground::Layer::Play,
+            )
+        }
+    };
+    Ok(Seen {
+        world,
+        id,
+        masses,
+        marks,
+        shapes,
+        floors,
+        layer,
+    })
 }
 
 /// Views of the masses whole, labelled, into `args.out`.
 fn overview(args: &OverviewArgs) -> Result<Printed> {
     use wanderdelve_render::views::{Drawing, Shown};
-    let (world, id, masses, marks) = read_masses(&args.land, &args.packages)?;
-    if masses.is_empty() {
-        anyhow::bail!("the dungeon has no masses to draw");
+    let seen = read_masses(&args.land, &args.packages)?;
+    if seen.masses.is_empty() {
+        anyhow::bail!("there are no masses to draw");
     }
     let (w, h) = args.size;
     let aspect = w as f32 / h as f32;
-    let views = crate::mass_views::overview(&masses, aspect);
+    let views = crate::mass_views::overview(&seen.masses, aspect);
     let how = Drawing {
         size: args.size,
         fogged: false,
@@ -397,29 +435,29 @@ fn overview(args: &OverviewArgs) -> Result<Printed> {
     };
     let shown = Shown {
         figures: Vec::new(),
-        shapes: wanderdelve_render::masses::shapes(&masses, &marks),
-        layer: wanderdelve_ground::Layer::Masses,
+        shapes: seen.shapes,
+        layer: seen.layer,
+        floors: seen.floors,
     };
     let gpu = wanderdelve_render::Gpu::headless()?;
-    let drawn = wanderdelve_render::views::draw_shown(&gpu, &world, &id, &views, &args.out, how, shown)?;
+    let drawn =
+        wanderdelve_render::views::draw_shown(&gpu, &seen.world, &seen.id, &views, &args.out, how, shown)?;
     for (file, view) in drawn.iter().zip(&views) {
         let camera = view.camera(aspect, |_, _| 0.0);
-        let spots = crate::mass_views::label_spots(&masses, &camera, args.size);
+        let spots = crate::mass_views::label_spots(&seen.masses, &camera, args.size);
         let image = image::open(file)?.to_rgba8();
         crate::mass_views::labelled(image, &spots).save(file)?;
     }
     Printed::json(&json!(drawn))
 }
 
-/// The view from `back` feet behind a person standing at `at`, facing `yaw` degrees, in the
-/// dungeon `land` opens, drawn into `out`.
-/// The picture `pin` asks for, drawn from behind a person in dungeon `id` of `world`, showing
-/// `layer` of it and `shapes`. Gives the file written.
+/// The picture `pin` asks for, drawn from behind a person in place `id` of `world`, showing `layer`
+/// of it, and `shapes` and `floors` to stand on that it doesn't keep. Gives the file written.
 pub(super) fn from_behind(
     pin: &PinArgs,
     world: &wanderdelve_world::World,
     id: &str,
-    shapes: Vec<wanderdelve_render::shapes::Shape>,
+    (shapes, floors): (Vec<wanderdelve_render::shapes::Shape>, Vec<serde_json::Value>),
     layer: wanderdelve_ground::Layer,
 ) -> Result<std::path::PathBuf> {
     use anyhow::Context;
@@ -463,6 +501,7 @@ pub(super) fn from_behind(
         figures,
         shapes,
         layer,
+        floors,
     };
     let gpu = wanderdelve_render::Gpu::headless()?;
     let dir = out.parent().filter(|d| !d.as_os_str().is_empty());

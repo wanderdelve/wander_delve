@@ -1,11 +1,11 @@
-//! Views of a dungeon's masses whole: from above at each corner and from straight over them, each
-//! fitted to them all, and a label over each mass.
+//! Views of a flow's or old dungeon's masses whole: from above at each corner and from straight
+//! over them, each fitted to them all, and a label over each mass.
 
 use glam::Vec3;
 use image::RgbaImage;
 use wanderdelve_render::Camera;
 use wanderdelve_render::views::View;
-use wanderdelve_world::masses::{Mark, MarkKind, Mass, Shape};
+use wanderdelve_world::masses::{Mark, MarkKind, Mass, MassType, Shape};
 
 use crate::graph_picture::Canvas;
 use crate::groups::Group;
@@ -226,10 +226,14 @@ pub fn scene(masses: &[Mass], marks: &[Mark]) -> Scene {
             edge_on: edged.map(|(_, e)| hsla(60, 85, e)),
             label: Some(n),
         };
+        // A surface mass is open to the sky: its floor alone.
+        let walled = !m.is_surface();
         scene.faces.push(face(ring(floor), 0.45, 0.7, Some((0.9, 0.9))));
-        scene.faces.push(face(ring(top), 0.06, 0.2, Some((0.5, 0.9))));
+        if walled {
+            scene.faces.push(face(ring(top), 0.06, 0.2, Some((0.5, 0.9))));
+        }
         let edged = (m.shape != Shape::Round).then_some((0.45, 0.9));
-        for (i, &[ax, az]) in outline.iter().enumerate() {
+        for (i, &[ax, az]) in outline.iter().enumerate().filter(|_| walled) {
             let [bx, bz] = outline[(i + 1) % outline.len()];
             let side = vec![[ax, floor, az], [bx, floor, bz], [bx, top, bz], [ax, top, az]];
             scene.faces.push(face(side, 0.08, 0.22, edged));
@@ -247,7 +251,11 @@ pub fn scene(masses: &[Mass], marks: &[Mark]) -> Scene {
         };
         let mut info = vec![
             format!("space: {}", m.space.as_deref().unwrap_or("none, a spare room")),
-            format!("{shape}, {} ft high", m.height),
+            match (m.kind, m.lifted) {
+                (MassType::Surface, true) => format!("{shape}, a surface mass lifted to {floor} ft"),
+                (MassType::Surface, false) => format!("{shape}, a surface mass on the ground"),
+                (kind, _) => format!("{shape}, a {} mass {} ft high", kind.name(), m.height),
+            },
             match m.cut {
                 Some(c) => format!("cut {} ft from its middle toward {}°", c.at, c.toward),
                 None => String::new(),

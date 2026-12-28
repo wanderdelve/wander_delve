@@ -126,6 +126,7 @@ impl Scene {
         continent: &str,
         how: Drawing,
         layer: wanderdelve_ground::Layer,
+        floors: Vec<serde_json::Value>,
     ) -> anyhow::Result<Scene> {
         use wanderdelve_ground::{Ground, Layer};
         let source = world.source.clone();
@@ -136,7 +137,8 @@ impl Scene {
             Some(dungeon) if layer != Layer::Play => Ground::of_dungeon_layer(source.clone(), dungeon, layer),
             _ => None,
         }
-        .unwrap_or_else(|| Ground::of_place(source, &world.dungeons, continent));
+        .unwrap_or_else(|| Ground::of_place(source, &world.dungeons, continent))
+        .with_floors(floors);
         let ground = std::sync::Arc::new(place);
         let mut renderer = crate::Renderer::drawing(gpu, how.settings);
         renderer.fogged = how.fogged;
@@ -198,6 +200,8 @@ pub struct Shown {
     pub figures: Vec<crate::characters::figures::Figure>,
     /// Shapes over it, such as a dungeon's masses.
     pub shapes: Vec<crate::shapes::Shape>,
+    /// Floors to stand on in it that it doesn't keep, as slabs' records: a flow's masses' floors.
+    pub floors: Vec<serde_json::Value>,
     /// What of a dungeon's ground is drawn: all that's played in, or one stage's.
     pub layer: wanderdelve_ground::Layer,
 }
@@ -213,7 +217,7 @@ pub fn draw_shown(
     shown: Shown,
 ) -> anyhow::Result<Vec<std::path::PathBuf>> {
     std::fs::create_dir_all(out)?;
-    let mut scene = Scene::new(gpu, world, continent, how, shown.layer)?;
+    let mut scene = Scene::new(gpu, world, continent, how, shown.layer, shown.floors)?;
     if !shown.figures.is_empty() {
         scene.renderer.figures = Some(std::sync::Arc::new(std::sync::Mutex::new(shown.figures)));
     }
@@ -245,7 +249,14 @@ pub fn time(
     list: &[View],
     how: Drawing,
 ) -> anyhow::Result<Option<Vec<Times>>> {
-    let mut scene = Scene::new(gpu, world, continent, how, wanderdelve_ground::Layer::Play)?;
+    let mut scene = Scene::new(
+        gpu,
+        world,
+        continent,
+        how,
+        wanderdelve_ground::Layer::Play,
+        Vec::new(),
+    )?;
     let mut all = Vec::new();
     for view in list {
         let camera = scene.look(gpu, view, how.size);

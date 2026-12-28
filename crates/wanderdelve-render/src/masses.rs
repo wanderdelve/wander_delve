@@ -21,6 +21,10 @@ pub const EDGE_FT: f32 = 0.3;
 pub const ROUND_EDGES: usize = 8;
 /// How long a piece of wall is at most, ft: each piece is left out where it's inside another mass.
 pub const PIECE_FT: f64 = 2.0;
+/// How wide a surface mass's outline is, ft, how far over the ground it's drawn, and its colour.
+pub const OUTLINE_FT: f32 = 1.0;
+pub const OUTLINE_OVER_FT: f64 = 0.3;
+pub const OUTLINE_COLOR: [f32; 3] = [0.55, 0.9, 0.95];
 /// How wide a marking's line is, ft, and how opaque.
 pub const MARK_FT: f32 = 1.2;
 pub const MARK_OPACITY: f32 = 0.9;
@@ -37,11 +41,14 @@ pub fn mark_color(kind: MarkKind) -> [f32; 3] {
 }
 
 /// The shapes `masses` and `marks` are drawn with: their walls and ceilings, their edges, and a line
-/// for each marking.
+/// for each marking. A surface mass has no walls: `outlines` draws it.
 pub fn shapes(masses: &[Mass], marks: &[Mark]) -> Vec<Shape> {
     let mut walls = Mesh::default();
     let mut edges = Mesh::default();
     for (n, m) in masses.iter().enumerate() {
+        if m.is_surface() {
+            continue;
+        }
         let others: Vec<&Mass> = masses
             .iter()
             .enumerate()
@@ -69,6 +76,41 @@ pub fn shapes(masses: &[Mass], marks: &[Mark]) -> Vec<Shape> {
         ));
     }
     out
+}
+
+/// The outline of each surface mass among `masses`, an edge round it: on the ground, as
+/// `ground` gives its height at x, z, or where it's lifted to.
+pub fn outlines(masses: &[Mass], ground: impl Fn(f64, f64) -> Option<f64>) -> Vec<Shape> {
+    let mut edges = Mesh::default();
+    for m in masses.iter().filter(|m| m.is_surface()) {
+        let corners = m.outline();
+        let y_at = |x: f64, z: f64| match m.lifted {
+            true => m.at[1],
+            false => ground(x, z).unwrap_or(m.at[1]) + OUTLINE_OVER_FT,
+        };
+        for (i, &a) in corners.iter().enumerate() {
+            let b = corners[(i + 1) % corners.len()];
+            let pieces = ((b[0] - a[0]).hypot(b[1] - a[1]) / PIECE_FT).ceil().max(1.0) as usize;
+            let at = |t: f64| {
+                let [x, z] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+                Vec3::new(x as f32, y_at(x, z) as f32, z as f32)
+            };
+            for p in 0..pieces {
+                let (s, e) = (p as f64 / pieces as f64, (p + 1) as f64 / pieces as f64);
+                add_line(&mut edges, at(s), at(e), OUTLINE_FT);
+            }
+        }
+    }
+    if edges.triangles.is_empty() {
+        return Vec::new();
+    }
+    vec![area(
+        Arc::new(edges),
+        Vec3::ZERO,
+        0.0,
+        OUTLINE_COLOR,
+        EDGE_OPACITY,
+    )]
 }
 
 fn v3([x, y, z]: [f64; 3]) -> Vec3 {

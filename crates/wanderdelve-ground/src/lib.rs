@@ -242,6 +242,9 @@ pub struct Ground {
     kept: Cache<String, Arc<dyn Any + Send + Sync>>,
     /// Builds plates' meshes ahead of need, once started (warm.rs).
     warmer: warm::Warmer,
+    /// Floors to stand on that the Land doesn't keep, as slabs' records: a flow's masses' floors, in
+    /// the masses tool's views (Ground::with_floors).
+    floors: Vec<serde_json::Value>,
 }
 
 /// Where a Land's files are: the package that holds it, its folder, and the Land's key there.
@@ -283,6 +286,13 @@ impl Ground {
     /// The World package's slug, whose own records its Lands name bare.
     pub fn slug(&self) -> &str {
         &self.source.slug
+    }
+
+    /// The same ground with `floors` to stand on too, each a slab's record, which the Land doesn't
+    /// keep: a flow's masses' floors, as the masses tool shows them.
+    pub fn with_floors(mut self, floors: Vec<serde_json::Value>) -> Ground {
+        self.floors = floors;
+        self
     }
 
     /// Land `continent` of a World package.
@@ -334,6 +344,7 @@ impl Ground {
             shut: NavShut::default(),
             kept: Cache::default(),
             warmer: warm::Warmer::default(),
+            floors: Vec::new(),
         }
     }
 
@@ -674,6 +685,8 @@ impl Ground {
                     })
                     .collect();
             }
+            let floors = self.floors.iter().enumerate();
+            slabs.extend(floors.map(|(n, v)| (format!("floor-{n}"), v.clone())));
             if layer == dungeon::Layer::Bare {
                 slabs.clear();
             }
