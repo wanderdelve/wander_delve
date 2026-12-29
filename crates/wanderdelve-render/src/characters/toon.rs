@@ -1151,6 +1151,20 @@ pub fn person_regions(look: &Look) -> (BodyMesh, Vec<u8>) {
     (mesh, regions)
 }
 
+/// The bones a look's trappings take away, each with every bone below it: a limb given up.
+pub fn cut_bones(look: &Look) -> Vec<String> {
+    let mut out = Vec::new();
+    for side in ["l", "r"] {
+        if cult::lost_arm(look, side) {
+            out.push(format!("upperarm_{side}"));
+        }
+        if cult::lost_leg(look, side) {
+            out.push(format!("thigh_{side}"));
+        }
+    }
+    out
+}
+
 /// The areas a person's colors come from: the look's own, then each worn piece's main and trim
 /// as `armor:<slot>:main` and `armor:<slot>:trim`, as the painter names them.
 pub const AREAS: [&str; 9] = [

@@ -9,6 +9,12 @@
 //!   parts it changes or adds are variants named `<part>|<key>=<value>`; the plain parts it
 //!   changes or takes away are its `hides`. Options don't know about each other: a reader puts
 //!   them on one after another, a later one winning.
+//! - Options worn together that make what none makes alone, such as a habit cut over a robe, are
+//!   an option of their own, their keys and values joined with `+`, after the options they're made
+//!   of. It has only what they make together.
+//! - An option that takes a limb away `cuts` its bone: a reader leaves out every face that bone or
+//!   one below it moves most. A part a trapping puts on is `uncut`, and one built without the limb
+//!   already lists it in its `without`.
 //! - A flesh's wear and whether it wears clothes go on as the file is read, so a flesh's variants
 //!   are only the parts it reshapes. Its option has its `wear` and whether it's `bare`, its
 //!   clothes the skin's colors.
@@ -252,6 +258,109 @@ fn pieces(m: &BodyMesh) -> BTreeMap<String, Piece> {
         if p.flows.chunks(6).all(|f| f[0] == 0.0) {
             p.flows.clear();
         }
+    }
+    out
+}
+
+/// The option of `halves` worn together, made of the options `single` has for them, unless one
+/// isn't there or it's been tried.
+fn combined(
+    halves: &[(String, String)],
+    single: &HashMap<(String, String), &Choice>,
+    tried: &mut Vec<Vec<(String, String)>>,
+) -> Option<Choice> {
+    if tried.iter().any(|t| t == halves) {
+        return None;
+    }
+    tried.push(halves.to_vec());
+    let mut patch = json!({});
+    for h in halves {
+        merge(&mut patch, &single.get(h)?.patch);
+    }
+    let key: Vec<&str> = halves.iter().map(|h| h.0.as_str()).collect();
+    let value: Vec<&str> = halves.iter().map(|h| h.1.as_str()).collect();
+    Some(Choice {
+        key: key.join("+"),
+        value: value.join("+"),
+        patch,
+    })
+}
+
+/// `other`'s keys set over `patch`'s, lists joined and objects merged.
+fn merge(patch: &mut Value, other: &Value) {
+    for (k, v) in other.as_object().into_iter().flatten() {
+        match (patch.get_mut(k), v) {
+            (Some(Value::Array(a)), Value::Array(b)) => a.extend(b.iter().cloned()),
+            (Some(Value::Object(a)), Value::Object(b)) => {
+                a.extend(b.iter().map(|(k, v)| (k.clone(), v.clone())));
+            }
+            _ => {
+                patch[k] = v.clone();
+            }
+        }
+    }
+}
+
+/// `pieces` with the faces bones `cut` take away cut from them, those left with none left out.
+fn cut_from(
+    pieces: &BTreeMap<String, Piece>,
+    cut: &[String],
+    whole: &dyn Fn(&str) -> bool,
+) -> BTreeMap<String, Piece> {
+    let mut out = BTreeMap::new();
+    for (name, p) in pieces {
+        if whole(name) {
+            out.insert(name.clone(), p.clone());
+            continue;
+        }
+        let kept: Vec<usize> = (0..p.weights.len() / 12)
+            .filter(|&f| {
+                let heaviest = |k: usize| {
+                    let c = f * 3 + k;
+                    let most = (0..4)
+                        .max_by(|&a, &b| p.weights[c * 4 + a].total_cmp(&p.weights[c * 4 + b]))
+                        .unwrap_or(0);
+                    p.joints[c * 4 + most].as_str()
+                };
+                !super::assemble::cut_face(cut, heaviest)
+            })
+            .collect();
+        if kept.is_empty() {
+            continue;
+        }
+        let take = |v: &Vec<f32>, per: usize| -> Vec<f32> {
+            if v.is_empty() {
+                return Vec::new();
+            }
+            kept.iter()
+                .flat_map(|&f| v[f * 3 * per..(f + 1) * 3 * per].iter().copied())
+                .collect()
+        };
+        let corners = |f: usize| f * 3..(f + 1) * 3;
+        out.insert(
+            name.clone(),
+            Piece {
+                positions: take(&p.positions, 3),
+                colors: take(&p.colors, 3),
+                joints: kept
+                    .iter()
+                    .flat_map(|&f| p.joints[f * 12..(f + 1) * 12].iter().cloned())
+                    .collect(),
+                weights: take(&p.weights, 4),
+                paints: kept
+                    .iter()
+                    .flat_map(|&f| p.paints[corners(f)].iter().cloned())
+                    .collect(),
+                wears: kept
+                    .iter()
+                    .flat_map(|&f| p.wears[corners(f)].iter().cloned())
+                    .collect(),
+                mail: take(&p.mail, 1),
+                pattern_at: take(&p.pattern_at, 3),
+                glows: take(&p.glows, 1),
+                flows: take(&p.flows, 6),
+            },
+        );
     }
     out
 }
@@ -582,6 +691,8 @@ pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Ba
             shader_marks: frames::rebuilt(body, bodies),
             by_paint: false,
             covering: None,
+            cuts: None,
+            together: &[],
         },
     )
 }
@@ -610,6 +721,8 @@ pub fn export_built(body: &str, look: &Look, mesh: BodyMesh, baked: Option<&Bake
         shader_marks: false,
         by_paint: false,
         covering: None,
+        cuts: None,
+        together: &[],
     };
     export_with(body, &plain_raw, &made, &[], &clips, how)
 }
@@ -618,6 +731,30 @@ pub fn export_built(body: &str, look: &Look, mesh: BodyMesh, baked: Option<&Bake
 /// bodies as a model: a part for each region of the body, variants for `choices`, and the
 /// person clips `baked` holds with those posed by hand, the rig held upright as the game holds it.
 pub fn export_person(body_type: &str, choices: &[Choice], baked: Option<&Baked>) -> Model {
+    export_person_with(body_type, choices, &[], baked)
+}
+
+/// A person as `export_person` makes them, with options for what's worn together in `together`
+/// that the options alone don't make.
+pub fn export_person_with(
+    body_type: &str,
+    choices: &[Choice],
+    together: &[Vec<(String, String)>],
+    baked: Option<&Baked>,
+) -> Model {
+    let mut sliders = SLIDERS.to_vec();
+    sliders.push("height");
+    export_person_on(body_type, choices, together, &sliders, baked)
+}
+
+/// A person as `export_person_with` makes them, with only `sliders`.
+pub(super) fn export_person_on(
+    body_type: &str,
+    choices: &[Choice],
+    together: &[Vec<(String, String)>],
+    sliders: &[&str],
+    baked: Option<&Baked>,
+) -> Model {
     let plain_raw = json!({"body": "humanoid", "bodyType": body_type, "hair": "bald"});
     let clips = |mesh: &BodyMesh| {
         let look = Look::from_value(&plain_raw);
@@ -636,18 +773,25 @@ pub fn export_person(body_type: &str, choices: &[Choice], baked: Option<&Baked>)
         (rig, clips)
     };
     // Its height is a slider of its own, as a person's builder doesn't scale evenly with height.
-    let mut sliders = SLIDERS.to_vec();
-    sliders.push("height");
     let how = How {
-        sliders: &sliders,
+        sliders,
         shader_marks: false,
         by_paint: true,
         covering: Some(("armor:head", &["hair", "jewelry"])),
+        cuts: Some(&|raw: &Value| super::toon::cut_bones(&Look::from_value(raw))),
+        together,
     };
     let mut model = export_with("humanoid", &plain_raw, &person, choices, &clips, how);
     model.extras["person"] = json!(body_type);
     model
 }
+
+/// The bones a raw look cuts away.
+type Cuts = dyn Fn(&Value) -> Vec<String>;
+
+/// What an option put on: the options it's made of, by key and value, the parts it took away and
+/// those it put in their place.
+type PutOn = (Vec<(String, String)>, Vec<String>, BTreeMap<String, Piece>);
 
 /// How a kind of body is written as a model.
 struct How<'a> {
@@ -661,6 +805,10 @@ struct How<'a> {
     /// The options of one key that can cover others' parts, and the keys of those they can
     /// cover: a helm, over hair and a crown.
     covering: Option<(&'a str, &'a [&'a str])>,
+    /// The bones a raw look takes away, each with all below it, such as a limb given up.
+    cuts: Option<&'a Cuts>,
+    /// Options worn together, by key and value, each set as some look wears them.
+    together: &'a [Vec<(String, String)>],
 }
 
 /// A model of the look `plain_raw`, as `build` makes it (with its paints by area where asked),
@@ -679,6 +827,8 @@ fn export_with(
         shader_marks,
         by_paint,
         covering,
+        cuts,
+        together,
     } = how;
     let plain_raw = plain_raw.clone();
     let plain = build(&plain_raw, true);
@@ -719,12 +869,87 @@ fn export_with(
             .collect(),
         None => Vec::new(),
     };
-    for choice in choices {
+    // Whether a part stays whole where a limb's cut: what a trapping puts on, a part of its own.
+    let whole =
+        |name: &str| cuts.is_some() && !plain_pieces.contains_key(name) && !name.starts_with("armor:");
+    // Options worn together that make what neither makes alone, such as a habit cut over a robe,
+    // are options of their own, keyed and valued by theirs joined with `+`. Each is held to what
+    // the options it's made of put on in turn, so it has only what they make together. Every
+    // pair worn together in `together` is tried, then every three of one where two of its pairs
+    // made something.
+    let single: HashMap<(String, String), &Choice> = choices
+        .iter()
+        .map(|c| ((c.key.clone(), c.value.clone()), c))
+        .collect();
+    let mut queue: std::collections::VecDeque<Choice> = choices.iter().cloned().collect();
+    let mut tried: Vec<Vec<(String, String)>> = Vec::new();
+    for group in together {
+        for (i, x) in group.iter().enumerate() {
+            for y in &group[i + 1..] {
+                let mut halves = vec![x.clone(), y.clone()];
+                halves.sort();
+                if let Some(c) = combined(&halves, &single, &mut tried) {
+                    queue.push_back(c);
+                }
+            }
+        }
+    }
+    // What each option put on and took away, in the model's order, by the options it's made of.
+    let mut done: Vec<PutOn> = Vec::new();
+    let mut threes = false;
+    loop {
+        let Some(choice) = queue.pop_front() else {
+            if threes {
+                break;
+            }
+            threes = true;
+            let made: Vec<&Vec<(String, String)>> =
+                done.iter().filter(|d| d.0.len() == 2).map(|d| &d.0).collect();
+            for (i, p) in made.iter().enumerate() {
+                for q in &made[i + 1..] {
+                    let mut halves: Vec<(String, String)> = p.iter().chain(q.iter()).cloned().collect();
+                    halves.sort();
+                    halves.dedup();
+                    let worn = together.iter().any(|g| halves.iter().all(|h| g.contains(h)));
+                    if halves.len() == 3
+                        && worn
+                        && let Some(c) = combined(&halves, &single, &mut tried)
+                    {
+                        queue.push_back(c);
+                    }
+                }
+            }
+            continue;
+        };
+        let choice = &choice;
         let raw = patched(&plain_raw, &choice.patch);
         let with = build(&raw, true);
         let with_pieces = pieces(&with);
         let flesh = choice.key == "flesh";
-        let differs = |name: &String| match (plain_pieces.get(name), with_pieces.get(name)) {
+        let halves: Vec<(String, String)> = choice
+            .key
+            .split('+')
+            .zip(choice.value.split('+'))
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
+        let mut base = plain_pieces.clone();
+        if halves.len() > 1 {
+            for (of, hides, changed) in &done {
+                if of.iter().all(|h| halves.contains(h)) {
+                    for h in hides {
+                        base.remove(h);
+                    }
+                    base.extend(changed.iter().map(|(k, v)| (k.clone(), v.clone())));
+                }
+            }
+        }
+        // What it cuts away is cut from the parts it's held to.
+        let cut = cuts.map(|c| c(&raw)).unwrap_or_default();
+        let cut = super::assemble::cut_below(&plain.bones, &cut);
+        if !cut.is_empty() {
+            base = cut_from(&base, &cut, &whole);
+        }
+        let differs = |name: &String| match (base.get(name), with_pieces.get(name)) {
             // A person's parts are told apart by their paints, not the colors they're shown in.
             (Some(a), Some(b)) if by_paint => {
                 (&a.positions, &a.joints, &a.weights, &a.paints, &a.wears, &a.mail)
@@ -737,8 +962,19 @@ fn export_with(
             (a, b) => a != b,
         };
         let changed: Vec<&String> = with_pieces.keys().filter(|name| differs(name)).collect();
-        let hides: Vec<&String> = plain_pieces.keys().filter(|name| differs(name)).collect();
-        if changed.is_empty() && hides.is_empty() && !flesh {
+        let hides: Vec<&String> = base.keys().filter(|name| differs(name)).collect();
+        let nothing = changed.is_empty() && hides.is_empty() && !flesh;
+        if halves.len() == 1 || !nothing {
+            done.push((
+                halves.clone(),
+                hides.iter().map(|h| (*h).clone()).collect(),
+                changed
+                    .iter()
+                    .map(|n| ((*n).clone(), with_pieces[*n].clone()))
+                    .collect(),
+            ));
+        }
+        if nothing && (halves.len() > 1 || cut.is_empty()) {
             continue;
         }
         let with_ends = if changed.is_empty() {
@@ -753,7 +989,17 @@ fn export_with(
         let mut names = Vec::new();
         for name in changed {
             let variant = format!("{name}|{}={}", choice.key, choice.value);
-            let extras = json!({"option": choice.key, "value": choice.value});
+            let mut extras = json!({"option": choice.key, "value": choice.value});
+            // What a trapping puts on is a part of its own, and stays whole where a limb's cut.
+            if choice.key.contains("trappings") && whole(name) {
+                extras["uncut"] = json!(true);
+            } else if let Some(c) = cuts {
+                // Built with a limb cut away already, it isn't cut for it again.
+                let already = c(&raw);
+                if !already.is_empty() {
+                    extras["without"] = json!(already);
+                }
+            }
             let part = g.part(
                 variant.clone(),
                 false,
@@ -766,6 +1012,12 @@ fn export_with(
             names.push(variant);
         }
         let mut option = json!({"key": choice.key, "value": choice.value, "parts": names, "hides": hides});
+        if let Some(c) = cuts {
+            let named = c(&raw);
+            if !named.is_empty() {
+                option["cuts"] = json!(named);
+            }
+        }
         // The parts others add that it takes away, worn together.
         if covering.is_some_and(|(key, _)| key == choice.key) {
             let mut covers: Vec<String> = Vec::new();

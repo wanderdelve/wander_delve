@@ -42,15 +42,44 @@ pub fn picks(look: &Look, key: &str, value: &str) -> bool {
         "lower" => is(&look.lower),
         "face" => look.face.iter().any(|f| is(f)),
         "jewelry" => look.jewelry.iter().any(|j| is(j)),
+        "trappings" => look.trappings.iter().any(|t| is(t)),
         _ => match key.strip_prefix("armor:") {
-            // A worn piece's type, then its style unless it's fine.
+            // A worn piece's type, then its style unless it's fine. A style a body doesn't build,
+            // such as plain, is fine.
             Some(slot) => look.armor_in(slot).is_some_and(|p| match p.style.as_str() {
-                "" | "fine" => is(&p.kind),
-                style => is(&format!("{}-{style}", p.kind)),
+                style if super::look::ARMOR_STYLES[1..].contains(&style) => {
+                    is(&format!("{}-{style}", p.kind))
+                }
+                _ => is(&p.kind),
             }),
             None => false,
         },
     }
+}
+
+/// The bones `cuts` names and every bone below them, of `bones`.
+pub fn cut_below(bones: &[Bone], cuts: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for b in bones {
+        let mut at = Some(b.name.as_str());
+        while let Some(name) = at {
+            if cuts.iter().any(|c| c == name) {
+                out.push(b.name.clone());
+                break;
+            }
+            at = bones
+                .iter()
+                .find(|p| p.name == name)
+                .and_then(|p| p.parent.as_deref());
+        }
+    }
+    out
+}
+
+/// Whether a face is cut away with the bones `cut`: most of its corners follow one of them more
+/// than any other bone. `heaviest(k)` is the bone corner `k` follows most.
+pub fn cut_face<'a>(cut: &[String], heaviest: impl Fn(usize) -> &'a str) -> bool {
+    (0..3).filter(|&k| cut.iter().any(|c| c == heaviest(k))).count() >= 2
 }
 
 /// A paint as a model's extras hold it.
@@ -123,6 +152,8 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
     let mut flesh_wear = None;
     // What a picked option covers, such as hair under a helm, whichever came first.
     let mut covered: Vec<String> = Vec::new();
+    // The bones picked options cut away, such as a limb given up, with all below them.
+    let mut cuts: Vec<String> = Vec::new();
     for o in x["options"].as_array().into_iter().flatten() {
         let (Some(key), Some(value)) = (o["key"].as_str(), o["value"].as_str()) else {
             continue;
@@ -152,6 +183,14 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
             bare = o["bare"].as_bool().unwrap_or(false);
             flesh_wear = o.get("wear").filter(|w| !w.is_null()).map(wear_of);
         }
+        cuts.extend(
+            o["cuts"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_string),
+        );
         covered.extend(
             o["covers"]
                 .as_array()
@@ -164,6 +203,8 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
     for c in &covered {
         on.remove(c);
     }
+    cuts.sort();
+    cuts.dedup();
     // Each target's weight: how far the look's slider is from the plain look's, toward that end.
     let weights: Vec<f32> = model
         .targets
@@ -277,7 +318,35 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
         }
         out.part_names.push(name.clone());
         let label = (out.part_names.len() - 1) as u16;
+        // A piece put on over what's cut away, such as what takes a lost arm's place, stays whole;
+        // one built without a limb isn't cut for it again.
+        let cut = if part.extras["uncut"] == true {
+            Vec::new()
+        } else {
+            let without: Vec<&str> = part.extras["without"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .collect();
+            let left: Vec<String> = cuts
+                .iter()
+                .filter(|c| !without.contains(&c.as_str()))
+                .cloned()
+                .collect();
+            cut_below(&model.bones, &left)
+        };
         for face in 0..at.len() / 9 {
+            let heaviest = |k: usize| {
+                let c = face * 3 + k;
+                let most = (0..4)
+                    .max_by(|&a, &b| part.weights[c * 4 + a].total_cmp(&part.weights[c * 4 + b]))
+                    .unwrap_or(0);
+                model.bones[part.joints[c * 4 + most] as usize].name.as_str()
+            };
+            if !cut.is_empty() && cut_face(&cut, heaviest) {
+                continue;
+            }
             // Snapped back to the builder's numbers, so wear hashes as it did.
             let corner = |k: usize| {
                 [0, 1, 2].map(|j| {

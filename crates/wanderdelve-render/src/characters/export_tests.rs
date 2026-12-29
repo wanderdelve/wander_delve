@@ -425,3 +425,133 @@ fn an_exported_person_carries_the_clips_posed_by_hand_besides_those_baked() {
     }
     assert_eq!(names.len(), super::posed::POSED.len());
 }
+
+/// Void cultists as the stock bodies dress them: their trappings, their robe and bare hands.
+const CULT: [(&str, &[&str]); 5] = [
+    (
+        "hollowed",
+        &[
+            "habit",
+            "cowl",
+            "wrong-arm",
+            "stilt-leg",
+            "cut-scars",
+            "face-cracks",
+            "no-ears",
+            "no-nose",
+        ],
+    ),
+    (
+        "penitent",
+        &["habit", "bare", "cut-scars", "scourge", "carved-eye", "lidless"],
+    ),
+    (
+        "tongue-armed",
+        &[
+            "habit",
+            "cowl",
+            "tongue-arm",
+            "cut-scars",
+            "ritual-knife",
+            "no-nose",
+            "one-ear",
+        ],
+    ),
+    (
+        "seer",
+        &["habit", "cowl", "sewn-eyes", "brow-eye", "palm-eye", "eye-sigil"],
+    ),
+    (
+        "void-priest",
+        &[
+            "habit",
+            "tall-hood",
+            "stole",
+            "finger-chain",
+            "eye-staff",
+            "void-eye",
+            "face-seams",
+            "no-ears",
+        ],
+    ),
+];
+
+#[test]
+fn cultists_put_together_from_a_model_of_their_trappings_are_shaped_and_painted_as_built() {
+    use super::export::{Choice, export_person_on};
+    let mut trappings: Vec<&str> = CULT.iter().flat_map(|(_, t)| t.iter().copied()).collect();
+    trappings.sort();
+    trappings.dedup();
+    let mut choices: Vec<Choice> = trappings
+        .iter()
+        .map(|t| Choice {
+            key: "trappings".into(),
+            value: (*t).into(),
+            patch: json!({"trappings": [t]}),
+        })
+        .collect();
+    choices.extend(
+        super::export::choices()
+            .into_iter()
+            .filter(|c| c.key == "hands" || (c.key == "armor:chest" && c.value == "cloth")),
+    );
+    // What each wears together, as the exporter's told: the pairs and threes of those that make
+    // something together are found from them.
+    let together: Vec<Vec<(String, String)>> = CULT
+        .iter()
+        .map(|(_, t)| {
+            let mut g: Vec<(String, String)> = t
+                .iter()
+                .map(|t| ("trappings".to_string(), t.to_string()))
+                .collect();
+            g.push(("armor:chest".into(), "cloth".into()));
+            g.push(("hands".into(), "bare".into()));
+            g
+        })
+        .collect();
+    let model = read(&write(&export_person_on(
+        "male",
+        &choices,
+        &together,
+        &["build"],
+        None,
+    )))
+    .unwrap();
+    let bodies = super::recipe_tests::sample_bodies();
+    for (name, trappings) in CULT {
+        for build in [0.5, 0.9] {
+            let raw = json!({
+                "body": "humanoid", "bodyType": "male", "hair": "bald", "hands": "bare", "build": build,
+                "trappings": trappings,
+                "colors": {"skin": "#b08a70", "primary": "#241f1c", "secondary": "#2a2420", "eyes": "#305070"},
+                "armor": {"chest": {"type": "cloth", "style": "plain", "colors": ["#4d453b", "#4a3e30"]}},
+            });
+            let got = crate::testing::by_part(&super::assemble::put_together(
+                &model,
+                &Look::from_value(&raw),
+                &bodies,
+            ));
+            let want = crate::testing::by_part(&super::export::person_as(&raw, false, true));
+            assert_eq!(
+                got.keys().collect::<Vec<_>>(),
+                want.keys().collect::<Vec<_>>(),
+                "{name} {build}"
+            );
+            for (part, (at, rgb)) in &want {
+                let (got_at, got_rgb) = &got[part];
+                assert_eq!(at.len(), got_at.len(), "{part} of {name} at build {build}");
+                let off = crate::testing::off_by(at, got_at);
+                assert!(off < 0.05, "{part} of {name} at build {build} is off by {off} ft");
+                let off = rgb
+                    .iter()
+                    .zip(got_rgb)
+                    .map(|(a, b)| (a - b).abs())
+                    .fold(0.0, f32::max);
+                assert!(
+                    off < 1e-3,
+                    "{part} of {name} at build {build} is colored off by {off}"
+                );
+            }
+        }
+    }
+}
