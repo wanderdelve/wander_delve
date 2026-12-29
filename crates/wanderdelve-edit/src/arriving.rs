@@ -110,12 +110,14 @@ impl Editing {
         Ok((Ground::of_placed(source, self.land(), placed), dungeon))
     }
 
-    /// The Land that's open as the game reads it, its records as they stand and the rest as it's saved.
+    /// The Land that's open as the game reads it: its records and the package's own as they stand,
+    /// such as a structure not yet saved, and the rest as it's saved.
     pub(crate) fn source_as_edited(&self) -> Result<Source, String> {
         let set = self.surface.as_ref().and_then(|s| s.set.clone());
         let set = set.ok_or("the packages haven't been read")?;
         let records = Texts::from(&self.package.lands[&self.land].records);
-        let source = Source::package(Arc::new(set), self.slug()).map_err(|e| e.to_string())?;
+        let mut source = Source::package(Arc::new(set), self.slug()).map_err(|e| e.to_string())?;
+        source.records = Arc::new(Texts::from(&self.package.records));
         Ok(source.with_land(self.land(), records))
     }
 

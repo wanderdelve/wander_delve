@@ -249,10 +249,11 @@ fn up_through_a_loft(walkable: bool) -> (tempfile::TempDir, Editing, Placement) 
 }
 
 #[test]
-fn a_ladder_up_through_a_loft_s_clear_floor_pokes_into_nothing() {
+fn a_ladder_up_through_a_loft_s_clear_floor_pokes_into_nothing_and_can_be_climbed() {
     let (_d, mut e, ladder) = up_through_a_loft(true);
     let loft = e.structures_near([210.0, 210.0], 30.0).remove(0);
     assert_eq!(e.objects_inside(&loft).unwrap(), []);
+    assert_eq!(whys(&e), [], "somewhere to stand at each end");
     let (_d, mut e, _) = up_through_a_loft(false);
     let loft = e.structures_near([210.0, 210.0], 30.0).remove(0);
     assert_eq!(
