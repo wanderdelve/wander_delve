@@ -999,6 +999,60 @@ fn pictures_of_the_spellbook() {
 
 #[test]
 #[ignore = "needs a GPU; run by hand to look the screens over"]
+fn pictures_of_a_phone_s_spellbook() {
+    use std::sync::Arc;
+    use wanderdelve_protocol::messages::{InventoryFromServer, ServerMessage, ShownItem};
+    let class: wanderdelve_rules::combat::Class = serde_json::from_value(serde_json::json!({
+        "id": "cleric",
+        "abilities": [
+            {"id": "smite", "name": "Holy Smite", "level": 1},
+            {"id": "heal", "name": "Heal", "level": 1},
+            {"id": "renew", "name": "Renew", "level": 4}
+        ]
+    }))
+    .unwrap();
+    let book = crate::hud::Book::of(&[Arc::new(class)]);
+    let mut scene = crate::scene::Scene::default();
+    scene.you = Some(wanderdelve_protocol::messages::Character {
+        id: 1,
+        class: "cleric".into(),
+        level: 6,
+        ..Default::default()
+    });
+    let mut inventory = crate::items::Inventory::default();
+    inventory.hear(&ServerMessage::Inventory(InventoryFromServer {
+        items: vec![ShownItem {
+            at: "bag:0".into(),
+            name: "Oat Cake".into(),
+            r#use: "item:stock:oat-cake".into(),
+            ..Default::default()
+        }],
+        gold: 0,
+    }));
+    for (page, name) in [
+        (crate::spellbook::Page::Abilities, "phone-spellbook.png"),
+        (crate::spellbook::Page::Items, "phone-spellbook-items.png"),
+    ] {
+        let mut spellbook = crate::spellbook::Spellbook::default();
+        spellbook.toggle();
+        spellbook.page = page;
+        let (scene, book, inventory) = (scene.clone(), book.clone(), inventory.clone());
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(844.0, 390.0))
+            .wgpu()
+            .build_ui(move |ui| {
+                crate::theme::install(ui.ctx());
+                crate::phone_windows::set(ui.ctx(), true);
+                spellbook.show(ui.ctx(), &scene, &book, Some(&inventory));
+            });
+        harness.run();
+        let image = harness.render().expect("the GPU draws the window");
+        image.save(crate::testing::pictures_dir().join(name)).unwrap();
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
 fn pictures_of_grid_spots() {
     use crate::grid::{CellView, draw};
     use crate::grid_spots::{SpotMark, status_color};

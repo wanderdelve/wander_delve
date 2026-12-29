@@ -58,7 +58,7 @@ fn the_spellbook_shows_while_its_open() {
 }
 
 #[test]
-fn a_phone_s_abilities_list_what_you_carry_that_has_a_use_once() {
+fn a_phone_s_items_page_lists_what_you_carry_that_has_a_use_once() {
     use wanderdelve_protocol::messages::{InventoryFromServer, ServerMessage, ShownItem};
     let cake = |at: &str| ShownItem {
         at: at.into(),
@@ -81,6 +81,48 @@ fn a_phone_s_abilities_list_what_you_carry_that_has_a_use_once() {
     }));
     let names: Vec<String> = carried(&inventory).into_iter().map(|e| e.name).collect();
     assert_eq!(names, ["Oat Cake"]);
+
+    let (scene, book) = scene_and_book();
+    let mut harness = Harness::new_ui_state(
+        move |ui, spellbook: &mut Spellbook| {
+            crate::theme::install(ui.ctx());
+            spellbook.show(ui.ctx(), &scene, &book, Some(&inventory));
+        },
+        Spellbook {
+            open: true,
+            ..Default::default()
+        },
+    );
+    harness.run();
+    assert!(
+        harness.query_by_label("Tile for Oat Cake").is_none(),
+        "the abilities page has abilities only"
+    );
+    harness.get_by_label("Items").click();
+    harness.run();
+    assert!(harness.query_by_label("Tile for Holy Smite").is_none());
+    harness.get_by_label("Tile for Oat Cake").click();
+    harness.run();
+    assert_eq!(harness.state().chosen.as_deref(), Some("item:stock:oat-cake"));
+}
+
+#[test]
+fn a_desktops_spellbook_has_no_items_page() {
+    let (scene, book) = scene_and_book();
+    let mut harness = Harness::new_ui_state(
+        move |ui, spellbook: &mut Spellbook| {
+            crate::theme::install(ui.ctx());
+            spellbook.show(ui.ctx(), &scene, &book, None);
+        },
+        Spellbook {
+            open: true,
+            page: crate::spellbook::Page::Items,
+            ..Default::default()
+        },
+    );
+    harness.run();
+    assert!(harness.query_by_label("Items").is_none());
+    assert_eq!(harness.state().page, crate::spellbook::Page::Abilities);
 }
 
 #[test]

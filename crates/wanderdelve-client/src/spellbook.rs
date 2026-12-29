@@ -1,8 +1,8 @@
 //! The spellbook: a window of every ability you know, Attack first, each a tile like a slot's with
 //! its name and level beside it, for reading their tooltips and dragging them onto your bars. Its
 //! other page, Interface actions, has the system actions, such as opening your bags, to put on
-//! bars the same way. On a phone you tap one to choose it, then a slot beside a register, and the
-//! abilities have what you carry that you can use too.
+//! bars the same way. On a phone you tap one to choose it, then a slot beside a register, and a
+//! page of Items has what you carry that you can use.
 
 use egui::{Color32, CornerRadius, FontId, Sense, Stroke, StrokeKind, vec2};
 
@@ -102,10 +102,20 @@ pub struct Spellbook {
     pub picked: Option<String>,
     /// On a phone, what you've tapped to put on the next slot you tap.
     pub chosen: Option<String>,
-    /// Whether it shows Interface actions, not abilities.
-    pub interface: bool,
+    /// The page it shows.
+    pub page: Page,
     /// On a phone, whether the registers show their shifted bars to arrange.
     pub shifted: bool,
+}
+
+/// A page of the spellbook.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Page {
+    #[default]
+    Abilities,
+    /// On a phone, what you carry that has a use, to put on its registers.
+    Items,
+    Interface,
 }
 
 impl Spellbook {
@@ -128,12 +138,13 @@ impl Spellbook {
             self.chosen = None;
             return;
         }
-        let list = if self.interface {
-            interface_actions()
-        } else {
-            let mut list = entries(scene, book);
-            list.extend(phone.map(carried).unwrap_or_default());
-            list
+        if phone.is_none() && self.page == Page::Items {
+            self.page = Page::Abilities;
+        }
+        let list = match self.page {
+            Page::Abilities => entries(scene, book),
+            Page::Items => phone.map(carried).unwrap_or_default(),
+            Page::Interface => interface_actions(),
         };
         let mut open = true;
         let mut window = egui::Window::new("Spellbook")
@@ -147,48 +158,61 @@ impl Spellbook {
             2
         };
         window.show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    let abilities = if phone.is_some() { "Abilities" } else { "Spellbook" };
-                    if ui.selectable_label(!self.interface, abilities).clicked() {
-                        self.interface = false;
-                    }
-                    if ui.selectable_label(self.interface, "Interface actions").clicked() {
-                        self.interface = true;
-                    }
-                });
+            ui.horizontal(|ui| {
+                let abilities = if phone.is_some() { "Abilities" } else { "Spellbook" };
+                let mut pages = vec![(Page::Abilities, abilities)];
                 if phone.is_some() {
-                    ui.checkbox(&mut self.shifted, "Shifted bars");
+                    pages.push((Page::Items, "Items"));
                 }
-                ui.separator();
-                egui::ScrollArea::vertical().show(ui, |ui| {
-                    egui::Grid::new("spellbook")
-                        .num_columns(columns)
-                        .spacing([16.0, 6.0])
-                        .show(ui, |ui| {
-                            for (k, e) in list.iter().enumerate() {
-                                let tile = self.tile(ui, e);
-                                // A finger held past a tap stops counting as hovering, so on a
-                                // phone it's where the held finger is that counts.
-                                let under = match phone {
-                                    None => tile.hovered(),
-                                    Some(_) => tile.contains_pointer() && crate::phone_windows::held(ctx),
-                                };
-                                if under {
-                                    self.hovered = Some(e.id.clone());
-                                }
-                                if tile.drag_started() {
-                                    self.picked = Some(e.id.clone());
-                                }
-                                if phone.is_some() && tile.clicked() {
-                                    self.chosen = (self.chosen.as_ref() != Some(&e.id)).then(|| e.id.clone());
-                                }
-                                if k % columns == columns - 1 {
-                                    ui.end_row();
-                                }
-                            }
-                        });
-                });
+                // A phone's narrow window has room for a short name only.
+                let interface = if phone.is_some() {
+                    "Interface"
+                } else {
+                    "Interface actions"
+                };
+                pages.push((Page::Interface, interface));
+                for (page, name) in pages {
+                    if ui.selectable_label(self.page == page, name).clicked() {
+                        self.page = page;
+                    }
+                }
             });
+            if phone.is_some() {
+                ui.checkbox(&mut self.shifted, "Shifted bars");
+            }
+            ui.separator();
+            if list.is_empty() && self.page == Page::Items {
+                ui.label(crate::theme::muted("You carry nothing with a use."));
+            }
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                egui::Grid::new("spellbook")
+                    .num_columns(columns)
+                    .spacing([16.0, 6.0])
+                    .show(ui, |ui| {
+                        for (k, e) in list.iter().enumerate() {
+                            let tile = self.tile(ui, e);
+                            // A finger held past a tap stops counting as hovering, so on a
+                            // phone it's where the held finger is that counts.
+                            let under = match phone {
+                                None => tile.hovered(),
+                                Some(_) => tile.contains_pointer() && crate::phone_windows::held(ctx),
+                            };
+                            if under {
+                                self.hovered = Some(e.id.clone());
+                            }
+                            if tile.drag_started() {
+                                self.picked = Some(e.id.clone());
+                            }
+                            if phone.is_some() && tile.clicked() {
+                                self.chosen = (self.chosen.as_ref() != Some(&e.id)).then(|| e.id.clone());
+                            }
+                            if k % columns == columns - 1 {
+                                ui.end_row();
+                            }
+                        }
+                    });
+            });
+        });
         self.open = open;
     }
 
