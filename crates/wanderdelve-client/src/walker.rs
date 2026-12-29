@@ -12,7 +12,7 @@
 
 use std::sync::Arc;
 
-use wanderdelve_ground::{Ground, STEP_FT, SWIM_DEPTH, Sample, max_climb};
+use wanderdelve_ground::{Ground, STEP_FT, Sample, max_climb};
 use wanderdelve_nav::{NavGround, SeenBy};
 
 /// Speeds in feet a second, as the server holds reports to them (`motion.rs`).
@@ -460,7 +460,8 @@ impl Walker {
             return None;
         }
         let bed = ground_under(&s, feet.min(water) + STEP_FT)?;
-        (water - SWIM_DEPTH > bed).then_some((bed, water - SWIM_DEPTH))
+        let top = s.swim_top(feet);
+        (top > bed).then_some((bed, top))
     }
 
     /// Swims up or down at `vy` a second, easing into it from how fast it was going, so it slows

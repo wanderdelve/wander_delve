@@ -36,7 +36,7 @@ fn three_ways() -> Value {
 }
 
 /// A block of ground 50 ft up, a passage dug into it from its west face, drawn in the grotto.
-fn dug(scatters: Value) -> (tempfile::TempDir, Editing) {
+pub(crate) fn dug(scatters: Value) -> (tempfile::TempDir, Editing) {
     let (dir, installed) = package();
     objects(&installed);
     grotto(&installed, scatters);

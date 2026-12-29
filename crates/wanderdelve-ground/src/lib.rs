@@ -11,6 +11,7 @@ mod baking_tests;
 pub mod biome_assets;
 mod biomes;
 mod cache;
+pub mod cave_pools;
 pub mod cave_themes;
 mod cavemesh;
 mod caves;
@@ -406,6 +407,9 @@ impl Ground {
         }
         if let Some((h, _)) = surface {
             (s.floors, s.floor_slopes, s.open) = self.cave_floors(x, z, h)?;
+            if !s.floors.is_empty() {
+                s.pools = self.cave_water_at(x, z)?;
+            }
         }
         // Every face a mob stands on, split by whether a character does.
         let (max, mob) = (max_climb(), mob_climb());

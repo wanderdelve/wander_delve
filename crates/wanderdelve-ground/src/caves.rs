@@ -541,6 +541,8 @@ pub(crate) struct LandCaves {
     pub(crate) mouths: HashMap<(i64, i64), Vec<Mouth>>,
     /// The pieces that join them to each other and to buildings, by id.
     joins: Vec<Arc<Piece>>,
+    /// The water and lava in each network, where it has any.
+    pub(crate) pools: HashMap<String, Arc<crate::cave_pools::Flooded>>,
 }
 
 impl Ground {
@@ -622,6 +624,34 @@ impl Ground {
                 };
                 for tile in mouth_tiles(&mouth) {
                     out.mouths.entry(tile).or_default().push(mouth.clone());
+                }
+            }
+            let mut pools: HashMap<String, Vec<crate::cave_pools::Pool>> = HashMap::new();
+            for (id, v) in self
+                .source()
+                .land_records(&self.continent, crate::cave_pools::KIND)
+            {
+                match serde_json::from_value::<crate::cave_pools::Pool>(v.clone()) {
+                    Ok(mut p) => {
+                        p.id = id;
+                        pools.entry(p.net.clone()).or_default().push(p);
+                    }
+                    Err(e) => tracing::warn!("worlds: skipping cave pool {id}: {e}"),
+                }
+            }
+            for (net, pools) in pools {
+                let Some((_, network)) = out.networks.iter().find(|(b, _)| b.slug == net) else {
+                    tracing::warn!("worlds: cave pools are in network {net}, which isn't there");
+                    continue;
+                };
+                for p in &pools {
+                    if let Some(why) = crate::cave_pools::refusal(network, p) {
+                        tracing::warn!("worlds: cave pool {why}");
+                    }
+                }
+                let flooded = crate::cave_pools::flood(network, &pools);
+                if !flooded.is_empty() {
+                    out.pools.insert(net, Arc::new(flooded));
                 }
             }
             for (id, v) in self.source().land_records(&self.continent, joins::KIND) {
@@ -829,6 +859,26 @@ impl Ground {
             found.iter().map(|f| f.1).collect(),
             open,
         ))
+    }
+
+    /// The water and lava of network `slug`, or None where it holds none.
+    pub fn cave_pools_of(&self, slug: &str) -> Result<Option<Arc<crate::cave_pools::Flooded>>> {
+        Ok(self.land_caves()?.pools.get(slug).cloned())
+    }
+
+    /// The flooded spans of every cave's air at (x, z), lowest first.
+    pub fn cave_water_at(&self, x: f64, z: f64) -> Result<Vec<crate::cave_pools::Wet>> {
+        let caves = self.land_caves()?;
+        if caves.pools.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut out: Vec<_> = caves
+            .pools
+            .values()
+            .flat_map(|f| f.at(x, z).iter().copied())
+            .collect();
+        out.sort_by(|a, b| a.bottom.total_cmp(&b.bottom));
+        Ok(out)
     }
 
     /// The cave network (x, y, z) is in: one whose baked air it's in, under the ground's top, as

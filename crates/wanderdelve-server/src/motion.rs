@@ -6,7 +6,7 @@
 //! surface, and swims up and down as fast as across. Slabs and caves' floors are ground too, to
 //! stand on, and it can't move into what the ground says is in the way.
 
-use wanderdelve_ground::{Ground, SWIM_DEPTH, Sample, max_climb};
+use wanderdelve_ground::{Ground, Sample, max_climb};
 use wanderdelve_protocol::messages::Move;
 
 /// The ground a character moves on, as the checks ask it: wanderdelve_ground's, or a stand-in in tests.
@@ -451,11 +451,13 @@ impl Motion {
             stand: s.ground,
             ..Default::default()
         };
-        let water = s.water_for(y);
-        f.deep = !water.is_nan() && water - SWIM_DEPTH > s.ground;
+        f.deep = s.deep_for(y);
         if f.deep {
-            f.stand = water - SWIM_DEPTH;
+            f.stand = s.swim_top(y);
         }
+        // Swimming in a cave's pool, the water holds the feet over its floors.
+        let pool = s.pool_for(y).copied().filter(|_| f.deep);
+        let under_pool = |h: f64| pool.is_some_and(|w| h >= w.bottom - UNDER_FT * 2.0 && h < f.stand);
         // The highest slab or cave floor within reach of the feet holds them, when it's over the
         // ground or they're under it. Where a cave's mouth opens the ground, the ground holds nothing.
         let best = s
@@ -463,12 +465,14 @@ impl Motion {
             .iter()
             .chain(&s.floors)
             .copied()
-            .filter(|&top| top <= y + SLACK_FT)
+            .filter(|&top| top <= y + SLACK_FT && !under_pool(top))
             .fold(f64::NEG_INFINITY, f64::max);
-        if best > f.stand || (best.is_finite() && (y < s.ground - UNDER_FT || s.open)) {
+        if best > f.stand || (pool.is_none() && best.is_finite() && (y < s.ground - UNDER_FT || s.open)) {
             f.stand = best;
             f.slab = true;
             f.deep = false;
+        } else if pool.is_some() {
+            f.slab = true;
         }
         f.on = y <= f.stand + SLACK_FT;
         f.steep = !f.deep && s.slope_of(f.stand) > max_climb() * STEEP_LEEWAY;
@@ -983,6 +987,58 @@ mod tests {
         r.want(Accept, 0.1, 100.0, 2.0, 100.0, swimming());
         let why = r.want(Correct, 0.5, 100.0, -3.0, 100.0, None);
         assert!(why.contains("under the ground"), "{why}");
+    }
+
+    /// A cave under ground at 50, its floor at -39, flooded to -30 east of x = 300.
+    fn cave_pool() -> Fake {
+        Fake {
+            at: Box::new(|x, _| {
+                let pools = if x >= 300.0 {
+                    vec![wanderdelve_ground::cave_pools::Wet {
+                        bottom: -40.0,
+                        ceiling: -16.0,
+                        level: -30.0,
+                        liquid: wanderdelve_ground::cave_pools::Liquid::Water,
+                        flow: None,
+                        pool: 0,
+                    }]
+                } else {
+                    Vec::new()
+                };
+                Sample {
+                    floors: vec![-39.0],
+                    floor_slopes: vec![0.0],
+                    pools,
+                    ..sample(50.0, f64::NAN)
+                }
+            }),
+            enters: Box::new(|_, _| None),
+        }
+    }
+
+    #[test]
+    fn a_caves_pool_is_swum_as_a_lake_is() {
+        // Walking the cave's floor west of it, then swimming at its surface and diving in it.
+        let mut r = on_ground(cave_pool(), -39.0);
+        r.at[0] = 280.0;
+        r.want(Accept, 0.1, 280.0, -39.0, 100.0, running());
+        let mut r = on_ground(cave_pool(), -34.5);
+        r.at[0] = 310.0;
+        r.want(Accept, 0.1, 310.0, -34.5, 100.0, swimming());
+        r.want(Accept, 0.5, 317.0, -34.5, 100.0, None);
+        r.want(Accept, 0.5, 317.0, -38.0, 100.0, swimming());
+        // Standing on its water isn't, nor swimming on the dry floor.
+        let mut r = on_ground(cave_pool(), -30.0);
+        r.at[0] = 310.0;
+        r.want(Accept, 0.1, 310.0, -30.0, 100.0, still());
+        r.want(Accept, 0.5, 310.0, -30.0, 100.0, None);
+        assert_eq!(r.want(Correct, 0.5, 310.0, -30.0, 100.0, None), "walked on water");
+        let mut r = on_ground(cave_pool(), -39.0);
+        r.at[0] = 280.0;
+        assert_eq!(
+            r.want(Correct, 0.1, 280.0, -39.0, 100.0, swimming()),
+            "swam where there's no deep water"
+        );
     }
 
     /// Swimming speed counts what changes running speed, and swimming speed on top of it.

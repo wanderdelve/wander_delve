@@ -80,6 +80,9 @@ pub mod cave_ops;
 #[cfg(test)]
 mod cave_ops_tests;
 mod cave_passage;
+pub mod cave_pools;
+#[cfg(test)]
+mod cave_pools_tests;
 pub mod cave_rough;
 #[cfg(test)]
 mod cave_rough_tests;

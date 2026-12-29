@@ -335,7 +335,33 @@ impl<G: NavGround> NavGround for KeptGround<G> {
             return Ok(None);
         };
         let deep = !s.water.is_nan() && s.water - SWIM_DEPTH > s.ground;
-        Ok((deep == self.aquatic).then_some(s))
+        // A cave's pools, each deep where its floor is.
+        let pool_deep = |s: &Sample| s.floors.iter().any(|&f| s.pool_for(f).is_some() && s.deep_for(f));
+        if self.aquatic {
+            return Ok((deep || pool_deep(&s)).then_some(s));
+        }
+        if deep {
+            return Ok(None);
+        }
+        // Out of the water, keeping out of deep pools too: their floors and water left out.
+        let mut s = s;
+        if pool_deep(&s) {
+            let swum = |f: f64| s.pool_for(f).is_some() && s.deep_for(f);
+            let deep_pools: Vec<_> = s
+                .floors
+                .iter()
+                .filter(|&&f| swum(f))
+                .filter_map(|&f| s.pool_for(f).copied())
+                .collect();
+            let kept: Vec<usize> = (0..s.floors.len()).filter(|&n| !swum(s.floors[n])).collect();
+            s.floor_slopes = kept
+                .iter()
+                .filter_map(|&n| s.floor_slopes.get(n).copied())
+                .collect();
+            s.floors = kept.iter().map(|&n| s.floors[n]).collect();
+            s.pools.retain(|w| !deep_pools.contains(w));
+        }
+        Ok(Some(s))
     }
     fn enters(&self, a: [f64; 3], b: [f64; 3]) -> Result<Option<String>> {
         self.ground.enters(a, b)

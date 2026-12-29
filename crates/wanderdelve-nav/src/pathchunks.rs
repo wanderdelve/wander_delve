@@ -657,12 +657,20 @@ fn steps_from(w: &ChunkWalk, p: &PathPlace, at: [f64; 3]) -> Vec<ChunkStep> {
 /// walked: the slabs' faces, steep ones too, the caves' floors, and the ground, or the bottom of the
 /// water over it, unless a cave opens it.
 fn standings(s: &Sample) -> Vec<f64> {
+    // A cave floor under a pool deep enough to swim in is swum over, at the swimming height.
+    let floors = s.floors.iter().map(|&f| {
+        if s.pool_for(f).is_some() && s.deep_for(f) {
+            s.swim_top(f)
+        } else {
+            f
+        }
+    });
     let mut out: Vec<f64> = s
         .footholds
         .iter()
         .chain(&s.steep_footholds)
-        .chain(&s.floors)
         .copied()
+        .chain(floors)
         .collect();
     if !s.open {
         let mut ground = s.ground;

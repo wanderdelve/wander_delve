@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "cave-layout.schema.json",
   "title": "caves/layout.json",
-  "description": "A Land's cave networks, their entrances and the joins between them: a package keeps each as a record of kind cave-networks, cave-entrances or cave-joins.",
+  "description": "A Land's cave networks, their entrances, the joins between them and the pools in them: a package keeps each as a record of kind cave-networks, cave-entrances, cave-joins or cave-pools.",
   "type": "object",
   "required": ["version", "networks", "entrances"],
   "properties": {
@@ -18,6 +18,32 @@
   "$defs": {
     "xyz": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
     "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "pool": {
+      "type": "object",
+      "description": "water or lava in a cave network: it floods all the air joined to its spot below its level, held in by the rock, but never air open to the sky at a mouth. A low level makes a pool, a high one a lake, and one over a passage's ceiling fills it to swim through with no air. Where two pools reach the same air, the higher holds it",
+      "required": ["net", "at", "level"],
+      "properties": {
+        "net": { "$ref": "#/$defs/slug", "description": "the network it's in" },
+        "at": { "$ref": "#/$defs/xyz", "description": "a spot in the network's air it floods from, continent feet" },
+        "level": { "type": "number", "description": "the height its surface stands at, continent feet" },
+        "liquid": {
+          "enum": ["water", "lava"],
+          "description": "water, swum as a Land's is; or lava, glowing, burning whoever touches it, slow to move through and too thick to go under. Water when left out"
+        },
+        "flow": {
+          "type": "object",
+          "required": ["way", "speed"],
+          "properties": {
+            "way": { "type": "number", "description": "which way it flows, degrees round from +z toward +x" },
+            "speed": { "type": "number", "exclusiveMinimum": 0, "description": "feet a second" }
+          },
+          "additionalProperties": false,
+          "description": "how it moves, drawn as moving water; still when left out. An underground river is a chain of pools, each a little lower than the last"
+        },
+        "notes": { "type": "string", "description": "free-form notes; the game never reads them" }
+      },
+      "additionalProperties": false
+    },
     "network": {
       "type": "object",
       "required": ["slug"],

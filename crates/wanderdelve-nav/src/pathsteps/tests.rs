@@ -81,3 +81,56 @@ fn steps_are_forgotten_when_too_many() {
     }
     assert_eq!(s.kept.lock().unwrap().len(), 1, "kept, after forgetting two");
 }
+
+/// A cave under ground at 50 ft: its floor at -39, and over it a pool to `level`.
+struct CavePool(f64);
+
+impl NavGround for CavePool {
+    fn at(&self, _x: f64, _z: f64) -> wanderdelve_ground::Result<Option<wanderdelve_ground::Sample>> {
+        Ok(Some(wanderdelve_ground::Sample {
+            floors: vec![-39.0],
+            floor_slopes: vec![0.0],
+            pools: vec![wanderdelve_ground::cave_pools::Wet {
+                bottom: -40.0,
+                ceiling: -16.0,
+                level: self.0,
+                liquid: wanderdelve_ground::cave_pools::Liquid::Water,
+                flow: None,
+                pool: 0,
+            }],
+            ..sample(50.0, f64::NAN)
+        }))
+    }
+    fn enters(&self, _: [f64; 3], _: [f64; 3]) -> wanderdelve_ground::Result<Option<String>> {
+        Ok(None)
+    }
+    fn sees(&self, _: [f64; 3], _: [f64; 3]) -> wanderdelve_ground::Result<bool> {
+        Ok(true)
+    }
+}
+
+#[test]
+fn a_caves_deep_pool_keeps_out_mobs_of_the_land_and_keeps_in_those_of_the_water() {
+    let kept = |level: f64, aquatic: bool| {
+        KeptGround {
+            ground: CavePool(level),
+            aquatic,
+        }
+        .at(0.0, 0.0)
+        .unwrap()
+    };
+    let dry = kept(-30.0, false).expect("the ground over it is the land's");
+    assert!(
+        dry.floors.is_empty() && dry.pools.is_empty(),
+        "its floor is under deep water: {dry:?}"
+    );
+    assert!(kept(-30.0, true).is_some(), "a swimmer has it");
+    let wading = kept(-37.0, false).expect("shallow");
+    assert_eq!(wading.floors, [-39.0]);
+    assert!(kept(-37.0, true).is_none(), "too shallow to swim in");
+    assert_eq!(
+        crate::moves::swim_at(&kept(-30.0, true).unwrap(), -36.0, -50.0),
+        Some(-39.0),
+        "down to its bed"
+    );
+}

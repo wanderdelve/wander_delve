@@ -187,6 +187,11 @@ impl<S: CombatState> Combat<S> {
             Ok(Some(s)) => s,
             _ => return (false, false),
         };
+        // In a cave's pool, its head under the level; lava's never over a head.
+        if let Some(w) = s.pool_for(at[1]) {
+            let water = w.liquid == wanderdelve_ground::cave_pools::Liquid::Water;
+            return (water && w.level > at[1] + HEAD_FT, false);
+        }
         if at[1] < s.ground - UNDER_FT {
             return (false, false); // off the land, or in a cave under it
         }

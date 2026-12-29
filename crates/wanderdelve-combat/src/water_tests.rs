@@ -255,3 +255,52 @@ fn combat_runs_on_any_state() {
     let over = h["overhealed"].as_f64().unwrap_or(0.0);
     assert_eq!(9.0 - over, f.health(p) - before);
 }
+
+/// A cave under ground at 50, its floor at -39, flooded from -40 to `level`, of `liquid`, under a
+/// ceiling at -16.
+struct CavePool(f64, wanderdelve_ground::cave_pools::Liquid);
+
+impl NavGround for CavePool {
+    fn at(&self, _x: f64, _z: f64) -> Result<Option<Sample>> {
+        Ok(Some(Sample {
+            ground: 50.0,
+            water: f64::NAN,
+            floors: vec![-39.0],
+            floor_slopes: vec![0.0],
+            pools: vec![wanderdelve_ground::cave_pools::Wet {
+                bottom: -40.0,
+                ceiling: -16.0,
+                level: self.0,
+                liquid: self.1,
+                flow: None,
+                pool: 0,
+            }],
+            ..Sample::default()
+        }))
+    }
+    fn enters(&self, _: [f64; 3], _: [f64; 3]) -> Result<Option<String>> {
+        Ok(None)
+    }
+    fn sees(&self, _: [f64; 3], _: [f64; 3]) -> Result<bool> {
+        Ok(true)
+    }
+}
+
+#[test]
+fn under_a_caves_water_its_breath_runs_out_but_never_in_lava() {
+    use wanderdelve_ground::cave_pools::Liquid;
+    let (mut f, p) = swimming(Arc::new(CavePool(-30.0, Liquid::Water)));
+    let mut heard = Vec::new();
+    at_y(&mut f, p, -34.5);
+    breathing(&mut f, p, 5.0, &mut heard);
+    assert_eq!(air(&f, p).breath.left, BREATH_S, "at its surface, its head's out");
+    at_y(&mut f, p, -38.0);
+    breathing(&mut f, p, 65.0, &mut heard);
+    assert!(drownings(&heard, "drowning") > 0, "drowned under it");
+
+    let (mut f, p) = swimming(Arc::new(CavePool(-20.0, Liquid::Lava)));
+    let mut heard = Vec::new();
+    at_y(&mut f, p, -38.0);
+    breathing(&mut f, p, 65.0, &mut heard);
+    assert_eq!(drownings(&heard, "drowning"), 0, "lava doesn't drown");
+}

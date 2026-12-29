@@ -41,7 +41,7 @@ impl WalkGround for Land {
 
 const DT: f64 = 1.0 / 60.0;
 
-fn run(walker: &mut Walker, seconds: f64, controls: Controls, land: &Land) {
+fn run(walker: &mut Walker, seconds: f64, controls: Controls, land: &dyn WalkGround) {
     for _ in 0..(seconds / DT).round() as usize {
         walker.step(DT, &controls, land);
     }
@@ -319,4 +319,59 @@ fn you_are_drawn_moving_as_your_walker_goes() {
     w.dead = true;
     let stance = crate::cast::your_stance(&w);
     assert!(stance.walking && stance.dead);
+}
+
+/// A cave under ground at 50 ft, its floor at -39, flooded from -40 to `level` under a ceiling at
+/// `ceiling`.
+struct CavePool {
+    level: f64,
+    ceiling: f64,
+}
+
+impl WalkGround for CavePool {
+    fn sample(&self, _x: f64, _z: f64) -> Option<Sample> {
+        Some(Sample {
+            ground: 50.0,
+            water: f64::NAN,
+            floors: vec![-39.0],
+            floor_slopes: vec![0.0],
+            pools: vec![wanderdelve_ground::cave_pools::Wet {
+                bottom: -40.0,
+                ceiling: self.ceiling,
+                level: self.level,
+                liquid: wanderdelve_ground::cave_pools::Liquid::Water,
+                flow: None,
+                pool: 0,
+            }],
+            ..Default::default()
+        })
+    }
+
+    fn blocks(&self, _a: [f64; 3], _b: [f64; 3]) -> bool {
+        false
+    }
+}
+
+#[test]
+fn swims_in_a_caves_pool_and_under_a_sumps_rock() {
+    let pool = CavePool {
+        level: -30.0,
+        ceiling: -16.0,
+    };
+    let mut w = Walker::new([0.0, -39.0, 0.0], 0.0, &pool);
+    assert_eq!(w.at[1], -30.0 - SWIM_DEPTH, "it floats up to swim");
+    assert!(w.swimming(&pool));
+    run(&mut w, 1.0, held(|c| c.forward = true), &pool);
+    assert!(w.motion.swimming);
+    run(&mut w, 2.0, held(|c| c.down = true), &pool);
+    assert!((w.at[1] + 39.0).abs() < 0.01, "down to the floor: {:?}", w.at);
+
+    let sump = CavePool {
+        level: -10.0,
+        ceiling: -30.0,
+    };
+    let mut w = Walker::new([0.0, -39.0, 0.0], 0.0, &sump);
+    run(&mut w, 3.0, held(|c| c.jump = true), &sump);
+    assert_eq!(w.at[1], -36.0, "kept 6 ft under the rock");
+    assert!(w.swimming(&sump));
 }

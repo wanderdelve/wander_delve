@@ -318,9 +318,9 @@ impl Dig<'_> {
             .set_cave(&mut self.land.caves, net, now)
             .map_err(|e| e.to_string())
     }
-    /// The entrances and points of network `net`, by kind and id.
+    /// The entrances, points and pools of network `net`, by kind and id.
     fn ends(&self, net: &str) -> Vec<(&'static str, String, Map<String, Value>)> {
-        [ENTRY, POINT]
+        [ENTRY, POINT, crate::cave_pools::POOL]
             .into_iter()
             .flat_map(|kind| {
                 self.land
@@ -508,7 +508,7 @@ fn without_tube(land: &Land, t: &Terrain, id: &str, net: &str) -> Result<Option<
 }
 
 /// The cave operations, by the names `delvedit run` gives them.
-pub const OPS: [&str; 19] = [
+pub const OPS: [&str; 20] = [
     "caveEntrance",
     "caveSet",
     "caveRemove",
@@ -528,10 +528,11 @@ pub const OPS: [&str; 19] = [
     "caveNetworks",
     "caveJoin",
     "caveJoinSet",
+    "cavePool",
 ];
 
 impl Editing {
-    /// The Land's cave networks, each with its record, entrances and points.
+    /// The Land's cave networks, each with its record, entrances, points and pools.
     pub fn cave_networks(&self) -> Vec<Value> {
         let land = &self.package.lands[&self.land];
         let of = |kind: &str, net: &str| -> Vec<Value> {
@@ -553,6 +554,7 @@ impl Editing {
                 r.insert("slug".into(), json!(net));
                 r.insert("entrances".into(), json!(of(ENTRY, net)));
                 r.insert("points".into(), json!(of(POINT, net)));
+                r.insert("pools".into(), json!(of(crate::cave_pools::POOL, net)));
                 r.insert("joins".into(), json!(cave_joins::of_net(land, net)));
                 r.insert(
                     "objects".into(),
@@ -739,6 +741,7 @@ impl Dig<'_> {
             "caveRoughOut" => self.rough_out(t, op),
             "caveBrush" => self.brush(t, op),
             "caveLock" => self.lock(op),
+            "cavePool" => self.pool(op),
             other => Err(format!("no cave operation {other}")),
         }
     }
@@ -1085,6 +1088,13 @@ impl Dig<'_> {
                 if let Some(p) = r.get_mut(key) {
                     add(p)?;
                 }
+            }
+            if let Some(level) = r
+                .get("level")
+                .and_then(Value::as_f64)
+                .filter(|_| kind == crate::cave_pools::POOL)
+            {
+                r.insert("level".into(), json!(level + f64::from(by[1])));
             }
             if let Some(p) = r.get_mut("carved").and_then(|c| c.get_mut("mouth")) {
                 add(p)?;

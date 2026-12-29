@@ -3,7 +3,7 @@
 //! walk up and at the side of what's in the way; it swims in deep water, and strides across dips
 //! narrower than its stride. A port of the Go server's moves.go, the part pathing shares.
 
-use wanderdelve_ground::{MOB_STEP_FT, SWIM_DEPTH, Sample};
+use wanderdelve_ground::{MOB_STEP_FT, Sample};
 
 use crate::ground::{NavGround, Wrap};
 use crate::pathing::{PATH_LOOK_FT, climb_of, climbs_as_mob, stride_of};
@@ -323,11 +323,11 @@ pub fn swim_at(s: &Sample, feet: f64, want: f64) -> Option<f64> {
     if water.is_nan() || s.open {
         return None;
     }
-    let top = water - SWIM_DEPTH;
-    if top <= s.ground || feet > top + 0.01 {
+    let (top, bed) = (s.swim_top(feet), s.bed_for(feet));
+    if top <= bed || feet > top + 0.01 {
         return None;
     }
-    Some(want.max(s.ground).min(top))
+    Some(want.max(bed).min(top))
 }
 
 /// Whether something with its feet at `at` swims there.
