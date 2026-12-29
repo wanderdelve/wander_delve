@@ -1,7 +1,9 @@
 //! The pieces a cave or mine mouth is built from: weathered rock for a lintel over it, for its
 //! sides and for boulders before it, with moss on a lintel's top and a boulder's crown and scree at their feet, and
 //! timber mine portals of two posts and a cap, set on sills, wedged and strapped at their
-//! joints. Each keeps its old shape and size.
+//! joints. Each keeps its old shape and size. And the newer pieces, each sized to the 4 ft grid
+//! caves are carved on: overhangs, slabs of rock jutting out over a mouth, its lip of low rocks
+//! curving along its rim, and spreads of rubble fallen before it.
 
 use crate::kit::*;
 
@@ -34,7 +36,155 @@ pub fn build() -> Vec<Made> {
             all.push(rocks(&format!("{base} {}", k + 1), stones, moss, scree));
         }
     }
+    let tags = &["cave", "mouth", "natural"];
+    let kit = |m: Made| m.first(&[STONE]).tagged(tags);
+    all.extend(set(NAME, "mouth overhang", 3, overhang).into_iter().map(kit));
+    all.extend(set(NAME, "mouth lip", 3, lip).into_iter().map(kit));
+    all.extend(set(NAME, "mouth rubble", 3, rubble).into_iter().map(kit));
     all
+}
+
+const NAME: &str = "cave-mouths";
+
+/// An overhang's width, 8, 12 or 16 ft for the first, second and third: a slab of weathered rock
+/// 2-3 ft thick jutting 6 ft out over a mouth, its back where it's anchored, lumps over it, moss
+/// along its top and drips of darker stone under its edge.
+fn overhang(steady: &mut Steady, k: usize) -> Vec<Piece> {
+    let wide = 4.0 + 4.0 * k as f64;
+    let thick = steady.next(2.2, 3.0);
+    let mut pieces = vec![
+        dodecahedron([wide, thick, 6.0], [0.0, thick / 2.0, 3.0], STONE)
+            .turned([steady.next(-4.0, 4.0), 0.0, steady.next(-3.0, 3.0)])
+            .wearing(Material::Rock, 3.0),
+    ];
+    // Lumps riding on it, set back from its edge.
+    let lumps = 1 + k;
+    for n in 0..lumps {
+        let across = (n as f64 + 0.5) / lumps as f64 - 0.5;
+        let s = steady.next(1.6, 2.6);
+        pieces.push(
+            dodecahedron(
+                [s * 1.3, s * 0.8, s],
+                [across * wide * 0.7, thick * 0.85 + s * 0.2, steady.next(2.2, 3.6)],
+                STONE,
+            )
+            .turned([steady.next(0.0, 360.0), 0.0, 0.0])
+            .wearing(Material::Rock, 1.5),
+        );
+    }
+    pieces.push(sphere(
+        [wide * 0.45, 0.3, 2.4],
+        [0.0, thick * 0.92, 2.4],
+        Paint::Moss,
+    ));
+    // Darker stone hanging under its front edge, where water drips from it.
+    for n in 0..k + 1 {
+        let across = (n as f64 + 0.5) / (k + 1) as f64 - 0.5;
+        pieces.push(dodecahedron(
+            [0.7, 0.9, 0.6],
+            [across * wide * 0.7, 0.1, 5.4],
+            SHADE,
+        ));
+    }
+    pieces
+}
+
+/// A mouth's lip: weathered rocks along 8 ft of its rim, never in step: one or two big ones among
+/// smaller, spaced unevenly with a gap or two, each sunk and tilted its own way and off the line of
+/// a bend that's lopsided, moss on some and chips at the feet of others.
+fn lip(steady: &mut Steady, k: usize) -> Vec<Piece> {
+    let bow = steady.next(0.6, 1.8);
+    // Where the bend is deepest, off its middle.
+    let deep = steady.next(-0.25, 0.25);
+    let big = [steady.next(0.0, 1.0), steady.next(0.0, 1.0)];
+    let mut pieces = vec![];
+    let mut x = -4.0;
+    while x < 4.0 && pieces.len() < 28 {
+        let t = (x + 4.0) / 8.0;
+        let near_big = big.iter().take(1 + k % 2).any(|b| (b - t).abs() < 0.12);
+        let long = if near_big {
+            steady.next(2.4, 3.4)
+        } else {
+            steady.next(0.7, 1.9)
+        };
+        let cx = x + long / 2.0;
+        let u = (cx / 4.0 - deep).clamp(-1.0, 1.0);
+        let z = bow * (1.0 - u * u) + steady.next(-0.6, 0.6);
+        let high = long * steady.next(0.45, 0.9);
+        let sunk = steady.next(0.25, 0.55);
+        pieces.push(
+            dodecahedron(
+                [long, high, long * steady.next(0.6, 1.1)],
+                [cx, high * (0.5 - sunk), z],
+                STONE,
+            )
+            .turned([
+                steady.next(0.0, 360.0),
+                steady.next(-18.0, 18.0),
+                steady.next(-14.0, 14.0),
+            ])
+            .wearing(Material::Rock, (long / 2.0).clamp(0.6, 1.6)),
+        );
+        let top = high * (1.0 - sunk);
+        if steady.next(0.0, 1.0) < 0.4 {
+            pieces.push(sphere(
+                [long * steady.next(0.35, 0.6), 0.25, long * 0.45],
+                [cx + steady.next(-0.2, 0.2) * long, top * 0.9, z],
+                Paint::Moss,
+            ));
+        }
+        if steady.next(0.0, 1.0) < 0.45 {
+            let c = steady.next(0.25, 0.5);
+            let side = if steady.next(0.0, 1.0) < 0.5 { -1.0 } else { 1.0 };
+            pieces.push(
+                dodecahedron(
+                    [c, c * 0.6, c * 0.8],
+                    [
+                        cx + steady.next(-0.4, 0.4) * long,
+                        c * 0.15,
+                        z + side * long * 0.5,
+                    ],
+                    SHADE,
+                )
+                .turned([steady.next(0.0, 360.0), 0.0, 0.0]),
+            );
+        }
+        // On to the next, close or with a gap; now and then they crowd and overlap.
+        let gap = match steady.next(0.0, 1.0) {
+            g if g < 0.2 => steady.next(0.5, 1.2),
+            g if g < 0.45 => -long * 0.25,
+            _ => steady.next(0.0, 0.3),
+        };
+        x += long + gap;
+    }
+    pieces
+}
+
+/// Rubble fallen before a mouth: a spread of broken stones over 8 ft, heaped in its middle and
+/// thinning out to its edge, the biggest 1-1.5 ft across and most under a foot, pale and dark.
+fn rubble(steady: &mut Steady, k: usize) -> Vec<Piece> {
+    let count = 20 + 4 * k;
+    (0..count)
+        .map(|n| {
+            // Most lie near its middle, thinning out to its edge.
+            let r = steady.next(0.0, 1.0).powf(1.4) * 3.8;
+            let a = steady.next(0.0, std::f64::consts::TAU);
+            let s = if n < 4 {
+                steady.next(1.1, 1.6)
+            } else {
+                steady.next(0.45, 1.0) * (1.0 - r / 7.0)
+            };
+            // Heaped in its middle: the stones there lie on others.
+            let heap = (1.0 - r / 2.0).max(0.0) * steady.next(0.0, 0.7);
+            let paint = if n % 3 == 0 { SHADE } else { STONE };
+            dodecahedron(
+                [s, s * 0.6, s * 0.85],
+                [r * a.cos(), s * 0.22 + heap, r * a.sin()],
+                paint,
+            )
+            .turned([steady.next(0.0, 360.0), steady.next(-20.0, 20.0), 0.0])
+        })
+        .collect()
 }
 
 /// Weathered rocks in their old places, moss on the `moss` highest of them and along the top of
