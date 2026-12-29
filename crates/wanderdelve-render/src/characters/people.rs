@@ -23,7 +23,7 @@ use serde_json::{Map, Value, json};
 
 use super::bodies::Bodies;
 use super::clips::Baked;
-use super::export::{Choice, HEIGHTS, armor_choices, choices, export_person, export_weapon};
+use super::export::{Choice, HEIGHTS, armor_choices, choices, export_person_with, export_weapon};
 use super::gltf::{Model, Part};
 use super::look::{self, Look};
 use super::paint::Painter;
@@ -203,8 +203,71 @@ fn piece_of(model: &Model, slot: &str, kind: &str) -> Option<(Model, Value, Valu
 pub fn people(bodies: &Bodies, baked: Option<&Baked>, origins: &[Origin]) -> Vec<Written> {
     let mut all: Vec<Choice> = choices();
     all.extend(armor_choices(&["tattered", "savage"]));
+    all.extend(trapping_choices(&look::CULT_TRAPPINGS));
     let mut out = people_with(bodies, baked, origins, &all);
     out.extend(weapons(bodies));
+    out
+}
+
+/// An option for each of `trappings`.
+pub fn trapping_choices(trappings: &[&str]) -> Vec<Choice> {
+    trappings
+        .iter()
+        .map(|t| Choice {
+            key: "trappings".into(),
+            value: (*t).into(),
+            patch: json!({"trappings": [t]}),
+        })
+        .collect()
+}
+
+/// What each person's body wears together, by option key and value, a set for each of its
+/// loadouts: its trappings, its hands where they're bare, and each piece of armor.
+pub fn worn_together(bodies: &Bodies) -> Vec<Vec<(String, String)>> {
+    let mut out = Vec::new();
+    for (_, body) in bodies.iter().filter(|(_, b)| b.skeleton == "humanoid") {
+        let look = &body.look;
+        let mut worn: Vec<(String, String)> = look
+            .get("trappings")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(|t| ("trappings".to_string(), t.to_string()))
+            .collect();
+        if worn.is_empty() {
+            continue;
+        }
+        if let Some(hands) = look
+            .get("hands")
+            .and_then(Value::as_str)
+            .filter(|h| *h != "hands")
+        {
+            worn.push(("hands".into(), hands.into()));
+        }
+        let loadouts: Vec<&Value> = look
+            .get("loadouts")
+            .and_then(Value::as_array)
+            .map(|l| l.iter().collect())
+            .unwrap_or_default();
+        if loadouts.is_empty() {
+            out.push(worn.clone());
+        }
+        for loadout in loadouts {
+            let mut set = worn.clone();
+            for (slot, piece) in loadout["armor"].as_object().into_iter().flatten() {
+                let Some(kind) = piece["type"].as_str() else {
+                    continue;
+                };
+                let value = match piece["style"].as_str() {
+                    Some(style) if look::ARMOR_STYLES[1..].contains(&style) => format!("{kind}-{style}"),
+                    _ => kind.to_string(),
+                };
+                set.push((format!("armor:{slot}"), value));
+            }
+            out.push(set);
+        }
+    }
     out
 }
 
@@ -322,8 +385,9 @@ pub fn people_with(
 ) -> Vec<Written> {
     let presets: Map<String, Value> = origins.iter().map(|o| (o.id.clone(), preset(o))).collect();
     let mut out = Vec::new();
+    let together = worn_together(bodies);
     for (name, body_type) in BODY_TYPES {
-        let model = export_person(body_type, all, baked);
+        let model = export_person_with(body_type, all, &together, baked);
         out.extend(person_files(bodies, &model, name, &presets));
     }
     out

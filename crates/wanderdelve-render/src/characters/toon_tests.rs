@@ -1141,8 +1141,6 @@ fn a_trolls_nose_ears_hands_and_youth_change_its_shape() {
 fn only_a_trolls_own_parts_are_built_apart_from_a_persons_model() {
     use super::toon::troll::built_apart;
     for v in [
-        json!({"trappings": ["moss"]}),
-        json!({"trappings": ["gut"]}),
         json!({"young": true}),
         json!({"ears": "bat"}),
         json!({"nose": "troll"}),
@@ -1156,7 +1154,12 @@ fn only_a_trolls_own_parts_are_built_apart_from_a_persons_model() {
     ] {
         assert!(built_apart(&look(v.clone())), "{v}");
     }
-    for v in [json!({}), json!({"nose": "long"}), json!({"ears": "pointed"})] {
+    for v in [
+        json!({}),
+        json!({"nose": "long"}),
+        json!({"ears": "pointed"}),
+        json!({"trappings": ["moss"]}),
+    ] {
         assert!(!built_apart(&look(v.clone())), "{v}");
     }
 }

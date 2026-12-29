@@ -12,10 +12,9 @@ use super::{
 };
 
 /// Whether a look has something of a troll's that a person's model hasn't, so it's built rather
-/// than put together from the model.
+/// than put together from the model. Trappings are a model's options, where it has them.
 pub fn built_apart(look: &Look) -> bool {
-    !look.trappings.is_empty()
-        || look.young
+    look.young
         || look.ears == "bat"
         || look.nose == "troll"
         || ["webbed", "great"].contains(&look.hands.as_str())

@@ -430,8 +430,9 @@ fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64, seed: u32) -
         // the same bodies, held upright as they stand.
         let items = super::weapons::items_from(&look, &kit.weapons);
         let colored = super::toon::colored(&look, &kit.bodies);
-        // A person's put together from the model of their body type where the kit has one; the
-        // undead's bones, a troll's moss, skin marks and the like aren't in it, so they're built.
+        // A person's put together from the model of their body type where the kit has one that
+        // offers their trappings and hands; the undead's bones, skin marks and the like aren't in
+        // it, so they're built.
         let apart = super::toon::undead::built_apart(&colored)
             || super::toon::troll::built_apart(&colored)
             || super::toon::skin_marked(&colored, &kit.bodies);
@@ -439,7 +440,8 @@ fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64, seed: u32) -
             .iter()
             .filter(|_| !apart)
             .find(|(_, t)| *t == look.body_type)
-            .and_then(|(name, _)| kit.models.get(&format!("person-{name}")));
+            .and_then(|(name, _)| kit.models.get(&format!("person-{name}")))
+            .filter(|m| offers_all(m, &colored));
         let body = match model {
             Some(model) => super::assemble::put_together(model, &colored, &kit.bodies),
             None => super::toon::marked_person_mesh(&colored, &kit.bodies),
@@ -699,4 +701,18 @@ impl Drawn {
         }
         rig.stood(Some(clip), self.time)
     }
+}
+
+/// Whether person model `model` has an option for each of `look`'s trappings, and for its hands
+/// where they're not plain ones.
+fn offers_all(model: &super::gltf::Model, look: &Look) -> bool {
+    let options = model.extras["options"].as_array();
+    let offers = |key: &str, value: &str| {
+        options
+            .into_iter()
+            .flatten()
+            .any(|o| o["key"] == key && o["value"] == value)
+    };
+    look.trappings.iter().all(|t| offers("trappings", t))
+        && (look.hands == "hands" || offers("hands", &look.hands))
 }

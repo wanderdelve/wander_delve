@@ -508,3 +508,38 @@ fn a_person_runs_carrying_a_two_handed_weapon_or_holding_a_one_handed_one_drawn_
     let sword = hand(json!({"hair": "long", "weapon": "sword"}));
     assert!(sword != bare && sword != hand(json!({"hair": "long", "weapon": "greatsword"})));
 }
+
+#[test]
+fn a_cultist_is_put_together_from_the_model_only_where_it_offers_all_they_wear() {
+    let (_dir, mut kit) = kit();
+    let cultist = json!({"bodyType": "female", "hair": "bald", "hands": "bare",
+        "trappings": ["cowl", "ritual-knife"]});
+    let units = [unit(1, &cultist, Stance::default())];
+    let built = Cast::default().frame(&kit, &units, 0.1);
+    let offered = |values: &[&str]| {
+        let mut choices: Vec<_> = super::export::choices()
+            .into_iter()
+            .filter(|c| c.key == "hands" && c.value == "bare")
+            .collect();
+        choices.extend(values.iter().map(|t| super::export::Choice {
+            key: "trappings".into(),
+            value: (*t).into(),
+            patch: json!({"trappings": [t]}),
+        }));
+        super::gltf::read(&super::gltf::write(&super::export::export_person(
+            "female", &choices, None,
+        )))
+        .unwrap()
+    };
+    // Without the knife, it's built as it was.
+    kit.models.insert("person-curved".into(), offered(&["cowl"]));
+    let made = Cast::default().frame(&kit, &units, 0.1);
+    assert_eq!(made[0].mesh.vertices, built[0].mesh.vertices);
+    // With it, it's put together from the model, every corner the builder makes there.
+    kit.models
+        .insert("person-curved".into(), offered(&["cowl", "ritual-knife"]));
+    let made = Cast::default().frame(&kit, &units, 0.1);
+    assert_eq!(made[0].mesh.bones, built[0].mesh.bones);
+    assert_ne!(made[0].mesh.vertices, built[0].mesh.vertices);
+    assert_eq!(made[0].mesh.vertices.len(), built[0].mesh.vertices.len());
+}

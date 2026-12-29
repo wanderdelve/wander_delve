@@ -325,3 +325,42 @@ fn a_persons_files_read_back_into_a_package_model_put_together_as_their_model_do
         3
     );
 }
+
+#[test]
+fn what_a_body_wears_together_is_its_trappings_bare_hands_and_each_loadouts_armor() {
+    use super::bodies::{Bodies, BodyDef};
+    let mut bodies = Bodies::new();
+    let body = |v: Value| BodyDef::from_value(&v);
+    bodies.insert(
+        "cultist",
+        body(
+            json!({"look": {"trappings": ["habit", "cowl"], "hands": "bare", "loadouts": [
+                {"armor": {"chest": {"type": "cloth", "style": "plain"}}},
+                {"armor": {"chest": {"type": "leather", "style": "tattered"}}},
+            ]}}),
+        ),
+    );
+    bodies.insert("plain", body(json!({"look": {"hair": "short"}})));
+    bodies.insert(
+        "wolf",
+        body(json!({"skeleton": "quadruped", "look": {"trappings": ["moss"]}})),
+    );
+    let pair = |k: &str, v: &str| (k.to_string(), v.to_string());
+    let worn = vec![
+        pair("trappings", "habit"),
+        pair("trappings", "cowl"),
+        pair("hands", "bare"),
+    ];
+    let with = |armor: (String, String)| {
+        let mut w = worn.clone();
+        w.push(armor);
+        w
+    };
+    assert_eq!(
+        super::people::worn_together(&bodies),
+        vec![
+            with(pair("armor:chest", "cloth")),
+            with(pair("armor:chest", "leather-tattered")),
+        ]
+    );
+}
