@@ -52,7 +52,7 @@ An objective is one of these:
 {"id": "nests", "act": [{"item": "ITEM", "pool": "nests"}], "count": 5, "text": "Nests burned"}
 ```
 
-**Text.** An `offer` of 2 to 4 sentences in the giver's voice, a one-sentence `summary` that says what to do, and a line each for `waiting` and `done`. Where a quest opens one from someone else, its `done` sends you to them, by name and place: "Aubin wants a word. He's down at the jetty." `review` lists the ones that don't.
+**Text.** An `offer` in the giver's voice, a one-sentence `summary` that says what to do, a `waiting` line and a `done`, written by [write-prose](../write-prose/SKILL.md) and checked with its `check.py`. Where a quest opens one from someone else, its `done` sends you to them, by name and place: "Aubin wants a word. He's down at the jetty." `review` lists the ones that don't.
 
 **Rewards.** `review` lists the gear slots and types no quest in the zone gives. Fill those, at the quest's level. The end of a line and about every third quest give gear.
 
@@ -63,7 +63,7 @@ A plan that doesn't work gets changed to one that does, in the same place in its
 Write it after the quests, so people can mention them.
 
 1. Read the NPC's note, their people's lore, and every line already written for them, their quests' text included.
-2. `dialogue add`, then `change-line`, `add-line` and `add-choice`. Most people need a greeting and a line or two, and a line about each of their quests where it fits.
+2. `dialogue add`, then `change-line`, `add-line` and `add-choice`. Most people need a greeting and a line or two, and a line about each of their quests where it fits. Write them by [write-prose](../write-prose/SKILL.md).
 3. Where a quest changes what they say, use `dialogue opening --line KEY --when '{"finished": ["QUEST"]}'`. A `when` takes `finished`, `notFinished`, `inLog` and `notInLog`.
 4. A choice's `--to` can be another line, or `do:vendor`, `do:train`, `do:home`, `do:mail` or `do:close`.
 5. Point the NPC at it with `unit change`.

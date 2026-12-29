@@ -26,6 +26,7 @@ Each is a folder in `.agents/skills/`. Read its `SKILL.md` before you do that wo
 - [make-scene](.agents/skills/make-scene/SKILL.md): build a village, camp or ruin from its note.
 - [make-structure](.agents/skills/make-structure/SKILL.md): draw buildings and ships, and furnish them as templates.
 - [restyle-objects](.agents/skills/restyle-objects/SKILL.md): rebuild or add stock object collections, blend props into the ground, and review them on sheets.
+- [write-prose](.agents/skills/write-prose/SKILL.md): write what NPCs say, quest text and dialogue, in whole, varied sentences, and check it.
 - [make-creature](.agents/skills/make-creature/SKILL.md): make creatures and kinds of NPC.
 - [make-class](.agents/skills/make-class/SKILL.md): design, build, tune and dress a class.
 - [class-review](.agents/skills/class-review/SKILL.md): pick the classes apart as an optimizer would.
