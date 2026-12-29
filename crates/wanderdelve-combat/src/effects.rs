@@ -215,6 +215,10 @@ impl<S: CombatState> Combat<S> {
                 if !self.apply_status(u, &a, &e.status, duration, on, &mut h, now) {
                     return;
                 }
+                // A status put on a mob, such as a slow, draws it in as a hit would.
+                if on != u && self.enemies(u, on) {
+                    self.draw_in(on, u, now);
+                }
                 let key = StatusKey::new(&e.status, u);
                 if let Some(held) = self.held_mut(on, &key) {
                     held.spent = spent;

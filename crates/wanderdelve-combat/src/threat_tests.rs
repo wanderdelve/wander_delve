@@ -199,3 +199,59 @@ fn those_near_hear_who_a_mob_fights() {
     let last = got.last().expect("an aggro");
     assert!(last["target"] == b && last["id"] == mean, "aggro = {got:?}");
 }
+
+#[test]
+fn a_spell_that_only_puts_a_status_on_a_mob_draws_it_into_the_fight() {
+    let class = crate::harness::frost_with(
+        json!([{"id": "slow0001", "name": "Slowed", "kind": "debuff", "duration": 10}]),
+        json!([{"id": "slow", "target": "enemy", "range": 90,
+            "effects": [{"type": "status", "affects": "target", "status": "slow0001"}]}]),
+    );
+    let (mut f, _) = Fight::goblins(0.99);
+    let p = f.enter(5, Some(class), 1);
+    let calm = -3;
+    assert!(
+        f.mind(calm).threat.is_empty(),
+        "the calm goblin minds its own business"
+    );
+    f.cm.get_mut(p).unwrap().body.yaw = std::f64::consts::PI; // facing it, behind
+    f.use_on(p, "slow", calm);
+    f.pass(0.5);
+    let mind = f.mind(calm);
+    assert!(
+        mind.threat.contains_key(&p),
+        "slowing it put no one on its table: {mind:?}"
+    );
+    assert_eq!((mind.mode.as_str(), mind.target), ("fight", p));
+}
+
+#[test]
+fn a_mob_turned_into_a_newt_is_drawn_in_but_does_nothing_till_it_breaks() {
+    let class = crate::harness::frost_with(
+        json!([{"id": "newt0001", "name": "Newt", "kind": "debuff", "duration": 30,
+            "breaksOn": ["damage"], "effects": [{"type": "control", "control": "incapacitate"}]}]),
+        json!([{"id": "newt", "target": "enemy", "range": 90,
+            "effects": [{"type": "status", "affects": "target", "status": "newt0001"}]}]),
+    );
+    let (mut f, _) = Fight::goblins(0.99);
+    let p = f.enter(5, Some(class), 1);
+    let calm = -3;
+    f.cm.get_mut(p).unwrap().body.yaw = std::f64::consts::PI; // facing it, behind
+    f.use_on(p, "newt", calm);
+    f.pass(0.5);
+    assert_eq!(f.mind(calm).target, p, "newted, it knows who did it");
+    let at = f.cm.get(calm).unwrap().body.at;
+    f.heard(p, &["hit"]);
+    f.pass(5.0);
+    assert_eq!(
+        f.cm.get(calm).unwrap().body.at,
+        at,
+        "a newt doesn't come after you"
+    );
+    let hits: Vec<_> = f
+        .heard(p, &["hit"])
+        .into_iter()
+        .filter(|h| h["from"] == calm)
+        .collect();
+    assert!(hits.is_empty(), "a newt hit back: {hits:?}");
+}
