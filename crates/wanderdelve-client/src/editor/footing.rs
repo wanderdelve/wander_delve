@@ -193,10 +193,20 @@ impl Footing {
                 .cave_joins()
                 .iter()
                 .any(|j| j.piece.block_at(x, z).is_some());
-        // Inside a structure, such as in its cellar, there's no ground.
-        let inside =
-            |st: &PlacedStructure| st.in_footprint(x, z) && y >= st.prepared().bounds()[1] + st.at()[1];
+        // Inside a structure, such as in its cellar, there's no ground; one buried in a cave clears
+        // it only as high as its top.
+        let inside = |st: &PlacedStructure| {
+            let b = st.prepared().bounds();
+            let (lowest, top) = (b[1] + st.at()[1], b[4] + st.at()[1]);
+            st.in_footprint(x, z) && y >= lowest && (y <= top || !self.buried_structure(st))
+        };
         near && self.air_at([x, y, z]).is_none() && !self.structures.iter().any(inside)
+    }
+
+    /// Whether `st` is buried in a cave, its ground floor BURIED_FT or more under the ground.
+    fn buried_structure(&self, st: &PlacedStructure) -> bool {
+        let at = st.at();
+        st.buried(self.terrain.standing_height(at[0], at[2]))
     }
 }
 
@@ -258,8 +268,8 @@ impl WalkGround for Footing {
             s.footholds.extend(st.footholds(x, z, climb));
             s.hulls.extend(st.hull_floor(x, z));
             // Inside a structure the ground isn't there to stand on: its floors are, and the floors
-            // of caves under it.
-            if st.in_footprint(x, z) {
+            // of caves under it. One buried in a cave leaves it be.
+            if st.in_footprint(x, z) && !self.buried_structure(st) {
                 s.ground = wanderdelve_ground::EMPTY_FT;
                 s.open = false;
             }
