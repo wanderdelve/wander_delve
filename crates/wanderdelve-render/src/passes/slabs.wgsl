@@ -75,7 +75,9 @@ fn fs(in: SlabOut) -> @location(0) vec4<f32> {
 }
 
 // Marks (structures/marks.rs): each its look's picture over what it's on, see-through where the
-// look is, lit as slabs are. A look's top row is its picture's first.
+// look is, lit as slabs are. A look's top row is its picture's first. A glowing mark, its edge_on
+// under 0, shines its glow's colour (edge.rgb, linear) by itself for its share (edge.a) of it,
+// brightest where its picture is, and takes that much less light.
 @fragment
 fn fs_marks(in: SlabOut) -> @location(0) vec4<f32> {
     let picture = textureSample(pictures, repeat, vec2<f32>(in.uv.x, 1.0 - in.uv.y), in.layer);
@@ -83,8 +85,13 @@ fn fs_marks(in: SlabOut) -> @location(0) vec4<f32> {
         discard;
     }
     let placed = face_placed_light(in.light, in.spot, in.at, in.day.x);
-    let shaded = to_srgb(lit_inside(picture.rgb, normalize(in.normal), in.day.x, in.day.y) + picture.rgb * placed);
-    return vec4<f32>(fogged(shaded, in.at), picture.a);
+    var linear = lit_inside(picture.rgb, normalize(in.normal), in.day.x, in.day.y) + picture.rgb * placed;
+    if in.edge_on < 0.0 {
+        let share = in.edge.a;
+        let bright = dot(picture.rgb, vec3<f32>(0.299, 0.587, 0.114));
+        linear = linear * (1.0 - share) + in.edge.rgb * share * (0.2 + 1.6 * bright);
+    }
+    return vec4<f32>(fogged(to_srgb(linear), in.at), picture.a);
 }
 
 // Translucent panes (structures/marks.rs): each its glass's picture with the light outside coming

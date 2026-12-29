@@ -243,7 +243,7 @@
             "walls": {
               "type": "object",
               "propertyNames": {
-                "enum": ["fresco", "blood", "scrawl", "cracks", "soot", "damp", "moss", "cobwebs"]
+                "enum": ["fresco", "blood", "scrawl", "cracks", "soot", "damp", "moss", "cobwebs", "seams", "runes", "fungus"]
               },
               "additionalProperties": {
                 "$ref": "#/$defs/density"
@@ -252,7 +252,7 @@
             "floors": {
               "type": "object",
               "propertyNames": {
-                "enum": ["cracks", "stains", "scorch", "blood", "straw"]
+                "enum": ["cracks", "stains", "scorch", "blood", "straw", "seams", "runes", "embers"]
               },
               "additionalProperties": {
                 "$ref": "#/$defs/density"
@@ -261,10 +261,34 @@
             "ceilings": {
               "type": "object",
               "propertyNames": {
-                "enum": ["cracks", "soot", "damp", "cobwebs", "painted"]
+                "enum": ["cracks", "soot", "damp", "cobwebs", "painted", "fungus"]
               },
               "additionalProperties": {
                 "$ref": "#/$defs/density"
+              }
+            },
+            "glow": {
+              "type": "object",
+              "description": "how the kinds it scatters glow, in place of each kind's own: seams, runes, fungus and embers glow by themselves, the rest not unless given here",
+              "propertyNames": {
+                "enum": ["fresco", "blood", "scrawl", "cracks", "soot", "damp", "moss", "cobwebs", "stains", "scorch", "straw", "painted", "seams", "runes", "fungus", "embers"]
+              },
+              "additionalProperties": {
+                "type": "object",
+                "required": ["color", "share"],
+                "additionalProperties": false,
+                "properties": {
+                  "color": {
+                    "$ref": "common.schema.json#/$defs/color",
+                    "description": "the colour it shines"
+                  },
+                  "share": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "how much of it shines by itself rather than taking the light; 0 for none"
+                  }
+                }
               }
             }
           }

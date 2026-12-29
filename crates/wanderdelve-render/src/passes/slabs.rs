@@ -24,9 +24,12 @@ use crate::slabs::pictures::Picture;
 use crate::slabs::stairs::stairs_mesh;
 use crate::slabs::surfaces::{SIDE, Surface};
 use crate::structures::mark_pixels::Pixels;
-use crate::structures::marks::{look_pixels, mark_key, mark_keys, own_pixels, pane_shine};
+use crate::structures::marks::{look_pixels, mark_key, mark_keys, own_pixels, pane_shine, surface_glow};
 use crate::structures::{self, faces::Faces};
 
+/// What a glowing mark's corners carry in `edge_on`, their glow's colour and share in `edge`
+/// (passes/slabs.wgsl's fs_marks). Marks have no edges of their own to draw.
+const GLOWS: f32 = -1.0;
 /// How many surfaces' pictures are kept; slabs wearing any past these wear the first.
 const LAYERS: u32 = 48;
 /// How many pixels on a side each mark's look is stretched to.
@@ -264,6 +267,7 @@ fn make(
                     }
                     continue;
                 }
+                let start = made.marks.len();
                 structures::place(
                     part,
                     placement.at,
@@ -273,6 +277,11 @@ fn make(
                     lit,
                     &mut made.marks,
                 );
+                if let Some(glow) = surface_glow(&part.surface) {
+                    for corner in &mut made.marks[start..] {
+                        (corner.edge, corner.edge_on) = (glow, GLOWS);
+                    }
+                }
                 continue;
             }
             let (layer, feet) = wearing(&Surface::read(&part.surface), &mut made);

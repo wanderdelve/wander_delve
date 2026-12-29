@@ -56,6 +56,7 @@ Read a plan close to yours before you draw. Copying one and changing it is the s
 - An object that reaches into a wall cuts through it, as a fireplace should. Keep the rest clear of the walls.
 - Light a room with sconces on its walls, one each side of a doorway and every 40 ft or so between, never in rows across the floor, or with chandeliers and lamps where there's a ceiling or beam to hang them from. A candle needs an altar, a table or a ledge of the plan's own under it. Stand candles on furniture as objects, in the template.
 - A theme's `fire` colours its fixtures' light, such as pale blue for a haunted manor or green for a plague crypt. Each fixture takes its room's theme, else its floor's. One with a `light` colour of its own keeps it, and placed objects keep their own flames.
+- Lava seams, runes, glowing fungus and embers are marks that glow. A wall takes seams, runes and fungus, a floor seams, runes and embers, and a ceiling fungus. A theme scatters them as it does any mark, and its `scatter.glow` gives a kind another colour or share, or makes any kind glow. Glowing marks don't light what's near them.
 - Porches, yards and roof walks are `rooms` with an open theme, so they get no indoor light.
 - Shops stay plain: bare counters and shelves, so one serves any trade.
 - A ship has `"kind": "ship"` and a `hull`, its anchor the middle of the waterline and its bow to the east. Decks are 14 ft apart.

@@ -60,6 +60,17 @@ pub struct Scatter {
     pub walls: Densities,
     pub floors: Densities,
     pub ceilings: Densities,
+    /// How the kinds it scatters glow, in place of each kind's own, by kind.
+    pub glow: std::collections::BTreeMap<String, MarkGlow>,
+}
+
+/// How a kind of mark glows: the colour it shines, "#rrggbb", and how much of it shines by itself
+/// rather than taking the light, 0 to 1.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct MarkGlow {
+    pub color: String,
+    pub share: f64,
 }
 
 impl Scatter {

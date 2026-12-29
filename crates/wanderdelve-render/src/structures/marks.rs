@@ -93,6 +93,9 @@ const SHAPES: [(&str, &[Shape]); 3] = [
             wall("damp", [6.0, 2.5], Sits::Foot, false),
             wall("moss", [4.0, 2.0], Sits::Foot, false),
             wall("cobwebs", [2.5, 2.5], Sits::Top, false),
+            wall("seams", [4.0, 3.0], Sits::Any, false),
+            wall("runes", [3.0, 1.0], Sits::Eye, false),
+            wall("fungus", [3.0, 2.5], Sits::Foot, false),
         ],
     ),
     (
@@ -103,6 +106,9 @@ const SHAPES: [(&str, &[Shape]); 3] = [
             flat("scorch", [4.0, 4.0], false),
             flat("blood", [3.0, 3.0], false),
             flat("straw", [5.0, 4.0], false),
+            flat("seams", [6.0, 5.0], false),
+            flat("runes", [4.0, 1.5], false),
+            flat("embers", [3.0, 3.0], false),
         ],
     ),
     (
@@ -113,6 +119,7 @@ const SHAPES: [(&str, &[Shape]); 3] = [
             flat("damp", [5.0, 5.0], false),
             flat("cobwebs", [3.0, 3.0], false),
             flat("painted", [8.0, 8.0], true),
+            flat("fungus", [4.0, 4.0], false),
         ],
     ),
 ];
@@ -272,9 +279,44 @@ pub fn look_pixels(key: &str) -> Option<Pixels> {
     Some(mark_pixels(&spec, surface))
 }
 
-/// The surface a mark's drawn as: its look's key.
-pub fn mark_surface(surface: &str, kind: &str, look: usize) -> Value {
-    json!({ "mark": format!("{surface}|{kind}|{look}") })
+/// The surface a mark's drawn as: its look's key, and how it glows, if it does.
+pub fn mark_surface(surface: &str, kind: &str, look: usize, glow: Option<[f32; 4]>) -> Value {
+    let mut v = json!({ "mark": format!("{surface}|{kind}|{look}") });
+    if let Some(g) = glow {
+        v["glow"] = json!(g);
+    }
+    v
+}
+
+/// How each kind that glows does unless its theme says otherwise: its colour and share.
+const GLOWS: [(&str, &str, f64); 4] = [
+    ("seams", "#ff6a1a", 0.9),
+    ("runes", "#a47cff", 0.8),
+    ("fungus", "#3fe0c0", 0.75),
+    ("embers", "#ff5a1e", 0.8),
+];
+
+/// How a kind of mark glows in `theme`, or by itself where there's none: its colour, linear, and
+/// its share, or None where it doesn't.
+pub fn mark_glow(theme: Option<&Theme>, kind: &str) -> Option<[f32; 4]> {
+    let own = theme.and_then(|t| t.scatter.glow.get(kind));
+    let (color, share) = match own {
+        Some(g) => (g.color.as_str(), g.share),
+        None => GLOWS.iter().find(|g| g.0 == kind).map(|g| (g.1, g.2))?,
+    };
+    if share <= 0.0 {
+        return None;
+    }
+    let rgb = crate::slabs::pictures::rgb_of(color)?.map(|v| v as f32);
+    let [r, g, b] = crate::frame::linear(glam::Vec3::from_array(rgb)).to_array();
+    Some([r, g, b, share.min(1.0) as f32])
+}
+
+/// How a mark surface glows, or None where it doesn't.
+pub fn surface_glow(surface: &Value) -> Option<[f32; 4]> {
+    let g = surface.get("glow")?.as_array()?;
+    let v: Vec<f32> = g.iter().filter_map(|v| v.as_f64().map(|v| v as f32)).collect();
+    (v.len() == 4).then(|| [v[0], v[1], v[2], v[3]])
 }
 
 /// The pixels of a mark put on a wall, `surface` the one it's drawn as: its image, found by `image`,
@@ -374,6 +416,8 @@ pub struct WallMark {
     pub look: usize,
     /// What it was put there as, for one that wasn't scattered: it has a look of its own.
     pub own: Option<StructureMark>,
+    /// How it glows, its colour linear and its share, or None.
+    pub glow: Option<[f32; 4]>,
 }
 
 /// A wall's openings as [s0, s1, y0, y1], from its floor.
@@ -402,6 +446,7 @@ pub fn wall_marks(cx: &WallContext<'_>, wall: &StructureWall, line: &Line) -> Ve
                 height: m.height,
                 look: 0,
                 own: Some(m.clone()),
+                glow: mark_glow(None, &m.kind),
             })
         })
         .collect();
@@ -469,6 +514,7 @@ pub fn wall_scatter(cx: &WallContext<'_>, wall: &StructureWall, line: &Line) -> 
                         height: tall,
                         look,
                         own: None,
+                        glow: mark_glow(Some(theme), shape.kind),
                     });
                     break;
                 }
@@ -535,7 +581,7 @@ pub fn wall_mark_faces(
     openings.extend(cuts.iter().map(|c| [c.from, c.to, c.low, c.high]));
     for mark in marks {
         let sign = if mark.left { 1.0 } else { -1.0 };
-        let mut surface = mark_surface("walls", mark.kind, mark.look);
+        let mut surface = mark_surface("walls", mark.kind, mark.look, mark.glow);
         if let Some(own) = &mark.own {
             surface["own"] = json!(own);
         }
@@ -591,6 +637,8 @@ pub struct SlabMark {
     pub at: [f64; 3],
     pub size: [f64; 2],
     pub turn: f64,
+    /// How it glows, its colour linear and its share, or None.
+    pub glow: Option<[f32; 4]>,
 }
 
 /// The corners of a mark's rectangle on a floor: `at` its middle, `size` [across, deep] and `turn`
@@ -745,7 +793,8 @@ pub fn slab_scatter(
                     };
                     let at = [x0 + random() * (x1 - x0), z0 + random() * (z1 - z0)];
                     let keep = random();
-                    if !slab.covers(at) || keep * most >= density(theme_at(&rooms, inside, at)) {
+                    let here = theme_at(&rooms, inside, at);
+                    if !slab.covers(at) || keep * most >= density(here) {
                         continue;
                     }
                     let points = corners(at, size, turn);
@@ -769,6 +818,7 @@ pub fn slab_scatter(
                         at: [at[0], y, at[1]],
                         size,
                         turn,
+                        glow: mark_glow(Some(here), shape.kind),
                     });
                 }
             }
@@ -780,7 +830,7 @@ pub fn slab_scatter(
 /// Draws floors' and ceilings' marks, facing up off floors and down under ceilings.
 pub fn slab_mark_faces(faces: &mut Faces, marks: &[SlabMark]) {
     for m in marks {
-        let surface = mark_surface(m.surface, m.kind, m.look);
+        let surface = mark_surface(m.surface, m.kind, m.look, m.glow);
         let points = corners([m.at[0], m.at[2]], m.size, m.turn).map(|[x, z]| [x, m.at[1], z]);
         let up = if m.surface == "floors" { 1.0 } else { -1.0 };
         faces.quad(
@@ -923,9 +973,66 @@ mod tests {
     #[test]
     fn every_look_has_a_key_and_marks_wear_them() {
         let keys = mark_keys();
-        assert_eq!(keys.len(), 18 * SCATTER_LOOKS + 6);
-        assert_eq!(mark_key(&mark_surface("walls", "damp", 2)), Some("walls|damp|2"));
+        assert_eq!(keys.len(), 25 * SCATTER_LOOKS + 6);
+        assert_eq!(
+            mark_key(&mark_surface("walls", "damp", 2, None)),
+            Some("walls|damp|2")
+        );
         assert!(keys.contains(&"walls|damp|2".to_string()));
         assert_eq!(mark_key(&json!("stone")), None);
+    }
+
+    #[test]
+    fn seams_runes_fungus_and_embers_glow_by_themselves_and_a_theme_can_say_otherwise() {
+        assert!(mark_glow(None, "cracks").is_none());
+        let seams = mark_glow(None, "seams").unwrap();
+        assert!(
+            seams[0] > seams[1] && seams[1] > seams[2] && seams[3] == 0.9,
+            "{seams:?}"
+        );
+        for kind in ["runes", "fungus", "embers"] {
+            assert!(mark_glow(None, kind).is_some(), "{kind}");
+        }
+        let theme: Theme = serde_json::from_value(json!({"scatter": {"glow": {
+            "seams": {"color": "#00ff00", "share": 0.5}, "fungus": {"color": "#ffffff", "share": 0},
+            "cracks": {"color": "#ff0000", "share": 1}}}}))
+        .unwrap();
+        assert_eq!(mark_glow(Some(&theme), "seams"), Some([0.0, 1.0, 0.0, 0.5]));
+        assert_eq!(mark_glow(Some(&theme), "fungus"), None, "its share's 0");
+        assert_eq!(mark_glow(Some(&theme), "cracks"), Some([1.0, 0.0, 0.0, 1.0]));
+        assert!(mark_glow(Some(&theme), "runes").is_some(), "its own");
+        let surface = mark_surface("walls", "seams", 1, Some([1.0, 0.5, 0.0, 0.9]));
+        assert_eq!(surface_glow(&surface), Some([1.0, 0.5, 0.0, 0.9]));
+        assert_eq!(mark_key(&surface), Some("walls|seams|1"));
+        assert_eq!(surface_glow(&mark_surface("walls", "cracks", 1, None)), None);
+    }
+
+    #[test]
+    fn the_glowing_kinds_each_have_a_look_on_the_surfaces_they_go_on() {
+        use crate::structures::mark_pixels::{MarkSpec, mark_pixels};
+        for (surface, kind) in [
+            ("walls", "seams"),
+            ("walls", "runes"),
+            ("walls", "fungus"),
+            ("floors", "seams"),
+            ("floors", "runes"),
+            ("floors", "embers"),
+            ("ceilings", "fungus"),
+        ] {
+            assert!(shape(surface, kind).is_some(), "{surface} {kind}");
+            let spec = MarkSpec {
+                kind: kind.into(),
+                side: "left".into(),
+                along: 1.0,
+                up: 2.0,
+                width: 4.0,
+                height: 3.0,
+            };
+            let p = mark_pixels(&spec, surface);
+            let painted = p.rgba.chunks(4).filter(|px| px[3] > 0).count();
+            let share = painted as f64 / (p.w * p.h) as f64;
+            assert!((0.02..0.9).contains(&share), "{surface} {kind}: {share} painted");
+            assert_eq!(mark_pixels(&spec, surface), p, "the same each time");
+        }
     }
 }

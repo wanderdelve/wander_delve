@@ -3959,3 +3959,72 @@ fn a_dungeons_masses_are_seen_through_their_walls_in_the_dark() {
         "its near wall tints what's behind it"
     );
 }
+
+/// The lawn with the cottage, a mark of this kind on each side of its north wall west of its
+/// window.
+struct Marked(&'static str);
+
+impl crate::ground::TileSource for Marked {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        Lawn.tile(tx, tz)
+    }
+
+    fn plate_structures(
+        &self,
+        px: i64,
+        pz: i64,
+    ) -> Vec<(
+        wanderdelve_ground::Placement,
+        std::sync::Arc<wanderdelve_ground::Structure>,
+    )> {
+        let mut placed = OneRoom { roofed: true }.plate_structures(px, pz);
+        for (_, plan) in &mut placed {
+            let plan = std::sync::Arc::make_mut(plan);
+            for side in ["left", "right"] {
+                let mark = serde_json::json!({"kind": self.0, "side": side, "along": 2, "up": 3,
+                    "width": 9, "height": 6});
+                plan.floors[0].walls[0]
+                    .marks
+                    .push(serde_json::from_value(mark).unwrap());
+            }
+        }
+        placed
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_glowing_mark_shines_by_itself_at_night_and_a_plain_one_doesnt() {
+    use crate::day_night::{MIDNIGHT, sky_at};
+    let gpu = Gpu::headless().unwrap();
+    // Indoors, looking at the north wall, its window in the middle.
+    let camera = Camera {
+        at: Vec3::new(114.0, 7.0, 108.0),
+        heading: 180.0,
+        tilt: 0.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    let glow = |kind: &'static str| {
+        let mut renderer = Renderer::new(&gpu);
+        renderer.ground = Some(std::sync::Arc::new(Marked(kind)));
+        renderer.sky = crate::sky::Sky::at(&sky_at(MIDNIGHT));
+        let image = shot(&gpu, &mut renderer, &camera, &format!("mark-{kind}"));
+        // The brightest pixel either side of the window, low down where the marks are.
+        let mut most = [0u8; 3];
+        for y in 90..180 {
+            for x in (0..90).chain(230..320) {
+                let p = image.get_pixel(x, y).0;
+                if u32::from(p[0]) + u32::from(p[1]) + u32::from(p[2])
+                    > u32::from(most[0]) + u32::from(most[1]) + u32::from(most[2])
+                {
+                    most = [p[0], p[1], p[2]];
+                }
+            }
+        }
+        most.map(i32::from)
+    };
+    let (cracks, seams, fungus) = (glow("cracks"), glow("seams"), glow("fungus"));
+    assert!(seams[0] > cracks[0] + 100, "seams {seams:?}, cracks {cracks:?}");
+    assert!(fungus[1] > cracks[1] + 80, "fungus {fungus:?}, cracks {cracks:?}");
+}

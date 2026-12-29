@@ -30,7 +30,7 @@ const fn kind(id: &'static str, name: &'static str, size: [f64; 2], sits: Sits) 
     MarkKind { id, name, size, sits }
 }
 
-pub const MARKS: [MarkKind; 8] = [
+pub const MARKS: [MarkKind; 11] = [
     kind("fresco", "Fresco", [6., 4.], Sits::Eye),
     kind("blood", "Blood", [3., 3.], Sits::Eye),
     kind("scrawl", "Scrawl", [4., 2.], Sits::Eye),
@@ -39,6 +39,9 @@ pub const MARKS: [MarkKind; 8] = [
     kind("damp", "Damp", [6., 2.5], Sits::Foot),
     kind("moss", "Moss", [4., 2.], Sits::Foot),
     kind("cobwebs", "Cobwebs", [2.5, 2.5], Sits::Top),
+    kind("seams", "Lava seams", [4., 3.], Sits::Eye),
+    kind("runes", "Runes", [3., 1.], Sits::Eye),
+    kind("fungus", "Glowing fungus", [3., 2.5], Sits::Foot),
 ];
 /// How high the middle of a mark at eye height is, feet.
 const EYE_FT: f64 = 5.;

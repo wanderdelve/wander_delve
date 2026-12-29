@@ -22,7 +22,12 @@
 //! - soot over a lamp or a fire spreads round from above it, darkest there;
 //! - damp through a ceiling spreads in a blot, ringed with tide lines where it dried back;
 //! - a web under a ceiling is spun round from its middle;
-//! - a painted ceiling's a bordered field round a rosette, flaking like a fresco.
+//! - a painted ceiling's a bordered field round a rosette, flaking like a fresco;
+//! - a lava seam is a crack through crusted rock with molten rock showing in it, hottest and
+//!   yellowest along its middle;
+//! - runes are cut or painted in rows of angular signs, each a few straight strokes;
+//! - glowing fungus grows in clusters of round caps, a few big ones ringed by small;
+//! - embers lie in a scatter of coals over a patch of ash, the biggest still glowing.
 
 use std::f64::consts::PI;
 
@@ -66,6 +71,10 @@ pub fn mark_colours(kind: &str) -> Vec<Rgb> {
         "scorch" => &["#110f0d", "#3b2a1a"],
         "straw" => &["#c9a85a", "#ad8c42", "#dcc27a"],
         "painted" => &["#28406e", "#c9a24a", "#8a2a22", "#e6dcc2"],
+        "seams" => &["#2a1611", "#ff6a1a", "#ffd25a"],
+        "runes" => &["#8a5cff", "#dccbff"],
+        "fungus" => &["#1f6e5c", "#3fe0c0", "#b8fff0"],
+        "embers" => &["#3b3532", "#c2361a", "#ff9a3a"],
         _ => &[],
     };
     hexes.iter().map(|h| hex(h)).collect()
@@ -113,11 +122,15 @@ pub fn mark_pixels(mark: &MarkSpec, surface: &str) -> Pixels {
         ("floors", "scorch") => scorch(&mut c),
         ("floors", "blood") => pool(&mut c),
         ("floors", "straw") => straw(&mut c),
+        ("floors", "embers") => embers(&mut c),
+        ("floors", "seams") => seams(&mut c),
+        ("floors", "runes") => runes(&mut c),
         ("floors", _) => {}
         ("ceilings", "soot") => soot_above(&mut c),
         ("ceilings", "damp") => damp_above(&mut c),
         ("ceilings", "cobwebs") => web(&mut c),
         ("ceilings", "painted") => painted(&mut c),
+        ("ceilings", "fungus") => fungus(&mut c),
         ("ceilings", _) => {}
         (_, "fresco") => fresco(&mut c),
         (_, "blood") => blood(&mut c),
@@ -127,6 +140,9 @@ pub fn mark_pixels(mark: &MarkSpec, surface: &str) -> Pixels {
         (_, "damp") => damp(&mut c),
         (_, "moss") => moss(&mut c),
         (_, "cobwebs") => cobwebs(&mut c),
+        (_, "seams") => seams(&mut c),
+        (_, "runes") => runes(&mut c),
+        (_, "fungus") => fungus(&mut c),
         _ => {}
     }
     Pixels {
@@ -913,6 +929,138 @@ fn painted(c: &mut Canvas) {
         }
     }
     worn(c, 0.62);
+}
+
+/// A lava seam: a crack through crusted rock, branching as cracks do, wide and dark at its crust,
+/// molten along its middle, and yellow-hot where it's widest.
+fn seams(c: &mut Canvas) {
+    let k = mark_colours("seams");
+    let (crust, molten, hot) = (k[0], k[1], k[2]);
+    let mut strokes: Vec<(f64, f64, f64, f64, f64)> = Vec::new();
+    let start = (c.fw * c.between(0.2, 0.4), c.fh * c.between(0.3, 0.7));
+    let step = 1f64.max(c.fw.min(c.fh) / 20.0);
+    let mut grow = vec![(
+        start.0,
+        start.1,
+        c.between(-0.4, 0.4),
+        c.fw.min(c.fh) / 9.0,
+        c.fw * 0.9,
+        0,
+    )];
+    while let Some((mut x, mut y, mut angle, mut width, mut left, depth)) = grow.pop() {
+        while left > 0.0 && width > 0.8 {
+            angle += c.between(-0.45, 0.45);
+            let (nx, ny) = (x + angle.cos() * step, y + angle.sin() * step);
+            strokes.push((x, y, nx, ny, width));
+            (x, y) = (nx, ny);
+            left -= step;
+            width *= 0.97;
+            if depth < 2 && c.random() < 0.1 {
+                let sign = if c.random() < 0.5 { -1.0 } else { 1.0 };
+                grow.push((
+                    x,
+                    y,
+                    angle + sign * c.between(0.5, 1.0),
+                    width * 0.6,
+                    left * 0.5,
+                    depth + 1,
+                ));
+            }
+        }
+    }
+    for &(x0, y0, x1, y1, w) in &strokes {
+        c.line(x0, y0, x1, y1, crust, w * 2.2 + 1.0, 0.95);
+    }
+    for &(x0, y0, x1, y1, w) in &strokes {
+        c.line(x0, y0, x1, y1, molten, w, 1.0);
+    }
+    for &(x0, y0, x1, y1, w) in strokes.iter().filter(|s| s.4 > 2.5) {
+        c.line(x0, y0, x1, y1, hot, w * 0.4, 1.0);
+    }
+}
+
+/// Runes in a row, or rows on a big mark: each sign a stem and a few straight strokes off it, on
+/// a grid of its own, cut thin with a paler glow along them.
+fn runes(c: &mut Canvas) {
+    let k = mark_colours("runes");
+    let (cut, pale) = (k[0], k[1]);
+    let tall = c.fh.min(c.fw * 0.5).max(6.0);
+    let rows = (c.fh / (tall * 1.4)).floor().max(1.0) as usize;
+    let wide = tall * 0.6;
+    let width = 1f64.max(tall / 10.0);
+    for row in 0..rows {
+        let y0 = (c.fh - rows as f64 * tall * 1.4) / 2.0 + row as f64 * tall * 1.4 + tall * 0.2;
+        let signs = ((c.fw - wide * 0.5) / (wide * 1.5)).floor().max(1.0) as usize;
+        let x_start = (c.fw - signs as f64 * wide * 1.5 + wide * 0.5) / 2.0;
+        for n in 0..signs {
+            let x0 = x_start + n as f64 * wide * 1.5;
+            let at = |i: f64, j: f64| (x0 + i * wide, y0 + j * tall);
+            let mut lines = vec![(at(0.5, 0.0), at(0.5, 1.0))];
+            for _ in 0..(2 + (c.random() * 3.0).floor() as usize) {
+                let from = at(0.5, (c.random() * 4.0).floor() / 4.0);
+                let to = at((c.random() * 2.0).floor(), (c.random() * 5.0).floor() / 4.0);
+                lines.push((from, to));
+            }
+            for &((ax, ay), (bx, by)) in &lines {
+                c.line(ax, ay, bx, by, cut, width * 2.0, 0.55);
+            }
+            for &((ax, ay), (bx, by)) in &lines {
+                c.line(ax, ay, bx, by, pale, width, 1.0);
+            }
+        }
+    }
+}
+
+/// Glowing fungus: a few clusters, each a big cap or two ringed by smaller ones, dark gills round
+/// a bright cap and a paler spot at its middle.
+fn fungus(c: &mut Canvas) {
+    let k = mark_colours("fungus");
+    let (gill, cap, spot) = (k[0], k[1], k[2]);
+    let small = c.fw.min(c.fh);
+    for _ in 0..(2 + (c.random() * 3.0).floor() as usize) {
+        let (cx, cy) = (c.fw * c.between(0.2, 0.8), c.fh * c.between(0.2, 0.8));
+        for n in 0..(5 + (c.random() * 7.0).floor() as usize) {
+            let r = small
+                * if n < 2 {
+                    c.between(0.07, 0.11)
+                } else {
+                    c.between(0.025, 0.06)
+                };
+            let far = if n < 2 {
+                c.between(0.0, 0.05)
+            } else {
+                c.between(0.08, 0.22)
+            } * small;
+            let angle = c.between(0.0, PI * 2.0);
+            let (x, y) = (cx + angle.cos() * far, cy + angle.sin() * far);
+            c.disc(x, y, r + 1.0, gill, 0.9);
+            c.disc(x, y, r, cap, 1.0);
+            c.disc(x, y, r * 0.4, spot, 1.0);
+        }
+    }
+}
+
+/// Embers: a patch of ash, coals scattered over it thickest in its middle, the biggest still
+/// glowing with a hot heart.
+fn embers(c: &mut Canvas) {
+    let k = mark_colours("embers");
+    let (ash, coal, hot) = (k[0], k[1], k[2]);
+    let out = Blob::new(c, 0.6);
+    c.each(|c, _, _, x, y| {
+        let d = out.out(c, x, y) + 0.25 * (c.noise(x / 3.0, y / 3.0) - 0.5);
+        (d <= 1.0).then(|| (ash, 0.8f64.min(0.85 * (1.0 - d * d))))
+    });
+    let (cx, cy) = (c.fw / 2.0, c.fh / 2.0);
+    for _ in 0..(18 + (c.random() * 14.0).floor() as usize) {
+        let angle = c.between(0.0, PI * 2.0);
+        let far = c.random().powf(1.6) * 0.42;
+        let (x, y) = (cx + angle.cos() * far * c.fw, cy + angle.sin() * far * c.fh);
+        let r = 0.6f64.max(c.fw.min(c.fh) * c.between(0.012, 0.04));
+        c.disc(x, y, r, coal, 1.0);
+        if r > 1.5 {
+            c.disc(x, y, r * 0.5, hot, 1.0);
+        }
+    }
 }
 
 #[cfg(test)]
