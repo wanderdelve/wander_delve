@@ -67,6 +67,11 @@ pub struct DrawnJoin {
 }
 
 impl DrawnCave {
+    /// Its pools' records, each by its id.
+    pub fn pool_records(&self) -> &[(String, Map<String, Value>)] {
+        &self.pool_rows
+    }
+
     /// Its rock, baked the first time it's asked for, which takes a while for a big one.
     pub fn bake(&self) -> &CaveBake {
         self.bake

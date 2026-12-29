@@ -86,6 +86,8 @@ pub struct CaveTool {
     pub floors: super::cave_floors::CaveFloors,
     /// The seed the next fill of a cave with its theme's scatters is laid out from.
     pub scatter_seed: i32,
+    /// Where the camera was last, for flooding a cave from there.
+    pub eye: Option<[f64; 3]>,
     pub aimed: Option<wanderdelve_edit::drawn_caves::CaveHit>,
     /// The join picked, by its id, what the next is like, and the one the pointer would place: the
     /// operation, where it'd go, and why it can't.

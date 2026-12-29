@@ -379,6 +379,105 @@ impl EditScreen {
         });
     }
 
+    /// Its water and lava: a pool put in where the camera is, and each pool's liquid, level and
+    /// flow, and taking it away.
+    fn pools_box(&mut self, ui: &mut egui::Ui, cave: &DrawnCave) {
+        let net = cave.slug.as_str();
+        ui.horizontal(|ui| {
+            ui.label("Water");
+            let flood = ui.button("Flood from here").on_hover_text(
+                "Puts a pool in where you are in the cave, 3 ft deep. Raise its level to fill more",
+            );
+            if !flood.clicked() {
+                return;
+            }
+            let floor = self.caves.eye.and_then(|[x, y, z]| {
+                let spans = cave.air.spans_at(x, z);
+                let under = spans.iter().filter(|s| s.floor as f64 <= y + 1.0 && !s.open);
+                under
+                    .map(|s| (s.floor as f64, [x, z]))
+                    .max_by(|a, b| a.0.total_cmp(&b.0))
+            });
+            let Some((floor, [x, z])) = floor else {
+                return self.caves.say("Fly into the cave's air to flood it from there.");
+            };
+            let op = json!({"op": "cavePool", "net": net, "at": [x, floor + 1.0, z], "level": floor + 3.0});
+            if let Some(done) = self.do_cave(&op) {
+                self.caves.say(format!(
+                    "Pool {} floods {} sq ft.",
+                    done["id"].as_str().unwrap_or(""),
+                    done["floodsFt2"]
+                ));
+            }
+        });
+        for (id, r) in cave.pool_records() {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(format!("Pool {id}"));
+                let lava = r.get("liquid").and_then(Value::as_str) == Some("lava");
+                let mut liquid = if lava { "lava" } else { "water" };
+                egui::ComboBox::new(("pool liquid", id), "Holds")
+                    .selected_text(liquid)
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut liquid, "water", "water");
+                        ui.selectable_value(&mut liquid, "lava", "lava");
+                    });
+                if (liquid == "lava") != lava {
+                    self.do_cave(&json!({"op": "cavePool", "id": id, "liquid": liquid}));
+                }
+                let mut level = r.get("level").and_then(Value::as_f64).unwrap_or(0.0);
+                let named = ui.label("Level");
+                let changed = ui
+                    .add(egui::DragValue::new(&mut level).speed(0.5).suffix(" ft"))
+                    .labelled_by(named.id)
+                    .on_hover_text("The height it floods to: over a passage's ceiling, it fills it")
+                    .changed();
+                if changed {
+                    self.do_cave(&json!({"op": "cavePool", "id": id, "level": level}));
+                }
+                let flow = r.get("flow");
+                let mut flows = flow.is_some();
+                if ui
+                    .checkbox(&mut flows, "Moving")
+                    .on_hover_text("Drawn moving, the way and speed you set")
+                    .changed()
+                {
+                    let to = if flows {
+                        json!({"way": 0, "speed": 3})
+                    } else {
+                        Value::Null
+                    };
+                    self.do_cave(&json!({"op": "cavePool", "id": id, "flow": to}));
+                }
+                if let Some(f) = flow {
+                    let mut way = f["way"].as_f64().unwrap_or(0.0);
+                    let mut speed = f["speed"].as_f64().unwrap_or(3.0);
+                    let named = ui.label("Way");
+                    let a = ui
+                        .add(egui::DragValue::new(&mut way).range(0.0..=359.0).suffix("°"))
+                        .labelled_by(named.id)
+                        .changed();
+                    let named = ui.label("Speed");
+                    let b = ui
+                        .add(
+                            egui::DragValue::new(&mut speed)
+                                .range(0.5..=30.0)
+                                .speed(0.25)
+                                .suffix(" ft/s"),
+                        )
+                        .labelled_by(named.id)
+                        .changed();
+                    if a || b {
+                        let flow = json!({"way": way, "speed": speed});
+                        self.do_cave(&json!({"op": "cavePool", "id": id, "flow": flow}));
+                    }
+                }
+                if ui.button("Drain").on_hover_text("Takes the pool away").clicked() {
+                    self.do_cave(&json!({"op": "cavePool", "id": id, "remove": true}));
+                }
+            });
+        }
+    }
+
     fn cave_details(&mut self, ui: &mut egui::Ui, cave: &DrawnCave) {
         let net = cave.slug.as_str();
         let typed = ui
@@ -406,6 +505,7 @@ impl EditScreen {
             self.do_cave(&json!({"op": "caveTheme", "net": net, "theme": to}));
         }
         self.scatter_row(ui, net, named("theme").is_some());
+        self.pools_box(ui, cave);
         let unset = "from the place above";
         if let Some(to) = pick_look(ui, "Music", &scores, named("score"), unset, true) {
             self.do_cave(&json!({"op": "caveScore", "net": net, "score": to}));
@@ -507,6 +607,7 @@ impl EditScreen {
         };
         let terrain = editing.terrain();
         let caves = terrain.caves();
+        self.caves.eye = Some(camera.at.to_array().map(f64::from));
         if let Some(inside) = terrain.cave_at(camera.at.to_array().map(f64::from)) {
             self.caves.current = Some(inside);
         }

@@ -212,6 +212,35 @@ fn a_themed_cave_scatters_its_themes_things_from_a_seed_rolled_again() {
 }
 
 #[test]
+fn a_cave_is_flooded_from_where_you_are_its_pool_turned_to_lava_and_drained() {
+    let (_dir, mut h) = window(Harness::builder());
+    open_at(&mut h, 800.0);
+    press(&mut h, "Pick entrances");
+    let floor = caves(&h)[0].air.spans_at(850.0, 800.0)[0].floor as f32;
+    h.state_mut().0.fly.as_mut().unwrap().at = glam::Vec3::new(850.0, floor + 5.0, 800.0);
+    h.run_ok();
+    press(&mut h, "Flood from here");
+    let says = h.state().0.caves.says.clone();
+    assert!(says.starts_with("Pool "), "{says}");
+    let pools = caves(&h)[0].pool_records().to_vec();
+    assert_eq!(pools.len(), 1);
+    let (id, r) = &pools[0];
+    assert_eq!(r["level"], json!(f64::from(floor) + 3.0));
+    assert!(!caves(&h)[0].pools.is_empty(), "it floods the cave");
+
+    press(&mut h, "Holds");
+    press(&mut h, "lava");
+    assert_eq!(caves(&h)[0].pool_records()[0].1["liquid"], "lava");
+    press(&mut h, "Moving");
+    assert_eq!(
+        caves(&h)[0].pool_records()[0].1["flow"],
+        json!({"way": 0, "speed": 3})
+    );
+    press(&mut h, "Drain");
+    assert!(caves(&h)[0].pool_records().is_empty(), "pool {id} drained");
+}
+
+#[test]
 fn a_spawn_area_over_a_cave_can_stand_its_mobs_on_the_caves_floors() {
     let (_dir, mut h) = window(Harness::builder());
     open_at(&mut h, 800.0);
