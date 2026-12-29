@@ -17,7 +17,9 @@ use wanderdelve_ground::{
 use super::air::{AIR_FT, AirLight, add_air, air_window};
 use super::atlas::{Atlas, FaceLight, face_key, structure_face_key};
 use super::cave_field::{CaveField, light_seeds};
-use super::caves::{CaveAir, DAYLIGHT_COLOR, DAYLIGHT_STRENGTH, Mouth};
+use super::caves::{
+    CaveAir, DAYLIGHT_COLOR, DAYLIGHT_STRENGTH, LAVA_LIGHT_COLOR, LAVA_LIGHT_STRENGTH, Mouth,
+};
 use super::channels::{AREA_FT, CHANNELS, Lit, assign_channels};
 use super::crowding::Owner;
 use super::ground::{Shining, TILE_CORNERS, TILE_SPOTS, TileLight, add_ground, byte, face_adds};
@@ -210,12 +212,9 @@ impl LightWork {
                 }
             });
         }
-        // The day through each cave mouth near, shining with the day.
-        let mouths = caves.borrow_mut().mouths(source, x, z, ACTIVE_FT);
-        let mouth_ids: Vec<String> = mouths
-            .iter()
-            .map(|m| format!("mouth:{},{}:{}", m.first.0, m.first.1, m.columns))
-            .collect();
+        // The day through each cave mouth near, shining with the day, and each lava pool's glow.
+        let (mouths, days) = spreads(&mut caves.borrow_mut(), source, x, z, ACTIVE_FT);
+        let mouth_ids: Vec<String> = mouths.iter().zip(&days).map(|(m, s)| spread_id(m, s)).collect();
         self.mouths.retain(|id, _| mouth_ids.contains(id));
         for (m, id) in mouths.iter().zip(&mouth_ids) {
             if !self.mouths.contains_key(id) {
@@ -224,7 +223,6 @@ impl LightWork {
             }
         }
         self.caves = caves.into_inner();
-        let days: Vec<Source> = mouths.iter().map(daylight).collect();
         let reaches = sources
             .iter()
             .map(|_| None)
@@ -353,6 +351,44 @@ pub(super) fn daylight(m: &Mouth) -> Source {
         night: false,
         variant: 0,
     }
+}
+
+/// Glow (`glow`, from `caves.glows`) as a light.
+pub(super) fn lava_light(glow: &Mouth) -> Source {
+    Source {
+        at: glow.at,
+        radius: glow.radius,
+        strength: LAVA_LIGHT_STRENGTH,
+        color: LAVA_LIGHT_COLOR.into(),
+        motion: Motion::Steady,
+        night: false,
+        variant: 0,
+    }
+}
+
+/// The lights that spread through cave air from many seeds, within `reach` of (x, z): the day at
+/// each cave mouth and each lava pool's glow, and each as a light.
+pub(super) fn spreads(
+    caves: &mut CaveAir,
+    source: &dyn TileSource,
+    x: f64,
+    z: f64,
+    reach: f64,
+) -> (Vec<Mouth>, Vec<Source>) {
+    let mouths = caves.mouths(source, x, z, reach);
+    let glows = caves.glows(source, x, z, reach);
+    let lights = mouths
+        .iter()
+        .map(daylight)
+        .chain(glows.iter().map(lava_light))
+        .collect();
+    (mouths.into_iter().chain(glows).collect(), lights)
+}
+
+/// A spread's id, by its first column, its size and its light.
+fn spread_id(m: &Mouth, s: &Source) -> String {
+    let kind = if s.motion == Motion::Day { "mouth" } else { "glow" };
+    format!("{kind}:{},{}:{}", m.first.0, m.first.1, m.columns)
 }
 
 /// The placed lights within `reach` of (x, z).

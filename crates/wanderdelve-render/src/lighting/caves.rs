@@ -1,7 +1,8 @@
 //! Caves as the lights see them, as the old client's `lighting/lighting.js` has them: each 4 ft
 //! column's cave air, its ground's height, and whether it opens through the ground; which grid
-//! points are air for light to spread through (cave_field.rs); and the mouths, where the day
-//! shines in, reaching further the wider each is.
+//! points are air for light to spread through (cave_field.rs); the mouths, where the day
+//! shines in, reaching further the wider each is; and the glowing pools, lava, lighting the air
+//! over them the same way.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -23,6 +24,15 @@ pub const DAYLIGHT_STRENGTH: f64 = 1.0;
 const MOUTH_REACH: f64 = 3.0;
 const MOUTH_MIN_FT: f64 = 15.0;
 const MOUTH_MAX_FT: f64 = 120.0;
+/// A lava pool's light: its colour, a lamp's strength, and how far it reaches by its size, as a
+/// mouth's does, within these.
+pub const LAVA_LIGHT_COLOR: &str = "#ff6a1e";
+pub const LAVA_LIGHT_STRENGTH: f64 = 1.0;
+const GLOW_MIN_FT: f64 = 10.0;
+const GLOW_MAX_FT: f64 = 60.0;
+
+/// A lava column: its column, its surface's height, and its pool.
+type Glowing = ((i64, i64), f64, usize);
 
 /// A column's cave air, its ground's height, and whether its air opens through the ground.
 #[derive(Debug, Clone)]
@@ -32,7 +42,7 @@ struct Column {
     open: bool,
 }
 
-/// Where the day shines into a cave: from its middle, as far as `radius`, its middle's light
+/// Where the day shines into a cave, or a lava pool lights the air over it: from its middle, as far as `radius`, its middle's light
 /// reaching as far as its edge's does (`reach`), and spreading from `seeds`, the air at the ground
 /// over each of its columns. `first` and `columns` name it.
 #[derive(Debug, Clone, PartialEq)]
@@ -53,6 +63,8 @@ pub struct CaveAir {
     columns: HashMap<(i64, i64), Column>,
     /// Each tile's open columns.
     mouth_tiles: HashMap<(i64, i64), Vec<(i64, i64)>>,
+    /// Each tile's lava columns.
+    glow_tiles: HashMap<(i64, i64), Vec<Glowing>>,
 }
 
 impl CaveAir {
@@ -202,6 +214,90 @@ impl CaveAir {
             });
         }
         mouths
+    }
+}
+
+impl CaveAir {
+    /// The caves' lava pools whose middles are within `reach` of (x, z), as mouths are found:
+    /// the columns of a pool touching each other, corners too, each one glow, spreading from the
+    /// air just over its surface.
+    pub fn glows(&mut self, source: &dyn TileSource, x: f64, z: f64, reach: f64) -> Vec<Mouth> {
+        use wanderdelve_ground::cave_pools::Liquid;
+        self.keep_up(source);
+        let side = TILE_COLUMNS as f64 * VOXEL_FT;
+        let tile = |v: f64| (v / side).floor() as i64;
+        let mut hot: std::collections::BTreeMap<(i64, i64, usize), f64> = Default::default();
+        for tz in tile(z - reach - side)..=tile(z + reach + side) {
+            for tx in tile(x - reach - side)..=tile(x + reach + side) {
+                let (cx, cz) = ((tx as f64 + 0.5) * side, (tz as f64 + 0.5) * side);
+                if (cx - x).hypot(cz - z) > reach + side || !source.near_caves(cx, cz) {
+                    continue;
+                }
+                let found = self.glow_tiles.entry((tx, tz)).or_insert_with(|| {
+                    let column = |v: f64| (v / VOXEL_FT).floor() as i64;
+                    let wet = source.cave_water((tx, tz));
+                    wet.into_iter()
+                        .filter(|(_, w)| w.liquid == Liquid::Lava && !w.sump())
+                        .map(|(at, w)| ((column(at[0]), column(at[1])), w.top(), w.pool))
+                        .collect()
+                });
+                for &((ci, cj), top, pool) in found.iter() {
+                    hot.insert((ci, cj, pool), top);
+                }
+            }
+        }
+        let mut glows = Vec::new();
+        while let Some(((ci, cj, pool), top)) = hot.pop_first() {
+            let mut columns = vec![((ci, cj), top)];
+            let mut n = 0;
+            while n < columns.len() {
+                let ((ci, cj), _) = columns[n];
+                for dj in -1..=1 {
+                    for di in -1..=1 {
+                        if let Some(top) = hot.remove(&(ci + di, cj + dj, pool)) {
+                            columns.push(((ci + di, cj + dj), top));
+                        }
+                    }
+                }
+                n += 1;
+            }
+            let mut seeds = Vec::new();
+            let mut sum = [0.0; 3];
+            for &((ci, cj), top) in &columns {
+                let c = (top / VOXEL_FT).ceil() as i64;
+                for k in [c, c + 1] {
+                    seeds.push(Seed {
+                        at: [ci, cj, k],
+                        d: 0.0,
+                        dir: [0.0, -1.0, 0.0],
+                    });
+                }
+                sum[0] += (ci as f64 + 0.5) * VOXEL_FT;
+                sum[1] += top;
+                sum[2] += (cj as f64 + 0.5) * VOXEL_FT;
+            }
+            let count = columns.len() as f64;
+            let middle = sum.map(|v| v / count);
+            if (middle[0] - x).hypot(middle[2] - z) >= reach {
+                continue;
+            }
+            let radius = (MOUTH_REACH * (count * VOXEL_FT * VOXEL_FT).sqrt()).clamp(GLOW_MIN_FT, GLOW_MAX_FT);
+            let spread = columns
+                .iter()
+                .map(|&((ci, cj), _)| {
+                    ((ci as f64 + 0.5) * VOXEL_FT - middle[0]).hypot((cj as f64 + 0.5) * VOXEL_FT - middle[2])
+                })
+                .fold(f64::NEG_INFINITY, f64::max);
+            glows.push(Mouth {
+                at: middle,
+                radius,
+                reach: radius + spread,
+                seeds,
+                first: (ci, cj),
+                columns: columns.len(),
+            });
+        }
+        glows
     }
 }
 

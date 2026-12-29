@@ -8,7 +8,7 @@ use super::caves::CaveAir;
 use super::channels::{Lit, areas_of, assign_channels};
 use super::palette::Palette;
 use super::sources::Source;
-use super::window::{daylight, each_source};
+use super::window::{each_source, spreads};
 use crate::ground::tiles::TileSource;
 
 /// How far past where they're looked for lights are counted, so those at the edge get the channels
@@ -94,8 +94,8 @@ pub fn crowded(source: &dyn TileSource, x: f64, z: f64, reach: f64) -> (Vec<Crow
     let within = |s: &Source| (s.at[0] - x).hypot(s.at[2] - z) < reach;
     let count = lights.iter().filter(|(s, _)| within(s)).count();
     let placed = owners.len();
-    let mouths = caves.mouths(source, x, z, reach + ROUND_FT);
-    lights.extend(mouths.iter().map(|m| (daylight(m), Some(m.reach))));
+    let (from, shines) = spreads(&mut caves, source, x, z, reach + ROUND_FT);
+    lights.extend(shines.into_iter().zip(&from).map(|(s, m)| (s, Some(m.reach))));
     let found = crowded_of(&lights)
         .into_iter()
         .filter(|&(k, _)| within(&lights[k].0))

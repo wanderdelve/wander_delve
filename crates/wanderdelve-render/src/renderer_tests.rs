@@ -2050,6 +2050,8 @@ struct CaveLamp(
     crate::ground::loader::Shared,
     bool,
     Option<(CaveTheme, std::sync::Arc<GroundTextures>)>,
+    /// Lava over the floor between the camera and the crate.
+    bool,
 );
 
 impl crate::ground::tiles::TileSource for CaveLamp {
@@ -2103,6 +2105,38 @@ impl crate::ground::tiles::TileSource for CaveLamp {
     }
     fn near_caves(&self, x: f64, z: f64) -> bool {
         self.0.near_caves(x, z)
+    }
+    fn cave_water(&self, tile: (i64, i64)) -> Vec<([f64; 2], wanderdelve_ground::cave_pools::Wet)> {
+        use wanderdelve_ground::cave_pools::{Liquid, Wet};
+        if !self.3 {
+            return Vec::new();
+        }
+        let floor = |x: f64, z: f64| {
+            let air = self.0.cave_air(x + 2.0, z + 2.0);
+            air.first().map(|s| s[0])
+        };
+        let mut out = Vec::new();
+        for k in 0..4 {
+            for i in -3..3 {
+                let at = [550.0 + 4.0 * f64::from(i), 436.0 + 4.0 * f64::from(k)];
+                if ((at[0] / 512.0).floor() as i64, (at[1] / 512.0).floor() as i64) != tile {
+                    continue;
+                }
+                let Some(bottom) = floor(at[0], at[1]) else {
+                    continue;
+                };
+                let wet = Wet {
+                    bottom,
+                    ceiling: bottom + 20.0,
+                    level: bottom + 1.0,
+                    liquid: Liquid::Lava,
+                    flow: None,
+                    pool: 0,
+                };
+                out.push((at, wet));
+            }
+        }
+        out
     }
     fn placed_objects(&self, tx: i64, tz: i64) -> Vec<crate::ground::tiles::PlacedObject> {
         let at: [f64; 3] = [550.0, -20.0, 450.0];
@@ -2175,6 +2209,7 @@ fn a_lamp_in_a_cave_lights_the_rock_round_it_even_by_day() {
             std::sync::Arc::new(ground),
             lamp,
             None,
+            false,
         )));
         renderer.sky = Sky::at(&sky_at(MIDDAY));
         renderer.settle(&gpu, &camera);
@@ -2225,6 +2260,7 @@ fn a_lamp_in_a_cave_lights_a_crate_by_it_even_by_day() {
             std::sync::Arc::new(ground),
             lamp,
             None,
+            false,
         )));
         renderer.sky = Sky::at(&sky_at(time));
         renderer.settle(&gpu, &camera);
@@ -2491,7 +2527,7 @@ fn a_lamp_in_a_cave_lights_a_character_by_it_even_by_day() {
     let gpu = Gpu::headless().unwrap();
     let cave = |lamp: bool| -> crate::ground::loader::Shared {
         let ground = crate::testworld::fixture_ground();
-        std::sync::Arc::new(CaveLamp(std::sync::Arc::new(ground), lamp, None))
+        std::sync::Arc::new(CaveLamp(std::sync::Arc::new(ground), lamp, None, false))
     };
     // Beside the lamp, in the fixture's domed cave.
     let at = [552.0, -20.0, 453.0];
@@ -3625,7 +3661,7 @@ fn themed_cave(
     let ground = std::sync::Arc::new(crate::testworld::fixture_ground());
     let mut renderer = Renderer::new(gpu);
     let themed = Some((theme.clone(), textures.clone()));
-    renderer.ground = Some(std::sync::Arc::new(CaveLamp(ground, true, themed)));
+    renderer.ground = Some(std::sync::Arc::new(CaveLamp(ground, true, themed, false)));
     let camera = Camera {
         at: Vec3::new(550.0, -15.0, 425.0),
         heading: 20.0,
@@ -4378,4 +4414,47 @@ fn a_fall_between_a_caves_pools_shows_white_where_it_rushes() {
         })
         .count();
     assert!(changed > 60 * 50 / 2, "{changed} pixels show the fall");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_caves_lava_lights_the_rock_round_it_warm() {
+    use crate::day_night::{MIDDAY, sky_at};
+    use crate::sky::Sky;
+    let gpu = Gpu::headless().unwrap();
+    // In the fixture's domed cave, looking up over the lava at its dome.
+    let camera = Camera {
+        at: Vec3::new(550.0, -16.0, 430.0),
+        heading: 0.0,
+        tilt: 10.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    let draw = |lava: bool, name: &str| {
+        let ground = crate::testworld::fixture_ground();
+        let mut renderer = Renderer::new(&gpu);
+        renderer.ground = Some(std::sync::Arc::new(CaveLamp(
+            std::sync::Arc::new(ground),
+            false,
+            None,
+            lava,
+        )));
+        renderer.sky = Sky::at(&sky_at(MIDDAY));
+        shot(&gpu, &mut renderer, &camera, name)
+    };
+    let dark = draw(false, "cave-no-lava");
+    let lit = draw(true, "cave-lava-lit");
+    // The rock over the lava, the picture's top half, is lit warm.
+    let sum = |image: &image::RgbaImage, c: usize| -> u64 {
+        (0..80)
+            .flat_map(|y| (0..320).map(move |x| (x, y)))
+            .map(|(x, y)| u64::from(image.get_pixel(x, y).0[c]))
+            .sum()
+    };
+    let (red, blue) = (
+        sum(&lit, 0).saturating_sub(sum(&dark, 0)),
+        sum(&lit, 2).saturating_sub(sum(&dark, 2)),
+    );
+    assert!(red > 80 * 320 * 8, "red up {red}");
+    assert!(red > blue * 3, "warm: red up {red}, blue {blue}");
 }

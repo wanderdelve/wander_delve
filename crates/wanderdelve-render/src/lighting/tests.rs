@@ -1363,3 +1363,93 @@ fn a_structures_fixtures_burn_its_themes_fire_colour_room_by_room_unless_they_se
         "the manor's, the crypt room's, its own, and ordinary flame on a floor whose theme has none"
     );
 }
+
+/// The tunnel, with lava over its sealed room's floor, 4 to 7 ft, but for its corner column.
+struct TunnelLava;
+
+impl crate::ground::tiles::TileSource for TunnelLava {
+    fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        None
+    }
+    fn ground_height(&self, x: f64, z: f64) -> Option<f64> {
+        Tunnel.ground_height(x, z)
+    }
+    fn near_caves(&self, x: f64, z: f64) -> bool {
+        Tunnel.near_caves(x, z)
+    }
+    fn cave_air(&self, x: f64, z: f64) -> Vec<[f64; 2]> {
+        Tunnel.cave_air(x, z)
+    }
+    fn cave_water(&self, tile: (i64, i64)) -> Vec<([f64; 2], wanderdelve_ground::cave_pools::Wet)> {
+        use wanderdelve_ground::cave_pools::{Liquid, Wet};
+        if tile != (0, 0) {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for k in 0..5 {
+            for i in 0..5 {
+                if (i, k) == (4, 4) {
+                    continue;
+                }
+                let at = [200.0 + 4.0 * f64::from(i), 4.0 * f64::from(k)];
+                let wet = Wet {
+                    bottom: 4.0,
+                    ceiling: 20.0,
+                    level: 7.0,
+                    liquid: Liquid::Lava,
+                    flow: None,
+                    pool: 0,
+                };
+                out.push((at, wet));
+            }
+        }
+        // Water, which doesn't glow, in the tunnel.
+        let water = Wet {
+            bottom: 8.0,
+            ceiling: 16.0,
+            level: 10.0,
+            liquid: Liquid::Water,
+            flow: None,
+            pool: 1,
+        };
+        out.push(([30.0, 0.0], water));
+        out
+    }
+}
+
+#[test]
+fn a_caves_lava_lights_the_air_over_it_and_the_rock_round_it() {
+    use super::caves::{CaveAir, LAVA_LIGHT_COLOR, rock_light};
+    use super::window::LightWork;
+    let glows = CaveAir::default().glows(&TunnelLava, 100.0, 0.0, 1100.0);
+    assert_eq!(glows.len(), 1, "the lava's, not the water's");
+    let g = &glows[0];
+    assert_eq!((g.first, g.columns), ((50, 0), 24));
+    // 3 times the root of 384 sq ft.
+    assert!((g.radius - 58.79).abs() < 0.01, "{}", g.radius);
+    assert!(
+        g.seeds.iter().all(|s| s.at[2] == 2 || s.at[2] == 3),
+        "just over 7 ft up"
+    );
+    assert!(CaveAir::default().glows(&Tunnel, 100.0, 0.0, 1100.0).is_empty());
+
+    let shown = LightWork::default().work(&TunnelLava, 100.0, 0.0);
+    // The day's at the shaft, then the lava's.
+    assert_eq!(shown.caves.len(), 2);
+    let lava = &shown.caves[1];
+    assert_eq!(lava.strength, 1.0);
+    assert!(!lava.field.reaches_open, "the room is sealed");
+    let steady = shown
+        .entries
+        .iter()
+        .filter(|e| e.motion == super::sources::Motion::Steady);
+    let reddest = steady.map(|e| e.color[0] - e.color[2]).fold(f64::MIN, f64::max);
+    assert!(
+        reddest > 0.5,
+        "its entry is {LAVA_LIGHT_COLOR}: {:?}",
+        shown.entries
+    );
+    // Its ceiling over it, facing down at it.
+    let lit = rock_light(&[([210.0, 20.0, 10.0], [0.0, -1.0, 0.0])], &shown.caves);
+    assert!(lit[0][lava.channel] > 0.0, "{lit:?}");
+}
