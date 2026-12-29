@@ -346,6 +346,7 @@ impl Dig<'_> {
         let old = self.land.caves.get(net);
         let objects = old.map(|c| c.objects.clone()).unwrap_or_default();
         let decals = old.map(|c| c.decals.clone()).unwrap_or_default();
+        let regions = old.map(|c| c.regions.clone()).unwrap_or_default();
         let mut record = self.land.records.get(NET, net).cloned().unwrap_or_default();
         record.insert("slug".into(), json!(net));
         let origin = voxels.origin;
@@ -364,6 +365,7 @@ impl Dig<'_> {
                 voxels,
                 objects,
                 decals,
+                regions,
             }),
         )
     }
@@ -516,7 +518,7 @@ fn without_tube(land: &Land, t: &Terrain, id: &str, net: &str) -> Result<Option<
 }
 
 /// The cave operations, by the names `delvedit run` gives them.
-pub const OPS: [&str; 23] = [
+pub const OPS: [&str; 24] = [
     "caveEntrance",
     "caveSet",
     "caveRemove",
@@ -540,6 +542,7 @@ pub const OPS: [&str; 23] = [
     "caveJoinSet",
     "cavePool",
     "caveDecal",
+    "caveRegion",
 ];
 
 impl Editing {
@@ -760,6 +763,7 @@ impl Dig<'_> {
             "caveLock" => self.lock(op),
             "cavePool" => self.pool(op),
             "caveDecal" => self.decal(op),
+            "caveRegion" => self.region(op),
             other => Err(format!("no cave operation {other}")),
         }
     }

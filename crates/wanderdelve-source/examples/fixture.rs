@@ -178,6 +178,7 @@ fn main() {
             "old-mine",
             Cave {
                 decals: Vec::new(),
+                regions: Vec::new(),
                 voxels: air,
                 objects: vec![lamp],
             },

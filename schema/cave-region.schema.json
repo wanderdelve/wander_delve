@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cave-region.schema.json",
+  "title": "a line of caves/<network>.regions.jsonl",
+  "description": "Part of a cave network drawn in a cave theme of its own, in place of the network's: its rock, floors and walls, and what the theme's fill places there. A region is a sphere, or a prism standing on a level polygon. Where regions overlap, the one on the later line is drawn, and any region is drawn over the network's own theme, blending into what's round it over 8 ft at its edge. Places are from the network's origin.",
+  "type": "object",
+  "required": ["id", "theme"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "the region's id, unique in its network"
+    },
+    "theme": {
+      "type": "string",
+      "minLength": 1,
+      "description": "the cave theme it's drawn in, as a network's record names one: <package>:<id>, or a bare id for its own package's"
+    },
+    "sphere": {
+      "type": "object",
+      "required": ["at", "radius"],
+      "additionalProperties": false,
+      "description": "a sphere: give this or prism, not both",
+      "properties": {
+        "at": {
+          "type": "array",
+          "items": {"type": "number"},
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "its middle, feet from the network's origin"
+        },
+        "radius": {"type": "number", "exclusiveMinimum": 0, "maximum": 2048, "description": "feet"}
+      }
+    },
+    "prism": {
+      "type": "object",
+      "required": ["points", "low", "high"],
+      "additionalProperties": false,
+      "description": "a level polygon standing between two heights: give this or sphere, not both",
+      "properties": {
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {"type": "number"},
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 3,
+          "maxItems": 256,
+          "description": "its corners, [x, z] feet from the network's origin, in order round it"
+        },
+        "low": {"type": "number", "description": "the height it stands from, feet from the network's origin"},
+        "high": {"type": "number", "description": "the height it reaches, over low"}
+      }
+    }
+  },
+  "oneOf": [
+    {"required": ["sphere"]},
+    {"required": ["prism"]}
+  ]
+}

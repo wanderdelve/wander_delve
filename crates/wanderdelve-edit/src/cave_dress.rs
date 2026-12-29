@@ -230,6 +230,7 @@ impl Editing {
                     voxels: cave.voxels,
                     objects,
                     decals: cave.decals,
+                    regions: cave.regions,
                 }),
             )
             .map_err(|e| e.to_string())?;

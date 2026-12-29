@@ -89,6 +89,9 @@ mod cave_passage;
 pub mod cave_pools;
 #[cfg(test)]
 mod cave_pools_tests;
+mod cave_regions;
+#[cfg(test)]
+mod cave_regions_tests;
 pub mod cave_rough;
 #[cfg(test)]
 mod cave_rough_tests;

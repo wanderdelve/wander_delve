@@ -735,6 +735,7 @@ mod tests {
                 "pit",
                 Cave {
                     decals: Vec::new(),
+                    regions: Vec::new(),
                     voxels: voxels.clone(),
                     objects: Vec::new(),
                 },

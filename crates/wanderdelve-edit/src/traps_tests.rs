@@ -51,6 +51,7 @@ fn cave_traps_follow_air_spans_back_to_a_mouth() {
         "hole",
         Cave {
             decals: Vec::new(),
+            regions: Vec::new(),
             voxels: v,
             objects: vec![],
         },

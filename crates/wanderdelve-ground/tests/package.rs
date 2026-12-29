@@ -150,6 +150,7 @@ fn themed_caves(dir: &Path, theme: Option<&str>) -> Ground {
                 }],
                 voxels,
                 objects: vec![lantern],
+                regions: Vec::new(),
             },
         )
         .unwrap();

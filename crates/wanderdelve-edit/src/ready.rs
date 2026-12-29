@@ -69,7 +69,7 @@ pub struct Found {
 }
 
 impl Editing {
-    /// What on the Land isn't ready: its roads, units, caves, their joins, structures standing
+    /// What on the Land isn't ready: its roads, units, caves and their regions, their joins, structures standing
     /// partly in a cave's rock, zones, portals and
     /// Linkstones, in that order, then the mobs that could attack players where they arrive, on an
     /// instanced Land the ways through it, and units naming a group no flow has. Last comes each
@@ -79,6 +79,7 @@ impl Editing {
         out.extend(self.units_not_ready());
         out.extend(self.switches_not_ready());
         out.extend(self.caves_not_ready());
+        out.extend(self.regions_not_ready());
         out.extend(self.joins_not_ready());
         out.extend(self.sunk_not_ready());
         out.extend(self.zones_not_ready());
@@ -383,6 +384,51 @@ impl Editing {
                     at: Some([spots[0][0], spots[0][2]]),
                     lines: vec![],
                     spots: spots.clone(),
+                });
+            }
+        }
+        out
+    }
+
+    /// The cave regions naming a theme no package has, judged once the packages are read.
+    fn regions_not_ready(&mut self) -> Vec<Found> {
+        let Some(set) = self.surface().ok().and_then(|s| s.set.clone()) else {
+            return Vec::new();
+        };
+        let caves = &self.package.lands[&self.land].caves;
+        let mut out = Vec::new();
+        for net in caves.nets() {
+            let Some(cave) = caves.get(net) else { continue };
+            let origin = cave.voxels.origin.map(f64::from);
+            for r in &cave.regions {
+                let found = wanderdelve_ground::cave_themes::find(&set, self.slug(), &r.theme);
+                if matches!(found, Ok(Some(_))) {
+                    continue;
+                }
+                let at = r.sphere.as_ref().map_or_else(
+                    || {
+                        r.prism
+                            .as_ref()
+                            .and_then(|p| p.points.first().copied())
+                            .unwrap_or([0.0; 2])
+                    },
+                    |s| [s.at[0], s.at[2]],
+                );
+                out.push(Found {
+                    kind: "cave",
+                    stage: "",
+                    flow: String::new(),
+                    id: net.to_string(),
+                    name: net.to_string(),
+                    why: "region-theme".into(),
+                    say: format!(
+                        "region {} is drawn in cave theme {}, which isn't there",
+                        r.id, r.theme
+                    ),
+                    fixes: vec!["name a theme the packages have, or take the region away".into()],
+                    at: Some([at[0] + origin[0], at[1] + origin[2]]),
+                    lines: vec![],
+                    spots: vec![],
                 });
             }
         }

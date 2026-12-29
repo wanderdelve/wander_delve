@@ -853,6 +853,7 @@ mod tests {
         use crate::caves::Voxels;
         let cave = |tall| Cave {
             decals: Vec::new(),
+            regions: Vec::new(),
             voxels: Voxels::empty([0; 3], [0; 3], [4, tall, 4]),
             objects: Vec::new(),
         };

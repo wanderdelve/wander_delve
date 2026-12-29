@@ -665,6 +665,7 @@ impl Editing {
                     voxels: cave.voxels,
                     objects: objects_now,
                     decals: decals_now.clone(),
+                    regions: cave.regions.clone(),
                 }),
             )
             .map_err(|e| e.to_string())?;

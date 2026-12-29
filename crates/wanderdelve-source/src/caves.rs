@@ -1,6 +1,7 @@
 //! A Land's cave networks: each one's air (`caves/<network>.voxels`), in 4 ft voxels, the objects
-//! placed in it (`caves/<network>.objects.jsonl`) and the decals laid on its rock
-//! (`caves/<network>.decals.jsonl`), all from the network's origin, so moving a network changes only
+//! placed in it (`caves/<network>.objects.jsonl`), the decals laid on its rock
+//! (`caves/<network>.decals.jsonl`) and the regions drawn in themes of their own
+//! (`caves/<network>.regions.jsonl`), all from the network's origin, so moving a network changes only
 //! its origin. The network's record, with its entrances, is a record of kind
 //! `cave-networks`.
 
@@ -177,6 +178,131 @@ pub struct Cave {
     pub voxels: Voxels,
     pub objects: Vec<Placement>,
     pub decals: Vec<Decal>,
+    /// Its regions, in the order they were added: where they overlap, the last one's theme is
+    /// drawn.
+    pub regions: Vec<Region>,
+}
+
+/// Part of a network drawn in a cave theme of its own, in place of the network's: what's in a
+/// sphere, or in a prism standing on a level polygon. `theme` names it as a network's record does.
+/// Places are from the network's origin.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Region {
+    pub id: String,
+    pub theme: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sphere: Option<Sphere>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prism: Option<Prism>,
+}
+
+/// A sphere: its middle, and its radius, feet.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Sphere {
+    pub at: [f64; 3],
+    pub radius: f64,
+}
+
+/// A prism: a level polygon's corners, [x, z] in order round it, and the heights it stands
+/// between, feet.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Prism {
+    pub points: Vec<[f64; 2]>,
+    pub low: f64,
+    pub high: f64,
+}
+
+/// The widest a region's sphere or prism may be, feet.
+pub const REGION_MOST_FT: f64 = 4096.0;
+
+impl Region {
+    /// Why it can't be kept, if it can't.
+    pub fn check(&self) -> Result<(), String> {
+        let id = &self.id;
+        if !is_word(id) {
+            return Err(format!("region id {id:?} isn't a word"));
+        }
+        if self.theme.trim().is_empty() {
+            return Err(format!("region {id} names no theme"));
+        }
+        let fine = |v: f64| v.is_finite() && v.abs() <= 1e6;
+        match (&self.sphere, &self.prism) {
+            (Some(s), None) => {
+                if !s.at.iter().all(|&v| fine(v)) || !(s.radius > 0.0 && s.radius <= REGION_MOST_FT / 2.0) {
+                    return Err(format!(
+                        "region {id}'s sphere needs a middle and a radius over 0 to {} ft",
+                        REGION_MOST_FT / 2.0
+                    ));
+                }
+            }
+            (None, Some(p)) => {
+                if p.points.len() < 3 || p.points.len() > 256 {
+                    return Err(format!("region {id}'s prism has 3 to 256 corners"));
+                }
+                if !p.points.iter().flatten().all(|&v| fine(v)) || !fine(p.low) || !fine(p.high) {
+                    return Err(format!("region {id}'s prism isn't all numbers"));
+                }
+                if p.high <= p.low {
+                    return Err(format!("region {id}'s prism's high is over its low"));
+                }
+                let span = |k: usize| {
+                    let (lo, hi) = p
+                        .points
+                        .iter()
+                        .fold((f64::MAX, f64::MIN), |(a, b), q| (a.min(q[k]), b.max(q[k])));
+                    hi - lo
+                };
+                if span(0).max(span(1)).max(p.high - p.low) > REGION_MOST_FT {
+                    return Err(format!("region {id}'s prism is wider than {REGION_MOST_FT} ft"));
+                }
+            }
+            _ => return Err(format!("region {id} is a sphere or a prism, one of them")),
+        }
+        Ok(())
+    }
+}
+
+/// Regions as a file, a line each, in the order they were added, numbers to a hundredth of a foot.
+fn write_regions(regions: &[Region]) -> Vec<u8> {
+    let round = |v: f64| (v * 100.0).round() / 100.0 + 0.0;
+    let mut out = Vec::new();
+    for r in regions {
+        let mut r = r.clone();
+        if let Some(s) = r.sphere.as_mut() {
+            s.at = s.at.map(round);
+            s.radius = round(s.radius);
+        }
+        if let Some(p) = r.prism.as_mut() {
+            p.points = p.points.iter().map(|q| q.map(round)).collect();
+            (p.low, p.high) = (round(p.low), round(p.high));
+        }
+        out.extend_from_slice(serde_json::to_string(&r).expect("a region writes").as_bytes());
+        out.push(b'\n');
+    }
+    out
+}
+
+/// Regions from a file, a line each, each checked, no id twice. `name` is for errors.
+fn read_regions(bytes: &[u8], name: &str) -> Result<Vec<Region>, Error> {
+    let text = std::str::from_utf8(bytes)
+        .map_err(|_| Error::Invalid(name.to_string(), "isn't UTF-8".to_string()))?;
+    let mut out: Vec<Region> = Vec::new();
+    for (n, l) in text.lines().enumerate() {
+        if l.trim().is_empty() {
+            continue;
+        }
+        let at = format!("{name}:{}", n + 1);
+        let r: Region = serde_json::from_str(l).map_err(|e| Error::Json(at.clone(), e))?;
+        r.check().map_err(|why| Error::Invalid(at.clone(), why))?;
+        if out.iter().any(|o| o.id == r.id) {
+            return Err(Error::Invalid(at, format!("region {} is there twice", r.id)));
+        }
+        out.push(r);
+    }
+    Ok(out)
 }
 
 /// The kinds of mark a decal can be.
@@ -334,17 +460,24 @@ impl Caves {
                     Some(bytes) => read_decals(&bytes, &decals_path)?,
                     None => Vec::new(),
                 };
+                let regions_path = format!("{dir}/{net}.regions.jsonl");
+                let regions = match folder.read(&regions_path)? {
+                    Some(bytes) => read_regions(&bytes, &regions_path)?,
+                    None => Vec::new(),
+                };
                 out.nets.insert(
                     net.to_string(),
                     Cave {
                         voxels,
                         objects,
                         decals,
+                        regions,
                     },
                 );
             } else if let Some(net) = file
                 .strip_suffix(".objects.jsonl")
                 .or_else(|| file.strip_suffix(".decals.jsonl"))
+                .or_else(|| file.strip_suffix(".regions.jsonl"))
             {
                 if !files.contains(&format!("{net}.voxels")) {
                     return Err(Error::Invalid(path, "is for a network with no air".to_string()));
@@ -361,6 +494,7 @@ impl Caves {
             folder.remove(&format!("{dir}/{net}.voxels"))?;
             folder.remove(&format!("{dir}/{net}.objects.jsonl"))?;
             folder.remove(&format!("{dir}/{net}.decals.jsonl"))?;
+            folder.remove(&format!("{dir}/{net}.regions.jsonl"))?;
         }
         for net in &self.dirty {
             let cave = &self.nets[net];
@@ -385,6 +519,15 @@ impl Caves {
                 folder.remove(&decals_path)?;
             } else {
                 folder.write(&decals_path, &write_decals(&cave.decals))?;
+            }
+            let regions_path = format!("{dir}/{net}.regions.jsonl");
+            if let Some(Err(why)) = cave.regions.iter().map(Region::check).find(Result::is_err) {
+                return Err(Error::Invalid(regions_path, why));
+            }
+            if cave.regions.is_empty() {
+                folder.remove(&regions_path)?;
+            } else {
+                folder.write(&regions_path, &write_regions(&cave.regions))?;
             }
         }
         self.dirty.clear();
@@ -502,6 +645,7 @@ mod tests {
                 "old-mine",
                 Cave {
                     decals: Vec::new(),
+                    regions: Vec::new(),
                     voxels: mine(),
                     objects: vec![lamp.clone()],
                 },
@@ -512,6 +656,7 @@ mod tests {
                 "den",
                 Cave {
                     decals: Vec::new(),
+                    regions: Vec::new(),
                     voxels: Voxels::empty([0, 0, 0], [0, 0, 0], [4, 4, 4]),
                     objects: vec![],
                 },
@@ -561,6 +706,103 @@ mod tests {
     }
 
     #[test]
+    fn networks_keep_their_regions_in_the_order_they_were_added() {
+        let dir = tempfile::tempdir().unwrap();
+        let f = Folder::open(dir.path()).unwrap();
+        let mut caves = Caves::default();
+        let ball = Region {
+            id: "r2".into(),
+            theme: "stock-grounds:basalt".into(),
+            sphere: Some(Sphere {
+                at: [10.004, -20.0, 30.0],
+                radius: 24.0,
+            }),
+            prism: None,
+        };
+        let wall = Region {
+            id: "r1".into(),
+            theme: "molten".into(),
+            sphere: None,
+            prism: Some(Prism {
+                points: vec![[0.0, 0.0], [40.0, 0.0], [40.0, 12.0]],
+                low: -30.0,
+                high: -6.0,
+            }),
+        };
+        let cave = Cave {
+            voxels: mine(),
+            objects: Vec::new(),
+            decals: Vec::new(),
+            regions: vec![ball.clone(), wall.clone()],
+        };
+        caves.insert("old-mine", cave).unwrap();
+        caves.write(&f, "caves").unwrap();
+        assert_eq!(
+            f.files("caves").unwrap(),
+            vec!["old-mine.regions.jsonl", "old-mine.voxels"]
+        );
+        let back = Caves::read(&f, "caves").unwrap();
+        let regions = &back.get("old-mine").unwrap().regions;
+        assert_eq!(regions[0].id, "r2", "kept in order, not by id");
+        assert_eq!(regions[0].sphere.as_ref().unwrap().at, [10.0, -20.0, 30.0]);
+        assert_eq!(regions[1], wall);
+
+        let bad = |r: Region| r.check().unwrap_err();
+        assert!(
+            bad(Region {
+                prism: wall.prism.clone(),
+                ..ball.clone()
+            })
+            .contains("one of them")
+        );
+        assert!(
+            bad(Region {
+                sphere: None,
+                ..ball.clone()
+            })
+            .contains("one of them")
+        );
+        let flat = Prism {
+            high: -30.0,
+            ..wall.prism.clone().unwrap()
+        };
+        assert!(
+            bad(Region {
+                prism: Some(flat),
+                ..wall.clone()
+            })
+            .contains("high")
+        );
+        let tiny = Sphere {
+            radius: 0.0,
+            ..ball.sphere.clone().unwrap()
+        };
+        assert!(
+            bad(Region {
+                sphere: Some(tiny),
+                ..ball.clone()
+            })
+            .contains("radius")
+        );
+        assert!(
+            bad(Region {
+                theme: " ".into(),
+                ..ball.clone()
+            })
+            .contains("theme")
+        );
+        f.write(
+            "caves/old-mine.regions.jsonl",
+            &write_regions(&[ball.clone(), ball.clone()]),
+        )
+        .unwrap();
+        assert!(Caves::read(&f, "caves").is_err(), "an id twice");
+        f.write("caves/ghost.regions.jsonl", b"").unwrap();
+        f.remove("caves/old-mine.regions.jsonl").unwrap();
+        assert!(Caves::read(&f, "caves").is_err(), "regions for no network");
+    }
+
+    #[test]
     fn networks_round_trip_with_their_decals_to_a_hundredth_of_a_foot() {
         let dir = tempfile::tempdir().unwrap();
         let f = Folder::open(dir.path()).unwrap();
@@ -574,6 +816,7 @@ mod tests {
             voxels: mine(),
             objects: Vec::new(),
             decals: vec![seam("b2"), placed.clone()],
+            regions: Vec::new(),
         };
         caves.insert("old-mine", cave).unwrap();
         caves.write(&f, "caves").unwrap();
