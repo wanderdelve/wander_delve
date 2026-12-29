@@ -7,18 +7,24 @@ Steps 6 to 10 of [building a zone](SKILL.md).
 Read the lore first: `delvedit lore search $W WORDS --status canon`. If it's too thin to build on, do [world-lore](../world-lore/SKILL.md)'s part for this zone.
 
 - Write the zone's `before`, `story` and `mood` in its note. Keep history and peoples in lore entries, linked as `[[slug]]`.
-- Give it 3 to 5 forces causing the trouble, such as an incursion, an invasion or a corruption. Each has 1 or 2 places it comes from, and strokes from there to what it pushes on:
+- Give it 3 to 5 forces causing the trouble, such as an incursion, an invasion or a corruption. A force is a standing presence, there before the players came and still there after them. Each has 1 or 2 places it comes from, and strokes from there to what it pushes on:
   ```sh
   delvedit force add $W --zone ZONE --name "The drowned dead" \
     --fields '{"notes": "...", "loci": [[5600,22400]], "strokes": [[[5600,22400],[6900,21800]]]}'
   ```
 - Players fight monsters, villains and impostors together. They never take a side between two peoples.
+- Wars, politics and movements stay in the background: the lore, and what people grumble about. Quests don't settle them. See [quests and forces](../../../docs/zones.md#quests-and-forces).
 
-## 7. Quest lines
+## 7. Chains at each force
 
-3 to 6, each a long sentence: who you help, against what, and how it ends. Each works against one force, and ends with its source dealt with or its cause found. "Defend Lakeshore from the dead, work out where they come from, and stop them there."
+Plan the zone's chains: for each force, 2 to 4 short chains from different hubs and givers, so players meet it from several sides. Each is a line in the plan, a sentence saying whose trouble it is, what they do about it, and how that one trouble ends. "Farmer Hale's sheep keep going missing by the river: find what's taking them, and drive it off his land."
 
-`delvedit quest-plan add-line $W --zone ZONE --name "The drowned"` prints the line's key. Put the sentence in its `chains` note.
+- Most chains run 2 to 4 quests. A few run 5 to 9, and a zone can have one longer chain, such as one leading to its dungeon.
+- A chain ends with its own trouble sorted: the farm cleared, the thief caught, the culprit found. It doesn't end the force, which stays for the next player, camps and all.
+- Add chains and single quests that aren't about any force: errands, deliveries, the wildlife, gathering, and people's own troubles. Only about a third of a zone's quests are fights, so it needs plenty of these.
+- A chain stays in its zone, or ends at a neighbouring zone's hub when it hands players on.
+
+`delvedit quest-plan add-line $W --zone ZONE --name "Hale's sheep"` prints the line's key. Put the sentence in its `chains` note.
 
 ## 8. Levels and route
 
@@ -37,7 +43,7 @@ delvedit route set $W --zone ZONE --hub A --hub B --hub C
 `quest-plan add --line KEY` prints an id. Fill in its note: what you do, why the giver wants it, its level, where, who gives it and takes it back, and what it comes `after`. Add each person with `npc-plan add`, and their `hub`, `traits` and `voice`.
 
 - A hub gives 4 to 12 quests, most often about 6, and the main town 15 to 45.
-- Break each line into steps across the hubs, in the route's order. Then add side quests from the forces, the land and the hub's people.
+- Break each chain into its quests, at its hub or the next along the route. Then add single quests from the forces, the land and the hub's people.
 - Each step is 1 to 6 actions: go, kill, gather, use, talk, bring back.
 - Every quest is given at a hub, or a quest at a hub sends you to its giver.
 - Aim for this mix: a third bring what creatures drop, a fifth only talk or send you on, a sixth deliver something, a tenth gather from objects, a tenth kill, and the rest use objects, reach places or use something on creatures.
