@@ -366,3 +366,47 @@ fn an_end_named_for_another_packages_open_end_is_joined_to_it() {
     let (_dir, e) = beside_castle("castle:nowhere");
     assert_eq!(portals(&e), [("c".to_string(), "unjoined".to_string())]);
 }
+
+#[test]
+fn a_mob_on_a_ledge_is_reached_by_a_ladder_up_to_it() {
+    // A 10 ft cube at (300, 300) with a goblin on top, and a ladder to its top 7 ft south of it.
+    let ledge = |ladder: bool| {
+        cellar(|package| {
+            let rung = serde_json::json!({"type": "box", "size": [3, 0.4, 0.4], "at": [0, 1, 0], "turn": [0, 0, 0],
+                "repeat": "each"});
+            testing::own_kind(
+                package,
+                "ladder",
+                serde_json::json!({"footprint": {"radius": 1.5}, "height": 2, "step": [0, 2, 0],
+                    "solid": {"pieces": [rung]}, "ladder": {"foot": [0, 0, 2.5], "top": [0, 0, -2]}}),
+            );
+            let block =
+                serde_json::json!({"type": "box", "size": [10, 10, 10], "at": [0, 5, 0], "turn": [0, 0, 0]});
+            testing::own_kind(
+                package,
+                "block",
+                serde_json::json!({"footprint": {"outlines": [[[-5, -5], [5, -5], [5, 5], [-5, 5]]]}, "height": 10,
+                    "solid": {"pieces": [block]}}),
+            );
+            let cellar = package.lands.get_mut(DUNGEON).unwrap();
+            let mut cube = wanderdelve_source::Placement::new("block", 300.0, 300.0);
+            cube.by_hand = true;
+            cellar.placements.add(cube).unwrap();
+            if ladder {
+                let mut p = wanderdelve_source::Placement::new("ladder", 300.0, 307.0);
+                (p.segments, p.tilt, p.by_hand) = (5, -5.7, true);
+                cellar.placements.add(p).unwrap();
+            }
+            let spawn = serde_json::json!({"id": "goblin3", "creature": "stock-gameplay:goblin", "at": [300, 20, 300],
+                "levels": 2, "pack": "b"});
+            cellar
+                .records
+                .insert("spawns", "goblin3", spawn.as_object().unwrap().clone())
+                .unwrap();
+        })
+    };
+    let (_dir, e) = ledge(false);
+    assert_eq!(whys(&e), is(&[("unit", "goblin3", "unreached")]));
+    let (_dir, e) = ledge(true);
+    assert_eq!(whys(&e), []);
+}

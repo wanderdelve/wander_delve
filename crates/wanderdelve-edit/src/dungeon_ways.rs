@@ -3,7 +3,7 @@
 
 use wanderdelve_combat::Patrolling;
 use wanderdelve_ground::Ground;
-use wanderdelve_nav::{find_path, reaches};
+use wanderdelve_nav::{find_path, ladder_landing, reaches};
 use wanderdelve_world::dungeons::{End, Place, PortalEnd, Way};
 
 use crate::Editing;
@@ -27,6 +27,37 @@ const ROUND_FT: f64 = 64.0;
 pub struct Walked {
     pub points: Vec<[f64; 3]>,
     pub blocked: Vec<usize>,
+}
+
+/// Adds to `from` each ladder end in `ends` you can reach from it, walking and climbing, till no
+/// more can be.
+fn climb_from(ground: &Ground, from: &mut Vec<[f64; 3]>, ends: &[[[f64; 3]; 2]]) {
+    let mut climbed = vec![false; ends.len()];
+    loop {
+        let mut more = false;
+        for (n, pair) in ends.iter().enumerate() {
+            if climbed[n] {
+                continue;
+            }
+            let walks = |to: [f64; 3]| {
+                from.iter()
+                    .any(|&f| find_path(ground, f, to, 0.0, FAR_FT).is_some())
+            };
+            let [a, b] = *pair;
+            let far = match (walks(a), walks(b)) {
+                (true, true) => None,
+                (true, false) => Some(b),
+                (false, true) => Some(a),
+                (false, false) => continue,
+            };
+            climbed[n] = true;
+            more = true;
+            from.extend(far);
+        }
+        if !more {
+            return;
+        }
+    }
 }
 
 /// Unit `u`'s patrol walked over `ground`, from the height it stands at, floor by floor as the game
@@ -108,6 +139,18 @@ impl Editing {
                 from.push(at);
             }
         }
+        // A ladder takes you from where you stand by one end to where you stand by the other.
+        let ladders = ground.ladders().map_err(|e| e.to_string())?;
+        let ends: Vec<[[f64; 3]; 2]> = ladders
+            .iter()
+            .filter_map(|l| {
+                Some([
+                    ladder_landing(&ground, l, false)?,
+                    ladder_landing(&ground, l, true)?,
+                ])
+            })
+            .collect();
+        climb_from(&ground, &mut from, &ends);
         let gets_to = |to: [f64; 3]| {
             from.iter()
                 .any(|&from| find_path(&ground, from, to, 0.0, FAR_FT).is_some())
@@ -147,7 +190,7 @@ impl Editing {
                     name: name_at(room.spots[0]),
                     why: "unreached".into(),
                     say: "you can't walk to it from any way in".into(),
-                    fixes: vec!["join it to the rest with a doorway, stairs or a ramp".into()],
+                    fixes: vec!["join it to the rest with a doorway, stairs, a ramp or a ladder".into()],
                     at: Some([x, z]),
                     spots: vec![room.spots[0]],
                     ..Found::default()
