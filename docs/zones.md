@@ -44,6 +44,17 @@ About a third of zones are small, a third medium and a third large. Starting zon
 - **Passage zones are tiny:** 100 to 200 acres walkable, few or no quests, and a road through to somewhere bigger.
 - **Cities hold 50 to 150 acres of walkable ground.**
 
+## Quests and forces
+
+A zone's quests gather round a few forces that stay, not round a story that changes the place.
+
+- **2 to 5 forces take most of the fighting.** A zone fights about a dozen kinds of creature in all, but the top 3 forces take about 60% of its fight quests.
+- **Each big force is met from several sides.** A force with 3 quests or more gets them from about 3 separate chains and 3 givers. Few are one chain alone.
+- **Chains are short and local.** Most run 2 to 4 quests, the median 3. A few run 5 to 9, and a long one is rare. Three in four stay in their zone.
+- **A chain is someone's trouble,** and it ends with that sorted out: the farm cleared, the thief caught, the letter delivered. It doesn't end the force.
+- **The world stays as it is.** A force is still there after every quest, its camps full for the next player. Wars, politics and movements are the background people talk about, not what quests settle.
+- **Only about a third of quests are fights.** The rest bring, deliver, talk, gather and explore.
+
 ## Locations
 
 - **About 13 locations a square mile.** Each is a named place: a farm, a ruin, a lake shore, a camp's valley.
