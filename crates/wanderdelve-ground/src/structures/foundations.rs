@@ -55,6 +55,17 @@ pub fn footprint_holes(s: &Structure) -> Vec<Vec<Vec<f64>>> {
     out
 }
 
+/// How far under the ground a structure's ground floor has to stand for it to be buried: standing
+/// in a cave under the ground rather than on it, so the ground over it stays.
+pub const BURIED_FT: f64 = 8.0;
+
+/// Whether a structure is buried, its ground floor `ground_floor` ft over its anchor at height
+/// `at_y`, the ground at its anchor being at `ground`: standing BURIED_FT or more under it, as in a
+/// cavern, so it doesn't take the ground over it away.
+pub fn buried(ground_floor: f64, at_y: f64, ground: Option<f64>) -> bool {
+    ground.is_some_and(|g| at_y + ground_floor <= g - BURIED_FT)
+}
+
 /// The height of a structure's ground floor, its lowest at or over its anchor with areas, or 0 with
 /// none.
 pub fn ground_top(s: &Structure) -> f64 {

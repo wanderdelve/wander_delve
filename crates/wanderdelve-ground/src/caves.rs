@@ -936,12 +936,21 @@ impl Ground {
     }
 
     /// Whether (x, y, z) is in a structure standing over it, such as in its cellar: over its lowest
-    /// floor and in its footprint, where there's no ground.
+    /// floor and in its footprint, where there's no ground; or, for one buried in a cave, inside
+    /// it, as high as its top, so the rock it's sunk into gives way round it.
     pub(crate) fn in_structure_at(&self, x: f64, y: f64, z: f64) -> Result<bool> {
-        Ok(self.structures_near(x, z, 0.0)?.iter().any(|st| {
-            let lowest = st.prepared().bounds()[1] + st.at()[1];
-            y >= lowest && st.in_footprint(x, z)
-        }))
+        for st in self.structures_near(x, z, 0.0)? {
+            let b = st.prepared().bounds();
+            let at = st.at();
+            let (lowest, top) = (b[1] + at[1], b[4] + at[1]);
+            if y < lowest || !st.in_footprint(x, z) {
+                continue;
+            }
+            if y <= top || !st.buried(self.height_at(at[0], at[2])?) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Whether the tile at (x, z), or one beside it, has caves, as /create has it.

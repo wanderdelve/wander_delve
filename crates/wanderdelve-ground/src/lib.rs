@@ -126,11 +126,11 @@ pub use sight::{RockAt, SIGHT_CHEST_FT, SightSolid, sight_clear};
 pub use slabs::{SLAB_REACH_FT, Slab};
 pub use solids::{ObjectSolid, PlacedSolid, SightCut, SolidBody, SolidPlacement, SolidRecipe, turned};
 pub use structures::{
-    BalconyEdge, HullSize, LowerWay, PLINTH_EDGE_FT, PlanEdge, PlinthStep, RoofEnd, RoofFace, RoofShape,
-    STAIR_STEP_FT, STRUCTURE_THICKNESS_FT, SlopeFlight, SlopeShape, SlopeStep, StiltPosts, StructureLooks,
-    balcony_edges, falls_flat, footprint_areas, footprint_holes, ground_top, grown_points, height_on,
-    hull_facets, hull_keel, hull_thickness, lower_ways, outline_points, plinth_parts, roof_shape,
-    slope_parts, slope_rails, stands_on_ground, stilt_posts, wall_height,
+    BURIED_FT, BalconyEdge, HullSize, LowerWay, PLINTH_EDGE_FT, PlanEdge, PlinthStep, RoofEnd, RoofFace,
+    RoofShape, STAIR_STEP_FT, STRUCTURE_THICKNESS_FT, SlopeFlight, SlopeShape, SlopeStep, StiltPosts,
+    StructureLooks, balcony_edges, buried, falls_flat, footprint_areas, footprint_holes, ground_top,
+    grown_points, height_on, hull_facets, hull_keel, hull_thickness, lower_ways, outline_points,
+    plinth_parts, roof_shape, slope_parts, slope_rails, stands_on_ground, stilt_posts, wall_height,
 };
 pub use structures::{
     Cover as StructureCover, OVERLAP_SQFT, cover as structure_cover, overlap as structure_overlap,
@@ -141,7 +141,7 @@ pub use structures::{
     StructureObject, StructureOpening, StructureRoof, StructureRoom, StructureWall, Thing, Through,
     WallPaint, convex_hull, place, prepare,
 };
-pub use things::{Blocking, Footprint as ObjectFootprint, OnlyFor};
+pub use things::{Blocking, Footprint as ObjectFootprint, OnlyFor, in_ring};
 
 use std::any::Any;
 use std::collections::{BTreeSet, HashMap};
@@ -389,10 +389,14 @@ impl Ground {
         let mut face = self.face_at(x, z)?;
         let surface = face;
         // Inside a structure's footprint the ground isn't there to stand on: its floors are, and the
-        // floors of caves under it.
+        // floors of caves under it. One buried under the ground, in a cave, leaves it be.
         let under = self.structures_near(x, z, 0.0)?;
-        if under.iter().any(|st| st.in_footprint(x, z)) {
-            face = None;
+        for st in under.iter().filter(|st| st.in_footprint(x, z)) {
+            let at = st.at();
+            if !st.buried(self.height_at(at[0], at[2])?) {
+                face = None;
+                break;
+            }
         }
         if let Some((h, slope)) = face {
             s.ground = h;

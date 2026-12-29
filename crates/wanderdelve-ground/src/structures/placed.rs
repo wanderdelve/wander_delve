@@ -186,6 +186,11 @@ impl PlacedStructure {
             .hits_trunk(lx, lz, radius, ground - self.at[1], top - self.at[1])
     }
 
+    /// Whether it's buried under the ground, which is at `ground` over its anchor (buried).
+    pub fn buried(&self, ground: Option<f64>) -> bool {
+        super::buried(self.prepared.ground_floor(), self.at[1], ground)
+    }
+
     /// Whether continent (x, z) is inside its footprint.
     pub fn in_footprint(&self, x: f64, z: f64) -> bool {
         let (lx, lz) = self.local(x, z);

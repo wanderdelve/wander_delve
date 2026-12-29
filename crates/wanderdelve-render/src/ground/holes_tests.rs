@@ -110,3 +110,27 @@ fn the_worker_makes_its_mask_again_once_the_structures_have_changed() {
     source.0.store(1, std::sync::atomic::Ordering::Relaxed);
     assert!(!mask().unwrap().at(195.0, 315.0), "it's been taken away");
 }
+
+/// Placed's structure, with the ground 30 ft over its anchor, as in a cavern under a hill.
+struct Buried(Placed);
+
+impl TileSource for Buried {
+    fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        None
+    }
+
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(30.0)
+    }
+
+    fn plate_structures(&self, px: i64, pz: i64) -> Vec<(Placement, Arc<Structure>)> {
+        self.0.plate_structures(px, pz)
+    }
+}
+
+#[test]
+fn a_structure_buried_in_a_cave_leaves_the_ground_drawn_over_it() {
+    let source: Shared = Arc::new(Buried(Placed::default()));
+    let mask = mask_round(&source, [200.0, 300.0]);
+    assert!(!mask.at(195.0, 315.0));
+}

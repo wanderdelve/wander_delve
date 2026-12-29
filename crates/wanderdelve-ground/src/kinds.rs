@@ -245,6 +245,42 @@ mod tests {
         }
     }
 
+    /// A structure buried under the ground, as in a cavern, leaves the ground over it, where one
+    /// standing on it takes the ground away round its footprint.
+    #[test]
+    fn a_buried_structure_leaves_the_ground_over_it() {
+        let ground_at = |y: f64| {
+            let mut package = wanderdelve_source::testing::dungeon_world();
+            let cellar = package
+                .lands
+                .get_mut(wanderdelve_source::testing::DUNGEON)
+                .unwrap();
+            let placed =
+                serde_json::json!({"id": "rooms", "structure": "cellar", "at": [100, y, 100], "turn": 0});
+            cellar
+                .records
+                .insert("placed-structures", "rooms", placed.as_object().unwrap().clone())
+                .unwrap();
+            let id = cellar.key.clone();
+            let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut package);
+            let source = wanderdelve_world::source::Source::package(set, &package.manifest.slug).unwrap();
+            let source = Arc::new(source);
+            let dungeons = wanderdelve_world::dungeons::dungeons_in(&source);
+            let cellar = crate::Ground::of_dungeon(source, &dungeons[&id]).unwrap();
+            let s = cellar.at(110.0, 110.0).unwrap();
+            (s.ground, s.footholds)
+        };
+        let (standing, floors) = ground_at(10.0);
+        assert!(
+            standing <= crate::EMPTY_FT,
+            "no ground in its footprint: {standing}"
+        );
+        assert!(floors.contains(&10.0));
+        let (buried, floors) = ground_at(-30.0);
+        assert_eq!(buried, 10.0, "the ground's there over it");
+        assert!(floors.contains(&-30.0), "and its floor's under it: {floors:?}");
+    }
+
     /// A Linkstone kept on an instanced Land stands on its ground, as one in a dungeon does.
     #[test]
     fn a_linkstone_on_an_instanced_land_stands_on_its_ground() {

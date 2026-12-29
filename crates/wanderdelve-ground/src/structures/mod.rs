@@ -17,8 +17,8 @@ mod slopes;
 
 pub use edges::PlanEdge;
 pub use foundations::{
-    LowerWay, PLINTH_EDGE_FT, PlinthStep, StiltPosts, footprint_areas, footprint_holes, ground_top,
-    lower_ways, outline_points, plinth_parts, stands_on_ground, stilt_posts,
+    BURIED_FT, LowerWay, PLINTH_EDGE_FT, PlinthStep, StiltPosts, buried, footprint_areas, footprint_holes,
+    ground_top, lower_ways, outline_points, plinth_parts, stands_on_ground, stilt_posts,
 };
 pub use hulls::{HullSize, StructureHull, hull_facets, hull_keel, hull_thickness};
 pub use looks::StructureLooks;
@@ -222,6 +222,8 @@ pub struct PreparedStructure {
     /// x0, y0, z0, x1, y1, z1.
     box_: [f64; 6],
     thinnest: f64,
+    /// Its ground floor's height over its anchor (ground_top).
+    ground_floor: f64,
     /// Where the ground isn't drawn or stood on,
     footprint: Vec<PlanRing>,
     /// but for these holes in it, a courtyard's or a stairwell's.
@@ -308,6 +310,7 @@ pub fn prepare(s: &Structure) -> PreparedStructure {
         hulls: Vec::new(),
         box_: [0.0; 6],
         thinnest: 0.0,
+        ground_floor: ground_top(s),
         footprint: Vec::new(),
         courts: Vec::new(),
         cells: HashMap::new(),
@@ -678,6 +681,11 @@ impl PreparedStructure {
     /// with nothing in it.
     pub fn bounds(&self) -> [f64; 6] {
         self.box_
+    }
+
+    /// Its ground floor's height over its anchor.
+    pub fn ground_floor(&self) -> f64 {
+        self.ground_floor
     }
 
     /// The top of the highest floor, flat roof or sloped roof over (x, z), or -infinity: what's

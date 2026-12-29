@@ -114,6 +114,11 @@ pub fn mask_round(source: &Shared, centre: [f64; 2]) -> Mask {
             for (placement, plan) in source.plate_structures(px, pz) {
                 let (s, c) = placement.turn.to_radians().sin_cos();
                 let at = placement.at;
+                // One buried in a cave under the ground leaves the ground drawn over it.
+                let ground = source.ground_height(at[0], at[2]);
+                if wanderdelve_ground::buried(wanderdelve_ground::ground_top(&plan), at[1], ground) {
+                    continue;
+                }
                 let placed = |outline: &Vec<Vec<f64>>| -> Vec<[f64; 2]> {
                     outline_points(outline)
                         .iter()
