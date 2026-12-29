@@ -2,7 +2,8 @@
 // render/waterMaterial.js draws it, deep. Ripples drift along each corner's flow, slid in two
 // phases half a cycle apart so they never smear; deeper water is darker and more opaque, fast
 // shallow water foams, and it fades in at its shore so the waterline is soft. Where a biome's
-// water is lava, it's molten rock instead, as render/lavaMaterial.js draws it.
+// water is lava, it's molten rock instead, as render/lavaMaterial.js draws it. A cave's water and
+// lava (emissive's w 1) are lit by the cave's light and fade into its fog, as its rock does.
 
 @group(1) @binding(4) var noise: texture_2d<f32>;
 @group(1) @binding(7) var repeat: sampler;
@@ -18,6 +19,8 @@ const DEEP_DARK: f32 = 0.55;
 const SHALLOW_OPACITY: f32 = 0.55;
 // ft/s where shallow water starts foaming, and foams most.
 const RUSH = vec2<f32>(2.0, 6.0);
+// How much more of the cave's light its water takes than its rock, for being smooth and wet.
+const CAVE_WATER_LIGHT: f32 = 1.8;
 // How deep the water is where it's no longer faded at its shore.
 const SHORE_FADE_FT: f32 = 0.25;
 
@@ -40,6 +43,7 @@ struct WaterOut {
     @location(4) color: vec4<f32>,
     @location(5) emissive: vec3<f32>,
     @location(6) lava: f32,
+    @location(7) cave: f32,
 }
 
 @vertex
@@ -53,6 +57,7 @@ fn vs(in: WaterIn) -> WaterOut {
     out.color = in.color;
     out.emissive = in.emissive.rgb;
     out.lava = in.lava;
+    out.cave = in.emissive.w;
     return out;
 }
 
@@ -187,5 +192,18 @@ fn fs(in: WaterOut) -> @location(0) vec4<f32> {
     // Lava's opaque.
     let is_lava = in.lava > 0.5;
     let shaded = select(water_shade, lava_shade, is_lava);
-    return vec4<f32>(fogged(shaded, in.at), select(alpha, 1.0, is_lava));
+    let out_alpha = select(alpha, 1.0, is_lava);
+    if in.cave > 0.5 {
+        let air = frame.cave_light.rgb * frame.cave_air.y;
+        // Seen at a glance, still water mirrors the cave's murk over it.
+        let to_eye = normalize(frame.camera.xyz - in.at);
+        let glance = pow(1.0 - abs(to_eye.y), 3.0);
+        let cave_water = mix(to_srgb(color * air * CAVE_WATER_LIGHT), frame.cave_fog.rgb * 1.4 + vec3<f32>(0.03), glance * 0.6);
+        let cave_lava = to_srgb(molten[0] * air + molten[1]);
+        let fog = smoothstep(frame.cave_air.z, frame.cave_air.w, distance(frame.camera.xyz, in.at));
+        // Lava's glow carries farther through the murk than lit water does.
+        let murk = select(fog, fog * 0.5, is_lava);
+        return vec4<f32>(mix(select(cave_water, cave_lava, is_lava), frame.cave_fog.rgb, murk), out_alpha);
+    }
+    return vec4<f32>(fogged(shaded, in.at), out_alpha);
 }

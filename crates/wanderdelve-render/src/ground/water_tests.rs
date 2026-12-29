@@ -121,3 +121,35 @@ fn biomes_change_how_water_looks() {
     );
     assert_eq!(snowy.still, 1.0);
 }
+
+#[test]
+fn a_caves_water_is_a_quad_at_each_columns_top_marked_as_in_a_cave_and_a_sump_has_none() {
+    use wanderdelve_ground::cave_pools::{Flow, Liquid, Wet};
+    let wet = |level: f64, liquid: Liquid| Wet {
+        bottom: -40.0,
+        ceiling: -20.0,
+        level,
+        liquid,
+        flow: Some(Flow { way: 0.0, speed: 2.0 }),
+        pool: 0,
+    };
+    let columns = [
+        ([100.0, 200.0], wet(-30.0, Liquid::Water)),
+        ([104.0, 200.0], wet(-30.0, Liquid::Lava)),
+        ([108.0, 200.0], wet(-10.0, Liquid::Water)),
+    ];
+    let mesh = super::water::cave_water_surface(&columns);
+    assert_eq!(mesh.len(), 12, "two quads, the sump's left out");
+    assert!(
+        mesh.iter()
+            .all(|v| v.at[1] == -30.0 && v.emissive[3] == 1.0 && v.depth == 10.0)
+    );
+    assert!(
+        mesh.iter()
+            .all(|v| (v.flow[1] - 2.0).abs() < 1e-6 && v.still == 0.0),
+        "it flows south"
+    );
+    assert_eq!(mesh.iter().filter(|v| v.lava == 1.0).count(), 6);
+    let xs: Vec<f32> = mesh[..6].iter().map(|v| v.at[0]).collect();
+    assert!(xs.iter().all(|x| (100.0..=104.0).contains(x)));
+}

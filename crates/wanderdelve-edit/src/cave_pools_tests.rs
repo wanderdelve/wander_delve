@@ -21,6 +21,12 @@ fn a_pool_floods_the_passage_from_its_spot_and_goes_with_its_network() {
         json!({"op":"cavePool","net":"den","at":[900, floor + 1.0, 800],"level":level,"flow":{"way":90,"speed":3}}),
     );
     let id = done["id"].as_str().unwrap().to_string();
+    // The editor draws it: its cave has it, and its tile's ground is drawn again.
+    let caves = e.terrain.caves();
+    let den = caves.iter().find(|c| c.slug == "den").unwrap();
+    assert!(!den.pools.at(900.0, 800.0).is_empty(), "the editor's cave has it");
+    let tiles = e.terrain.take_changed_for(crate::terrain::Draws::Ground);
+    assert!(tiles.contains(&(1, 1)), "{tiles:?}");
     assert!(done["floodsFt2"].as_u64().unwrap() > 100, "{done}");
     assert_eq!(done["liquid"], "water");
     let s = e.cave_ground().unwrap().at(900.0, 800.0).unwrap();

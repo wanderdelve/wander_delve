@@ -45,6 +45,9 @@ pub struct DrawnCave {
     pub points: Vec<(String, [f64; 3])>,
     /// Its record: whether it's `hewn`, and the `theme` and `score` it names.
     pub record: Map<String, Value>,
+    /// Its water and lava, and the pools' records they're from.
+    pub pools: Arc<wanderdelve_ground::cave_pools::Flooded>,
+    pool_rows: Vec<(String, Map<String, Value>)>,
     /// What it was made from: its air and objects, and its entrances' records.
     cave: Cave,
     ends: Vec<(String, Map<String, Value>)>,
@@ -184,7 +187,13 @@ impl DrawnCave {
     fn tiles(&self) -> BTreeSet<(i64, i64)> {
         let tile = |v: f64| (v / TILE_FT).floor() as i64;
         let objects = self.objects.iter().map(|p| (tile(p.x()), tile(p.z())));
-        self.mouths.iter().flat_map(mouth_tiles).chain(objects).collect()
+        let wet = self.pools.columns().map(|(at, _)| (tile(at[0]), tile(at[1])));
+        self.mouths
+            .iter()
+            .flat_map(mouth_tiles)
+            .chain(objects)
+            .chain(wet)
+            .collect()
     }
 
     /// The tiles its box reaches.
@@ -576,6 +585,12 @@ impl Editing {
                 })
                 .collect();
             let kept = record.cloned().unwrap_or_default();
+            let pool_rows: Vec<(String, Map<String, Value>)> = land
+                .records
+                .of(crate::cave_pools::POOL)
+                .filter(|(_, r)| r.get("net").and_then(Value::as_str) == Some(net))
+                .map(|(id, r)| (id.to_string(), r.clone()))
+                .collect();
             let joins: Vec<_> = pieces
                 .iter()
                 .map(|j| j.piece.clone())
@@ -590,6 +605,7 @@ impl Editing {
                     && c.theme == theme
                     && c.ends == ends
                     && c.record == kept
+                    && c.pool_rows == pool_rows
                     && c.cave == *cave
             };
             if let Some(old) = old.filter(same) {
@@ -619,8 +635,20 @@ impl Editing {
                 }
                 p
             });
+            let pools: Vec<wanderdelve_ground::cave_pools::Pool> = pool_rows
+                .iter()
+                .filter_map(|(id, r)| {
+                    let mut p: wanderdelve_ground::cave_pools::Pool =
+                        serde_json::from_value(Value::Object(r.clone())).ok()?;
+                    p.id = id.clone();
+                    Some(p)
+                })
+                .collect();
+            let pools = Arc::new(wanderdelve_ground::cave_pools::flood(&air, &pools));
             Arc::new(DrawnCave {
                 slug: net.to_string(),
+                pools,
+                pool_rows,
                 theme,
                 air,
                 objects: objects.collect(),

@@ -215,3 +215,45 @@ pub fn water_surface<'a>(
     }
     Some(out)
 }
+
+/// How far across a cave's water is laid in quads: its air's columns.
+const CAVE_COLUMN_FT: f32 = 4.0;
+/// Cave water's colour and opacity, and lava's colour and the colour it gives off.
+const CAVE_WATER: (u32, f32) = (0x2a6f7e, 0.85);
+const CAVE_LAVA: (u32, u32) = (0xc8501a, 0xff6a1e);
+
+/// The surface of the water and lava in caves' flooded `columns`, each its northwest corner and a
+/// span of it: a quad at its top for each, none where it's filled to the ceiling. Its corners are
+/// marked as in a cave, by emissive's w, for the shader to light it as the cave's rock is lit.
+pub fn cave_water_surface(columns: &[([f64; 2], wanderdelve_ground::cave_pools::Wet)]) -> Vec<WaterVertex> {
+    use wanderdelve_ground::cave_pools::Liquid;
+    let mut out = Vec::with_capacity(columns.len() * 6);
+    for &([x, z], w) in columns {
+        if w.sump() {
+            continue;
+        }
+        let top = w.top() as f32;
+        let (x0, z0) = (x as f32, z as f32);
+        let lava = w.liquid == Liquid::Lava;
+        let (color, emissive) = if lava {
+            (rgb(CAVE_LAVA.0).to_array(), rgb(CAVE_LAVA.1).to_array())
+        } else {
+            (rgb(CAVE_WATER.0).to_array(), [0.0; 3])
+        };
+        let opacity = if lava { 1.0 } else { CAVE_WATER.1 };
+        let flow = w.flow.map_or([0.0; 2], |f| f.velocity().map(|v| v as f32));
+        let s = CAVE_COLUMN_FT;
+        for (dx, dz) in [(0.0, 0.0), (0.0, s), (s, 0.0), (s, 0.0), (0.0, s), (s, s)] {
+            out.push(WaterVertex {
+                at: [x0 + dx, top, z0 + dz],
+                depth: (w.top() - w.bottom) as f32,
+                flow,
+                still: if w.flow.is_some() { 0.0 } else { 0.85 },
+                lava: if lava { 1.0 } else { 0.0 },
+                color: [color[0], color[1], color[2], opacity],
+                emissive: [emissive[0], emissive[1], emissive[2], 1.0],
+            });
+        }
+    }
+    out
+}

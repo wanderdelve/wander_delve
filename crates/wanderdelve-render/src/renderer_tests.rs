@@ -4211,3 +4211,105 @@ fn a_cave_themes_veins_line_its_rock_and_glowing_ones_shine_in_the_dark() {
     assert!(hot * 2 > dark, "{hot} glowing of {dark} on veins");
     assert_eq!(plain.iter().filter(|p| p[0] > 180).count(), 0);
 }
+
+/// `FarCave` with a pool of `liquid` 3 ft deep over the east half of its floor.
+struct PooledCave(wanderdelve_ground::cave_pools::Liquid);
+
+impl crate::ground::TileSource for PooledCave {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        FarCave.tile(tx, tz)
+    }
+    fn caves(&self) -> Vec<crate::ground::tiles::CaveNetwork> {
+        FarCave.caves()
+    }
+    fn cave_mesh(&self, slug: &str) -> Option<Vec<crate::ground::caves::CaveVertex>> {
+        FarCave.cave_mesh(slug)
+    }
+    fn cave_air(&self, x: f64, z: f64) -> Vec<[f64; 2]> {
+        FarCave.cave_air(x, z)
+    }
+    fn near_caves(&self, x: f64, z: f64) -> bool {
+        FarCave.near_caves(x, z)
+    }
+    fn cave_water(&self, tile: (i64, i64)) -> Vec<([f64; 2], wanderdelve_ground::cave_pools::Wet)> {
+        let [x, y, z] = FAR.map(f64::from);
+        let mut out = Vec::new();
+        for i in 0..10 {
+            for k in -10..10 {
+                let at = [x + 4.0 * f64::from(i), z + 4.0 * f64::from(k)];
+                let here = ((at[0] / 512.0).floor() as i64, (at[1] / 512.0).floor() as i64);
+                if here != tile {
+                    continue;
+                }
+                out.push((
+                    at,
+                    wanderdelve_ground::cave_pools::Wet {
+                        bottom: y,
+                        ceiling: y + 30.0,
+                        level: y + 3.0,
+                        liquid: self.0,
+                        flow: None,
+                        pool: 0,
+                    },
+                ));
+            }
+        }
+        out
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_caves_pools_show_dark_water_and_glowing_lava_over_its_floor() {
+    use wanderdelve_ground::cave_pools::Liquid;
+    let gpu = Gpu::headless().unwrap();
+    let camera = Camera {
+        at: Vec3::from(FAR) + Vec3::new(0.0, 18.0, -30.0),
+        heading: 0.0,
+        tilt: -0.6,
+        fov: 70.0,
+        aspect: 320.0 / 180.0,
+    };
+    let seen = |source: std::sync::Arc<dyn crate::ground::TileSource + Send + Sync>, name: &str| {
+        let mut renderer = Renderer::new(&gpu);
+        renderer.ground = Some(source);
+        shot(&gpu, &mut renderer, &camera, name)
+    };
+    let dry = seen(std::sync::Arc::new(FarCave), "cave-dry");
+    let water = seen(std::sync::Arc::new(PooledCave(Liquid::Water)), "cave-water");
+    let lava = seen(std::sync::Arc::new(PooledCave(Liquid::Lava)), "cave-lava");
+    // The pool's on the east half, the screen's left as the camera looks north.
+    let mean = |image: &image::RgbaImage, x0: u32, x1: u32| {
+        let mut sum = [0u32; 3];
+        let mut n = 0;
+        for y in 90..170 {
+            for x in x0..x1 {
+                let p = image.get_pixel(x, y).0;
+                for c in 0..3 {
+                    sum[c] += u32::from(p[c]);
+                }
+                n += 1;
+            }
+        }
+        sum.map(|s| s as f64 / f64::from(n))
+    };
+    let (dry_pool, dry_floor) = (mean(&dry, 20, 140), mean(&dry, 180, 300));
+    let (wet_pool, wet_floor) = (mean(&water, 20, 140), mean(&water, 180, 300));
+    let hot = (90..170)
+        .flat_map(|y| (20..140).map(move |x| (x, y)))
+        .filter(|&(x, y)| {
+            let p = lava.get_pixel(x, y).0;
+            p[0] > 200 && u16::from(p[0]) > u16::from(p[2]) + 100
+        })
+        .count();
+    let blue = |c: [f64; 3]| c[2] - c[0];
+    assert!(
+        blue(wet_pool) > blue(dry_pool) + 6.0,
+        "water {wet_pool:?}, dry {dry_pool:?}"
+    );
+    assert!(
+        (wet_floor[1] - dry_floor[1]).abs() < 3.0,
+        "the dry half's as it was: {wet_floor:?}, {dry_floor:?}"
+    );
+    assert!(hot > 120 * 80 / 6, "{hot} pixels of the lava glow");
+}

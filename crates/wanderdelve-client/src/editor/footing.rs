@@ -232,6 +232,7 @@ impl WalkGround for Footing {
         };
         let mut floors: Vec<(f64, f64)> = Vec::new();
         for cave in self.terrain.caves().iter().filter(|c| beside(c, x, z)) {
+            s.pools.extend_from_slice(cave.pools.at(x, z));
             match cave.baked() {
                 Some(bake) => floors.extend(bake.floors_at(x, z).iter().map(|f| (f.height, f.slope))),
                 None => floors.extend(cave.air.spans_at(x, z).iter().map(|s| (s.floor as f64, 0.0))),
@@ -246,6 +247,7 @@ impl WalkGround for Footing {
         floors.sort_by(|a, b| a.0.total_cmp(&b.0));
         s.open = !floors.is_empty() && self.terrain.in_mouth(x, z);
         (s.floors, s.floor_slopes) = floors.into_iter().unzip();
+        s.pools.sort_by(|a, b| a.bottom.total_cmp(&b.bottom));
         let climb = max_climb() + 1e-9;
         for slab in self.slabs.iter().filter(|s| s.near(x, z, 0.0)) {
             s.footholds.extend(slab.footholds(x, z, climb));

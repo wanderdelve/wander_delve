@@ -191,6 +191,9 @@ impl TileSource for WithObjects {
     fn mouth_rock(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::MouthRock> {
         self.inner.mouth_rock(tx, tz)
     }
+    fn cave_water(&self, tile: (i64, i64)) -> Vec<([f64; 2], wanderdelve_ground::cave_pools::Wet)> {
+        self.inner.cave_water(tile)
+    }
     fn cave_floors(
         &self,
         tile: (i64, i64),

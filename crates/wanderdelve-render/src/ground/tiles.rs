@@ -118,6 +118,12 @@ pub trait TileSource {
         None
     }
 
+    /// The water and lava in caves under tile (tx, tz): each flooded column's northwest corner,
+    /// continent feet, and a flooded span of it.
+    fn cave_water(&self, _tile: (i64, i64)) -> Vec<([f64; 2], wanderdelve_ground::cave_pools::Wet)> {
+        Vec::new()
+    }
+
     /// Calls `each` with the theme and baked rock of each cave network whose box reaches tile
     /// (tx, tz), for the clutter on its floors.
     fn cave_floors(
@@ -381,6 +387,18 @@ impl TileSource for Ground {
         })
     }
 
+    fn cave_water(&self, tile: (i64, i64)) -> Vec<([f64; 2], wanderdelve_ground::cave_pools::Wet)> {
+        let caves = TileSource::caves(self);
+        let mut out = Vec::new();
+        for c in caves {
+            let Some(flooded) = self.cave_pools_of(&c.slug).ok().flatten() else {
+                continue;
+            };
+            out.extend(in_tile(&flooded, tile));
+        }
+        out
+    }
+
     fn cave_floors(
         &self,
         (tx, tz): (i64, i64),
@@ -638,4 +656,17 @@ impl Slots {
     pub fn capacity(&self) -> u32 {
         self.capacity
     }
+}
+
+/// The columns of `flooded` in tile `tile`, each its northwest corner and its spans.
+pub fn in_tile(
+    flooded: &wanderdelve_ground::cave_pools::Flooded,
+    (tx, tz): (i64, i64),
+) -> Vec<([f64; 2], wanderdelve_ground::cave_pools::Wet)> {
+    let tile = |v: f64| (v / TILE_FT).floor() as i64;
+    flooded
+        .columns()
+        .filter(|(at, _)| (tile(at[0]), tile(at[1])) == (tx, tz))
+        .flat_map(|(at, spans)| spans.iter().map(move |w| (at, *w)))
+        .collect()
 }
