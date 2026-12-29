@@ -125,6 +125,7 @@ impl LightWork {
     /// Forgets what the lights that reach any of `tiles`, or anything that could shade them there,
     /// shine on, since it's changed.
     pub fn forget(&mut self, tiles: &[(i64, i64)]) {
+        self.caves.lakes.forget(tiles);
         let off = |v: f64, t: i64| {
             let low = t as f64 * TILE_FT;
             (low - v).max(v - low - TILE_FT).max(0.0)
@@ -429,6 +430,7 @@ pub(super) fn each_source(
     caves: &mut CaveAir,
     each: &mut dyn FnMut(Source, Owner),
 ) {
+    let lakes = caves.lakes.lights(source, x, z, reach);
     let mut give = |mut s: Source, owner: Owner| {
         if (s.at[0] - x).hypot(s.at[2] - z) >= reach {
             return;
@@ -453,6 +455,9 @@ pub(super) fn each_source(
                 }
             }
         }
+    }
+    for s in lakes {
+        give(s, Owner::Glow("lava"));
     }
     let plate = |v: f64| (v / PLATE_FT).floor() as i64;
     let mut seen = HashSet::new();

@@ -65,6 +65,8 @@ pub struct CaveAir {
     mouth_tiles: HashMap<(i64, i64), Vec<(i64, i64)>>,
     /// Each tile's lava columns.
     glow_tiles: HashMap<(i64, i64), Vec<Glowing>>,
+    /// The lava lakes out in the open.
+    pub lakes: super::lava_lakes::LavaLakes,
 }
 
 impl CaveAir {

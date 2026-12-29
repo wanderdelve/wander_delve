@@ -4460,3 +4460,75 @@ fn a_caves_lava_lights_the_rock_round_it_warm() {
     assert!(red > 80 * 320 * 8, "red up {red}");
     assert!(red > blue * 3, "warm: red up {red}, blue {blue}");
 }
+
+/// Flat ground at 0, with cells 10 to 19 each way of tile (0, 0) in terrain `.0`, a pond 2 ft deep
+/// over them where `.1`.
+struct LavaPond(u16, bool);
+
+impl crate::ground::TileSource for LavaPond {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        use wanderdelve_ground::{CELL_CORNERS, TILE_CELLS};
+        let mut level = vec![f32::NAN; TILE_CELLS * TILE_CELLS];
+        let mut terrain = vec![0; TILE_CELLS * TILE_CELLS];
+        if (tx, tz) == (0, 0) {
+            for j in 10..20 {
+                for i in 10..20 {
+                    terrain[j * TILE_CELLS + i] = self.0;
+                    if self.1 {
+                        level[j * TILE_CELLS + i] = 2.0;
+                    }
+                }
+            }
+        }
+        Some(wanderdelve_ground::DrawnTile {
+            biomes: wanderdelve_ground::Biomes::stock(),
+            heights: vec![0.0; CELL_CORNERS * CELL_CORNERS],
+            terrain,
+            level: self.1.then_some(level),
+            kind: vec![1; TILE_CELLS * TILE_CELLS],
+            flow: None,
+            paint: None,
+            mouth: None,
+            road: None,
+            ways: None,
+        })
+    }
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(0.0)
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_lava_lake_lights_its_shore_at_night() {
+    use crate::day_night::{MIDNIGHT, sky_at};
+    use crate::sky::Sky;
+    let gpu = Gpu::headless().unwrap();
+    let volcanic = wanderdelve_ground::Biomes::stock().first[26] as u16;
+    // Straight down over its south shore, 8 ft out from it.
+    let camera = Camera {
+        at: Vec3::new(120.0, 40.0, 168.0),
+        heading: 0.0,
+        tilt: -89.0,
+        fov: 20.0,
+        aspect: 1.0,
+    };
+    let draw = |pond: bool, name: &str| {
+        let mut renderer = Renderer::new(&gpu);
+        renderer.ground = Some(std::sync::Arc::new(LavaPond(volcanic, pond)));
+        renderer.sky = Sky::at(&sky_at(MIDNIGHT));
+        renderer.settle(&gpu, &camera);
+        let picture = Offscreen::new(&gpu, 64, 64);
+        renderer.draw(&gpu, &camera, &picture.view(), (64, 64));
+        let image = picture.read(&gpu);
+        if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+            image.save(format!("{dir}/{name}.png")).unwrap();
+        }
+        (image.get_pixel(32, 32).0.map(i32::from), renderer.lights.lights)
+    };
+    let (dry, none) = draw(false, "pond-dry");
+    let (lit, nine) = draw(true, "pond-lava");
+    assert_eq!((none, nine), (0, 9));
+    // Brighter, though the night's grading greys light this dim.
+    assert!(lit[0] > dry[0] + 30, "{lit:?} vs {dry:?}");
+}

@@ -1637,3 +1637,85 @@ fn a_glowing_piece_lights_the_ground_round_it_with_no_lamps_glow() {
     let (halos, _) = work.halos(&Basin, [100.0, 6.0, 90.0], 500.0);
     assert!(halos.is_empty());
 }
+
+/// Flat ground at -6 ft, with a pond of terrain `.0`'s water at 0 over cells 10 to 19 each way of
+/// tile (0, 0), 80 ft across.
+struct Pond(u16);
+
+impl crate::ground::tiles::TileSource for Pond {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        use wanderdelve_ground::{CELL_CORNERS, TILE_CELLS};
+        let mut level = vec![f32::NAN; TILE_CELLS * TILE_CELLS];
+        if (tx, tz) == (0, 0) {
+            for j in 10..20 {
+                for i in 10..20 {
+                    level[j * TILE_CELLS + i] = 0.0;
+                }
+            }
+        }
+        Some(wanderdelve_ground::DrawnTile {
+            biomes: wanderdelve_ground::Biomes::stock(),
+            heights: vec![-6.0; CELL_CORNERS * CELL_CORNERS],
+            terrain: vec![self.0; TILE_CELLS * TILE_CELLS],
+            level: Some(level),
+            kind: vec![1; TILE_CELLS * TILE_CELLS],
+            flow: None,
+            paint: None,
+            mouth: None,
+            road: None,
+            ways: None,
+        })
+    }
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(-6.0)
+    }
+}
+
+#[test]
+fn a_lava_lake_in_the_open_lights_round_it_from_a_few_points_over_it() {
+    use super::lava_lakes::LavaLakes;
+    use super::sources::Motion;
+    use super::window::LightWork;
+    let volcanic = wanderdelve_ground::Biomes::stock().first[26] as u16;
+    let lights = LavaLakes::default().lights(&Pond(volcanic), 120.0, 120.0, 500.0);
+    // 6400 sq ft: a point every 32 ft, nine of them, each reaching the most, 60 ft.
+    assert_eq!(lights.len(), 9);
+    assert!(
+        lights
+            .iter()
+            .all(|l| l.radius == 60.0 && l.motion == Motion::Shift && l.at[1] == 3.0)
+    );
+    let share = 3.0 * 32.0 * 32.0 / (std::f64::consts::PI * 3600.0);
+    assert!(
+        lights.iter().all(|l| (l.strength - share).abs() < 1e-9),
+        "{lights:?}"
+    );
+    assert!(
+        LavaLakes::default()
+            .lights(&Pond(0), 120.0, 120.0, 500.0)
+            .is_empty(),
+        "water doesn't glow"
+    );
+    assert!(
+        LavaLakes::default()
+            .lights(&Pond(volcanic), 2000.0, 120.0, 500.0)
+            .is_empty(),
+        "too far"
+    );
+
+    let mut work = LightWork::default();
+    let shown = work.work(&Pond(volcanic), 120.0, 120.0);
+    assert_eq!(shown.lights, 9);
+    let texel = |x: f64, z: f64| {
+        let (i, j) = (
+            (x / 8.0) as i64 - shown.window_at.0,
+            (z / 8.0) as i64 - shown.window_at.1,
+        );
+        let at = (j as usize * super::window::WINDOW_TEXELS + i as usize) * 4;
+        [&shown.window[0][at..at + 4], &shown.window[1][at..at + 4]].concat()
+    };
+    assert!(texel(176.0, 120.0).iter().any(|v| *v > 0), "the shore by it");
+    assert!(texel(300.0, 120.0).iter().all(|v| *v == 0), "past its reach");
+    let (halos, _) = work.halos(&Pond(volcanic), [120.0, 10.0, 60.0], 500.0);
+    assert!(halos.is_empty());
+}
