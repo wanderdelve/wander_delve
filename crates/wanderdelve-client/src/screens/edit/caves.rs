@@ -348,6 +348,37 @@ impl EditScreen {
         });
     }
 
+    /// Filling the cave with what its theme scatters, from a seed, which can be rolled again.
+    fn scatter_row(&mut self, ui: &mut egui::Ui, net: &str, themed: bool) {
+        ui.horizontal(|ui| {
+            let fill = ui
+                .add_enabled(themed, egui::Button::new("Scatter its theme's things"))
+                .on_hover_text(
+                    "Places what its theme scatters over its floors, ledges, walls and ceilings, \
+                     in place of what was scattered before. What you placed yourself stays",
+                )
+                .on_disabled_hover_text("It needs a theme to scatter");
+            let seed = ui.label("Seed");
+            ui.add(egui::DragValue::new(&mut self.caves.scatter_seed))
+                .labelled_by(seed.id);
+            let again = ui
+                .add_enabled(themed, egui::Button::new("Another"))
+                .on_hover_text("Scatters again from the next seed");
+            if again.clicked() {
+                self.caves.scatter_seed = self.caves.scatter_seed.wrapping_add(1);
+            }
+            if fill.clicked() || again.clicked() {
+                let op = json!({"op": "caveScatter", "net": net, "seed": self.caves.scatter_seed});
+                if let Some(done) = self.do_cave(&op) {
+                    self.caves.say(format!(
+                        "Scattered {}: {} on floors, {} on ledges, {} on walls and {} on ceilings.",
+                        done["placed"], done["floors"], done["ledges"], done["walls"], done["ceilings"]
+                    ));
+                }
+            }
+        });
+    }
+
     fn cave_details(&mut self, ui: &mut egui::Ui, cave: &DrawnCave) {
         let net = cave.slug.as_str();
         let typed = ui
@@ -374,6 +405,7 @@ impl EditScreen {
         if let Some(to) = pick_look(ui, "Theme", &themes, named("theme"), "none", false) {
             self.do_cave(&json!({"op": "caveTheme", "net": net, "theme": to}));
         }
+        self.scatter_row(ui, net, named("theme").is_some());
         let unset = "from the place above";
         if let Some(to) = pick_look(ui, "Music", &scores, named("score"), unset, true) {
             self.do_cave(&json!({"op": "caveScore", "net": net, "score": to}));

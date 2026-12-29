@@ -91,6 +91,7 @@ impl Style {
             floor_texture,
             atmosphere: None,
             variation: Default::default(),
+            scatters: Vec::new(),
         }
     }
 }

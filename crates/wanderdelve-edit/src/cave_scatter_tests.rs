@@ -1,0 +1,229 @@
+use serde_json::{Value, json};
+use wanderdelve_ground::baking::Network;
+use wanderdelve_source::placements::Placement;
+
+use crate::Editing;
+use crate::cave_ops_tests::{dig, entrance};
+use crate::cave_scatter::Places;
+use crate::growing_tests::objects;
+use crate::surface_tests::package;
+
+/// Gives package "bio" a pebble, a wall fungus and a drip, and a grotto cave theme scattering
+/// them on floors, walls and ceilings.
+fn grotto(installed: &std::path::Path, scatters: Value) {
+    let root = installed.join("bio/assets/objects");
+    for (id, collection) in [("pebble", "cave"), ("shelf-fungus", "cave"), ("drip", "cave")] {
+        let meta = json!({"name": id, "file": format!("{id}.object.json"), "collection": collection});
+        std::fs::write(root.join(format!("{id}.json")), meta.to_string()).unwrap();
+        let def = json!({"footprint": {"circle": 0.5}, "height": 1});
+        std::fs::write(root.join(format!("{id}.object.json")), def.to_string()).unwrap();
+    }
+    let themes = installed.join("bio/assets/cave-themes");
+    std::fs::create_dir_all(&themes).unwrap();
+    let meta = json!({"name": "Grotto", "file": "grotto.cave-theme.json"});
+    std::fs::write(themes.join("grotto.json"), meta.to_string()).unwrap();
+    let def = json!({"rock": [90, 90, 90], "floor": [120, 110, 100], "grain": "smooth",
+        "scatters": scatters});
+    std::fs::write(themes.join("grotto.cave-theme.json"), def.to_string()).unwrap();
+}
+
+fn three_ways() -> Value {
+    json!([
+        {"objects": ["pebble"], "spacing": 6},
+        {"objects": ["shelf-fungus"], "spacing": 5, "where": {"surface": ["wall"]}},
+        {"objects": ["drip"], "spacing": 6, "where": {"surface": ["ceiling"], "headroom": [[0, 40]]}}
+    ])
+}
+
+/// A block of ground 50 ft up, a passage dug into it from its west face, drawn in the grotto.
+fn dug(scatters: Value) -> (tempfile::TempDir, Editing) {
+    let (dir, installed) = package();
+    objects(&installed);
+    grotto(&installed, scatters);
+    let mut e = Editing::open(&dir.path().join("hills"), None).unwrap();
+    e.read_biomes(&[installed]).unwrap();
+    for x in 101..=135 {
+        for z in 90..=125 {
+            e.set_height((x, z), 200);
+        }
+    }
+    e.end_stroke();
+    dig(&mut e, entrance("den", "e1", 800.));
+    dig(
+        &mut e,
+        json!({"op":"cavePassage","from":"e1","to":[920,8,800],"id":"p1"}),
+    );
+    dig(&mut e, json!({"op":"caveTheme","net":"den","theme":"bio:grotto"}));
+    (dir, e)
+}
+
+fn in_cave(e: &Editing) -> Vec<Placement> {
+    e.package.lands["main"].caves.get("den").unwrap().objects.clone()
+}
+
+#[test]
+fn a_caves_theme_scatters_its_floors_walls_and_ceilings_on_the_shell_and_undoes() {
+    let (_dir, mut e) = dug(three_ways());
+    let done = dig(&mut e, json!({"op":"caveScatter","net":"den","seed":3}));
+    let placed = in_cave(&e);
+    assert_eq!(done["placed"], json!(placed.len()));
+    for surface in ["floors", "walls", "ceilings"] {
+        assert!(done[surface].as_u64().unwrap() > 3, "{surface}: {done}");
+    }
+    // Each is on the shell: the bake's floor under a pebble, its ceiling over a drip.
+    let ground = e.cave_ground().unwrap();
+    let bake = ground.cave_bake_of("den").unwrap().unwrap();
+    let origin = e.package.lands["main"]
+        .caves
+        .get("den")
+        .unwrap()
+        .voxels
+        .origin
+        .map(f64::from);
+    let at = |p: &Placement| [p.x() + origin[0], p.y().unwrap() + origin[1], p.z() + origin[2]];
+    let mut kinds = std::collections::BTreeSet::new();
+    for p in &placed {
+        let [x, y, z] = at(p);
+        kinds.insert(p.kind.clone());
+        let faces = bake.crossings(x, z);
+        match p.kind.as_str() {
+            "bio:pebble" => assert!(faces.iter().any(|c| c.up > 0.0 && (c.height - y).abs() < 0.3)),
+            "bio:drip" => assert!(
+                faces.iter().any(|c| c.up < 0.0 && (c.height - y).abs() < 0.3),
+                "{p:?} at {y}: {:?}",
+                faces.iter().map(|c| (c.height, c.up)).collect::<Vec<_>>()
+            ),
+            "bio:shelf-fungus" => {
+                // Facing into the air: a step along its facing from it is in the air.
+                let (s, c) = p.turn.to_radians().sin_cos();
+                let out = [x + c * 1.0, y, z - s * 1.0];
+                assert!(
+                    bake.clear([x + c * 0.3, y, z - s * 0.3], out),
+                    "{p:?} faces the rock"
+                );
+            }
+            other => panic!("{other} isn't the grotto's"),
+        }
+        assert!(!p.by_hand && p.id.is_none());
+    }
+    assert_eq!(kinds.len(), 3);
+    e.undo();
+    assert!(in_cave(&e).is_empty());
+}
+
+#[test]
+fn scattering_again_lays_the_same_from_the_same_seed_keeps_whats_by_hand_and_another_seed_differs() {
+    let (_dir, mut e) = dug(three_ways());
+    dig(&mut e, json!({"op":"caveScatter","net":"den","seed":3}));
+    let first = in_cave(&e);
+    let again = dig(&mut e, json!({"op":"caveScatter","net":"den","seed":3}));
+    assert_eq!(again["cleared"], json!(first.len()));
+    assert_eq!(in_cave(&e), first);
+    dig(&mut e, json!({"op":"caveScatter","net":"den","seed":4}));
+    assert_ne!(in_cave(&e), first);
+    // One kept by hand stays, and the rest keep clear of it.
+    let land = e.package.lands.get_mut("main").unwrap();
+    let mut cave = land.caves.get("den").unwrap().clone();
+    cave.objects.truncate(1);
+    cave.objects[0].by_hand = true;
+    let kept = cave.objects[0].clone();
+    land.caves.insert("den", cave).unwrap();
+    let done = dig(&mut e, json!({"op":"caveScatter","net":"den","seed":3}));
+    assert_eq!(done["cleared"], 0);
+    let now = in_cave(&e);
+    assert!(now.contains(&kept));
+    let near = now
+        .iter()
+        .filter(|p| *p != &kept)
+        .filter(|p| (p.x() - kept.x()).hypot(p.z() - kept.z()) < 1.0)
+        .filter(|p| (p.y().unwrap() - kept.y().unwrap()).abs() < 6.0)
+        .count();
+    assert_eq!(near, 0);
+}
+
+#[test]
+fn a_cave_scatter_keeps_to_its_bands() {
+    let (_dir, mut e) = dug(json!([
+        {"objects": ["pebble"], "spacing": 4, "where": {"wall": [[0, 3]]}},
+        {"objects": ["drip"], "spacing": 4, "where": {"surface": ["ceiling"], "mouth": [[40, 9999]]}}
+    ]));
+    dig(&mut e, json!({"op":"caveScatter","net":"den","seed":1}));
+    let cave = e.package.lands["main"].caves.get("den").unwrap().clone();
+    let places = Places::of(Network::of(&cave.voxels));
+    let o = cave.voxels.origin.map(f64::from);
+    let b = places.network.bounds;
+    let place_of = |p: &Placement| {
+        let (x, y, z) = (p.x() + o[0], p.y().unwrap() + o[1], p.z() + o[2]);
+        let column = (
+            ((x - b[0] as f64) / 4.0).floor() as i64,
+            ((z - b[2] as f64) / 4.0).floor() as i64,
+        );
+        places
+            .places
+            .iter()
+            .filter(|q| q.column == column)
+            .min_by(|a, b| (a.floor as f64 - y).abs().total_cmp(&(b.floor as f64 - y).abs()))
+            .unwrap_or_else(|| {
+                panic!(
+                    "{p:?} at {x} {y} {z}: no place in {column:?}, bounds {b:?} origin {o:?}, near {:?}",
+                    places
+                        .places
+                        .iter()
+                        .filter(|q| (q.column.0 - column.0).abs() <= 1 && (q.column.1 - column.1).abs() <= 1)
+                        .map(|q| (q.column, q.floor))
+                        .collect::<Vec<_>>()
+                )
+            })
+            .clone()
+    };
+    let (mut pebbles, mut drips) = (0, 0);
+    for p in &cave.objects {
+        let q = place_of(p);
+        match p.kind.as_str() {
+            "bio:pebble" => {
+                pebbles += 1;
+                assert!(q.wall <= 3.0, "{q:?}");
+            }
+            _ => {
+                drips += 1;
+                assert!(q.mouth >= 40.0, "{q:?}");
+            }
+        }
+    }
+    assert!(pebbles > 5 && drips > 5, "{pebbles} pebbles, {drips} drips");
+}
+
+#[test]
+fn a_caves_places_know_their_walls_drops_and_mouths() {
+    // The passage: open to the sky at its mouth, walled either side further in.
+    let (_dir, e) = dug(three_ways());
+    let cave = e.package.lands["main"].caves.get("den").unwrap();
+    let places = Places::of(Network::of(&cave.voxels));
+    assert!(places.places.iter().any(|p| p.open && p.mouth == 0.0));
+    let inside: Vec<_> = places
+        .places
+        .iter()
+        .filter(|p| !p.open && p.mouth > 40.0)
+        .collect();
+    assert!(!inside.is_empty());
+    for p in &inside {
+        assert!(p.wall < p.width, "{p:?}");
+        assert!(p.width < 40.0, "a passage is narrow: {p:?}");
+        assert!(p.headroom > 4.0 && p.headroom < 40.0, "{p:?}");
+    }
+}
+
+#[test]
+fn a_cave_scatter_needs_a_network_with_a_theme() {
+    let (_dir, mut e) = dug(three_ways());
+    for (op, why) in [
+        (json!({"op":"caveScatter"}), "needs the net"),
+        (json!({"op":"caveScatter","net":"nope"}), "no cave network nope"),
+    ] {
+        let err = e.cave_op(&op).unwrap_err();
+        assert!(err.contains(why), "{err}");
+    }
+    dig(&mut e, json!({"op":"caveTheme","net":"den","theme":null}));
+    let err = e.cave_op(&json!({"op":"caveScatter","net":"den"})).unwrap_err();
+    assert!(err.contains("has no theme"), "{err}");
+}

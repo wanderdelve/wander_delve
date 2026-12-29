@@ -127,6 +127,7 @@ fn a_themes_colours_and_grain_are_its_own() {
         floor_texture: Some("nothing-like-it".into()),
         atmosphere: None,
         variation: Default::default(),
+        scatters: Vec::new(),
     };
     let mesh = cave_mesh(std::iter::once((p.as_slice(), i.as_slice())), &theme, &Flat);
     assert_eq!(mesh[0].theme, 2.0);

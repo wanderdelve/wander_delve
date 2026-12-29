@@ -97,6 +97,11 @@
         }
       }
     },
+    "scatters": {
+      "type": "array",
+      "description": "what an editor's fill places over its networks, in order, the first placed first so the later fill round it; ordinary objects an author can move or delete",
+      "items": {"$ref": "#/$defs/scatter"}
+    },
     "contrast": {
       "type": "number",
       "minimum": 0,
@@ -113,6 +118,56 @@
     }
   },
   "$defs": {
+    "scatter": {
+      "type": "object",
+      "description": "objects placed at random over a network's surfaces, an object to each spacing x spacing feet of them on average, none overlapping another's footprint; each stands on the baked shell, hangs from its ceiling, or faces out from its wall",
+      "required": ["objects", "spacing"],
+      "additionalProperties": false,
+      "properties": {
+        "objects": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "pattern": "^([a-z0-9-]+:)?.+$"},
+          "description": "variant sets, as <package>:<collection>/<set>, or <package>:<id> for that object's whole set; a bare one is the theme's package's. A ceiling's hang from their foot, pieces at y 0 or below; a wall's have their back at x 0, facing +x"
+        },
+        "spacing": {"type": "number", "exclusiveMinimum": 0, "description": "feet: an object to each spacing x spacing square of surface on average, at full density"},
+        "scale": {
+          "type": "array",
+          "prefixItems": [{"type": "number", "exclusiveMinimum": 0}, {"type": "number", "exclusiveMinimum": 0}],
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "the factors each object's size is rolled between; 0.85 to 1.15 if left out"
+        },
+        "where": {
+          "type": "object",
+          "description": "the surfaces it goes on, and conditions, each a list of bands in feet: none outside them all",
+          "additionalProperties": false,
+          "properties": {
+            "surface": {
+              "type": "array",
+              "items": {"enum": ["floor", "ledge", "wall", "ceiling"]},
+              "description": "floors, ledges (floors no wider than 12 ft beside a drop), walls or ceilings; floors alone if left out"
+            },
+            "headroom": {"$ref": "#/$defs/bands", "description": "from the floor to the ceiling over it"},
+            "width": {"$ref": "#/$defs/bands", "description": "across the passage, the narrowest way, wall to wall or to a drop"},
+            "wall": {"$ref": "#/$defs/bands", "description": "along the floor to the nearest wall"},
+            "mouth": {"$ref": "#/$defs/bands", "description": "along the floor to the nearest air open to the sky"},
+            "cliffTop": {"$ref": "#/$defs/bands", "description": "along the floor to the nearest edge with a drop of 8 ft or more"},
+            "cliffFoot": {"$ref": "#/$defs/bands", "description": "along the floor to the nearest rise of 8 ft or more"}
+          }
+        }
+      }
+    },
+    "bands": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "description": "[min, max] at full density, or [min, max, share] at that share of it, over 1 for thicker",
+        "prefixItems": [{"type": "number"}, {"type": "number"}, {"type": "number", "minimum": 0}],
+        "minItems": 2,
+        "maxItems": 3
+      }
+    },
     "share": {
       "type": "number",
       "minimum": 0,

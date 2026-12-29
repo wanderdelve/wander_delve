@@ -1,7 +1,7 @@
 use super::*;
 use crate::screen::Screen;
 use crate::{Shared, testing};
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::{Harness, HarnessBuilder};
 use wanderdelve_edit::Editing;
 use wanderdelve_source::Package;
@@ -13,6 +13,14 @@ pub(in crate::screens::edit) fn window(
     builder: HarnessBuilder<(EditScreen, Shared)>,
 ) -> (tempfile::TempDir, Window) {
     let (dir, installed) = crate::edit_screen_tests::with_biomes();
+    // A cave theme, scattering a rock over floors.
+    let themes = installed.join("bio/assets/cave-themes");
+    std::fs::create_dir_all(&themes).unwrap();
+    let meta = json!({"name": "Grotto", "file": "grotto.cave-theme.json"});
+    std::fs::write(themes.join("grotto.json"), meta.to_string()).unwrap();
+    let def = json!({"rock": [90, 90, 90], "floor": [120, 110, 100], "grain": "smooth",
+        "scatters": [{"objects": ["rock"], "spacing": 6}]});
+    std::fs::write(themes.join("grotto.cave-theme.json"), def.to_string()).unwrap();
     let hills = dir.path().join("hills");
     let mut package = Package::read(&hills).unwrap();
     let ground = &mut package.lands.get_mut("main").unwrap().ground;
@@ -173,6 +181,31 @@ fn the_panel_names_the_cave_and_takes_you_in_and_out() {
     assert_eq!(caves(&h)[0].laid[0].entrance.mouth[0], west + 8.0);
     press(&mut h, "Delete cave");
     assert!(caves(&h).is_empty(), "{}", h.state().0.caves.says);
+}
+
+#[test]
+fn a_themed_cave_scatters_its_themes_things_from_a_seed_rolled_again() {
+    let (_dir, mut h) = window(Harness::builder());
+    open_at(&mut h, 800.0);
+    press(&mut h, "Pick entrances");
+    let button = h.get_by_label("Scatter its theme's things");
+    assert!(button.accesskit_node().is_disabled(), "no theme yet");
+    let theme = {
+        let editing = h.state().0.editing.as_ref().unwrap();
+        editing.cave_looks("cave-themes")[0].name.clone()
+    };
+    let editing = h.state_mut().0.editing.as_mut().unwrap();
+    editing
+        .cave_op(&json!({"op": "caveTheme", "net": "cave-1", "theme": theme}))
+        .unwrap();
+    editing.end_stroke();
+    h.run_ok();
+    press(&mut h, "Scatter its theme's things");
+    let says = h.state().0.caves.says.clone();
+    assert!(says.starts_with("Scattered "), "{says}");
+    press(&mut h, "Another");
+    assert_eq!(h.state().0.caves.scatter_seed, 1);
+    assert!(h.state().0.caves.says.starts_with("Scattered "));
 }
 
 /// Saves the window as it looks, the world drawn under what's over it, as `target/screens/<name>`.

@@ -508,7 +508,7 @@ fn without_tube(land: &Land, t: &Terrain, id: &str, net: &str) -> Result<Option<
 }
 
 /// The cave operations, by the names `delvedit run` gives them.
-pub const OPS: [&str; 18] = [
+pub const OPS: [&str; 19] = [
     "caveEntrance",
     "caveSet",
     "caveRemove",
@@ -524,6 +524,7 @@ pub const OPS: [&str; 18] = [
     "caveBrush",
     "caveLock",
     "caveDress",
+    "caveScatter",
     "caveNetworks",
     "caveJoin",
     "caveJoinSet",
@@ -601,6 +602,9 @@ impl Editing {
         }
         if op["op"] == "caveDress" {
             return self.dress_mouth(op);
+        }
+        if op["op"] == "caveScatter" {
+            return self.scatter_cave(op);
         }
         self.dig(|dig, t| dig.run(t, op))
     }

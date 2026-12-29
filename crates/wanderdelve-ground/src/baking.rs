@@ -110,13 +110,13 @@ impl Network {
     }
 
     /// Its columns across and down.
-    fn size(&self) -> (i64, i64) {
+    pub fn size(&self) -> (i64, i64) {
         let b = self.bounds;
         ((b[3] - b[0]) / VOXEL, (b[5] - b[2]) / VOXEL)
     }
 
     /// The spans of column (ci, ck), counted from its box's northwest corner; none outside it.
-    fn column(&self, ci: i64, ck: i64) -> &[AirSpan] {
+    pub fn column(&self, ci: i64, ck: i64) -> &[AirSpan] {
         let (nx, nz) = self.size();
         if ci < 0 || ck < 0 || ci >= nx || ck >= nz {
             return &[];

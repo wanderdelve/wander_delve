@@ -32,7 +32,51 @@ pub struct CaveTheme {
     /// How its rock varies, and how its stone's drawn.
     #[serde(flatten)]
     pub variation: Variation,
+    /// What an editor's fill places over its networks' floors, ledges, walls and ceilings.
+    #[serde(default)]
+    pub scatters: Vec<CaveScatter>,
 }
+
+/// Bands: [min, max] at full density, or [min, max, share] at that share of it.
+pub type Bands = Vec<Vec<f64>>;
+
+/// What a cave theme places when its networks are filled: objects from its variant sets, one to
+/// each `spacing` × `spacing` feet of the surfaces it goes on, on average, scaled within `scale`,
+/// where its bands say.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CaveScatter {
+    /// Variant sets, `<package>:<collection>/<set>`, or `<package>:<id>` for that object's set.
+    pub objects: Vec<String>,
+    pub spacing: f64,
+    pub scale: Option<[f64; 2]>,
+    #[serde(default, rename = "where")]
+    pub conditions: CaveWhere,
+}
+
+/// Where in a cave a scatter goes: on which surfaces, and within which bands, each feet.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CaveWhere {
+    /// `floor`, `ledge`, `wall` or `ceiling`: floors alone where it names none.
+    #[serde(default)]
+    pub surface: Vec<String>,
+    /// From the floor to the ceiling over it.
+    pub headroom: Option<Bands>,
+    /// Across the passage, wall to wall or to a drop.
+    pub width: Option<Bands>,
+    /// From the nearest wall, along the floor.
+    pub wall: Option<Bands>,
+    /// From the nearest mouth open to the sky.
+    pub mouth: Option<Bands>,
+    /// From the nearest edge of a drop, a cliff's top.
+    pub cliff_top: Option<Bands>,
+    /// From the nearest foot of a rise, a cliff's foot.
+    pub cliff_foot: Option<Bands>,
+}
+
+/// The surfaces a cave scatter can go on.
+pub const SURFACES: [&str; 4] = ["floor", "ledge", "wall", "ceiling"];
 
 /// How a cave theme's rock varies across it, and how its stone's drawn where the theme says.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -165,6 +209,7 @@ impl CaveTheme {
             floor_texture: None,
             atmosphere: None,
             variation: Variation::default(),
+            scatters: Vec::new(),
         }
     }
 

@@ -84,6 +84,9 @@ pub mod cave_rough;
 #[cfg(test)]
 mod cave_rough_tests;
 pub mod cave_route;
+pub mod cave_scatter;
+#[cfg(test)]
+mod cave_scatter_tests;
 mod cave_shapes;
 pub mod cave_stamps;
 #[cfg(test)]

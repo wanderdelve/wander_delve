@@ -84,6 +84,8 @@ pub struct CaveTool {
     pub hands: super::cave_hands::Hands,
     /// How the caves are shown while a cave tool's chosen: as played, or only their floors.
     pub floors: super::cave_floors::CaveFloors,
+    /// The seed the next fill of a cave with its theme's scatters is laid out from.
+    pub scatter_seed: i32,
     pub aimed: Option<wanderdelve_edit::drawn_caves::CaveHit>,
     /// The join picked, by its id, what the next is like, and the one the pointer would place: the
     /// operation, where it'd go, and why it can't.
