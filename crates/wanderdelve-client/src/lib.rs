@@ -120,6 +120,9 @@ pub mod solo;
 pub mod sound_conditions;
 pub mod sounds;
 pub mod spellbook;
+pub mod splashes;
+#[cfg(test)]
+mod splashes_tests;
 pub mod stage;
 pub mod synth;
 pub mod system_actions;

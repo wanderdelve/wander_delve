@@ -872,6 +872,11 @@ impl Session {
                 mine: step.mine,
                 ..Default::default()
             };
+            crate::splashes::splash(
+                &mut self.stage.particles.lock().expect("particles"),
+                &step,
+                walking.walker.at,
+            );
             // In water it splashes, or steps where the World has no splash.
             let splashed = step.wet > 0.0
                 && shared
