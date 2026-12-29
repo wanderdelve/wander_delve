@@ -25,6 +25,11 @@ fn grotto(installed: &std::path::Path, scatters: Value, decals: Value) {
     let def = json!({"rock": [90, 90, 90], "floor": [120, 110, 100], "grain": "smooth",
         "scatters": scatters, "decals": decals, "clutter": [{"kind": "bio:pebble", "per": 1}]});
     std::fs::write(themes.join("grotto.cave-theme.json"), def.to_string()).unwrap();
+    // And bare rock, which scatters nothing, for a region.
+    let meta = json!({"name": "Bare", "file": "bare.cave-theme.json"});
+    std::fs::write(themes.join("bare.json"), meta.to_string()).unwrap();
+    let def = json!({"rock": [60, 60, 60], "floor": [70, 70, 70], "grain": "jagged"});
+    std::fs::write(themes.join("bare.cave-theme.json"), def.to_string()).unwrap();
 }
 
 fn three_ways() -> Value {
@@ -381,4 +386,32 @@ fn a_caves_theme_lays_decals_on_its_rock_as_it_scatters_and_keeps_those_laid_by_
     );
     e.undo();
     assert_eq!(decals_in(&e).len(), 1);
+}
+
+#[test]
+fn a_region_is_filled_from_its_own_theme_and_the_rest_from_the_networks() {
+    let decals = json!([{"marks": ["seams"], "spacing": 8}]);
+    let (_dir, mut e) = dug_with(three_ways(), decals);
+    let bare = json!({"op":"caveRegion","net":"den","theme":"bio:bare",
+        "prism":{"points":[[860, 700], [1000, 700], [1000, 900], [860, 900]],"low":-100,"high":100}});
+    dig(&mut e, bare);
+    dig(&mut e, json!({"op":"caveScatter","net":"den","seed":3}));
+    let origin = e.package.lands["main"]
+        .caves
+        .get("den")
+        .unwrap()
+        .voxels
+        .origin
+        .map(f64::from);
+    let placed = in_cave(&e);
+    let laid = decals_in(&e);
+    assert!(
+        placed.len() > 3 && laid.len() > 3,
+        "{} placed, {} laid",
+        placed.len(),
+        laid.len()
+    );
+    // Bare rock's 4 ft blend aside, nothing's in it.
+    assert!(placed.iter().all(|p| p.x() + origin[0] < 864.0), "{placed:?}");
+    assert!(laid.iter().all(|d| d.at[0] + origin[0] < 864.0));
 }

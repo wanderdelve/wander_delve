@@ -2,7 +2,8 @@
 //! (`scatter.rs`): rubble on its floors, ferns on its ledges, fungus on its walls, roots and
 //! stalactites under its ceilings. What's placed is ordinary objects in the network, which an author
 //! can move or delete; what was placed by hand stays. The same network, theme and seed give the same
-//! layout.
+//! layout. A network with regions is filled a theme at a time, each spot from the theme it's
+//! mostly drawn in.
 //!
 //! Where things go is found from the network's 4 ft voxel columns, each span of air in one a place
 //! with a floor under it and a ceiling over it, and walls where the columns round it are rock. Each
@@ -359,6 +360,8 @@ pub struct Fill<'a> {
     /// What stands already and stays: where, and its reach.
     pub standing: Vec<([f64; 3], f64)>,
     pub seed: i32,
+    /// Where it fills, of all the network's spots, or everywhere for None.
+    pub within: Option<&'a dyn Fn([f64; 3]) -> bool>,
 }
 
 /// How many fall in a place expecting `mean`: a Poisson count.
@@ -546,6 +549,9 @@ pub fn plan(fill: &Fill<'_>, places: &Places, bake: &CaveBake) -> Vec<Planned> {
                             (hit, facing)
                         }
                     };
+                    if fill.within.is_some_and(|within| !within(at)) {
+                        continue;
+                    }
                     let reach = (fill.reach)(kind, scale);
                     if !taken.clear(at, reach) {
                         continue;
@@ -586,28 +592,49 @@ impl Editing {
             .and_then(Value::as_str)
             .ok_or_else(|| format!("cave network {net} has no theme to scatter"))?
             .to_string();
+        let cave: Cave = land.caves.get(&net).cloned().expect("just found");
         let set = self
             .surface()?
             .set
             .clone()
             .ok_or("the packages haven't been read")?;
-        let theme = wanderdelve_ground::cave_themes::find(&set, self.slug(), &theme_name)?
-            .ok_or_else(|| format!("there's no cave theme {theme_name}"))?;
-        let from = wanderdelve_source::names::package_of(&theme_name)
-            .unwrap_or(self.slug())
-            .to_string();
+        // Each theme the network's drawn in, its own first, then its regions' each once.
+        let mut names = vec![theme_name.clone()];
+        for r in &cave.regions {
+            if !names.contains(&r.theme) {
+                names.push(r.theme.clone());
+            }
+        }
+        let mut layers = Vec::new();
+        for name in names {
+            let theme = wanderdelve_ground::cave_themes::find(&set, self.slug(), &name)?
+                .ok_or_else(|| format!("there's no cave theme {name}"))?;
+            let from = wanderdelve_source::names::package_of(&name)
+                .unwrap_or(self.slug())
+                .to_string();
+            layers.push((name, theme, from));
+        }
         let objects: std::sync::Arc<Objects> = self.objects()?;
         let ground = self.cave_ground()?;
         let bake = ground
             .cave_bake_of(&net)
             .map_err(|e| e.to_string())?
             .ok_or_else(|| format!("cave network {net} has no air to fill"))?;
-        let cave: Cave = self.package.lands[&self.land]
-            .caves
-            .get(&net)
-            .cloned()
-            .expect("just found");
         let origin = cave.voxels.origin.map(f64::from);
+        let regions: Vec<_> = cave
+            .regions
+            .iter()
+            .map(|r| wanderdelve_ground::cave_regions::on_land(r, origin))
+            .collect();
+        // The theme a spot's filled from: the last region holding half of it or more, or the
+        // network's.
+        let theme_at = |at: [f64; 3]| {
+            let held = regions
+                .iter()
+                .rev()
+                .find(|r| wanderdelve_ground::cave_regions::cover(r, at) >= 0.5);
+            held.map_or(theme_name.as_str(), |r| r.theme.as_str())
+        };
         let slug = self.slug().to_string();
         let key_of = |kind: &str| {
             let (s, id) = wanderdelve_source::names::split(&slug, kind);
@@ -629,17 +656,27 @@ impl Editing {
             })
             .collect();
         let places = Places::of(Network::of(&cave.voxels));
-        let kinds = |name: &str| objects.kinds(&from, name);
         let reach = |kind: &str, scale: f64| objects.reach(kind, scale).unwrap_or(0.0);
-        let fill = Fill {
-            scatters: &theme.scatters,
-            kinds: &kinds,
-            reach: &reach,
-            standing,
-            seed,
-        };
-        let planned = plan(&fill, &places, &bake);
-        let (decals_now, decals_gone) = laid(&theme.decals, &cave, &places, &bake, seed);
+        let mut standing: Vec<([f64; 3], f64)> = standing;
+        let mut planned = Vec::new();
+        let (mut decals_now, decals_gone) = kept_decals(&cave);
+        for (name, theme, from) in &layers {
+            let kinds = |kind: &str| objects.kinds(from, kind);
+            let within = |at: [f64; 3]| theme_at(at) == name;
+            let only = (layers.len() > 1).then_some(&within as &dyn Fn([f64; 3]) -> bool);
+            let fill = Fill {
+                scatters: &theme.scatters,
+                kinds: &kinds,
+                reach: &reach,
+                standing: standing.clone(),
+                seed,
+                within: only,
+            };
+            let here = plan(&fill, &places, &bake);
+            standing.extend(here.iter().map(|p| (p.at, reach(&p.kind, p.scale))));
+            planned.extend(here);
+            lay(&theme.decals, &mut decals_now, origin, &places, &bake, seed, only);
+        }
         let mut objects_now = kept;
         for p in &planned {
             let at = [
@@ -692,17 +729,23 @@ fn decal_reach(size: f64) -> f64 {
     size * 0.4
 }
 
-/// `cave`'s decals after a fill lays `rules`' from `seed`: those laid by hand, then the fill's, and
-/// how many of the fill's from before went.
-fn laid(
+/// `cave`'s decals laid by hand, which a fill keeps, and how many of the fill's from before go.
+fn kept_decals(cave: &Cave) -> (Vec<Decal>, usize) {
+    let (out, gone): (Vec<Decal>, Vec<Decal>) = cave.decals.iter().cloned().partition(|d| d.by_hand);
+    (out, gone.len())
+}
+
+/// Lays `rules`' decals from `seed` among `out`, a network's from `origin`, keeping clear of those
+/// there, `within` where it says.
+fn lay(
     rules: &[wanderdelve_ground::cave_themes::CaveDecals],
-    cave: &Cave,
+    out: &mut Vec<Decal>,
+    origin: [f64; 3],
     places: &Places,
     bake: &CaveBake,
     seed: i32,
-) -> (Vec<Decal>, usize) {
-    let origin = cave.voxels.origin.map(f64::from);
-    let (mut out, gone): (Vec<Decal>, Vec<Decal>) = cave.decals.iter().cloned().partition(|d| d.by_hand);
+    within: Option<&dyn Fn([f64; 3]) -> bool>,
+) {
     let scatters: Vec<CaveScatter> = rules.iter().map(|r| r.as_scatter()).collect();
     let marks = |m: &str| match DECAL_MARKS.contains(&m) {
         true => vec![m.to_string()],
@@ -721,6 +764,7 @@ fn laid(
             })
             .collect(),
         seed: seed.wrapping_add(0x05ee_ddec),
+        within,
     };
     let mut n = 0;
     for p in plan(&fill, places, bake) {
@@ -733,7 +777,6 @@ fn laid(
         };
         out.push(decal_of(id, &p, origin));
     }
-    (out, gone.len())
 }
 
 /// A planned decal as it's kept: lying on the floor or ledge it's on, its picture's top `turn`

@@ -150,7 +150,17 @@ fn themed_caves(dir: &Path, theme: Option<&str>) -> Ground {
                 }],
                 voxels,
                 objects: vec![lantern],
-                regions: Vec::new(),
+                regions: ["ochre", "nosuch"]
+                    .map(|theme| wanderdelve_source::caves::Region {
+                        id: format!("in-{theme}"),
+                        theme: theme.into(),
+                        sphere: Some(wanderdelve_source::caves::Sphere {
+                            at: [1030.0, -10.0, 1030.0],
+                            radius: 12.0,
+                        }),
+                        prism: None,
+                    })
+                    .into(),
             },
         )
         .unwrap();
@@ -200,6 +210,19 @@ fn a_cave_network_is_drawn_in_the_theme_it_names_or_else_plain() {
         CaveTheme::plain(true),
         "none named: plain, mined as it's hewn"
     );
+}
+
+#[test]
+fn a_networks_regions_are_drawn_in_the_themes_they_name_those_not_there_left_out() {
+    let dir = tempfile::tempdir().unwrap();
+    let g = caves(dir.path());
+    assert_eq!(g.cave_regions("pit").unwrap().len(), 2);
+    let themed = g.cave_themed("pit");
+    assert_eq!(themed.theme, g.cave_theme("pit"));
+    assert_eq!(themed.regions.len(), 1, "nosuch isn't there");
+    assert_eq!(themed.regions[0].region.id, "in-ochre");
+    assert_eq!(themed.theme_at([1030.0, -10.0, 1030.0]).rock, [150, 110, 60]);
+    assert_eq!(themed.theme_at([1080.0, -10.0, 1080.0]), &themed.theme);
 }
 
 #[test]
