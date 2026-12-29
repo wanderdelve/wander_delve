@@ -506,7 +506,7 @@ pub enum Command {
     /// corners each changed. Also accepts locationSet (id and fields), locationAdd,
     /// locationRemove, and the cave operations: caveEntrance, caveSet, cavePassage,
     /// caveRoughOut, caveStamp, caveBrush, caveLock, caveDress, caveMove, caveRename,
-    /// caveScore, caveTheme, caveHewn, caveRemove, caveJoin, caveJoinSet and caveNetworks. A passage takes from and
+    /// caveScore, caveTheme, caveHewn, caveRemove, caveJoin, caveJoinSet, caveSink and caveNetworks. A passage takes from and
     /// to as point or entrance ids or [x,y,z], width 16–64 ft and height 16–48 ft.
     /// Location overlaps are checked at the end. Nothing is saved on validation failure.
     Run {

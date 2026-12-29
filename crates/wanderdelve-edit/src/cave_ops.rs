@@ -508,7 +508,7 @@ fn without_tube(land: &Land, t: &Terrain, id: &str, net: &str) -> Result<Option<
 }
 
 /// The cave operations, by the names `delvedit run` gives them.
-pub const OPS: [&str; 20] = [
+pub const OPS: [&str; 21] = [
     "caveEntrance",
     "caveSet",
     "caveRemove",
@@ -525,6 +525,7 @@ pub const OPS: [&str; 20] = [
     "caveLock",
     "caveDress",
     "caveScatter",
+    "caveSink",
     "caveNetworks",
     "caveJoin",
     "caveJoinSet",
@@ -608,11 +609,14 @@ impl Editing {
         if op["op"] == "caveScatter" {
             return self.scatter_cave(op);
         }
+        if op["op"] == "caveSink" {
+            return self.sink_structure(op);
+        }
         self.dig(|dig, t| dig.run(t, op))
     }
 
     /// Changes the Land's caves with `work`, as part of the stroke being made.
-    fn dig(
+    pub(crate) fn dig(
         &mut self,
         work: impl FnOnce(&mut Dig, &Terrain) -> Result<Value, String>,
     ) -> Result<Value, String> {

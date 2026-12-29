@@ -91,6 +91,9 @@ pub mod cave_scatter;
 #[cfg(test)]
 mod cave_scatter_tests;
 mod cave_shapes;
+mod cave_sink;
+#[cfg(test)]
+mod cave_sink_tests;
 pub mod cave_stamps;
 #[cfg(test)]
 mod cave_stamps_tests;

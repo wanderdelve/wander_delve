@@ -109,6 +109,7 @@ A join is a piece you walk through from one network into another, or from a buil
 - A network's joins go with it as it's renamed. Moving it lays them again, and `unjoined` says which no longer reach and are gone. Removing it removes them.
 - Moving a building leaves its join where it was. `check ready` says so: take the join away and place it again.
 - `{"op": "caveLock", "id": "denmouth", "locked": true}` keeps the ground at a mouth as it is.
+- A structure can stand in a cave. Place it with its ground floor on a cavern's floor. One 8 ft or more under the ground at its anchor is buried, so the ground over it stays. `{"op": "caveSink", "net": "den", "structure": "hall"}` opens its space in the network's rock, 2 ft round its floors and over its top. Use it for a hall sunk into a cavern's wall with its open end facing the cavern, or for one standing where the roof is too low.
 - A change to the ground that would open a cave's roof or bury its mouth is refused. Networks keep 12 ft of rock between them, and from other networks' joins.
 
 ## Check it
