@@ -31,8 +31,8 @@ pub const LAVA_LIGHT_STRENGTH: f64 = 1.0;
 const GLOW_MIN_FT: f64 = 10.0;
 const GLOW_MAX_FT: f64 = 60.0;
 
-/// A lava column: its column, its surface's height, and its pool.
-type Glowing = ((i64, i64), f64, usize);
+/// A lava column: its column, its surface's height, its pool, and how its pool lights.
+type Glowing = ((i64, i64), f64, usize, wanderdelve_ground::cave_pools::PoolLight);
 
 /// A column's cave air, its ground's height, and whether its air opens through the ground.
 #[derive(Debug, Clone)]
@@ -220,13 +220,20 @@ impl CaveAir {
 impl CaveAir {
     /// The caves' lava pools whose middles are within `reach` of (x, z), as mouths are found:
     /// the columns of a pool touching each other, corners too, each one glow, spreading from the
-    /// air just over its surface.
-    pub fn glows(&mut self, source: &dyn TileSource, x: f64, z: f64, reach: f64) -> Vec<Mouth> {
+    /// air just over its surface; with how each lights. Those switched off give none.
+    pub fn glows(
+        &mut self,
+        source: &dyn TileSource,
+        x: f64,
+        z: f64,
+        reach: f64,
+    ) -> Vec<(Mouth, wanderdelve_ground::cave_pools::PoolLight)> {
         use wanderdelve_ground::cave_pools::Liquid;
         self.keep_up(source);
         let side = TILE_COLUMNS as f64 * VOXEL_FT;
         let tile = |v: f64| (v / side).floor() as i64;
         let mut hot: std::collections::BTreeMap<(i64, i64, usize), f64> = Default::default();
+        let mut lights = HashMap::new();
         for tz in tile(z - reach - side)..=tile(z + reach + side) {
             for tx in tile(x - reach - side)..=tile(x + reach + side) {
                 let (cx, cz) = ((tx as f64 + 0.5) * side, (tz as f64 + 0.5) * side);
@@ -237,12 +244,13 @@ impl CaveAir {
                     let column = |v: f64| (v / VOXEL_FT).floor() as i64;
                     let wet = source.cave_water((tx, tz));
                     wet.into_iter()
-                        .filter(|(_, w)| w.liquid == Liquid::Lava && !w.sump())
-                        .map(|(at, w)| ((column(at[0]), column(at[1])), w.top(), w.pool))
+                        .filter(|(_, w)| w.liquid == Liquid::Lava && !w.sump() && w.light.on)
+                        .map(|(at, w)| ((column(at[0]), column(at[1])), w.top(), w.pool, w.light))
                         .collect()
                 });
-                for &((ci, cj), top, pool) in found.iter() {
+                for &((ci, cj), top, pool, light) in found.iter() {
                     hot.insert((ci, cj, pool), top);
+                    lights.insert(pool, light);
                 }
             }
         }
@@ -281,21 +289,24 @@ impl CaveAir {
             if (middle[0] - x).hypot(middle[2] - z) >= reach {
                 continue;
             }
-            let radius = (MOUTH_REACH * (count * VOXEL_FT * VOXEL_FT).sqrt()).clamp(GLOW_MIN_FT, GLOW_MAX_FT);
+            let light = lights[&pool];
+            let radius = (MOUTH_REACH * (count * VOXEL_FT * VOXEL_FT).sqrt()).clamp(GLOW_MIN_FT, GLOW_MAX_FT)
+                * light.reach;
             let spread = columns
                 .iter()
                 .map(|&((ci, cj), _)| {
                     ((ci as f64 + 0.5) * VOXEL_FT - middle[0]).hypot((cj as f64 + 0.5) * VOXEL_FT - middle[2])
                 })
                 .fold(f64::NEG_INFINITY, f64::max);
-            glows.push(Mouth {
+            let glow = Mouth {
                 at: middle,
                 radius,
                 reach: radius + spread,
                 seeds,
                 first: (ci, cj),
                 columns: columns.len(),
-            });
+            };
+            glows.push((glow, light));
         }
         glows
     }

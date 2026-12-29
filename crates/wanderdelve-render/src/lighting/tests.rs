@@ -1425,6 +1425,7 @@ impl crate::ground::tiles::TileSource for TunnelLava {
                     liquid: Liquid::Lava,
                     flow: None,
                     pool: 0,
+                    light: Default::default(),
                 };
                 out.push((at, wet));
             }
@@ -1437,6 +1438,7 @@ impl crate::ground::tiles::TileSource for TunnelLava {
             liquid: Liquid::Water,
             flow: None,
             pool: 1,
+            light: Default::default(),
         };
         out.push(([30.0, 0.0], water));
         out
@@ -1449,7 +1451,7 @@ fn a_caves_lava_lights_the_air_over_it_and_the_rock_round_it() {
     use super::window::LightWork;
     let glows = CaveAir::default().glows(&TunnelLava, 100.0, 0.0, 1100.0);
     assert_eq!(glows.len(), 1, "the lava's, not the water's");
-    let g = &glows[0];
+    let g = &glows[0].0;
     assert_eq!((g.first, g.columns), ((50, 0), 24));
     // 3 times the root of 384 sq ft.
     assert!((g.radius - 58.79).abs() < 0.01, "{}", g.radius);
@@ -1478,4 +1480,69 @@ fn a_caves_lava_lights_the_air_over_it_and_the_rock_round_it() {
     // Its ceiling over it, facing down at it.
     let lit = rock_light(&[([210.0, 20.0, 10.0], [0.0, -1.0, 0.0])], &shown.caves);
     assert!(lit[0][lava.channel] > 0.0, "{lit:?}");
+}
+
+/// `TunnelLava`, its lava lighting as the light given says.
+struct TunnelLavaLit(wanderdelve_ground::cave_pools::PoolLight);
+
+impl crate::ground::tiles::TileSource for TunnelLavaLit {
+    fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        None
+    }
+    fn ground_height(&self, x: f64, z: f64) -> Option<f64> {
+        Tunnel.ground_height(x, z)
+    }
+    fn near_caves(&self, x: f64, z: f64) -> bool {
+        Tunnel.near_caves(x, z)
+    }
+    fn cave_air(&self, x: f64, z: f64) -> Vec<[f64; 2]> {
+        Tunnel.cave_air(x, z)
+    }
+    fn cave_water(&self, tile: (i64, i64)) -> Vec<([f64; 2], wanderdelve_ground::cave_pools::Wet)> {
+        let mut wet = TunnelLava.cave_water(tile);
+        for (_, w) in &mut wet {
+            w.light = self.0;
+        }
+        wet
+    }
+}
+
+#[test]
+fn a_pools_light_can_be_switched_off_scaled_or_held_steady() {
+    use super::caves::CaveAir;
+    use super::sources::Motion;
+    use super::window::LightWork;
+    use crate::ground::tiles::TileSource;
+    use wanderdelve_ground::cave_pools::PoolLight;
+    let off = PoolLight {
+        on: false,
+        ..PoolLight::default()
+    };
+    assert!(
+        CaveAir::default()
+            .glows(&TunnelLavaLit(off), 100.0, 0.0, 1100.0)
+            .is_empty()
+    );
+    let scaled = PoolLight {
+        reach: 0.5,
+        strength: 2.0,
+        steady: true,
+        ..PoolLight::default()
+    };
+    let glows = CaveAir::default().glows(&TunnelLavaLit(scaled), 100.0, 0.0, 1100.0);
+    assert!((glows[0].0.radius - 29.39).abs() < 0.01, "{}", glows[0].0.radius);
+    let shown = LightWork::default().work(&TunnelLavaLit(scaled), 100.0, 0.0);
+    assert_eq!(shown.caves[1].strength, 2.0);
+    let lava = shown
+        .entries
+        .iter()
+        .find(|e| e.color[0] - e.color[2] > 0.5)
+        .unwrap();
+    assert_eq!(lava.motion, Motion::Steady);
+    assert!(
+        TunnelLavaLit(off)
+            .cave_water((0, 0))
+            .iter()
+            .all(|(_, w)| !w.light.on)
+    );
 }

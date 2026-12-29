@@ -105,9 +105,10 @@
           "enum": [
             "steady",
             "flicker",
-            "pulse"
+            "pulse",
+            "shift"
           ],
-          "description": "steady; flicker, a fire's brightness patterns; or pulse, a slow swell"
+          "description": "steady; flicker, a fire's brightness patterns; pulse, a slow swell; or shift, brighter and dimmer patches rolling slowly over what it lights, as lava's do"
         },
         "night": {
           "type": "boolean",

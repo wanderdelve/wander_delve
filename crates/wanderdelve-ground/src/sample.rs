@@ -285,6 +285,7 @@ mod tests {
             liquid: crate::cave_pools::Liquid::Water,
             flow: None,
             pool: 0,
+            light: Default::default(),
         }
     }
 

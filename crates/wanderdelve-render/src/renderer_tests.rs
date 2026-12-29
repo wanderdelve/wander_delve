@@ -2132,6 +2132,7 @@ impl crate::ground::tiles::TileSource for CaveLamp {
                     liquid: Liquid::Lava,
                     flow: None,
                     pool: 0,
+                    light: Default::default(),
                 };
                 out.push((at, wet));
             }
@@ -4286,6 +4287,7 @@ impl crate::ground::TileSource for PooledCave {
                         liquid: self.0,
                         flow: None,
                         pool: 0,
+                        light: Default::default(),
                     },
                 ));
             }

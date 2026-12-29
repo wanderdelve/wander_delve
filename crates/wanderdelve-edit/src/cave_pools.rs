@@ -5,7 +5,7 @@
 
 use serde_json::{Map, Value, json};
 use wanderdelve_ground::baking::Network;
-use wanderdelve_ground::cave_pools::{self, Flow, Liquid, Pool};
+use wanderdelve_ground::cave_pools::{self, Flow, Liquid, Pool, PoolLight};
 
 use crate::building::new_id;
 use crate::cave_ops::{Dig, coord, only};
@@ -17,7 +17,10 @@ impl Dig<'_> {
     /// `cavePool`: puts pool `id` in, or changes it, from what `op` gives: `net`, `at`, `level`,
     /// `liquid` and `flow` (null for still); or with `remove`, takes it away.
     pub(crate) fn pool(&mut self, op: &Value) -> Result<Value, String> {
-        only(op, &["id", "net", "at", "level", "liquid", "flow", "remove"])?;
+        only(
+            op,
+            &["id", "net", "at", "level", "liquid", "flow", "light", "remove"],
+        )?;
         let id = op.get("id").and_then(Value::as_str);
         let was = id.and_then(|id| self.land.records.get(POOL, id)).cloned();
         if op.get("remove").and_then(Value::as_bool) == Some(true) {
@@ -29,7 +32,7 @@ impl Dig<'_> {
             return Ok(json!({"removed": id}));
         }
         let mut r: Map<String, Value> = was.clone().unwrap_or_default();
-        for key in ["net", "at", "level", "liquid", "flow"] {
+        for key in ["net", "at", "level", "liquid", "flow", "light"] {
             match op.get(key) {
                 Some(Value::Null) => {
                     r.remove(key);
@@ -74,6 +77,18 @@ impl Dig<'_> {
                 Some(f)
             }
         };
+        let light = match r.get("light") {
+            None => PoolLight::default(),
+            Some(v) => {
+                let l: PoolLight = serde_json::from_value(v.clone()).map_err(|_| {
+                    "a pool's light is {\"on\": true or false, \"reach\": and \"strength\": scales, \"steady\": true or false}"
+                })?;
+                if !(l.reach > 0.0 && l.reach.is_finite() && l.strength >= 0.0 && l.strength.is_finite()) {
+                    return Err("a pool's light needs a reach over 0 and a strength of 0 or more".into());
+                }
+                l
+            }
+        };
         let id = match id {
             Some(id) => id.to_string(),
             None => {
@@ -88,6 +103,7 @@ impl Dig<'_> {
             level,
             liquid,
             flow,
+            light,
         };
         let network = Network::of(&cave.voxels);
         if let Some(why) = cave_pools::refusal(&network, &pool) {

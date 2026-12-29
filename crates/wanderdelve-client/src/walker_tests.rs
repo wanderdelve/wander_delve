@@ -363,6 +363,7 @@ impl CavePool {
                 liquid: self.liquid,
                 flow: None,
                 pool: 0,
+                light: Default::default(),
             }],
             ..Default::default()
         }

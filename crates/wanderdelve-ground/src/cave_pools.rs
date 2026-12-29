@@ -48,8 +48,31 @@ impl Flow {
     }
 }
 
+/// How a glowing pool lights the cave round it: whether it does, its reach and strength scaled
+/// from what its size gives, and whether it holds steady rather than shifting.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct PoolLight {
+    pub on: bool,
+    pub reach: f64,
+    pub strength: f64,
+    pub steady: bool,
+}
+
+impl Default for PoolLight {
+    fn default() -> PoolLight {
+        PoolLight {
+            on: true,
+            reach: 1.0,
+            strength: 1.0,
+            steady: false,
+        }
+    }
+}
+
 /// A pool, as its record holds it: its network, a spot in its air it floods from, continent feet,
-/// the level it floods to, what it holds, and its flow, if it has one.
+/// the level it floods to, what it holds, its flow, if it has one, and how it lights the cave, if
+/// it glows.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Pool {
     #[serde(default)]
@@ -61,10 +84,13 @@ pub struct Pool {
     pub liquid: Liquid,
     #[serde(default)]
     pub flow: Option<Flow>,
+    #[serde(default)]
+    pub light: PoolLight,
 }
 
 /// A flooded span of a column: the air's floor and ceiling, the level its liquid stands at (over
-/// the ceiling in a sump), what it is, and how it flows. `pool` is its pool's place in the list.
+/// the ceiling in a sump), what it is, how it flows, and how it lights the cave. `pool` is its
+/// pool's place in the list.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Wet {
     pub bottom: f64,
@@ -73,6 +99,7 @@ pub struct Wet {
     pub liquid: Liquid,
     pub flow: Option<Flow>,
     pub pool: usize,
+    pub light: PoolLight,
 }
 
 impl Wet {
@@ -247,6 +274,7 @@ pub fn flood(net: &Network, pools: &[Pool]) -> Flooded {
             liquid: pool.liquid,
             flow: pool.flow,
             pool: p,
+            light: pool.light,
         });
     }
     for spans in out.columns.values_mut() {

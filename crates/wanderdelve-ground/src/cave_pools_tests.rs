@@ -29,6 +29,7 @@ fn pool(level: f64) -> Pool {
         level,
         liquid: Liquid::Water,
         flow: None,
+        light: Default::default(),
     }
 }
 

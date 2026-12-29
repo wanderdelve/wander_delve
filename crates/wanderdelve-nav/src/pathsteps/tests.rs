@@ -97,6 +97,7 @@ impl NavGround for CavePool {
                 liquid: wanderdelve_ground::cave_pools::Liquid::Water,
                 flow: None,
                 pool: 0,
+                light: Default::default(),
             }],
             ..sample(50.0, f64::NAN)
         }))

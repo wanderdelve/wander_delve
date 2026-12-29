@@ -1010,6 +1010,7 @@ mod tests {
                         liquid: wanderdelve_ground::cave_pools::Liquid::Water,
                         flow: None,
                         pool: 0,
+                        light: Default::default(),
                     }]
                 } else {
                     Vec::new()

@@ -353,14 +353,18 @@ pub(super) fn daylight(m: &Mouth) -> Source {
     }
 }
 
-/// Glow (`glow`, from `caves.glows`) as a light.
-pub(super) fn lava_light(glow: &Mouth) -> Source {
+/// A lava pool's glow (`glow`, from `caves.glows`) as a light, lighting as `light` says.
+pub(super) fn lava_light(glow: &Mouth, light: &wanderdelve_ground::cave_pools::PoolLight) -> Source {
     Source {
         at: glow.at,
         radius: glow.radius,
-        strength: LAVA_LIGHT_STRENGTH,
+        strength: LAVA_LIGHT_STRENGTH * light.strength,
         color: LAVA_LIGHT_COLOR.into(),
-        motion: Motion::Shift,
+        motion: if light.steady {
+            Motion::Steady
+        } else {
+            Motion::Shift
+        },
         night: false,
         variant: 0,
     }
@@ -380,9 +384,15 @@ pub(super) fn spreads(
     let lights = mouths
         .iter()
         .map(daylight)
-        .chain(glows.iter().map(lava_light))
+        .chain(glows.iter().map(|(g, l)| lava_light(g, l)))
         .collect();
-    (mouths.into_iter().chain(glows).collect(), lights)
+    (
+        mouths
+            .into_iter()
+            .chain(glows.into_iter().map(|(g, _)| g))
+            .collect(),
+        lights,
+    )
 }
 
 /// A spread's id, by its first column, its size and its light.

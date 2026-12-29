@@ -132,6 +132,7 @@ fn a_caves_water_is_a_quad_at_each_columns_top_marked_as_in_a_cave_and_a_sump_ha
         liquid,
         flow: Some(Flow { way: 0.0, speed: 2.0 }),
         pool: 0,
+        light: Default::default(),
     };
     let columns = [
         ([100.0, 200.0], wet(-30.0, Liquid::Water)),

@@ -45,6 +45,21 @@ fn a_pool_floods_the_passage_from_its_spot_and_goes_with_its_network() {
     assert!(low.unwrap_err().contains("under the floor"));
     let off = e.cave_op(&json!({"op":"cavePool","net":"den","at":[2000, 8, 2000],"level":12}));
     assert!(off.unwrap_err().contains("isn't over"));
+    // Its light is set, and refused where it makes no sense.
+    let dim = json!({"on": true, "reach": 0.5, "steady": true});
+    dig(&mut e, json!({"op":"cavePool","id":id,"light":dim}));
+    let r = e.package.lands["main"].records.get(POOL, &id).unwrap().clone();
+    assert_eq!(r["light"], dim);
+    let caves = e.terrain.caves();
+    let w = caves[0].pools.at(900.0, 800.0)[0];
+    assert!(
+        w.light.steady && w.light.reach == 0.5 && w.light.strength == 1.0,
+        "{w:?}"
+    );
+    for bad in [json!({"reach": 0}), json!({"bright": 2})] {
+        let refused = e.cave_op(&json!({"op":"cavePool","id":id,"light":bad}));
+        assert!(refused.unwrap_err().contains("light"));
+    }
 
     // Renaming its network takes it along; removing the network removes it.
     dig(&mut e, json!({"op":"caveRename","net":"den","to":"lair"}));

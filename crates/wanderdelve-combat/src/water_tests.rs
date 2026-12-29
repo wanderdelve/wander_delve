@@ -274,6 +274,7 @@ impl NavGround for CavePool {
                 liquid: self.1,
                 flow: None,
                 pool: 0,
+                light: Default::default(),
             }],
             ..Sample::default()
         }))

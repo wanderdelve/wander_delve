@@ -471,10 +471,35 @@ impl EditScreen {
                         self.do_cave(&json!({"op": "cavePool", "id": id, "flow": flow}));
                     }
                 }
+                if lava {
+                    self.pool_light(ui, id, r.get("light"));
+                }
                 if ui.button("Drain").on_hover_text("Takes the pool away").clicked() {
                     self.do_cave(&json!({"op": "cavePool", "id": id, "remove": true}));
                 }
             });
+        }
+    }
+
+    /// Whether lava pool `id` lights the cave round it, and whether it rolls or holds steady.
+    fn pool_light(&mut self, ui: &mut egui::Ui, id: &str, light: Option<&Value>) {
+        let mut light = light.cloned().unwrap_or_else(|| json!({}));
+        let flag = |l: &Value, key: &str, or: bool| l.get(key).and_then(Value::as_bool).unwrap_or(or);
+        let (mut on, mut steady) = (flag(&light, "on", true), flag(&light, "steady", false));
+        let lit = ui
+            .checkbox(&mut on, "Lights the cave")
+            .on_hover_text("It lights the rock and what's round it, as far as its size reaches")
+            .changed();
+        let held = ui
+            .add_enabled(on, egui::Checkbox::new(&mut steady, "Steady"))
+            .on_hover_text(
+                "Holds its light steady, rather than rolling brighter and dimmer patches over the rock",
+            )
+            .changed();
+        if lit || held {
+            light["on"] = json!(on);
+            light["steady"] = json!(steady);
+            self.do_cave(&json!({"op": "cavePool", "id": id, "light": light}));
         }
     }
 

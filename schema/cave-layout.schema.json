@@ -40,6 +40,31 @@
           "additionalProperties": false,
           "description": "how it moves, drawn as moving water; still when left out. An underground river is a chain of pools, each a little lower than the last"
         },
+        "light": {
+          "type": "object",
+          "properties": {
+            "on": {
+              "type": "boolean",
+              "description": "false for lava that lights nothing round it"
+            },
+            "reach": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "how much farther than its size gives it reaches, 1 as it is"
+            },
+            "strength": {
+              "type": "number",
+              "minimum": 0,
+              "description": "how much brighter than a lamp, 1 as it is"
+            },
+            "steady": {
+              "type": "boolean",
+              "description": "true to hold it steady, rather than rolling brighter and dimmer patches over what it lights"
+            }
+          },
+          "additionalProperties": false,
+          "description": "how lava lights the cave round it, by its size: 3 times the root of its area, 10 to 60 ft. Lighting it when left out"
+        },
         "notes": { "type": "string", "description": "free-form notes; the game never reads them" }
       },
       "additionalProperties": false

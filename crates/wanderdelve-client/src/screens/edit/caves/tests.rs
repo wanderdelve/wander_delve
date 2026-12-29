@@ -231,6 +231,10 @@ fn a_cave_is_flooded_from_where_you_are_its_pool_turned_to_lava_and_drained() {
     press(&mut h, "Holds");
     press(&mut h, "lava");
     assert_eq!(caves(&h)[0].pool_records()[0].1["liquid"], "lava");
+    press(&mut h, "Steady");
+    press(&mut h, "Lights the cave");
+    let light = caves(&h)[0].pool_records()[0].1["light"].clone();
+    assert_eq!(light, json!({"on": false, "steady": true}));
     press(&mut h, "Moving");
     assert_eq!(
         caves(&h)[0].pool_records()[0].1["flow"],

@@ -825,7 +825,8 @@
               "enum": [
                 "steady",
                 "flicker",
-                "pulse"
+                "pulse",
+                "shift"
               ]
             },
             "night": {
