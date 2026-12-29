@@ -33,6 +33,7 @@ fn room(low: [i32; 3], high: [i32; 3]) -> Cave {
         }
     }
     Cave {
+        decals: Vec::new(),
         voxels: v,
         objects: vec![],
     }

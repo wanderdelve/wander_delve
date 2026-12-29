@@ -276,6 +276,17 @@ impl TileSource for Tiles {
         Some(cave.theme.clone())
     }
 
+    fn cave_decals(&self, slug: &str) -> Vec<wanderdelve_render::ground::cave_decals::Decal> {
+        let caves = self.terrain.caves();
+        let Some(cave) = caves.iter().find(|c| c.slug == slug) else {
+            return Vec::new();
+        };
+        cave.decals
+            .iter()
+            .filter_map(wanderdelve_render::ground::cave_decals::drawn)
+            .collect()
+    }
+
     fn cave_mesh(&self, slug: &str) -> Option<Vec<CaveVertex>> {
         let floors = self.floors();
         let joins = self.terrain.cave_joins();

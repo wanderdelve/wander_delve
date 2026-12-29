@@ -229,6 +229,7 @@ impl Editing {
                 Some(Cave {
                     voxels: cave.voxels,
                     objects,
+                    decals: cave.decals,
                 }),
             )
             .map_err(|e| e.to_string())?;

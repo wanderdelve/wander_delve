@@ -139,6 +139,15 @@ fn themed_caves(dir: &Path, theme: Option<&str>) -> Ground {
         .insert(
             "pit",
             Cave {
+                decals: vec![wanderdelve_source::caves::Decal {
+                    id: "seam1".into(),
+                    mark: "seams".into(),
+                    at: [1030.0, -18.0, 1040.0],
+                    facing: [0.0, -1.0, 0.0],
+                    up: [0.0, 0.0, 1.0],
+                    size: [6.0, 4.0],
+                    by_hand: true,
+                }],
                 voxels,
                 objects: vec![lantern],
             },
@@ -190,6 +199,19 @@ fn a_cave_network_is_drawn_in_the_theme_it_names_or_else_plain() {
         CaveTheme::plain(true),
         "none named: plain, mined as it's hewn"
     );
+}
+
+#[test]
+fn a_networks_decals_are_where_they_are_on_the_land() {
+    let dir = tempfile::tempdir().unwrap();
+    let g = caves(dir.path());
+    let decals = g.cave_decals("pit").unwrap();
+    assert_eq!(decals.len(), 1);
+    assert_eq!(
+        (decals[0].mark.as_str(), decals[0].at),
+        ("seams", [1030.0, -18.0, 1040.0])
+    );
+    assert!(g.cave_decals("nosuch").unwrap().is_empty());
 }
 
 #[test]

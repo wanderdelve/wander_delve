@@ -537,6 +537,8 @@ pub struct NetSpan {
 pub(crate) struct LandCaves {
     networks: Vec<(CaveBox, Arc<Network>)>,
     objects: HashMap<String, Arc<Vec<Placement>>>,
+    /// The decals laid on each network's rock, where they are on the Land.
+    decals: HashMap<String, Arc<Vec<wanderdelve_source::caves::Decal>>>,
     entrances: Arc<Vec<CaveEntrance>>,
     pub(crate) mouths: HashMap<(i64, i64), Vec<Mouth>>,
     /// The pieces that join them to each other and to buildings, by id.
@@ -584,6 +586,16 @@ impl Ground {
                     })
                     .collect();
                 out.objects.insert(slug.to_string(), Arc::new(objects));
+                let decals = cave
+                    .decals
+                    .iter()
+                    .map(|d| {
+                        let mut d = d.clone();
+                        d.at = std::array::from_fn(|i| d.at[i] + origin[i] as f64);
+                        d
+                    })
+                    .collect();
+                out.decals.insert(slug.to_string(), Arc::new(decals));
                 let b = CaveBox {
                     slug: slug.to_string(),
                     bounds: Some(network.bounds),
@@ -805,6 +817,12 @@ impl Ground {
                 .find(|(b, _)| b.slug == slug)
                 .map(|(_, n)| Arc::new(CaveBake::of(n.origin, bake(n)))))
         })
+    }
+
+    /// The decals laid on network `slug`'s rock, where they are on the Land.
+    pub fn cave_decals(&self, slug: &str) -> Result<Arc<Vec<wanderdelve_source::caves::Decal>>> {
+        let caves = self.land_caves()?;
+        Ok(caves.decals.get(slug).cloned().unwrap_or_default())
     }
 
     /// The objects placed in network `slug`, read once.

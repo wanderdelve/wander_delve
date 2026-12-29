@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cave-decal.schema.json",
+  "title": "a line of caves/<network>.decals.jsonl",
+  "description": "A decal laid on a cave network's rock: a mark's picture drawn over the rock in a box, following its shape and lit as it is, its bright parts glowing for marks that glow. The picture is the mark's as it's painted on the surface the decal faces: a floor, a wall or a ceiling. Its box reaches as far into and out of the rock as half its smaller side and a foot more, and it lies only on rock facing back at it. Places are from the network's origin.",
+  "type": "object",
+  "required": ["id", "mark", "at", "facing", "up", "size"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "the decal's id, unique in its network"
+    },
+    "mark": {
+      "enum": ["seams", "runes", "fungus", "embers", "cracks", "soot", "damp", "moss"],
+      "description": "the mark it is; seams, runes, fungus and embers glow"
+    },
+    "at": {
+      "$ref": "#/$defs/point",
+      "description": "the middle of its box, feet from the network's origin"
+    },
+    "facing": {
+      "$ref": "#/$defs/point",
+      "description": "the way it faces, into the rock: down onto a floor, up into a ceiling, across into a wall"
+    },
+    "up": {
+      "$ref": "#/$defs/point",
+      "description": "the way its picture's top is"
+    },
+    "size": {
+      "type": "array",
+      "items": {"type": "number", "exclusiveMinimum": 0, "maximum": 64},
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "feet across and up its picture"
+    },
+    "byHand": {
+      "type": "boolean",
+      "description": "true for one an author laid or moved, which a theme's fill leaves be"
+    }
+  },
+  "$defs": {
+    "point": {
+      "type": "array",
+      "items": {"type": "number"},
+      "minItems": 3,
+      "maxItems": 3
+    }
+  }
+}

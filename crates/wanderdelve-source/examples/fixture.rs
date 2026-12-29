@@ -177,6 +177,7 @@ fn main() {
         .insert(
             "old-mine",
             Cave {
+                decals: Vec::new(),
                 voxels: air,
                 objects: vec![lamp],
             },

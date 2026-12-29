@@ -852,6 +852,7 @@ mod tests {
     fn a_history_takes_back_caves_with_the_rest() {
         use crate::caves::Voxels;
         let cave = |tall| Cave {
+            decals: Vec::new(),
             voxels: Voxels::empty([0; 3], [0; 3], [4, tall, 4]),
             objects: Vec::new(),
         };

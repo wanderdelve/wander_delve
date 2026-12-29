@@ -655,6 +655,7 @@ impl Editing {
                 Some(Cave {
                     voxels: cave.voxels,
                     objects: objects_now,
+                    decals: cave.decals,
                 }),
             )
             .map_err(|e| e.to_string())?;

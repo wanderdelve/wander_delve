@@ -72,6 +72,7 @@ fn fen() -> Fen {
         }
     }
     let cave = Cave {
+        decals: Vec::new(),
         voxels: v,
         objects: vec![],
     };

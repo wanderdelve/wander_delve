@@ -19,6 +19,7 @@ lands/<land>/ground/<cx>_<cz>.<layer>
 lands/<land>/placements/<cx>_<cz>.jsonl
 lands/<land>/caves/<network>.voxels
 lands/<land>/caves/<network>.objects.jsonl
+lands/<land>/caves/<network>.decals.jsonl
 assets/...
 ```
 
@@ -172,7 +173,7 @@ Then the flows: a `u32` count, then each flowing water chunk's index, a `u32`, a
 - `blocking`: `none`, `low` or `full`, where it overrides its kind's.
 - `id` and `settings`: where it has settings of its own. Its `present` setting is who it's there for, by their character flags: `{"if": ["cellar"], "unless": ["thanked"]}` is those with every flag of `if` and none of `unless`.
 
-Objects placed in a cave network go in `caves/<network>.objects.jsonl` the same way, but from the network's origin, so moving a network changes only its origin.
+Objects placed in a cave network go in `caves/<network>.objects.jsonl` the same way, but from the network's origin, so moving a network changes only its origin. Decals laid on its rock go in `caves/<network>.decals.jsonl`, a line each in order of id, as `schema/cave-decal.schema.json` has them, also from its origin: a mark such as lava seams, runes or fungus, drawn over the rock in a box and following its shape, glowing where the mark glows.
 
 ## Cave networks
 

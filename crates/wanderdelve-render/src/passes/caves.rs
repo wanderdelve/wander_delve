@@ -42,11 +42,7 @@ enum Job {
 
 /// What it's made.
 enum Made {
-    Mesh(
-        String,
-        u64,
-        Option<MadeMesh>,
-    ),
+    Mesh(String, u64, Option<MadeMesh>),
     Light(String, u64, Vec<[f32; CHANNELS]>),
 }
 
@@ -235,7 +231,7 @@ impl Variations {
                 size: wgpu::Extent3d {
                     width: DECAL_PX,
                     height: DECAL_PX,
-                    depth_or_array_layers: DECAL_LOOKS.len() as u32,
+                    depth_or_array_layers: DECAL_LOOKS as u32,
                 },
                 mip_level_count: 1,
                 sample_count: 1,

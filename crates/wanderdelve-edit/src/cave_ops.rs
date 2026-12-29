@@ -345,6 +345,7 @@ impl Dig<'_> {
     fn voxels(&mut self, net: &str, voxels: Voxels) -> Result<(), String> {
         let old = self.land.caves.get(net);
         let objects = old.map(|c| c.objects.clone()).unwrap_or_default();
+        let decals = old.map(|c| c.decals.clone()).unwrap_or_default();
         let mut record = self.land.records.get(NET, net).cloned().unwrap_or_default();
         record.insert("slug".into(), json!(net));
         let origin = voxels.origin;
@@ -357,7 +358,14 @@ impl Dig<'_> {
             .collect();
         record.insert("box".into(), json!(bounds));
         self.row(NET, net, Some(record))?;
-        self.cave(net, Some(Cave { voxels, objects }))
+        self.cave(
+            net,
+            Some(Cave {
+                voxels,
+                objects,
+                decals,
+            }),
+        )
     }
 }
 

@@ -734,6 +734,7 @@ mod tests {
             .insert(
                 "pit",
                 Cave {
+                    decals: Vec::new(),
                     voxels: voxels.clone(),
                     objects: Vec::new(),
                 },

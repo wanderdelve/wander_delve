@@ -37,6 +37,8 @@ pub struct DrawnCave {
     pub air: Arc<Network>,
     /// What's placed in it, where it is on the Land.
     pub objects: Vec<Placement>,
+    /// The decals on its rock, where they are on the Land.
+    pub decals: Vec<wanderdelve_source::caves::Decal>,
     pub entrances: Vec<CaveEntrance>,
     pub mouths: Vec<Mouth>,
     /// Its entrances as they're edited.
@@ -672,6 +674,14 @@ impl Editing {
                 theme,
                 air,
                 objects: objects.collect(),
+                decals: cave
+                    .decals
+                    .iter()
+                    .map(|d| wanderdelve_source::caves::Decal {
+                        at: std::array::from_fn(|i| d.at[i] + origin[i]),
+                        ..d.clone()
+                    })
+                    .collect(),
                 entrances: ends
                     .iter()
                     .filter_map(|(_, r)| serde_json::from_value(Value::Object(r.clone())).ok())

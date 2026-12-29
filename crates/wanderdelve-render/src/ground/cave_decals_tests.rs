@@ -1,4 +1,7 @@
-use super::cave_decals::{DECAL_LOOKS, DECAL_PX, Decal, clip_decals, decal_pictures};
+use super::cave_decals::{
+    DECAL_LOOKS, DECAL_MARKS, DECAL_PX, DECAL_SURFACES, Decal, clip_decals, decal_layer, decal_pictures,
+    drawn,
+};
 use super::caves::CaveVertex;
 
 /// A floor 20 ft square at y 0, facing up, two triangles wound to face the air, and a wall at x 10
@@ -104,12 +107,36 @@ fn a_decal_lies_only_on_rock_facing_back_at_it() {
 fn every_decal_picture_is_drawn_and_none_is_blank() {
     let all = decal_pictures();
     let one = (DECAL_PX * DECAL_PX * 4) as usize;
-    assert_eq!(all.len(), DECAL_LOOKS.len() * one);
+    assert_eq!(all.len(), DECAL_LOOKS * one);
     for (n, picture) in all.chunks(one).enumerate() {
         assert!(
-            picture.chunks(4).any(|p| p[3] > 128),
-            "{:?} is blank",
-            DECAL_LOOKS[n]
+            picture.chunks(4).filter(|p| p[3] > 100).count() > 1000,
+            "{} on {} is blank",
+            DECAL_MARKS[n % DECAL_MARKS.len()],
+            DECAL_SURFACES[n / DECAL_MARKS.len()]
         );
     }
+}
+
+#[test]
+fn a_stored_decal_is_drawn_as_its_mark_on_the_surface_it_faces() {
+    let stored = |mark: &str, facing: [f64; 3]| wanderdelve_source::caves::Decal {
+        id: "d1".into(),
+        mark: mark.into(),
+        at: [1.0, 2.0, 3.0],
+        facing,
+        up: [0.0, 0.0, 1.0],
+        size: [6.0, 4.0],
+        by_hand: false,
+    };
+    let floor = drawn(&stored("seams", [0.0, -1.0, 0.0])).unwrap();
+    assert_eq!(floor.look, decal_layer(0, 0));
+    assert_eq!(floor.depth, 3.0);
+    assert!(floor.glow.is_some(), "seams glow");
+    let wall = drawn(&stored("cracks", [1.0, -0.2, 0.0])).unwrap();
+    assert_eq!(wall.look, decal_layer(1, 4));
+    assert_eq!(wall.glow, None);
+    let ceiling = drawn(&stored("fungus", [0.0, 1.0, 0.0])).unwrap();
+    assert_eq!(ceiling.look, decal_layer(2, 2));
+    assert_eq!(drawn(&stored("graffiti", [0.0, -1.0, 0.0])), None);
 }

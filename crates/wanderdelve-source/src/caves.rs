@@ -1,6 +1,7 @@
-//! A Land's cave networks: each one's air (`caves/<network>.voxels`), in 4 ft voxels, and the
-//! objects placed in it (`caves/<network>.objects.jsonl`), both from the network's origin, so moving
-//! a network changes only its origin. The network's record, with its entrances, is a record of kind
+//! A Land's cave networks: each one's air (`caves/<network>.voxels`), in 4 ft voxels, the objects
+//! placed in it (`caves/<network>.objects.jsonl`) and the decals laid on its rock
+//! (`caves/<network>.decals.jsonl`), all from the network's origin, so moving a network changes only
+//! its origin. The network's record, with its entrances, is a record of kind
 //! `cave-networks`.
 
 use crate::Error;
@@ -175,6 +176,94 @@ impl Voxels {
 pub struct Cave {
     pub voxels: Voxels,
     pub objects: Vec<Placement>,
+    pub decals: Vec<Decal>,
+}
+
+/// The kinds of mark a decal can be.
+pub const DECAL_MARKS: [&str; 8] = [
+    "seams", "runes", "fungus", "embers", "cracks", "soot", "damp", "moss",
+];
+
+/// A decal laid on a network's rock: a mark of one of `DECAL_MARKS`, its picture as the surface it
+/// lies on, a floor, wall or ceiling, draws that kind. `at` is the middle of its box, from the
+/// network's origin; it faces `facing`, into the rock, its picture's top toward `up`, and it's
+/// `size` feet across and up its picture. Its box reaches as far into and out of the rock as half
+/// its smaller side, and a foot more. One the editor's fill placed says nothing of `byHand`.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Decal {
+    pub id: String,
+    pub mark: String,
+    pub at: [f64; 3],
+    pub facing: [f64; 3],
+    pub up: [f64; 3],
+    pub size: [f64; 2],
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub by_hand: bool,
+}
+
+impl Decal {
+    /// Why it can't be kept, if it can't.
+    pub fn check(&self) -> Result<(), String> {
+        if !is_word(&self.id) {
+            return Err(format!("decal id {:?} isn't a word", self.id));
+        }
+        if !DECAL_MARKS.contains(&self.mark.as_str()) {
+            return Err(format!(
+                "decal {} is a {:?}, not one of {}",
+                self.id,
+                self.mark,
+                DECAL_MARKS.join(", ")
+            ));
+        }
+        let finite = |v: &[f64]| v.iter().all(|n| n.is_finite());
+        if !finite(&self.at) || !finite(&self.facing) || !finite(&self.up) {
+            return Err(format!("decal {} isn't all numbers", self.id));
+        }
+        let length = |v: &[f64; 3]| v.iter().map(|n| n * n).sum::<f64>().sqrt();
+        if length(&self.facing) < 1e-6 || length(&self.up) < 1e-6 {
+            return Err(format!("decal {} faces no way", self.id));
+        }
+        if !self.size.iter().all(|s| s.is_finite() && *s > 0.0 && *s <= 64.0) {
+            return Err(format!("decal {}'s size is 0 to 64 ft each way", self.id));
+        }
+        Ok(())
+    }
+}
+
+/// Decals as a file, a line each, in order of id, numbers to a hundredth of a foot.
+fn write_decals(decals: &[Decal]) -> Vec<u8> {
+    let mut sorted: Vec<&Decal> = decals.iter().collect();
+    sorted.sort_by(|a, b| a.id.cmp(&b.id));
+    let mut out = Vec::new();
+    let round = |v: f64| (v * 100.0).round() / 100.0 + 0.0;
+    for d in sorted {
+        let mut d = d.clone();
+        d.at = d.at.map(round);
+        d.facing = d.facing.map(round);
+        d.up = d.up.map(round);
+        d.size = d.size.map(round);
+        out.extend_from_slice(serde_json::to_string(&d).expect("a decal writes").as_bytes());
+        out.push(b'\n');
+    }
+    out
+}
+
+/// Decals from a file, a line each, each checked. `name` is for errors.
+fn read_decals(bytes: &[u8], name: &str) -> Result<Vec<Decal>, Error> {
+    let text = std::str::from_utf8(bytes)
+        .map_err(|_| Error::Invalid(name.to_string(), "isn't UTF-8".to_string()))?;
+    let mut out = Vec::new();
+    for (n, l) in text.lines().enumerate() {
+        if l.trim().is_empty() {
+            continue;
+        }
+        let at = format!("{name}:{}", n + 1);
+        let d: Decal = serde_json::from_str(l).map_err(|e| Error::Json(at.clone(), e))?;
+        d.check().map_err(|why| Error::Invalid(at, why))?;
+        out.push(d);
+    }
+    Ok(out)
 }
 
 /// A Land's cave networks, by slug.
@@ -240,13 +329,25 @@ impl Caves {
                     Some(bytes) => read_lines(&bytes, &objects_path)?,
                     None => Vec::new(),
                 };
-                out.nets.insert(net.to_string(), Cave { voxels, objects });
-            } else if let Some(net) = file.strip_suffix(".objects.jsonl") {
+                let decals_path = format!("{dir}/{net}.decals.jsonl");
+                let decals = match folder.read(&decals_path)? {
+                    Some(bytes) => read_decals(&bytes, &decals_path)?,
+                    None => Vec::new(),
+                };
+                out.nets.insert(
+                    net.to_string(),
+                    Cave {
+                        voxels,
+                        objects,
+                        decals,
+                    },
+                );
+            } else if let Some(net) = file
+                .strip_suffix(".objects.jsonl")
+                .or_else(|| file.strip_suffix(".decals.jsonl"))
+            {
                 if !files.contains(&format!("{net}.voxels")) {
-                    return Err(Error::Invalid(
-                        path,
-                        "has objects for a network with no air".to_string(),
-                    ));
+                    return Err(Error::Invalid(path, "is for a network with no air".to_string()));
                 }
             } else {
                 return Err(Error::Name(path));
@@ -259,6 +360,7 @@ impl Caves {
         for net in &self.gone {
             folder.remove(&format!("{dir}/{net}.voxels"))?;
             folder.remove(&format!("{dir}/{net}.objects.jsonl"))?;
+            folder.remove(&format!("{dir}/{net}.decals.jsonl"))?;
         }
         for net in &self.dirty {
             let cave = &self.nets[net];
@@ -274,6 +376,15 @@ impl Caves {
                 folder.remove(&objects_path)?;
             } else {
                 folder.write(&objects_path, &write_lines(&cave.objects))?;
+            }
+            let decals_path = format!("{dir}/{net}.decals.jsonl");
+            if let Some(Err(why)) = cave.decals.iter().map(Decal::check).find(Result::is_err) {
+                return Err(Error::Invalid(decals_path, why));
+            }
+            if cave.decals.is_empty() {
+                folder.remove(&decals_path)?;
+            } else {
+                folder.write(&decals_path, &write_decals(&cave.decals))?;
             }
         }
         self.dirty.clear();
@@ -390,6 +501,7 @@ mod tests {
             .insert(
                 "old-mine",
                 Cave {
+                    decals: Vec::new(),
                     voxels: mine(),
                     objects: vec![lamp.clone()],
                 },
@@ -399,6 +511,7 @@ mod tests {
             .insert(
                 "den",
                 Cave {
+                    decals: Vec::new(),
                     voxels: Voxels::empty([0, 0, 0], [0, 0, 0], [4, 4, 4]),
                     objects: vec![],
                 },
@@ -433,5 +546,94 @@ mod tests {
 
         back.get_mut("old-mine").unwrap().voxels.columns.pop();
         assert!(back.write(&f, "caves").is_err());
+    }
+
+    fn seam(id: &str) -> Decal {
+        Decal {
+            id: id.into(),
+            mark: "seams".into(),
+            at: [10.123_456, 2.0, 4.0],
+            facing: [0.0, -1.0, 0.0],
+            up: [0.0, 0.0, -1.0],
+            size: [6.0, 4.0],
+            by_hand: false,
+        }
+    }
+
+    #[test]
+    fn networks_round_trip_with_their_decals_to_a_hundredth_of_a_foot() {
+        let dir = tempfile::tempdir().unwrap();
+        let f = Folder::open(dir.path()).unwrap();
+        let mut caves = Caves::default();
+        let placed = Decal {
+            by_hand: true,
+            mark: "runes".into(),
+            ..seam("a1")
+        };
+        let cave = Cave {
+            voxels: mine(),
+            objects: Vec::new(),
+            decals: vec![seam("b2"), placed.clone()],
+        };
+        caves.insert("old-mine", cave).unwrap();
+        caves.write(&f, "caves").unwrap();
+        assert_eq!(
+            f.files("caves").unwrap(),
+            vec!["old-mine.decals.jsonl", "old-mine.voxels"]
+        );
+        let text = String::from_utf8(f.read("caves/old-mine.decals.jsonl").unwrap().unwrap()).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 2);
+        assert!(
+            lines[0].contains(r#""id":"a1""#) && lines[0].contains(r#""byHand":true"#),
+            "in order of id"
+        );
+        assert!(
+            !lines[1].contains("byHand"),
+            "the fill's say nothing of it: {}",
+            lines[1]
+        );
+        assert!(lines[1].contains("[10.12,2.0,4.0]"), "{}", lines[1]);
+        let back = Caves::read(&f, "caves").unwrap();
+        let decals = &back.get("old-mine").unwrap().decals;
+        assert_eq!(
+            decals[0],
+            Decal {
+                at: [10.12, 2.0, 4.0],
+                ..placed
+            }
+        );
+        assert_eq!(decals[1].mark, "seams");
+
+        // One of no kind there is, or facing no way, isn't kept or read.
+        for bad in [
+            Decal {
+                mark: "graffiti".into(),
+                ..seam("c3")
+            },
+            Decal {
+                facing: [0.0; 3],
+                ..seam("c3")
+            },
+            Decal {
+                size: [0.0, 4.0],
+                ..seam("c3")
+            },
+            Decal {
+                id: "Not Word".into(),
+                ..seam("c3")
+            },
+        ] {
+            assert!(bad.check().is_err(), "{bad:?}");
+            f.write("caves/old-mine.decals.jsonl", &write_decals(&[bad]))
+                .unwrap();
+            assert!(Caves::read(&f, "caves").is_err());
+        }
+        f.write("caves/ghost.decals.jsonl", b"").unwrap();
+        f.remove("caves/old-mine.decals.jsonl").unwrap();
+        assert!(
+            matches!(Caves::read(&f, "caves"), Err(Error::Invalid(..))),
+            "decals with no air"
+        );
     }
 }

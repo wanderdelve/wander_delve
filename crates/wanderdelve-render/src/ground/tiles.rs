@@ -555,6 +555,17 @@ impl TileSource for Ground {
         Some(self.cave_theme(&network.slug))
     }
 
+    fn cave_decals(&self, slug: &str) -> Vec<crate::ground::cave_decals::Decal> {
+        let stored = Ground::cave_decals(self, slug).unwrap_or_else(|e| {
+            eprintln!("couldn't read cave {slug}'s decals: {e}");
+            Default::default()
+        });
+        stored
+            .iter()
+            .filter_map(crate::ground::cave_decals::drawn)
+            .collect()
+    }
+
     fn cave_mesh(&self, slug: &str) -> Option<Vec<CaveVertex>> {
         let in_mouth = |x, z| self.in_mouth(x, z).unwrap_or(false);
         if let Some((piece, theme)) = self.cave_join_drawn(slug).ok().flatten() {
