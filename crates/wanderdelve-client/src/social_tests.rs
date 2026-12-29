@@ -1,10 +1,11 @@
 use wanderdelve_protocol::messages::{
-    AllyRow, FriendRow, PartyFromServer, PartyInviteFromServer, PartyMember, ServerMessage,
+    AllyRow, ClientMessage, DismissFromClient, FriendRow, PartyFromServer, PartyInviteFromServer,
+    PartyMember, ServerMessage,
 };
 
 use crate::social::{
-    Social, ally_where, can_invite, friend_where, invite_line, loot_command, loot_words, member_actions,
-    member_line, sorted_allies, time_ago,
+    Social, ally_where, can_invite, dismissal, friend_where, invite_line, loot_command, loot_words,
+    member_actions, member_line, sorted_allies, time_ago,
 };
 
 fn ally(name: &str, online: bool) -> AllyRow {
@@ -133,4 +134,26 @@ fn an_invite_waits_till_it_runs_out_or_you_join_a_party() {
     social.hear(&invite, 100.0);
     social.hear(&ServerMessage::Party(party()), 101.0);
     assert!(social.invite_at(102.0).is_none());
+}
+
+#[test]
+fn the_leader_dismisses_a_hireling_which_is_tagged_and_cant_lead_or_be_kicked() {
+    let mut party = party();
+    party.members.push(PartyMember {
+        id: 1 << 40,
+        name: "Bram Hale".into(),
+        online: true,
+        hireling: true,
+    });
+    let bram = &party.members[3];
+    assert_eq!(member_line(&party, bram, 1), "Bram Hale (hireling)");
+    assert!(member_actions(&party, bram, 1).is_empty());
+    let (text, message) = dismissal(&party, bram, 1).expect("the leader can dismiss");
+    assert_eq!(text, "Dismiss Bram Hale");
+    assert_eq!(message, ClientMessage::Dismiss(DismissFromClient { id: 1 << 40 }));
+    assert!(dismissal(&party, bram, 2).is_none(), "only the leader");
+    assert!(
+        dismissal(&party, &party.members[1], 1).is_none(),
+        "only a hireling"
+    );
 }

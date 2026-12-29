@@ -172,6 +172,21 @@ fn a_party_frame_shows_a_members_health_resource_and_where_they_are() {
     assert_eq!(view.resource.map(|r| r.0), Some(0.5));
     assert_eq!(view.place, "in Mirefen");
     assert_eq!(party_view(&bob, Some(&status), true).place, "");
+    let hireling = PartyMember {
+        hireling: true,
+        ..bob.clone()
+    };
+    let waiting = PartyStatusFromServer {
+        id: 2,
+        level: 5,
+        class: "warrior".into(),
+        ..Default::default()
+    };
+    let view = party_view(&hireling, Some(&waiting), false);
+    assert_eq!(
+        (view.name.as_str(), view.place.as_str()),
+        ("Bob (5)", "waits for a dungeon")
+    );
     let dead = PartyStatusFromServer {
         death: "dead".into(),
         ..status.clone()

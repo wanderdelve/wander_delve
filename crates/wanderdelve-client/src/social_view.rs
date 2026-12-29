@@ -249,6 +249,11 @@ impl SocialWindow {
                         asked.command(line);
                     }
                 }
+                if let Some((text, message)) = social::dismissal(p, member, you)
+                    && ui.button(text).clicked()
+                {
+                    asked.send.push(message);
+                }
             });
         }
     }

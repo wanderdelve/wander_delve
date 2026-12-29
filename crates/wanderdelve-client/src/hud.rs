@@ -756,6 +756,8 @@ pub fn pet_view(scene: &Scene, pet: &wanderdelve_protocol::messages::ShownPet) -
     }
 }
 
+/// What a party member's frame shows, from what the server last said of them, and whether
+/// they're near enough to see.
 pub fn party_view(member: &PartyMember, status: Option<&PartyStatusFromServer>, near: bool) -> PartyView {
     let most = status.map_or(0.0, |s| s.max_health);
     let health = status.map_or(0.0, |s| s.health);
@@ -783,6 +785,8 @@ pub fn party_view(member: &PartyMember, status: Option<&PartyStatusFromServer>, 
             (share, resource_color(&r.kind))
         });
     let place = match status {
+        // A hireling has a body only inside dungeons.
+        Some(s) if member.hireling && s.continent.is_empty() => "waits for a dungeon".to_string(),
         Some(s) if member.online && !near && s.zone.is_empty() => "far off".to_string(),
         Some(s) if member.online && !near => format!("in {}", s.zone),
         _ => String::new(),

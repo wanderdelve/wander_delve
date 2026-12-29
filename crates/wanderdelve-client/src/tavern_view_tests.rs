@@ -1,6 +1,9 @@
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use wanderdelve_protocol::messages::{ServerMessage, TavernFromServer, TavernHireling};
+use wanderdelve_protocol::messages::{
+    ClientMessage, HireFromClient, PartyFromServer, PartyMember, ServerMessage, TavernFromServer,
+    TavernHireling,
+};
 
 use crate::tavern_view::{TavernWindow, about};
 
@@ -15,15 +18,30 @@ fn hireling(place: i64, role: &str, name: &str) -> TavernHireling {
     }
 }
 
-fn harness(window: TavernWindow) -> Harness<'static, TavernWindow> {
+/// The window, the party you, 1, are in, and what you've asked.
+struct Shown {
+    window: TavernWindow,
+    party: Option<PartyFromServer>,
+    asked: Vec<ClientMessage>,
+}
+
+fn harness(window: TavernWindow) -> Harness<'static, Shown> {
+    in_party(window, None)
+}
+
+fn in_party(window: TavernWindow, party: Option<PartyFromServer>) -> Harness<'static, Shown> {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(600.0, 600.0))
         .build_ui_state(
-            |ui, window: &mut TavernWindow| {
+            |ui, s: &mut Shown| {
                 crate::theme::install(ui.ctx());
-                window.show(ui.ctx());
+                s.asked.extend(s.window.show(ui.ctx(), s.party.as_ref(), 1));
             },
-            window,
+            Shown {
+                window,
+                party,
+                asked: Vec::new(),
+            },
         );
     harness.run();
     harness
@@ -77,4 +95,38 @@ fn a_tavern_with_no_one_says_so_and_a_welcome_closes_it() {
     window.hear(&roster(vec![]));
     window.hear(&ServerMessage::Welcome(Default::default()));
     assert!(!window.open);
+}
+
+#[test]
+fn you_hire_from_the_tavern_unless_someone_else_leads_your_party() {
+    let mut window = TavernWindow::default();
+    window.hear(&roster(vec![hireling(4, "damage", "Wren Marsh")]));
+    let mut h = harness(window);
+    h.get_by_label("Hire").click();
+    h.run();
+    assert_eq!(
+        h.state().asked,
+        [ClientMessage::Hire(HireFromClient { npc: -5, place: 4 })]
+    );
+
+    let mut window = TavernWindow::default();
+    window.hear(&roster(vec![hireling(4, "damage", "Wren Marsh")]));
+    let party = PartyFromServer {
+        leader: 2,
+        members: vec![
+            PartyMember {
+                id: 1,
+                ..PartyMember::default()
+            },
+            PartyMember {
+                id: 2,
+                ..PartyMember::default()
+            },
+        ],
+        ..PartyFromServer::default()
+    };
+    let mut h = in_party(window, Some(party));
+    h.get_by_label("Hire").click();
+    h.run();
+    assert!(h.state().asked.is_empty(), "only the leader hires");
 }

@@ -4,7 +4,9 @@
 //! you can do to each member and how it shares loot. Ignored is who you ignore. A party invite
 //! asks to be answered, Accept or Decline, till it runs out.
 
-use wanderdelve_protocol::messages::{AllyRow, FriendRow, PartyFromServer, PartyMember, ServerMessage};
+use wanderdelve_protocol::messages::{
+    AllyRow, ClientMessage, DismissFromClient, FriendRow, PartyFromServer, PartyMember, ServerMessage,
+};
 
 /// The most allies and friends one keeps, and the most one ignores.
 pub const MAX_ALLIES: usize = 100;
@@ -207,11 +209,13 @@ pub fn loot_command(rule: &str, threshold: &str) -> String {
     }
 }
 
-/// How a member's row reads: their name, and whether they lead, are you, or are away.
+/// How a member's row reads: their name, and whether they lead, are you, are a hireling, or are
+/// away.
 pub fn member_line(party: &PartyFromServer, member: &PartyMember, you: i64) -> String {
     let tags: Vec<&str> = [
         (member.id == party.leader, "leader"),
         (member.id == you, "you"),
+        (member.hireling, "hireling"),
         (!member.online, "away"),
     ]
     .into_iter()
@@ -224,12 +228,16 @@ pub fn member_line(party: &PartyFromServer, member: &PartyMember, you: i64) -> S
     }
 }
 
-/// What you can do to a party member: each a button's words and the command it sends.
+/// What you can do to a party member: each a button's words and the command it sends. A hireling
+/// is dismissed instead (`dismissal`).
 pub fn member_actions(party: &PartyFromServer, member: &PartyMember, you: i64) -> Vec<(String, String)> {
     if member.id == you {
         return vec![("Leave party".into(), "/leave".into())];
     }
     let mut out = Vec::new();
+    if member.hireling {
+        return out;
+    }
     if party.leader == you && member.online {
         out.push((
             format!("Make {} leader", member.name),
@@ -240,6 +248,16 @@ pub fn member_actions(party: &PartyFromServer, member: &PartyMember, you: i64) -
         out.push((format!("Kick {}", member.name), format!("/kick {}", member.name)));
     }
     out
+}
+
+/// The button that dismisses a hireling from the party you lead, its words and what it sends.
+pub fn dismissal(party: &PartyFromServer, member: &PartyMember, you: i64) -> Option<(String, ClientMessage)> {
+    (member.hireling && party.leader == you).then(|| {
+        (
+            format!("Dismiss {}", member.name),
+            ClientMessage::Dismiss(DismissFromClient { id: member.id }),
+        )
+    })
 }
 
 /// Whether you can invite: with no party, or as its leader.

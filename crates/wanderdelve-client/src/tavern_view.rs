@@ -1,7 +1,10 @@
 //! A Tavern's window: the hirelings it offers, by role, each with its name, origin, class and
-//! specialization, as the server sends them when you ask the Tavern who's looking for work.
+//! specialization, as the server sends them when you ask the Tavern who's looking for work, and
+//! a button to hire each into your party, or into one you start with it.
 
-use wanderdelve_protocol::messages::{ServerMessage, TavernFromServer, TavernHireling};
+use wanderdelve_protocol::messages::{
+    ClientMessage, HireFromClient, PartyFromServer, ServerMessage, TavernFromServer, TavernHireling,
+};
 
 use crate::phone_windows::{OnPhone, Side};
 use crate::theme;
@@ -30,11 +33,16 @@ impl TavernWindow {
         }
     }
 
-    /// Draws the window if it's open.
-    pub fn show(&mut self, ctx: &egui::Context) {
-        let Some(shown) = self.shown.as_ref().filter(|_| self.open) else {
-            return;
-        };
+    /// Draws the window if it's open, for you, `you`, in `party`, and gives what you ask.
+    pub fn show(
+        &mut self,
+        ctx: &egui::Context,
+        party: Option<&PartyFromServer>,
+        you: i64,
+    ) -> Option<ClientMessage> {
+        let shown = self.shown.as_ref().filter(|_| self.open)?;
+        let can_hire = crate::social::can_invite(party, you);
+        let mut asked = None;
         let mut open = true;
         let title = match shown.name.as_str() {
             "" => "Hirelings".to_string(),
@@ -45,15 +53,25 @@ impl TavernWindow {
             .open(&mut open)
             .default_size([340.0, 380.0])
             .on_phone(ctx, Side::Middle)
-            .show(ctx, |ui| list(ui, &shown.hirelings));
+            .show(ctx, |ui| {
+                if let Some(place) = list(ui, &shown.hirelings, can_hire) {
+                    asked = Some(ClientMessage::Hire(HireFromClient {
+                        npc: shown.npc,
+                        place,
+                    }));
+                }
+            });
         self.open = open;
+        asked
     }
 }
 
-fn list(ui: &mut egui::Ui, hirelings: &[TavernHireling]) {
+/// Lists the hirelings, giving the place of one whose Hire you click.
+fn list(ui: &mut egui::Ui, hirelings: &[TavernHireling], can_hire: bool) -> Option<i64> {
+    let mut hired = None;
     if hirelings.is_empty() {
         ui.label(theme::muted("No one's looking for work here."));
-        return;
+        return None;
     }
     egui::ScrollArea::vertical().show(ui, |ui| {
         for (role, heading) in ROLES {
@@ -65,13 +83,25 @@ fn list(ui: &mut egui::Ui, hirelings: &[TavernHireling]) {
             for h in of_role {
                 egui::Frame::group(ui.style()).show(ui, |ui| {
                     ui.set_width(ui.available_width());
-                    ui.label(theme::heading(&h.name, 15.0));
+                    ui.horizontal(|ui| {
+                        ui.label(theme::heading(&h.name, 15.0));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            let hire = ui.add_enabled(can_hire, egui::Button::new("Hire"));
+                            if hire
+                                .on_disabled_hover_text("Only your party's leader can hire.")
+                                .clicked()
+                            {
+                                hired = Some(h.place);
+                            }
+                        });
+                    });
                     ui.label(theme::muted(about(h)));
                 });
             }
             ui.add_space(6.0);
         }
     });
+    hired
 }
 
 /// What the window says of a hireling under its name: "Human Protector Warrior".
