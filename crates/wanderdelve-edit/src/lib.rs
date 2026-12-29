@@ -66,6 +66,9 @@ pub mod cave_brush;
 #[cfg(test)]
 mod cave_brush_tests;
 pub mod cave_caverns;
+mod cave_decals;
+#[cfg(test)]
+mod cave_decals_tests;
 mod cave_draft;
 #[cfg(test)]
 mod cave_draft_tests;

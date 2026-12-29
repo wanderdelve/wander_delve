@@ -313,7 +313,7 @@ impl Dig<'_> {
             .set_row(&mut self.land.records, kind, id, now)
             .map_err(|e| e.to_string())
     }
-    fn cave(&mut self, net: &str, now: Option<Cave>) -> Result<(), String> {
+    pub(crate) fn cave(&mut self, net: &str, now: Option<Cave>) -> Result<(), String> {
         self.stroke
             .set_cave(&mut self.land.caves, net, now)
             .map_err(|e| e.to_string())
@@ -331,7 +331,7 @@ impl Dig<'_> {
             })
             .collect()
     }
-    fn network(&self, op: &Value) -> Result<String, String> {
+    pub(crate) fn network(&self, op: &Value) -> Result<String, String> {
         network(self.land, op)
     }
     /// Puts network `net`'s air as `cols`, and its box in its record.
@@ -516,7 +516,7 @@ fn without_tube(land: &Land, t: &Terrain, id: &str, net: &str) -> Result<Option<
 }
 
 /// The cave operations, by the names `delvedit run` gives them.
-pub const OPS: [&str; 22] = [
+pub const OPS: [&str; 23] = [
     "caveEntrance",
     "caveSet",
     "caveRemove",
@@ -539,6 +539,7 @@ pub const OPS: [&str; 22] = [
     "caveJoin",
     "caveJoinSet",
     "cavePool",
+    "caveDecal",
 ];
 
 impl Editing {
@@ -758,6 +759,7 @@ impl Dig<'_> {
             "caveBrush" => self.brush(t, op),
             "caveLock" => self.lock(op),
             "cavePool" => self.pool(op),
+            "caveDecal" => self.decal(op),
             other => Err(format!("no cave operation {other}")),
         }
     }
