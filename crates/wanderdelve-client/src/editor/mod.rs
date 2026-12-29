@@ -20,6 +20,7 @@ mod builder_tests;
 pub mod cave_draft;
 #[cfg(test)]
 mod cave_draft_tests;
+pub mod cave_floors;
 pub mod cave_hands;
 #[cfg(test)]
 mod cave_hands_tests;

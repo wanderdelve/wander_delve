@@ -114,6 +114,12 @@ impl Editing {
         ))
     }
 
+    /// The Land's ground as it's edited, for a check of its own to walk, such as the cave tools'
+    /// lips: its caves and what's placed on it unsaved too.
+    pub fn cave_ground(&self) -> Result<Ground, String> {
+        Ok(self.ground_as_edited()?.0)
+    }
+
     /// The Land that's open as the game reads it: its records and the package's own as they stand,
     /// such as a structure not yet saved, and the rest as it's saved.
     pub(crate) fn source_as_edited(&self) -> Result<Source, String> {

@@ -388,6 +388,7 @@ impl Preview {
             ground: None,
             figures: Some(self.figures.clone()),
             marks: Vec::new(),
+            left_out: Vec::new(),
             particles: None,
             shapes: None,
         });
@@ -558,6 +559,7 @@ impl Preview {
             ground: Some(stand.lawn.clone()),
             figures: self.beside.then(|| self.figures.clone()),
             marks: Vec::new(),
+            left_out: Vec::new(),
             particles: None,
             shapes: None,
         });

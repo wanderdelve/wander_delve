@@ -188,6 +188,7 @@ pub(in crate::screens::edit) fn picture(h: &mut Window, gpu: &wanderdelve_render
         renderer.ground = view.ground.clone();
         renderer.shapes = view.shapes.clone();
         renderer.figures = view.figures.clone();
+        renderer.left_out = view.left_out.clone();
         renderer.settle(gpu, &view.camera);
         let shot = Offscreen::new(gpu, view.size.0, view.size.1);
         renderer.draw(gpu, &view.camera, &shot.view(), view.size);
@@ -231,4 +232,40 @@ fn flying_down_twice_running_goes_into_the_rock_and_up_comes_out() {
     h.run_steps(2);
     assert_eq!(within(&h), Within::Air);
     assert!(h.query_by_label(super::super::HINT).is_some());
+}
+
+#[test]
+fn the_floor_view_shows_only_floors_coloured_by_who_walks_there_and_finds_the_lips() {
+    use wanderdelve_render::ground::caves::CavesAs;
+    let (_dir, mut h) = window(Harness::builder());
+    open_at(&mut h, 800.0);
+    press(&mut h, "Pick entrances");
+    press(&mut h, "Show only the floors");
+    assert_eq!(h.state().0.caves_shown(), CavesAs::Floors);
+    let drawn = |h: &Window| {
+        let tiles = h.state().0.tiles.clone().expect("the editor's tiles");
+        wanderdelve_render::ground::TileSource::cave_mesh(&*tiles, "cave-1").unwrap()
+    };
+    let floors = drawn(&h);
+    assert!(!floors.is_empty() && floors.iter().all(|v| v.normal[1] > 0.3 && v.ground == 1.0));
+    press(&mut h, "Colour them by who walks there");
+    assert_eq!(h.state().0.caves_shown(), CavesAs::Walkable);
+    let walkable = drawn(&h);
+    assert_eq!(walkable.len(), floors.len());
+    assert_ne!(walkable[0].color, floors[0].color, "coloured by who walks there");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    while h.state().0.caves.floors.finding() {
+        assert!(std::time::Instant::now() < deadline, "never found");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        h.run_ok();
+    }
+    h.run_ok();
+    assert_eq!(h.state().0.caves.floors.failed, None);
+    // Another tool shows the caves as played; coming back shows the floors again.
+    press(&mut h, "Paint");
+    assert_eq!(h.state().0.caves_shown(), CavesAs::Played);
+    assert!(drawn(&h).len() > floors.len(), "walls and roof too");
+    press(&mut h, "Pick entrances");
+    press(&mut h, "Show only the floors");
+    assert_eq!(h.state().0.caves_shown(), CavesAs::Played);
 }

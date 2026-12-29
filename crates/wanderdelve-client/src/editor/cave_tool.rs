@@ -82,6 +82,8 @@ pub struct CaveTool {
     pub draft_hover: Option<super::cave_draft::Placed>,
     /// The tools that work rock by hand, and the rock they're aimed at.
     pub hands: super::cave_hands::Hands,
+    /// How the caves are shown while a cave tool's chosen: as played, or only their floors.
+    pub floors: super::cave_floors::CaveFloors,
     pub aimed: Option<wanderdelve_edit::drawn_caves::CaveHit>,
     /// The join picked, by its id, what the next is like, and the one the pointer would place: the
     /// operation, where it'd go, and why it can't.

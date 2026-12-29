@@ -360,6 +360,7 @@ impl AbilityStage {
             shapes: Some(self.stage.shapes.clone()),
             figures: Some(self.figures.clone()),
             marks: Vec::new(),
+            left_out: Vec::new(),
         });
         ui.ctx()
             .request_repaint_after(std::time::Duration::from_millis(16));

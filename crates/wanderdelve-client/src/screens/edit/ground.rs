@@ -205,6 +205,7 @@ impl EditScreen {
             shapes.extend(self.flow_overlay(ui.ctx(), terrain, around));
         }
         shapes.extend(self.way_shapes(ui.ctx()));
+        shapes.extend(self.lip_shapes(ui.ctx()));
         shapes.extend(self.portal_shapes(ui.ctx()));
         shapes.extend(self.linkstone_shapes(ui.ctx()));
         let ring = |center: Vec3, radius: f32, color: [f32; 3]| {

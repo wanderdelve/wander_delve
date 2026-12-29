@@ -1025,6 +1025,7 @@ impl Session {
             shapes: Some(self.stage.shapes.clone()),
             figures: Some(walking.figures.clone()),
             marks,
+            left_out: Vec::new(),
         });
     }
 }

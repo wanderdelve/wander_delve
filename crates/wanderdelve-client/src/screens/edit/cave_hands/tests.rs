@@ -207,3 +207,23 @@ fn pictures_of_the_hand_tools() {
     h.run_ok();
     picture(&mut h, &gpu, "editor-cave-rock.png");
 }
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
+fn pictures_of_the_floor_view() {
+    use crate::screens::edit::caves::tests::picture;
+    let gpu = wanderdelve_render::Gpu::headless().unwrap();
+    let (_dir, mut h) = inside_of(Harness::builder().wgpu());
+    press(&mut h, "Go outside");
+    let fly = h.state_mut().0.fly.as_mut().unwrap();
+    (fly.at, fly.heading, fly.tilt) = (glam::Vec3::new(880.0, 260.0, 700.0), 60.0, -55.0);
+    h.run_ok();
+    press(&mut h, "Show only the floors");
+    picture(&mut h, &gpu, "editor-cave-floors.png");
+    press(&mut h, "Colour them by who walks there");
+    while h.state().0.caves.floors.finding() {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        h.run_ok();
+    }
+    picture(&mut h, &gpu, "editor-cave-walkable.png");
+}

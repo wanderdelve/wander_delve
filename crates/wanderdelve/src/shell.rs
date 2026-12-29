@@ -575,6 +575,7 @@ impl Open {
         drop(timed);
         world.renderer.settings = step.settings.seeing(view.sight_ft);
         world.renderer.left_out.clone_from(&step.without);
+        world.renderer.left_out.extend(&view.left_out);
         world.renderer.ground_left_out = step.ground;
         world.renderer.placed_lights = step.placed_lights;
         world.renderer.object_reach_ft = step.object_reach_ft;

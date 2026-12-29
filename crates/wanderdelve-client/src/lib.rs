@@ -435,6 +435,8 @@ pub struct WorldView {
     pub figures: Option<wanderdelve_render::characters::figures::SharedFigures>,
     /// The marks over NPCs' heads.
     pub marks: Vec<wanderdelve_render::passes::marks::Mark>,
+    /// Passes left out, such as the ground under the editor's floor view.
+    pub left_out: Vec<&'static str>,
 }
 
 /// The usual port for a game opened to the network: the server's own default.

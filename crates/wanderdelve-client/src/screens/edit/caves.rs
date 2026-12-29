@@ -7,6 +7,8 @@ use std::sync::Arc;
 use wanderdelve_edit::cave_near::cave_slug;
 use wanderdelve_edit::drawn_caves::DrawnCave;
 use wanderdelve_render::camera::Camera;
+use wanderdelve_render::ground::caves::CavesAs;
+use wanderdelve_render::shapes::Shape;
 
 use super::looks::pick_look;
 use super::overlay::{details, turn_keys};
@@ -217,6 +219,7 @@ impl EditScreen {
             Tool::Join => self.join_details(ui),
             _ => self.caves_panel(ui, &caves),
         }
+        self.floors_box(ui);
         if !self.caves.says.is_empty() {
             let said = egui::RichText::new(&self.caves.says);
             ui.separator();
@@ -226,6 +229,61 @@ impl EditScreen {
                 said
             });
         }
+    }
+
+    /// How the caves are drawn while a cave tool's chosen: as played, or only their floors.
+    pub(super) fn caves_shown(&self) -> CavesAs {
+        match self.brush.tool.caves() {
+            true => self.caves.floors.shown,
+            false => CavesAs::Played,
+        }
+    }
+
+    /// Whether the caves are shown as only their floors, and coloured by who walks there.
+    fn floors_box(&mut self, ui: &mut egui::Ui) {
+        ui.separator();
+        let floors = &mut self.caves.floors;
+        let mut only = floors.floors();
+        ui.checkbox(&mut only, "Show only the floors").on_hover_text(
+            "The floors you stand on, with the ground left out, so the caves read as a plan from over them",
+        );
+        if !only {
+            floors.shown = CavesAs::Played;
+            return;
+        }
+        let mut walkable = floors.shown == CavesAs::Walkable;
+        ui.checkbox(&mut walkable, "Colour them by who walks there").on_hover_text(
+            "Green where a character walks, amber where only a mob climbs, and red along each lip a character drops off and can't walk back up",
+        );
+        floors.shown = if walkable {
+            CavesAs::Walkable
+        } else {
+            CavesAs::Floors
+        };
+        if walkable && floors.finding() {
+            ui.label(crate::theme::muted("Finding the lips..."));
+        } else if let Some(why) = floors.failed.as_ref().filter(|_| walkable) {
+            ui.label(crate::theme::muted(format!("The lips can't be found: {why}.")));
+        }
+    }
+
+    /// The lips over the caves' floors, while they're coloured by who walks there.
+    pub(super) fn lip_shapes(&mut self, ctx: &egui::Context) -> Vec<Shape> {
+        let Some(editing) = self.editing.as_ref().filter(|_| self.brush.tool.caves()) else {
+            return Vec::new();
+        };
+        let version = editing.terrain().caves_version();
+        let shapes = self.caves.floors.lips(version, || match editing.cave_ground() {
+            Ok(ground) => Box::new(move || {
+                let lips = wanderdelve_edit::cave_lips::cave_lips(&ground).map_err(|e| e.to_string())?;
+                Ok(wanderdelve_edit::cave_lips::lip_shapes(&lips))
+            }),
+            Err(why) => Box::new(move || Err(why)),
+        });
+        if self.caves.floors.finding() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        }
+        shapes
     }
 
     /// The cave picked, its details and those of the entrance picked.
@@ -409,6 +467,7 @@ impl EditScreen {
         }
         if let Some(tiles) = &self.tiles {
             tiles.show_blocks(tool.works_rock() && self.caves.hands.as_blocks);
+            tiles.show_floors(self.caves_shown());
         }
         self.drop_hands();
         let Some(editing) = self.editing.as_ref().filter(|_| tool.caves()) else {

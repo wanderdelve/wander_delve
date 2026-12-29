@@ -3,7 +3,7 @@
 //! drawn again, and ghosts: objects, structures and slabs shown but not placed, such as the one
 //! under the pointer. An object whose kind no package has is drawn as a pink box.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 
 use wanderdelve_edit::drawn_caves::DrawnCave;
@@ -11,7 +11,7 @@ use wanderdelve_edit::growing::Objects;
 use wanderdelve_edit::terrain::{Draws, Terrain};
 use wanderdelve_ground::{Biomes, CaveEntrance, DrawnTile, Placement, Structure, Thing};
 use wanderdelve_render::ground::TileSource;
-use wanderdelve_render::ground::caves::CaveVertex;
+use wanderdelve_render::ground::caves::{CaveVertex, CavesAs, floors_only};
 use wanderdelve_render::ground::textures::GroundTextures;
 use wanderdelve_render::ground::tiles::{
     CaveNetwork, GhostSlab, GhostStructure, PlacedObject, join_mesh, mesh_on,
@@ -71,6 +71,9 @@ pub struct Tiles {
     ghost_slabs_changed: AtomicBool,
     /// Whether caves are drawn as the blocks they're made of, not as they're played.
     blocks: AtomicBool,
+    /// Whether caves are drawn as only their floors, which goes before the blocks: CavesAs, as
+    /// its number.
+    floors: AtomicU8,
 }
 
 impl Tiles {
@@ -86,6 +89,7 @@ impl Tiles {
             ghost_slabs: Mutex::new(Vec::new()),
             ghost_slabs_changed: AtomicBool::new(false),
             blocks: AtomicBool::new(false),
+            floors: AtomicU8::new(0),
         }
     }
 
@@ -100,9 +104,29 @@ impl Tiles {
         self.blocks.store(blocks, Ordering::Relaxed);
     }
 
+    /// Draws caves as only their floors, or as they're played or as blocks.
+    pub fn show_floors(&self, how: CavesAs) {
+        let n = match how {
+            CavesAs::Played => 0,
+            CavesAs::Floors => 1,
+            CavesAs::Walkable => 2,
+        };
+        self.floors.store(n, Ordering::Relaxed);
+    }
+
+    /// How the caves' floors are drawn.
+    fn floors(&self) -> CavesAs {
+        match self.floors.load(Ordering::Relaxed) {
+            1 => CavesAs::Floors,
+            2 => CavesAs::Walkable,
+            _ => CavesAs::Played,
+        }
+    }
+
     /// `version` of a cave, apart for how it's drawn.
     fn as_drawn(&self, version: u64) -> u64 {
-        version * 2 + u64::from(self.blocks.load(Ordering::Relaxed))
+        let floors = u64::from(self.floors.load(Ordering::Relaxed));
+        (version * 3 + floors) * 2 + u64::from(self.blocks.load(Ordering::Relaxed))
     }
 
     /// Shows `ghosts`, in place of those shown before.
@@ -245,13 +269,21 @@ impl TileSource for Tiles {
     }
 
     fn cave_mesh(&self, slug: &str) -> Option<Vec<CaveVertex>> {
+        let floors = self.floors();
         let joins = self.terrain.cave_joins();
         if let Some(j) = joins.iter().find(|j| j.piece.join.drawn_name() == slug) {
-            return Some(join_mesh(self, &j.piece, &j.theme));
+            return Some(floors_only(join_mesh(self, &j.piece, &j.theme), floors));
         }
         let caves = self.terrain.caves();
         let cave = caves.iter().find(|c| c.slug == slug)?;
         let in_mouth = |x, z| self.terrain.in_mouth(x, z);
+        if floors != CavesAs::Played {
+            let bake = cave.cut_bake();
+            return Some(floors_only(
+                mesh_on(self, &in_mouth, bake.meshes(), &cave.theme),
+                floors,
+            ));
+        }
         if self.blocks.load(Ordering::Relaxed) {
             let (corners, triangles) = cave.cut(cave.blocks(&self.terrain));
             let blocks = std::iter::once((&corners[..], &triangles[..]));

@@ -882,6 +882,10 @@ impl EditScreen {
             shapes: Some(self.shapes.clone()),
             figures: Some(figures),
             marks: Vec::new(),
+            left_out: match self.caves_shown() {
+                wanderdelve_render::ground::caves::CavesAs::Played => Vec::new(),
+                _ => wanderdelve_render::views::FLOORS_LEAVE_OUT.to_vec(),
+            },
         });
     }
 
