@@ -61,3 +61,30 @@ fn sinking_is_refused_without_a_network_or_a_placed_structure() {
     );
     assert!(refused(&mut e, json!({"op": "caveSink", "net": "den"})).contains("give structure"));
 }
+
+#[test]
+fn a_structure_half_in_a_caves_rock_isnt_ready_till_its_sunk() {
+    let (_dir, mut e) = hall();
+    let in_rock = |e: &mut crate::Editing| {
+        let found = e.not_ready().unwrap();
+        found.iter().any(|f| f.kind == "structure" && f.why == "in-rock")
+    };
+    assert!(
+        !in_rock(&mut e),
+        "standing in the rock, out of the cave, it's apart from it"
+    );
+    // Moved to stand half in the passage's end.
+    let r = e
+        .package
+        .lands
+        .get_mut("main")
+        .unwrap()
+        .records
+        .get_mut("placed-structures", "sunk")
+        .unwrap();
+    r.insert("at".into(), json!([952, 8, 790]));
+    assert!(in_rock(&mut e));
+    e.cave_op(&json!({"op": "caveSink", "net": "den", "structure": "sunk"}))
+        .unwrap();
+    assert!(!in_rock(&mut e));
+}

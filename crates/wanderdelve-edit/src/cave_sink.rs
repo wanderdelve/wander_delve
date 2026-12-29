@@ -8,6 +8,7 @@ use wanderdelve_ground::Structure;
 use crate::Editing;
 use crate::cave_air::{Air, Cuts, insert, open};
 use crate::cave_ops::{air_of, only};
+use crate::ready::Found;
 
 /// How far round a structure's floors and over its tops the rock gives way, in feet, so its walls
 /// and roof don't sit in the rock's face.
@@ -44,6 +45,50 @@ impl Editing {
             dig.air(&net, cols)?;
             Ok(json!({"net": net, "structure": id, "columns": opened}))
         })
+    }
+
+    /// The structures buried in a cave that stand partly in its rock: some of their space is the
+    /// network's air and some isn't opened, so the rock's drawn through them.
+    pub(crate) fn sunk_not_ready(&mut self) -> Vec<Found> {
+        let mut out = Vec::new();
+        for placed in self.structures() {
+            let Ok(plan) = self.plan(&placed.structure) else {
+                continue;
+            };
+            let ground = self.terrain.height_at(placed.at[0], placed.at[2]);
+            if !wanderdelve_ground::buried(wanderdelve_ground::ground_top(&plan), placed.at[1], ground) {
+                continue;
+            }
+            let space = space_of(&plan, placed.at, placed.turn);
+            let land = &self.package.lands[&self.land];
+            for net in land.caves.nets() {
+                let air = air_of(land, net);
+                let (mut meets, mut short) = (false, false);
+                for (key, col) in &space {
+                    let here = air.get(key).map(Vec::as_slice).unwrap_or_default();
+                    for s in col {
+                        meets |= here.iter().any(|a| a.lo < s.hi && s.lo < a.hi);
+                        short |= !here.iter().any(|a| a.lo <= s.lo && s.hi <= a.hi);
+                    }
+                }
+                if meets && short {
+                    out.push(Found {
+                        kind: "structure",
+                        id: placed.id.clone(),
+                        name: placed.id.clone(),
+                        why: "in-rock".into(),
+                        say: format!("it stands partly in {net}'s rock, which is drawn through it"),
+                        fixes: vec![format!(
+                            "open its space in {net}: {{\"op\": \"caveSink\", \"net\": \"{net}\", \"structure\": \"{}\"}}",
+                            placed.id
+                        )],
+                        at: Some([placed.at[0], placed.at[2]]),
+                        ..Found::default()
+                    });
+                }
+            }
+        }
+        out
     }
 }
 

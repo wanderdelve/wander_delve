@@ -69,7 +69,8 @@ pub struct Found {
 }
 
 impl Editing {
-    /// What on the Land isn't ready: its roads, units, caves, their joins, zones, portals and
+    /// What on the Land isn't ready: its roads, units, caves, their joins, structures standing
+    /// partly in a cave's rock, zones, portals and
     /// Linkstones, in that order, then the mobs that could attack players where they arrive, on an
     /// instanced Land the ways through it, and units naming a group no flow has. Last comes each
     /// flow's design stages in turn, marked with its flow.
@@ -79,6 +80,7 @@ impl Editing {
         out.extend(self.switches_not_ready());
         out.extend(self.caves_not_ready());
         out.extend(self.joins_not_ready());
+        out.extend(self.sunk_not_ready());
         out.extend(self.zones_not_ready());
         out.extend(self.portals_not_ready());
         out.extend(self.portal_places_not_ready());
