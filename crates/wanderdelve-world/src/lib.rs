@@ -27,6 +27,9 @@ pub mod gathering;
 pub mod groups;
 #[cfg(test)]
 mod groups_tests;
+pub mod hirelings;
+#[cfg(test)]
+mod hirelings_tests;
 pub mod items;
 pub mod joins;
 #[cfg(test)]
