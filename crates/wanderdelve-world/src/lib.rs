@@ -37,6 +37,9 @@ pub mod loot;
 pub mod masses;
 #[cfg(test)]
 mod masses_tests;
+pub mod names;
+#[cfg(test)]
+mod names_tests;
 mod objectkinds;
 pub mod professions;
 pub mod quests;
@@ -128,6 +131,8 @@ pub struct World {
     pub items: Arc<Library>,
     /// The loot tables lootable objects roll, stock and its own, by id.
     pub loot_tables: BTreeMap<String, LootTable>,
+    /// Every origin's names, for the people the game makes, such as hirelings.
+    pub names: names::Names,
     /// What each of its professions adds to what mobs drop, by profession id, its items by full id.
     pub profession_drops: BTreeMap<String, Vec<ProfessionDrop>>,
     /// Its package's content, shared with each continent's ground.
@@ -629,6 +634,7 @@ impl World {
             graveyards: land_graveyards(&source),
             items: Arc::new(library),
             loot_tables,
+            names: names::read_names(&source),
             profession_drops,
             locations: zones::read_locations(&source, &keys),
             areas,

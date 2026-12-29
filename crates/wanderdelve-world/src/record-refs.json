@@ -1163,6 +1163,18 @@
       }
     }
   },
+  "names": {
+    "root": {
+      "props": {
+        "origin": {
+          "refers": "origin"
+        }
+      },
+      "needs": [
+        "origin"
+      ]
+    }
+  },
   "npcs": {
     "root": {
       "props": {

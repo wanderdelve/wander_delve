@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "names.schema.json",
+  "title": "names/<id>.json",
+  "description": "Names for an origin's people, such as the hirelings a Tavern offers: given names by which way a look leans, and family names. Every names record for an origin adds to its lists, so a World can add to a package's; a World's change to a package's record, by $overrides, can replace its lists. An origin with no names gets the game's own.",
+  "type": "object",
+  "required": ["id", "origin"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "origin": {
+      "x-refers": "origin",
+      "type": "string",
+      "minLength": 1,
+      "description": "the origin these names are for"
+    },
+    "feminine": {
+      "$ref": "#/$defs/names",
+      "description": "given names for looks that lean feminine"
+    },
+    "masculine": {
+      "$ref": "#/$defs/names",
+      "description": "given names for looks that lean masculine"
+    },
+    "either": {
+      "$ref": "#/$defs/names",
+      "description": "given names for any look"
+    },
+    "family": {
+      "$ref": "#/$defs/names",
+      "description": "family names, said after the given name"
+    }
+  },
+  "$defs": {
+    "names": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}
