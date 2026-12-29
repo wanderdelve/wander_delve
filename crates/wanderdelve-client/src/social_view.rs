@@ -227,7 +227,7 @@ impl SocialWindow {
             }
         } else {
             ui.label(theme::muted(
-                "You aren't in a party. Invite someone by name below to start one with them. A party holds 5.",
+                "You aren't in a party. Invite someone by name below to start one with them.",
             ));
         }
         ui.add_space(6.0);

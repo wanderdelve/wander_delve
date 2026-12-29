@@ -360,3 +360,31 @@ fn a_player_is_found_by_name_whichever_character_it_plays() {
     game.command(1, "/ignore dee");
     assert_eq!(last_log(&mut a), "reply: You're ignoring Dee now.");
 }
+
+#[test]
+fn a_party_takes_as_many_as_join() {
+    let mut game = Game::new(test_world(), None).without_ground();
+    let names = ["Ada", "Bob", "Cy", "Dee", "Eve", "Fay", "Gus", "Hal"];
+    let mut conns: Vec<Conn> = names
+        .iter()
+        .enumerate()
+        .map(|(k, name)| enter(&mut game, person(k as i64 + 1, name)).1)
+        .collect();
+    for (k, name) in names.iter().enumerate().skip(1) {
+        game.command(1, &format!("/invite {}", name.to_lowercase()));
+        game.command(k as i64 + 1, "/accept");
+    }
+    let heard = conns[0].heard();
+    let party = of_type(&heard, "party");
+    let last = party.last().expect("the party");
+    assert_eq!(last["members"].as_array().unwrap().len(), names.len());
+    assert!(
+        !of_type(&heard, "log")
+            .iter()
+            .any(|m| m["text"].as_str().unwrap().contains("full")),
+        "a party said it's full"
+    );
+    for conn in &mut conns {
+        conn.heard();
+    }
+}

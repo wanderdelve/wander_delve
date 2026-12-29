@@ -1,4 +1,4 @@
-//! Parties (game/party.go, partystatus.go): up to PARTY_MOST characters who play together. One
+//! Parties (game/party.go, partystatus.go): characters who play together, as many as join. One
 //! leads: they invite, kick and pass the lead on. Someone not in a party who invites another
 //! starts one, led by them, when the other accepts. An invite lasts INVITE_FOR seconds. Members
 //! stay in it while they're away, shown as offline, and the lead passes to the next member online
@@ -17,7 +17,6 @@ use wanderdelve_protocol::messages::{
 
 use super::Game;
 
-pub const PARTY_MOST: usize = 5;
 /// How long an invite lasts, in seconds.
 pub const INVITE_FOR: f64 = 60.0;
 /// How often a member's party frame can go out while it changes, in seconds.
@@ -172,9 +171,6 @@ impl Game {
         if theirs.is_some() {
             return Err(format!("{oname} is in a party already."));
         }
-        if self.party(id).is_some_and(|pt| pt.members.len() >= PARTY_MOST) {
-            return Err(format!("Your party is full: it has {PARTY_MOST}."));
-        }
         let now = self.seconds();
         if let Some(inv) = self.combat.state.parties.invites.get(&o)
             && now - inv.at < INVITE_FOR
@@ -245,9 +241,6 @@ impl Game {
                 let pt = &self.combat.state.parties.list[&n];
                 if pt.leader != inv.from {
                     return Err(format!("{} doesn't lead their party any more.", inv.from_name));
-                }
-                if pt.members.len() >= PARTY_MOST {
-                    return Err(format!("{}'s party is full.", inv.from_name));
                 }
                 n
             }
