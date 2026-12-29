@@ -385,7 +385,11 @@ pub fn people(from: &Path) -> anyhow::Result<Vec<(String, Model)>> {
                 model.parts.push(part);
             }
         }
-        model.extras["options"] = json!(options);
+        // What's worn together goes on after what it's made of, its pieces among them.
+        let (together, alone): (Vec<Value>, Vec<Value>) = options
+            .into_iter()
+            .partition(|o| o["key"].as_str().is_some_and(|k| k.contains('+')));
+        model.extras["options"] = json!(alone.into_iter().chain(together).collect::<Vec<_>>());
         out.push((format!("person-{name}"), model));
     }
     Ok(out)

@@ -364,3 +364,57 @@ fn what_a_body_wears_together_is_its_trappings_bare_hands_and_each_loadouts_armo
         ]
     );
 }
+
+#[test]
+fn a_cultists_files_read_back_with_what_they_wear_together_and_the_limb_they_gave_up() {
+    let mut some: Vec<Choice> = choices()
+        .into_iter()
+        .filter(|c| (c.key == "armor:chest" && c.value == "cloth") || (c.key == "hands" && c.value == "bare"))
+        .collect();
+    some.extend(super::people::trapping_choices(&["habit", "cowl", "tongue-arm"]));
+    let pair = |k: &str, v: &str| (k.to_string(), v.to_string());
+    let together = vec![vec![
+        pair("trappings", "habit"),
+        pair("trappings", "cowl"),
+        pair("trappings", "tongue-arm"),
+        pair("armor:chest", "cloth"),
+        pair("hands", "bare"),
+    ]];
+    let bodies = sample_bodies();
+    let model = super::export::export_person_with("male", &some, &together, None);
+    // The habit is cut over the robe, which is worn together.
+    let keys: Vec<&str> = model.extras["options"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|o| o["key"].as_str())
+        .collect();
+    assert!(keys.contains(&"armor:chest+trappings"), "{keys:?}");
+    let root = tempfile::tempdir().unwrap();
+    super::people::write_these(
+        super::people::person_files(&bodies, &model, "broad", &Default::default()),
+        root.path(),
+    )
+    .unwrap();
+    let imported = super::import::people(root.path()).unwrap().remove(0).1;
+    let raw = json!({"body": "humanoid", "bodyType": "male", "hair": "bald", "hands": "bare",
+        "trappings": ["habit", "cowl", "tongue-arm"],
+        "armor": {"chest": {"type": "cloth", "style": "plain", "colors": ["#4d453b", "#4a3e30"]}}});
+    let look = super::look::Look::from_value(&raw);
+    let counts = |m: &super::body::BodyMesh| {
+        let mut out: std::collections::BTreeMap<String, usize> = Default::default();
+        for &p in &m.parts {
+            *out.entry(m.part_names[p as usize].clone()).or_default() += 1;
+        }
+        out
+    };
+    let want = counts(&super::export::person_as(&raw, false, true));
+    assert_eq!(
+        counts(&super::assemble::put_together(&model, &look, &bodies)),
+        want
+    );
+    assert_eq!(
+        counts(&super::assemble::put_together(&imported, &look, &bodies)),
+        want
+    );
+}

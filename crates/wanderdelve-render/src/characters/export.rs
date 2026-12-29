@@ -982,7 +982,7 @@ fn export_with(
         } else {
             ends(&raw, build, sliders)
         };
-        if !with_ends.is_empty() {
+        if !changed.is_empty() {
             g.bones_of(&with, &with_ends);
         }
         let with_end_pieces: Vec<_> = with_ends.iter().map(pieces).collect();

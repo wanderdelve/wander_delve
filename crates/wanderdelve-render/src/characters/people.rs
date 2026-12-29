@@ -140,7 +140,8 @@ fn meta(name: &str, file: &str, model: &Model, what: Value) -> Value {
 
 /// A person model's body: its parts and options but its armor's, and its clips.
 fn body_of(model: &Model) -> Model {
-    let armor = |name: &str| name.starts_with("armor:");
+    // Armor goes in its pieces; what's worn together with it stays in the body.
+    let armor = |name: &str| name.starts_with("armor:") && !name.contains('+');
     let mut body = model.clone();
     body.parts.retain(|p| !armor(&p.name));
     if let Some(options) = body.extras["options"].as_array_mut() {
