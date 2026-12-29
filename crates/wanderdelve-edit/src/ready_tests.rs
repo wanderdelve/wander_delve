@@ -129,6 +129,43 @@ fn a_cave_with_a_part_cut_off_is_listed_and_units_on_its_floor_are_fine() {
 }
 
 #[test]
+fn a_cave_with_no_mouth_is_reached_by_a_portal_end_on_its_floor() {
+    let (_dir, mut e) = hill();
+    let caverns = json!([{"id": "a", "shape": "dome", "at": [900, 8, 800], "size": [40, 20, 40]},
+        {"id": "b", "shape": "dome", "at": [1000, 8, 900], "size": [40, 20, 40]}]);
+    dig(
+        &mut e,
+        json!({"op": "caveRoughOut", "net": "deep", "caverns": caverns, "connections": []}),
+    );
+    let floor = e.cave_ways("deep").unwrap().unreached;
+    assert!(!floor.is_empty(), "one hollow is cut off from the other");
+
+    let on_floor = crate::portals::PortalChange {
+        y: Some(8.0),
+        open: Some(true),
+        ..Default::default()
+    };
+    e.add_portal("way-in", [1000.0, 900.0], &on_floor).unwrap();
+    let unreached = e.cave_ways("deep").unwrap().unreached;
+    assert!(
+        !unreached.is_empty() && unreached.iter().all(|s| s[0] < 920.0),
+        "{unreached:?}"
+    );
+    let found = e.caves_not_ready();
+    assert!(
+        found.iter().all(|f| f.spots.iter().all(|s| s[0] < 920.0)),
+        "{found:?}"
+    );
+
+    for (at, size) in [([950, 14, 800], [116, 12, 16]), ([1000, 14, 850], [16, 12, 116])] {
+        let way = json!({"op": "caveBrush", "net": "deep", "work": "carve", "shape": "box",
+            "at": at, "size": size});
+        dig(&mut e, way);
+    }
+    assert_eq!(e.cave_ways("deep").unwrap().unreached, Vec::<[f64; 3]>::new());
+}
+
+#[test]
 fn lore_that_isnt_there_or_has_changed_is_listed_and_a_world_needs_origins() {
     let (dir, mut e) = open();
     let mut c = Catalog::open(dir.path()).unwrap();

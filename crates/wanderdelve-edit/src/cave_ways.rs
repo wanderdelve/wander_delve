@@ -3,8 +3,8 @@
 //! column's air with room to stand in. You walk from one to the next column's where its floor rises
 //! no more than the walkable slope allows, or drop to one any distance below, with room through the
 //! gap either way. The spans the ground cuts through are where the cave opens, and outside joins
-//! them all. A join leads from one network into another, so a network with no mouth can open through
-//! one that has one. Every spot has to be reached from outside and get back out.
+//! them all, as do the portal ends and Linkstones standing on a cave's floor. A join leads from one
+//! network into another, so a network with no mouth can open through one that has one. Every spot has to be reached from outside and get back out.
 use crate::Editing;
 use crate::cave_air::{Air, Cuts, unpack};
 use crate::cave_joins::{self, floor_near, front};
@@ -175,9 +175,23 @@ impl Editing {
                 _ => {}
             }
         }
+        // A portal end or Linkstone standing on a network's floor takes you in and out of it.
+        for at in self.ways_out_by_link() {
+            if let Some(k) = (0..nets.len()).find(|&k| floor_near(&nets[k], at[0], at[2], at[1]).is_some()) {
+                doors.push((k, at));
+            }
+        }
         Some(ways_through(&nets, &joins, &doors, |column, air| {
             self.opens(column, air)
         }))
+    }
+
+    /// Where the Land's portal ends and Linkstones stand, each a way in and out of a cave it's in.
+    fn ways_out_by_link(&self) -> Vec<[f64; 3]> {
+        let portals = self.portals().into_iter().map(|p| p.at);
+        portals
+            .chain(self.linkstones().into_iter().map(|l| l.at))
+            .collect()
     }
 
     /// Whether the ground opens into a column's air at (x, z): it's marked open, or the ground's
@@ -236,6 +250,7 @@ impl Editing {
             }
             let net_at = |p: [f64; 3]| ground.cave_net(p[0], p[1] + 1.0, p[2]).ok().flatten();
             let inside = |p: [f64; 3]| net_at(p).is_some_and(|n| names.contains(&n.as_str()));
+            outs.extend(self.ways_out_by_link().into_iter().filter(|&at| inside(at)));
             let Some(found) = crate::cave_floors::stuck(&ground, &mouths, &outs, inside) else {
                 continue;
             };
