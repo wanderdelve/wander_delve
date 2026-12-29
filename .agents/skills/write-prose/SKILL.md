@@ -5,7 +5,7 @@ description: Write what NPCs say: quest offers, summaries, waiting lines and han
 
 # Write what NPCs say
 
-People in the world talk in whole, ordinary sentences. Their character shows in what they notice, the words they pick and how they put things, not in clipped or broken rhythm. Write each text in its speaker's voice, from their [note](../build-zone/story.md) and the lore it touches, then check it with `check.py`.
+People in the world talk in whole, ordinary sentences. Their character shows in what they notice, the words they pick and how they put things, not in clipped or broken rhythm. Write each text in its speaker's voice, from their [note](../build-zone/story.md) and the lore it touches, then check it with `check.py`. A voice is what the player can hear: words, manner and habits that show in the text. Leave out traits that only the speaker would know, such as holding back a name that the player already sees over their head.
 
 ## Sizes
 
@@ -51,7 +51,7 @@ This is how it should read:
 
 **Waiting.** What the giver says while you're at it. Most often a question about the task ("Have you found the ledger yet?"). Sometimes a reminder of where to go, or a word about something else entirely, as people do.
 
-**The hand-in (`done`).** Open on a reaction to what's brought, often a question or an exclamation that echoes it ("The lamp! Where did you find it?"). Then say what it means to the speaker, in one to three ordinary sentences. Many end on a turn: a reveal, a complaint or a dry joke. Where it opens a quest from someone else, name them and where they are. A trouble that stays isn't solved: say how it goes on.
+**The hand-in (`done`).** Open on a reaction to what's brought, often a question or an exclamation that echoes it ("The lamp! Where did you find it?"). Then say what it means to the speaker, in one to three ordinary sentences. Many end on a turn: a reveal, a complaint or a dry joke. Where it opens a quest from someone else, name them and where they are. A trouble that stays isn't solved: say how it goes on. Nobody moves, leaves or changes job because of a quest, since the world doesn't change for one player: they stay where they stand, and their later lines say how they carry on there.
 
 **Dialogue.** A greeting matches the speaker's work. A guard or a ferryman asks what you want in a few words. An innkeeper welcomes you in a sentence or two. A trainer or a seller says a line about their trade. Anyone with a story says a couple of sentences in character that hint at it. Choices are short, plain questions or answers in the player's voice.
 
