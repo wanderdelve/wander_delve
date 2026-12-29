@@ -47,6 +47,9 @@ pub struct Variation {
     /// Blotches of another colour, such as lichen, soot or salt.
     #[serde(default)]
     pub patches: Option<Patches>,
+    /// Thin lines of another mineral in the cracks between blocks of its rock, glowing or not.
+    #[serde(default)]
+    pub veins: Option<Veins>,
     /// How strongly its textures' light and dark show, as a power: 0.65 where it says none.
     #[serde(default)]
     pub contrast: Option<f64>,
@@ -85,6 +88,45 @@ pub struct Patches {
     pub size: f64,
     #[serde(default = "patch_share")]
     pub share: f64,
+}
+
+/// Veins: lines in their colour, sRGB, `strength` of the way to it, round blocks about `size`
+/// feet across, `width` of a block wide, with finer veins between them `fine` as strong; and how
+/// they glow, if they do.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Veins {
+    pub color: [u8; 3],
+    #[serde(default = "vein_strength")]
+    pub strength: f64,
+    #[serde(default = "vein_size")]
+    pub size: f64,
+    #[serde(default = "vein_width")]
+    pub width: f64,
+    #[serde(default = "half")]
+    pub fine: f64,
+    #[serde(default)]
+    pub glow: Option<VeinGlow>,
+}
+
+/// How veins glow: the colour they shine by themselves, sRGB, and how much of their light is
+/// theirs rather than the cave's, 0 to 1.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct VeinGlow {
+    pub color: [u8; 3],
+    #[serde(default = "vein_strength")]
+    pub share: f64,
+}
+
+fn vein_strength() -> f64 {
+    0.8
+}
+
+fn vein_size() -> f64 {
+    24.0
+}
+
+fn vein_width() -> f64 {
+    0.04
 }
 
 fn strata_every() -> f64 {
@@ -228,5 +270,21 @@ mod tests {
         assert_eq!(v.streaks.unwrap().strength, 0.3);
         assert_eq!(v.patches.map(|p| (p.size, p.share)), Some((8.0, 0.1)));
         assert_eq!((v.contrast, v.wear, v.sheen), (Some(0.9), Some(1.0), Some(0.4)));
+        let lava = read(
+            r#"{"rock":[1,2,3],"floor":[4,5,6],"grain":"jagged",
+            "veins":{"color":[120,30,10],"glow":{"color":[255,110,30]}}}"#,
+        );
+        let veins = lava.variation.veins.unwrap();
+        assert_eq!(
+            (veins.strength, veins.size, veins.width, veins.fine),
+            (0.8, 24.0, 0.04, 0.5)
+        );
+        assert_eq!(
+            veins.glow,
+            Some(VeinGlow {
+                color: [255, 110, 30],
+                share: 0.8
+            })
+        );
     }
 }

@@ -214,6 +214,27 @@ fn a_themes_rock_variation_gets_a_row_shared_by_every_theme_varied_alike() {
         "spacing, patch size, contrast, sheen"
     );
     assert_eq!(row[4][0], 1.2, "the usual wear");
+    assert_eq!(row[5][3], 0.0, "no veins");
+    let mut lava = basalt.clone();
+    lava.variation.veins = Some(wanderdelve_ground::cave_themes::Veins {
+        color: [255, 0, 0],
+        strength: 0.5,
+        size: 20.0,
+        width: 0.9,
+        fine: 0.25,
+        glow: Some(wanderdelve_ground::cave_themes::VeinGlow {
+            color: [255, 0, 0],
+            share: 0.75,
+        }),
+    });
+    let lava = variation_row(&lava);
+    assert_eq!(lava[5], [1.0, 0.0, 0.0, 0.5]);
+    assert_eq!(
+        lava[6],
+        [20.0, 0.5, 0.25, 0.75],
+        "size, width at most half a block, fine, glow"
+    );
+    assert_eq!(lava[7], [1.0, 0.0, 0.0, 0.0], "the glow's colour, linear");
     let mut smooth = CaveTheme::plain(false);
     smooth.grain = "smooth".into();
     assert_eq!(variation_row(&smooth)[3][3], 1.0, "smooth rock shines");

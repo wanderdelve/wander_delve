@@ -9,6 +9,7 @@ use std::thread::JoinHandle;
 
 use wgpu::util::DeviceExt;
 
+use crate::ground::cave_veins::{VEIN_PX, vein_mask};
 use crate::ground::caves::{CaveVertex, VARIATIONS_MAX, VariationRow, variations};
 use crate::ground::loader::Shared;
 use crate::ground::tiles::CaveNetwork;
@@ -128,7 +129,7 @@ pub struct CavePass {
 }
 
 /// The rock variations of the themes networks are drawn in (`ground::caves::variations`), a row
-/// each, on the GPU, and how many of them are there.
+/// each, on the GPU, and how many of them are there; and the mask their veins are drawn from.
 struct Variations {
     layout: wgpu::BindGroupLayout,
     texture: wgpu::Texture,
@@ -137,19 +138,37 @@ struct Variations {
 }
 
 impl Variations {
-    fn new(device: &wgpu::Device) -> Variations {
+    fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Variations {
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("cave variations"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
                 },
-                count: None,
-            }],
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
         });
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("cave variations"),
@@ -166,13 +185,52 @@ impl Variations {
             view_formats: &[],
         });
         let view = texture.create_view(&Default::default());
+        let px = VEIN_PX as u32;
+        let veins = device.create_texture_with_data(
+            queue,
+            &wgpu::TextureDescriptor {
+                label: Some("cave veins"),
+                size: wgpu::Extent3d {
+                    width: px,
+                    height: px,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8Unorm,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+            },
+            wgpu::util::TextureDataOrder::LayerMajor,
+            &vein_mask(),
+        );
+        let veins_view = veins.create_view(&Default::default());
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("cave veins"),
+            address_mode_u: wgpu::AddressMode::Repeat,
+            address_mode_v: wgpu::AddressMode::Repeat,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
         let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("cave variations"),
             layout: &layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(&view),
-            }],
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&veins_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Sampler(&sampler),
+                },
+            ],
         });
         Variations {
             layout,
@@ -235,7 +293,7 @@ impl CavePass {
     pub fn new(context: &Context<'_>, paint: SharedPaint) -> CavePass {
         let device = context.device;
         let module = shader(context, "caves", include_str!("caves.wgsl"));
-        let table = Variations::new(device);
+        let table = Variations::new(device, context.queue);
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("caves"),
             bind_group_layouts: &[

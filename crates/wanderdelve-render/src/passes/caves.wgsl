@@ -39,8 +39,15 @@ const FACING = vec2<f32>(0.25, 0.55);
 // Each look's texture: its layer, repeats a foot and whether it has one; then its tint.
 @group(1) @binding(1) var paint_looks: texture_2d<f32>;
 @group(1) @binding(2) var paint_repeat: sampler;
-// Each theme's rock variation, a row each (ground/caves.rs's VariationRow).
+// Each theme's rock variation, a row each (ground/caves.rs's VariationRow), and the mask veins
+// are drawn from (ground/cave_veins.rs): how far from a coarse vein in red and a fine one in green.
 @group(2) @binding(0) var variations: texture_2d<f32>;
+@group(2) @binding(1) var vein_mask: texture_2d<f32>;
+@group(2) @binding(2) var vein_repeat: sampler;
+// How many coarse cells the mask has on a side, and how far from an edge, a share of a cell, its
+// most is.
+const VEIN_CELLS: f32 = 6.0;
+const VEIN_REACH: f32 = 0.5;
 
 // A theme's rock variation: strata, streaks and patches, each a colour (sRGB 0 to 1) and how much
 // of it there is; strata's spacing, patches' size, its contrast and its sheen; and its wear.
@@ -50,16 +57,61 @@ struct Vary {
     patches: vec4<f32>,
     sizes: vec4<f32>,
     wear: f32,
+    // Veins' colour and strength; their size, width, fine veins' strength and glow's share; and
+    // the glow's colour, linear.
+    veins: vec4<f32>,
+    vein_sizes: vec4<f32>,
+    glow: vec3<f32>,
 }
 
 // Row `id`'s variation, or none, as smooth grain has a sheen and the rest don't, for -1.
 fn vary_of(id: f32, theme: f32) -> Vary {
     if id < -0.5 {
         let sheen = select(0.0, 1.0, abs(theme - 1.0) < 0.5);
-        return Vary(vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(6.0, 8.0, CONTRAST, sheen), WORN_LIGHT);
+        let none = vec4<f32>(0.0);
+        return Vary(none, none, none, vec4<f32>(6.0, 8.0, CONTRAST, sheen), WORN_LIGHT, none, none, vec3<f32>(0.0));
     }
     let row = u32(id + 0.5);
-    return Vary(vary_at(0u, row), vary_at(1u, row), vary_at(2u, row), vary_at(3u, row), vary_at(4u, row).x);
+    return Vary(
+        vary_at(0u, row),
+        vary_at(1u, row),
+        vary_at(2u, row),
+        vary_at(3u, row),
+        vary_at(4u, row).x,
+        vary_at(5u, row),
+        vary_at(6u, row),
+        vary_at(7u, row).rgb,
+    );
+}
+
+// How much of a vein there is at p, 0 to 1, laid from the planes w weighs as textures are, dx and
+// dy the pixel's steps; and in y how near it is, for the glow round it. The mask's cells are
+// even, so they're wandered by noise, and each vein swells, thins and pinches out along its way,
+// as real ones do.
+fn veins_at(v: Vary, p: vec3<f32>, w: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>) -> vec2<f32> {
+    let s = 1.0 / (v.vein_sizes.x * VEIN_CELLS);
+    let k = 1.5 / v.vein_sizes.x;
+    let wander = vec3<f32>(cave_noise(p * k), cave_noise(p * k + 17.0), cave_noise(p * k + 31.0)) - 0.5;
+    let q = (p + wander * v.vein_sizes.x * 0.45) * s;
+    var d = vec2<f32>(0.0);
+    if w.y > 0.01 {
+        d += textureSampleGrad(vein_mask, vein_repeat, q.xz, dx.xz * s, dy.xz * s).rg * w.y;
+    }
+    if w.x > 0.01 {
+        d += textureSampleGrad(vein_mask, vein_repeat, q.zy, dx.zy * s, dy.zy * s).rg * w.x;
+    }
+    if w.z > 0.01 {
+        d += textureSampleGrad(vein_mask, vein_repeat, q.xy, dx.xy * s, dy.xy * s).rg * w.z;
+    }
+    let swell = cave_noise(p * k * 2.0);
+    let width = v.vein_sizes.y / VEIN_REACH * (0.35 + 1.3 * swell);
+    let soft = 0.04;
+    let coarse = (1.0 - smoothstep(width, width + soft, d.x)) * smoothstep(0.12, 0.3, swell);
+    let thin = v.vein_sizes.y / VEIN_REACH * 0.5;
+    let fine_there = smoothstep(0.45, 0.6, cave_noise(p * k * 3.0 + 7.0));
+    let fine = (1.0 - smoothstep(thin, thin + soft, d.y)) * v.vein_sizes.z * fine_there;
+    let near = 1.0 - smoothstep(width, width * 5.0 + 0.05, d.x);
+    return vec2<f32>(max(coarse, fine), near);
 }
 
 fn vary_at(x: u32, row: u32) -> vec4<f32> {
@@ -290,7 +342,12 @@ fn fs(in: CaveOut) -> @location(0) vec4<f32> {
     let level = smoothstep(FLOOR_FROM.x, FLOOR_FROM.y, min(smooth_n.y, facet.y + 0.15));
     let floored = smoothstep(0.25, 0.75, level + (on_floor.y - on_rock.y) * level * (1.0 - level) * 2.0);
     let texture = mix(mix(on_rock.x, on_floor.x, floored), 1.0, to_ground);
-    let rock = varied(in.color, v, in.at, smooth_n);
+    var rock = varied(in.color, v, in.at, smooth_n);
+    var vein = vec2<f32>(0.0);
+    if v.veins.w > 0.0 {
+        vein = veins_at(v, in.at, w, dx, dy);
+        rock = mix(rock, v.veins.rgb, v.veins.w * vein.x);
+    }
     let own = mix(rock * mix(1.0, v.wear, worn), in.ground_color, to_ground);
     let grain_share = (1.0 - to_ground) * mix(1.0, WORN_GRAIN, worn);
     let n = cave_bump(base, in.at, in.theme, stone.x, stone.y * grain_share);
@@ -305,6 +362,12 @@ fn fs(in: CaveOut) -> @location(0) vec4<f32> {
         let to_eye = normalize(frame.camera.xyz - in.at);
         let glance = pow(1.0 - max(dot(n, to_eye), 0.0), 4.0);
         color += vec3<f32>(0.16, 0.18, 0.22) * glance * v.sizes.w;
+    }
+    // Glowing veins shine by themselves, and warm the rock just round them.
+    if v.vein_sizes.w > 0.0 {
+        let share = v.vein_sizes.w;
+        color = mix(color, v.glow * 1.6, share * vein.x);
+        color += v.glow * share * 0.2 * vein.y * (1.0 - vein.x);
     }
     let shown = mix(to_srgb(color), frame.cave_fog.rgb, smoothstep(frame.cave_air.z, frame.cave_air.w, ft));
     return vec4<f32>(shown, 1.0);

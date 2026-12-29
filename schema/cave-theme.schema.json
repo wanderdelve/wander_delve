@@ -74,6 +74,29 @@
         "share": {"$ref": "#/$defs/share", "description": "how much of the rock they cover; 0.3 where left out"}
       }
     },
+    "veins": {
+      "type": "object",
+      "description": "thin lines of another mineral in the cracks between blocks of its rock, wandering, swelling and pinching out, with finer ones between; they may glow, as lava seams or glowing crystal do",
+      "required": ["color"],
+      "additionalProperties": false,
+      "properties": {
+        "color": {"$ref": "#/$defs/rgb", "description": "the veins' colour, sRGB"},
+        "strength": {"$ref": "#/$defs/share", "description": "how far toward their colour the veins go; 0.8 where left out"},
+        "size": {"type": "number", "minimum": 1, "description": "about how many feet across the blocks between veins are; 24 where left out"},
+        "width": {"type": "number", "minimum": 0, "maximum": 0.5, "description": "how wide the veins are, a share of a block; 0.04 where left out"},
+        "fine": {"$ref": "#/$defs/share", "description": "how strong the fine veins between are; 0.5 where left out"},
+        "glow": {
+          "type": "object",
+          "description": "how the veins glow, shining by themselves and warming the rock round them",
+          "required": ["color"],
+          "additionalProperties": false,
+          "properties": {
+            "color": {"$ref": "#/$defs/rgb", "description": "the colour they shine, sRGB"},
+            "share": {"$ref": "#/$defs/share", "description": "how much of their light is their own rather than the cave's; 0.8 where left out"}
+          }
+        }
+      }
+    },
     "contrast": {
       "type": "number",
       "minimum": 0,

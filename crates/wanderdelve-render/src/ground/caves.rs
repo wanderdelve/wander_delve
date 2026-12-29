@@ -46,8 +46,10 @@ pub const VARIATIONS_MAX: usize = 256;
 
 /// A theme's rock variation as the cave shader reads it (passes/caves.wgsl's `vary_of`): its
 /// strata's colour and strength, its streaks', its patches' colour and share, then its strata's
-/// spacing, its patches' size, its contrast and its sheen, then its wear. Colours are sRGB 0 to 1.
-pub type VariationRow = [[f32; 4]; 5];
+/// spacing, its patches' size, its contrast and its sheen, then its wear; then its veins' colour
+/// and strength, their size, width, fine veins' strength and glow's share, and their glow's
+/// colour. Colours are sRGB 0 to 1, but the glow's, which is linear.
+pub type VariationRow = [[f32; 4]; 8];
 
 /// Every theme's rock variation the meshes made so far have needed, each once, a row each.
 static VARIATIONS: std::sync::Mutex<Vec<VariationRow>> = std::sync::Mutex::new(Vec::new());
@@ -69,12 +71,30 @@ pub fn variation_row(theme: &CaveTheme) -> VariationRow {
     let sheen = v.sheen.unwrap_or(if smooth { 1.0 } else { 0.0 });
     let contrast = v.contrast.unwrap_or(0.65);
     let wear = v.wear.unwrap_or(1.2);
+    let veins = v.veins.as_ref();
+    let vein = veins.map_or([0.0; 4], |v| with(v.color, v.strength));
+    let glow = veins.and_then(|v| v.glow.as_ref());
+    let vein_sizes = veins.map_or([0.0; 4], |v| {
+        [
+            v.size.max(1.0) as f32,
+            v.width.clamp(0.0, 0.5) as f32,
+            v.fine.clamp(0.0, 1.0) as f32,
+            glow.map_or(0.0, |g| g.share.clamp(0.0, 1.0) as f32),
+        ]
+    });
+    let glow_color = glow.map_or([0.0; 4], |g| {
+        let [r, g, b] = unit(g.color).map(|c| c.powf(2.2));
+        [r, g, b, 0.0]
+    });
     [
         strata,
         streaks,
         patches,
         [every as f32, size as f32, contrast as f32, sheen as f32],
         [wear as f32, 0.0, 0.0, 0.0],
+        vein,
+        vein_sizes,
+        glow_color,
     ]
 }
 

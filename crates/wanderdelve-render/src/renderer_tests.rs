@@ -4152,3 +4152,62 @@ fn a_cave_themes_strata_band_its_rock_its_streaks_run_down_it_and_its_patches_bl
         "patches {patches:?}, plain {plain:?}"
     );
 }
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_cave_themes_veins_line_its_rock_and_glowing_ones_shine_in_the_dark() {
+    use wanderdelve_ground::cave_themes::{Variation, VeinGlow, Veins};
+    let gpu = Gpu::headless().unwrap();
+    let camera = Camera {
+        at: Vec3::from(FAR) + Vec3::new(0.0, 20.0, -30.0),
+        heading: 0.0,
+        tilt: 0.0,
+        fov: 70.0,
+        aspect: 320.0 / 180.0,
+    };
+    let veins = |glow: Option<VeinGlow>| Variation {
+        veins: Some(Veins {
+            color: [30, 30, 30],
+            strength: 1.0,
+            size: 12.0,
+            width: 0.05,
+            fine: 0.5,
+            glow,
+        }),
+        ..Default::default()
+    };
+    let seen = |variation: Variation, name: &str| {
+        let mut renderer = Renderer::new(&gpu);
+        renderer.ground = Some(std::sync::Arc::new(VariedWall(variation)));
+        let image = shot(&gpu, &mut renderer, &camera, name);
+        let pixels: Vec<[u8; 4]> = (20..160)
+            .flat_map(|y| (40..280).map(move |x| (x, y)))
+            .map(|(x, y)| image.get_pixel(x, y).0)
+            .collect();
+        pixels
+    };
+    let plain = seen(Variation::default(), "cave-plain");
+    let lined = seen(veins(None), "cave-veins");
+    let glowing = seen(
+        veins(Some(VeinGlow {
+            color: [255, 110, 30],
+            share: 0.9,
+        })),
+        "cave-veins-glowing",
+    );
+    let darkest = |p: &[[u8; 4]]| p.iter().map(|p| p[1]).min().unwrap();
+    let plain_green = plain.iter().map(|p| u32::from(p[1])).sum::<u32>() / plain.len() as u32;
+    let dark = lined
+        .iter()
+        .filter(|p| u32::from(p[1]) + 12 < plain_green)
+        .count();
+    let share = dark as f64 / lined.len() as f64;
+    assert!(
+        (0.03..0.4).contains(&share),
+        "{share} of it veins, darkest {}",
+        darkest(&lined)
+    );
+    let hot = glowing.iter().filter(|p| p[0] > 180 && p[0] > p[2] + 100).count();
+    assert!(hot * 2 > dark, "{hot} glowing of {dark} on veins");
+    assert_eq!(plain.iter().filter(|p| p[0] > 180).count(), 0);
+}
