@@ -160,11 +160,6 @@ impl Spellbook {
                     ui.checkbox(&mut self.shifted, "Shifted bars");
                 }
                 ui.separator();
-                if phone.is_some() {
-                    ui.label(crate::theme::muted(
-                        "Tap one, then a slot by a register. Tap a slot, then another to move it, or the same one again to clear it. A register's own button takes its tap.",
-                    ));
-                }
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     egui::Grid::new("spellbook")
                         .num_columns(columns)
