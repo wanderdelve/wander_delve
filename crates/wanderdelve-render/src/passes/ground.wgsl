@@ -40,6 +40,13 @@ struct Ground {
 @group(2) @binding(0) var paint_textures: texture_2d_array<f32>;
 // Each look's texture: its layer, repeats a foot and whether it has one; then its tint.
 @group(2) @binding(1) var paint_looks: texture_2d<f32>;
+// The mask looks' veins are drawn from (ground/cave_veins.rs), as cave themes' are: how far from a
+// coarse vein in red and a fine one in green.
+@group(2) @binding(7) var vein_mask: texture_2d<f32>;
+const VEIN_CELLS: f32 = 6.0;
+const VEIN_REACH: f32 = 0.5;
+// How much brighter than its colour glowing ground shines.
+const GLOW_GAIN: f32 = 1.6;
 
 // Where each tile kept has its bins of roads and worn ground (ground/ways.rs): an entry a layer, its
 // bins' place and whether it has any; then the bins, each its first line and how many.
@@ -344,6 +351,59 @@ fn look_at(id: f32, p: vec3<f32>, at: Laid) -> vec4<f32> {
     return vec4<f32>(sum.rgb * tint, sum.a);
 }
 
+// How much of look i's veins there is at p, 0 to 1, laid from the planes `at` weighs; and in y how
+// near it is, for the glow round it. As cave themes' veins (passes/caves.wgsl), wandered by noise,
+// swelling, thinning and pinching out along their way.
+fn ground_veins(i: u32, p: vec3<f32>, at: Laid) -> vec2<f32> {
+    let sizes = textureLoad(paint_looks, vec2<u32>(i, 3u), 0);
+    let s = 1.0 / (sizes.x * VEIN_CELLS);
+    // The noise's soft blotches, never its speckle, so they wander smoothly: 8 of them across it
+    // (ground/noise.rs), so one to each 1 / k feet as caves' noise has.
+    let k = 1.5 / sizes.x / 8.0;
+    let wander = vec3<f32>(laid(p, at, k, 0.13).g, laid(p, at, k, 0.29).g, laid(p, at, k, 0.47).g) - 0.5;
+    let q = (p + wander * sizes.x * 0.45) * s;
+    var d = textureSampleGrad(vein_mask, repeat, q.xz, at.dx.xz * s, at.dy.xz * s).rg * at.w.y;
+    if at.w.x > 0.01 {
+        d += textureSampleGrad(vein_mask, repeat, q.zy, at.dx.zy * s, at.dy.zy * s).rg * at.w.x;
+    }
+    if at.w.z > 0.01 {
+        d += textureSampleGrad(vein_mask, repeat, q.xy, at.dx.xy * s, at.dy.xy * s).rg * at.w.z;
+    }
+    let swell = smoothstep(0.2, 0.8, laid(p, at, k * 2.0, 0.61).g);
+    let width = sizes.y / VEIN_REACH * (0.35 + 1.3 * swell);
+    let soft = 0.04;
+    let coarse = (1.0 - smoothstep(width, width + soft, d.x)) * smoothstep(0.12, 0.3, swell);
+    let thin = sizes.y / VEIN_REACH * 0.5;
+    let fine_there = smoothstep(0.45, 0.6, laid(p, at, k * 3.0, 0.83).b);
+    let fine = (1.0 - smoothstep(thin, thin + soft, d.y)) * sizes.z * fine_there;
+    let near = 1.0 - smoothstep(width, width * 5.0 + 0.05, d.x);
+    return vec2<f32>(max(coarse, fine), near);
+}
+
+// Look id's colour c with its veins drawn in, if it has any; and how much of it shines by itself,
+// 0 to 1: its glowing veins, and faintly the ground just round them, warmed toward their glow.
+fn veined(id: f32, p: vec3<f32>, at: Laid, c: ptr<function, vec4<f32>>) -> f32 {
+    let i = u32(id + 0.5);
+    let vein = textureLoad(paint_looks, vec2<u32>(i, 2u), 0);
+    if vein.w <= 0.0 {
+        return 0.0;
+    }
+    let v = ground_veins(i, p, at);
+    var color = mix((*c).rgb, vein.rgb, vein.w * v.x);
+    let share = textureLoad(paint_looks, vec2<u32>(i, 3u), 0).w;
+    var shines = 0.0;
+    if share > 0.0 {
+        let glow = textureLoad(paint_looks, vec2<u32>(i, 4u), 0).rgb;
+        let round = 0.15 * v.y * (1.0 - v.x);
+        color = mix(color, glow, share * v.x);
+        // Just round them, the ground's own colour, warmed.
+        color = mix(color, color * glow * 2.0, round);
+        shines = share * (v.x + round);
+    }
+    *c = vec4<f32>(color, (*c).a);
+    return shines;
+}
+
 fn cut(share: f32) -> f32 {
     let n = u32(share * 63.0 + 0.5);
     return ground.cuts[n / 4u][n % 4u];
@@ -369,8 +429,8 @@ fn patchy(p: vec2<f32>, at: Laid, share: f32) -> f32 {
     return smoothstep(c - 0.015, c + 0.015, n);
 }
 
-// The painted ground's colour at p, local across its tile, linear; or none, where the tile has no
-// paint, as w < 0.
+// The painted ground's colour at p, local across its tile, linear, and in w how much of it shines
+// by itself, 0 to 1; or none, where the tile has no paint, as w < 0.
 fn painted(p: vec3<f32>, local: vec2<f32>, layer: u32, at: Laid) -> vec4<f32> {
     let chunks = clamp(local / CHUNK_FT, vec2<f32>(0.0), vec2<f32>(CHUNKS - 0.0001));
     let chunk = vec2<u32>(chunks);
@@ -384,6 +444,7 @@ fn painted(p: vec3<f32>, local: vec2<f32>, layer: u32, at: Laid) -> vec4<f32> {
     let spots = clamp(within * CHUNK_SPOTS, vec2<f32>(0.5), vec2<f32>(CHUNK_SPOTS - 0.5)) + vec2<f32>(chunk) * CHUNK_SPOTS;
     let weights = textureSampleLevel(paint_weights, clamped, spots / SPOTS_SIDE, layer, 0.0).rgb;
     var under = look_at(ids.x, p, at);
+    var shines = veined(ids.x, p, at, &under);
     for (var l = 1u; l < 4u; l++) {
         if ids[l] > 254.0 {
             break;
@@ -397,10 +458,13 @@ fn painted(p: vec3<f32>, local: vec2<f32>, layer: u32, at: Laid) -> vec4<f32> {
             let wander = flat_noise(p.xz, at, 0.025, 0.11 * f32(l)).g - 0.5;
             t = clamp(t + wander * 4.0 * t * (1.0 - t), 0.0, 1.0);
         }
-        let over = look_at(ids[l], p, at);
-        under = mix(under, over, height_blend(under.a, over.a, t));
+        var over = look_at(ids[l], p, at);
+        let over_shines = veined(ids[l], p, at, &over);
+        let shown = height_blend(under.a, over.a, t);
+        under = mix(under, over, shown);
+        shines = mix(shines, over_shines, shown);
     }
-    return vec4<f32>(under.rgb, 1.0);
+    return vec4<f32>(under.rgb, shines);
 }
 
 // Packed earth at p, over broad damp and dry patches, paler by pale (0 to 1).
@@ -655,8 +719,8 @@ fn facing(in: Out, dx: vec3<f32>, dy: vec3<f32>) -> vec4<f32> {
 }
 
 // The ground's colour in detail at p, linear: its paint, or far, its cell's colour, where it has
-// none; its grain; and its roads and worn ground.
-fn detailed(far: vec3<f32>, p: vec3<f32>, local: vec2<f32>, layer: u32, at: Laid) -> vec3<f32> {
+// none; its grain; and its roads and worn ground; and in w how much of it shines by itself.
+fn detailed(far: vec3<f32>, p: vec3<f32>, local: vec2<f32>, layer: u32, at: Laid) -> vec4<f32> {
     var paint = vec4<f32>(0.0, 0.0, 0.0, -1.0);
     if !left_out_shading(2u) {
         paint = painted(p, local, layer, at);
@@ -666,15 +730,18 @@ fn detailed(far: vec3<f32>, p: vec3<f32>, local: vec2<f32>, layer: u32, at: Laid
         grain = vec3<f32>(laid(p, at, 1.0 / GRAIN_FT.x, 0.0).r, laid(p, at, 1.0 / GRAIN_FT.y, 0.31).g, laid(p, at, 1.0 / GRAIN_FT.z, 0.67).g);
     }
     var detail = far;
+    var shines = 0.0;
     if paint.w >= 0.0 {
         detail = paint.rgb;
+        shines = paint.w;
         grain = mix(vec3<f32>(0.5), grain, PAINT_GRAIN);
     }
-    detail *= 0.6 + 0.3 * grain.x + 0.35 * grain.y + 0.25 * grain.z;
+    // What shines keeps its colour, ungrained.
+    detail *= mix(0.6 + 0.3 * grain.x + 0.35 * grain.y + 0.25 * grain.z, 1.0, shines);
     if !left_out_shading(8u) {
         detail = ways_over(detail, p.xz, local, layer, at);
     }
-    return detail;
+    return vec4<f32>(detail, shines);
 }
 
 @fragment
@@ -691,14 +758,17 @@ fn fs(in: Out) -> @location(0) vec4<f32> {
     let at = Laid(sideways(normal), dx, dy);
     let far = to_linear(textureLoad(colors, cell_at(in.local), in.layer, 0).rgb);
     var albedo = far;
+    var shines = 0.0;
     if near > 0.0 {
-        albedo = mix(far, detailed(far, p, in.local, in.layer, at), near);
+        let detail = detailed(far, p, in.local, in.layer, at);
+        albedo = mix(far, detail.rgb, near);
+        shines = detail.w * near;
     }
     var placed = vec3<f32>(0.0);
     if !left_out_shading(32u) {
         placed = ground_placed_light(p);
     }
-    let color = to_srgb(lit(albedo, normal) + albedo * placed);
+    let color = to_srgb(glowing(lit(albedo, normal) + albedo * placed, albedo, shines));
     return vec4<f32>(fogged(color, p), 1.0);
 }
 
@@ -776,7 +846,8 @@ fn fs_block(in: BlockOut) -> @location(0) vec4<f32> {
     let dx = vec3<f32>(texel, -normal.x / normal.y * texel, 0.0);
     let dy = vec3<f32>(0.0, -normal.z / normal.y * texel, texel);
     let far = to_linear(textureLoad(colors, cell_at(in.local), in.layer, 0).rgb);
-    return vec4<f32>(detailed(far, p, in.local, in.layer, Laid(sideways(normal), dx, dy)), 1.0);
+    // How much shines by itself goes in alpha, which the baked ground (fs_baked) reads back.
+    return detailed(far, p, in.local, in.layer, Laid(sideways(normal), dx, dy));
 }
 
 struct Flat {
@@ -804,13 +875,14 @@ fn has_baked(level: u32, p: vec2<f32>) -> bool {
     return (baked.has[level][n / 32u] & (1u << (n % 32u))) != 0u;
 }
 
-fn baked_level(level: u32, p: vec2<f32>) -> vec3<f32> {
+fn baked_level(level: u32, p: vec2<f32>) -> vec4<f32> {
     let uv = fract(p / (BAKED_BLOCK_FT * BAKED_BLOCKS * f32(1u << level)));
-    return textureSampleLevel(baked_ground, baked_wrapped, uv, level, 0.0).rgb;
+    return textureSampleLevel(baked_ground, baked_wrapped, uv, level, 0.0);
 }
 
-// The baked colour at p, linear, a pixel spanning dx and dy there; or far where there's none yet.
-fn baked_color(far: vec3<f32>, p: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec3<f32> {
+// The baked colour at p, linear, a pixel spanning dx and dy there, and in w how much of it shines
+// by itself; or far where there's none yet.
+fn baked_color(far: vec3<f32>, p: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {
     // The finest image whose texels are no finer than a pixel and which reaches there, blending into
     // the next. Seen edge on, a pixel's far longer than it's wide: between the two.
     let long = max(dot(dx, dx), dot(dy, dy));
@@ -826,7 +898,7 @@ fn baked_color(far: vec3<f32>, p: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> ve
         low++;
     }
     if low >= BAKED_LEVELS {
-        return far;
+        return vec4<f32>(far, 0.0);
     }
     let color = baked_level(low, p);
     let t = level - f32(low);
@@ -848,8 +920,11 @@ fn fs_baked(in: Out) -> @location(0) vec4<f32> {
     let normal = face.xyz;
     let far = to_linear(textureLoad(colors, cell_at(in.local), in.layer, 0).rgb);
     var albedo = far;
+    var shines = 0.0;
     if face.w > 0.0 && baked.on.x > 0.5 {
-        albedo = mix(far, baked_color(far, p.xz, dx.xz, dy.xz), face.w);
+        let detail = baked_color(far, p.xz, dx.xz, dy.xz);
+        albedo = mix(far, detail.rgb, face.w);
+        shines = detail.w * face.w;
     }
     var placed = vec3<f32>(0.0);
     if baked.on.y > 0.5 {
@@ -860,6 +935,11 @@ fn fs_baked(in: Out) -> @location(0) vec4<f32> {
     } else if !left_out_shading(32u) {
         placed = ground_placed_light(p);
     }
-    let color = to_srgb(lit(albedo, normal) + albedo * placed);
+    let color = to_srgb(glowing(lit(albedo, normal) + albedo * placed, albedo, shines));
     return vec4<f32>(fogged(color, p), 1.0);
+}
+
+// Lit ground's colour, linear, with what of albedo shines by itself shining, day or night.
+fn glowing(color: vec3<f32>, albedo: vec3<f32>, shines: f32) -> vec3<f32> {
+    return mix(color, albedo * GLOW_GAIN, shines);
 }

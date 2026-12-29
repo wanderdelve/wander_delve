@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ground-veins.schema.json",
+  "title": "a ground-veins asset's file, <look>.ground-veins.json",
+  "description": "The veins drawn on one look of ground paint, as cave themes' rock has them: thin lines in the cracks between blocks of its ground, glowing or not, such as lava seams through basalt or glowing threads through moss. A package keeps each as a ground-veins asset named as the look it's drawn on, in lowercase words split by dashes (glow-moss for glowMoss); where two packages have a look's, the first in the set's order is used. They're drawn near, and on baked ground; far off a look's drawn in its colour alone.",
+  "type": "object",
+  "required": [
+    "color"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "color": {
+      "$ref": "#/$defs/rgb",
+      "description": "the veins' colour, sRGB"
+    },
+    "strength": {
+      "$ref": "#/$defs/share",
+      "description": "how far toward their colour the veins go; 0.8 where left out"
+    },
+    "size": {
+      "type": "number",
+      "minimum": 1,
+      "description": "about how many feet across the blocks between veins are; 24 where left out"
+    },
+    "width": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 0.5,
+      "description": "how wide the veins are, a share of a block; 0.04 where left out"
+    },
+    "fine": {
+      "$ref": "#/$defs/share",
+      "description": "how strong the fine veins between are; 0.5 where left out"
+    },
+    "glow": {
+      "type": "object",
+      "description": "how the veins glow, shining by themselves day and night and warming the ground just round them",
+      "required": [
+        "color"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/rgb",
+          "description": "the colour they shine, sRGB"
+        },
+        "share": {
+          "$ref": "#/$defs/share",
+          "description": "how much of their light is their own rather than the day's; 0.8 where left out"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "rgb": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 255
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "share": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
+  }
+}

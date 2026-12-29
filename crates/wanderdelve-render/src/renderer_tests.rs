@@ -639,6 +639,81 @@ fn where_a_biome_has_lava_it_glows_through_a_crust() {
     assert!(crust > near.len() / 10, "{crust} crust of {}", near.len());
 }
 
+/// `Lawn` with its grass seamed with glowing lava veins.
+struct SeamedLawn;
+
+impl crate::ground::TileSource for SeamedLawn {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        Lawn.tile(tx, tz)
+    }
+    fn ground_textures(&self) -> Option<std::sync::Arc<GroundTextures>> {
+        let looks = &crate::looks::LOOKS;
+        let mut veins: Vec<_> = looks.names.iter().map(|_| None).collect();
+        let lava = serde_json::json!({
+            "color": [120, 30, 10], "size": 12, "width": 0.06,
+            "glow": {"color": [255, 110, 30], "share": 0.9}
+        });
+        // Every look, so the lawn's patches of others are seamed too.
+        for v in &mut veins {
+            *v = Some(serde_json::from_value(lava.clone()).unwrap());
+        }
+        Some(std::sync::Arc::new(GroundTextures {
+            textures: looks.textures.iter().map(|_| None).collect(),
+            veins,
+        }))
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_looks_glowing_veins_shine_through_the_ground_near_and_baked() {
+    let gpu = Gpu::headless().unwrap();
+    let camera = Camera {
+        at: Vec3::new(100.0, 8.0, 100.0),
+        heading: 0.0,
+        tilt: -35.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    let glowing = |image: &image::RgbaImage| {
+        (90..180)
+            .flat_map(|y| (0..320).map(move |x| (x, y)))
+            .map(|(x, y)| image.get_pixel(x, y).0)
+            .filter(|p| p[0] > 200 && p[0] > p[2] + 120)
+            .count()
+    };
+    let mut plain = Renderer::new(&gpu);
+    plain.ground = Some(std::sync::Arc::new(Lawn));
+    let lawn = shot(&gpu, &mut plain, &camera, "lawn");
+    assert_eq!(glowing(&lawn), 0, "plain grass doesn't glow");
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(SeamedLawn));
+    let seamed = shot(&gpu, &mut renderer, &camera, "seamed-lawn");
+    let shining = glowing(&seamed);
+    assert!(shining > 320 * 90 / 100, "{shining} glowing");
+    assert!(shining < 320 * 90 / 2, "veins, not all of it: {shining}");
+    let above = Camera {
+        at: Vec3::new(100.0, 40.0, 100.0),
+        tilt: -89.0,
+        ..camera
+    };
+    let from_above = shot(&gpu, &mut renderer, &above, "seamed-lawn-above");
+    // Looking far off, they show all the way out.
+    let low = Camera { tilt: -8.0, ..camera };
+    let far = shot(&gpu, &mut renderer, &low, "seamed-lawn-far");
+    for rows in [70..90, 90..120, 120..180] {
+        let lit = rows
+            .flat_map(|y| (0..320).map(move |x| (x, y)))
+            .filter(|&(x, y)| {
+                let p = far.get_pixel(x, y).0;
+                p[0] > 200 && p[0] > p[2] + 120
+            })
+            .count();
+        assert!(lit > 0, "veins glow at every distance");
+    }
+    assert!(glowing(&from_above) > 0);
+}
+
 #[test]
 #[ignore = "needs a GPU"]
 fn inside_a_cave_its_rock_is_drawn_all_round() {
@@ -3719,6 +3794,7 @@ fn chequered() -> std::sync::Arc<GroundTextures> {
     };
     std::sync::Arc::new(GroundTextures {
         textures: crate::looks::LOOKS.textures.iter().map(one).collect(),
+        veins: Vec::new(),
     })
 }
 

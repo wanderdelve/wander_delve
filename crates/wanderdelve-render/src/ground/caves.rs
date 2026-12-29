@@ -71,21 +71,7 @@ pub fn variation_row(theme: &CaveTheme) -> VariationRow {
     let sheen = v.sheen.unwrap_or(if smooth { 1.0 } else { 0.0 });
     let contrast = v.contrast.unwrap_or(0.65);
     let wear = v.wear.unwrap_or(1.2);
-    let veins = v.veins.as_ref();
-    let vein = veins.map_or([0.0; 4], |v| with(v.color, v.strength));
-    let glow = veins.and_then(|v| v.glow.as_ref());
-    let vein_sizes = veins.map_or([0.0; 4], |v| {
-        [
-            v.size.max(1.0) as f32,
-            v.width.clamp(0.0, 0.5) as f32,
-            v.fine.clamp(0.0, 1.0) as f32,
-            glow.map_or(0.0, |g| g.share.clamp(0.0, 1.0) as f32),
-        ]
-    });
-    let glow_color = glow.map_or([0.0; 4], |g| {
-        let [r, g, b] = unit(g.color).map(|c| c.powf(2.2));
-        [r, g, b, 0.0]
-    });
+    let [vein, vein_sizes, glow_color] = vein_rows(v.veins.as_ref());
     [
         strata,
         streaks,
@@ -251,6 +237,32 @@ pub fn floors_only(mesh: Vec<CaveVertex>, how: CavesAs) -> Vec<CaveVertex> {
         }
     }
     out
+}
+
+/// Veins' three texels, as cave themes' rows and ground looks' have them: their colour, sRGB 0 to
+/// 1, and strength; their size, width, fine veins' strength and glow's share; and their glow's
+/// colour, linear. All 0 for none.
+pub(crate) fn vein_rows(veins: Option<&wanderdelve_ground::cave_themes::Veins>) -> [[f32; 4]; 3] {
+    let Some(v) = veins else {
+        return [[0.0; 4]; 3];
+    };
+    let unit = |c: [u8; 3]| c.map(|v| f32::from(v) / 255.0);
+    let [r, g, b] = unit(v.color);
+    let glow = v.glow.as_ref();
+    let glow_color = glow.map_or([0.0; 4], |g| {
+        let [r, g, b] = unit(g.color).map(|c| c.powf(2.2));
+        [r, g, b, 0.0]
+    });
+    [
+        [r, g, b, v.strength.clamp(0.0, 1.0) as f32],
+        [
+            v.size.max(1.0) as f32,
+            v.width.clamp(0.0, 0.5) as f32,
+            v.fine.clamp(0.0, 1.0) as f32,
+            glow.map_or(0.0, |g| g.share.clamp(0.0, 1.0) as f32),
+        ],
+        glow_color,
+    ]
 }
 
 /// An sRGB colour, 0 to 1, made linear.

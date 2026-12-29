@@ -3,13 +3,22 @@
 //! in alpha, stretching `ft` feet before it repeats, its colour multiplied by its `tint`. A look
 //! whose texture no package has is drawn in its colour. Where two packages have one, the first in
 //! the set's order is used.
+//!
+//! And each look's veins, from `ground-veins` assets named as the look they're drawn on, in
+//! lowercase words split by dashes (`glow-moss` for `glowMoss`), each its
+//! `<look>.ground-veins.json` (schema/ground-veins.schema.json): lines in
+//! the cracks between blocks of its ground, as cave themes' rock has, glowing or not, such as lava
+//! seams through basalt. The first package in the set's order to have a look's is used.
 
+use wanderdelve_ground::cave_themes::Veins;
 use wanderdelve_source::PackageSet;
 
 use crate::looks::LOOKS;
 
 /// The kind of asset a ground texture is.
 pub const KIND: &str = "grounds";
+/// The kind of asset a look's veins are.
+pub const VEINS_KIND: &str = "ground-veins";
 /// How many pixels across each is drawn, and so how many mip levels it has.
 pub const PX: u32 = 512;
 pub const LEVELS: u32 = PX.ilog2() + 1;
@@ -22,10 +31,12 @@ pub struct Texture {
     pub levels: Vec<Vec<u8>>,
 }
 
-/// The textures the looks name, by their place in `LOOKS.textures`.
+/// The textures the looks name, by their place in `LOOKS.textures`; and each look's veins, by its
+/// id, empty where no package has any.
 #[derive(Default)]
 pub struct GroundTextures {
     pub textures: Vec<Option<Texture>>,
+    pub veins: Vec<Option<Veins>>,
 }
 
 impl GroundTextures {
@@ -33,8 +44,22 @@ impl GroundTextures {
     /// warning.
     pub fn read(set: &PackageSet) -> anyhow::Result<GroundTextures> {
         let mut textures: Vec<Option<Texture>> = LOOKS.textures.iter().map(|_| None).collect();
+        let mut veins: Vec<Option<Veins>> = LOOKS.names.iter().map(|_| None).collect();
         for member in set.members() {
-            let assets = set.assets(member.slug(), &[KIND])?;
+            let assets = set.assets(member.slug(), &[KIND, VEINS_KIND])?;
+            for (id, asset) in assets.of(VEINS_KIND) {
+                let Some(look) = LOOKS.id(&look_named(id)).map(usize::from) else {
+                    tracing::warn!("{}: ground veins {id}: there's no look {id}", member.slug());
+                    continue;
+                };
+                if veins[look].is_some() {
+                    continue;
+                }
+                match serde_json::from_slice(&asset.bytes) {
+                    Ok(v) => veins[look] = Some(v),
+                    Err(e) => tracing::warn!("{}: ground veins {id}: {e}", member.slug()),
+                }
+            }
             for (id, asset) in assets.of(KIND) {
                 let Some(at) = LOOKS.textures.iter().position(|t| t == id) else {
                     continue;
@@ -48,12 +73,12 @@ impl GroundTextures {
                 }
             }
         }
-        Ok(GroundTextures { textures })
+        Ok(GroundTextures { textures, veins })
     }
 
-    /// Whether it has any texture at all.
+    /// Whether it has any texture or veins at all.
     pub fn any(&self) -> bool {
-        self.textures.iter().any(Option::is_some)
+        self.textures.iter().any(Option::is_some) || self.veins.iter().any(Option::is_some)
     }
 }
 
@@ -83,4 +108,18 @@ fn texture(meta: &serde_json::Map<String, serde_json::Value>, bytes: &[u8]) -> a
         levels.push(picture.as_raw().clone());
     }
     Ok(Texture { ft, tint, levels })
+}
+
+/// The look an asset id names: `glow-moss` for `glowMoss`.
+fn look_named(id: &str) -> String {
+    let mut words = id.split('-');
+    let mut out = words.next().unwrap_or_default().to_string();
+    for word in words {
+        let mut letters = word.chars();
+        if let Some(first) = letters.next() {
+            out.extend(first.to_uppercase());
+            out.push_str(letters.as_str());
+        }
+    }
+    out
 }

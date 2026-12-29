@@ -79,3 +79,42 @@ fn where_two_packages_have_a_texture_the_first_is_used() {
     let read = GroundTextures::read(&set).unwrap();
     assert_eq!(read.textures[at("mud")].as_ref().unwrap().ft, 1.0);
 }
+
+#[test]
+fn ground_veins_come_from_the_packages_by_the_looks_they_are_drawn_on() {
+    let dir = tempfile::tempdir().unwrap();
+    package(dir.path(), "a-grounds", &[]);
+    package(dir.path(), "b-grounds", &[]);
+    let veins = |slug: &str, id: &str, meta: serde_json::Value| {
+        let folder = dir.path().join(slug).join("assets/ground-veins");
+        std::fs::create_dir_all(&folder).unwrap();
+        let file = format!("{id}.ground-veins.json");
+        let about = serde_json::json!({"name": id, "file": file});
+        std::fs::write(folder.join(format!("{id}.json")), about.to_string()).unwrap();
+        std::fs::write(folder.join(file), meta.to_string()).unwrap();
+    };
+    let lava = serde_json::json!({"color": [120, 30, 10], "glow": {"color": [255, 110, 30]}});
+    veins("a-grounds", "basalt", lava);
+    veins("b-grounds", "basalt", serde_json::json!({"color": [1, 2, 3]}));
+    veins(
+        "b-grounds",
+        "glow-moss",
+        serde_json::json!({"color": [40, 200, 180], "size": 6}),
+    );
+    veins(
+        "b-grounds",
+        "no-such-look",
+        serde_json::json!({"color": [1, 2, 3]}),
+    );
+    veins("b-grounds", "cinder", serde_json::json!({"size": 6}));
+    let set = wanderdelve_source::PackageSet::in_folder(dir.path()).unwrap();
+    let read = GroundTextures::read(&set).unwrap();
+    let of = |look: &str| read.veins[usize::from(LOOKS.id(look).unwrap())].as_ref();
+    let basalt = of("basalt").unwrap();
+    assert_eq!(basalt.color, [120, 30, 10], "the first package's");
+    assert_eq!(basalt.glow.as_ref().unwrap().color, [255, 110, 30]);
+    assert_eq!(of("glowMoss").unwrap().size, 6.0);
+    assert!(of("cinder").is_none(), "one with no colour is left out");
+    assert!(of("grass").is_none());
+    assert!(read.any(), "veins alone are something to draw");
+}

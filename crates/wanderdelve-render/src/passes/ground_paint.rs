@@ -1,13 +1,16 @@
 //! Ground paint's textures on the GPU, shared by the ground's pass and the caves': the textures as one array, a
-//! layer each, colour in RGB and height in alpha; and each look's place among them, as a row of
-//! two texels: its layer, how many times it repeats a foot and whether it has a texture, then its
-//! tint and its texture's together. With no textures, every look is drawn in its colour.
+//! layer each, colour in RGB and height in alpha; each look's place among them, as a column of
+//! five texels: its layer, how many times it repeats a foot and whether it has a texture, then its
+//! tint and its texture's together, then its veins' (ground/caves.rs's `vein_rows`, their colour
+//! made linear); and the mask veins are drawn from (ground/cave_veins.rs). With no textures, every
+//! look is drawn in its colour.
 
 use std::sync::{Arc, Mutex, mpsc};
 
 use wgpu::util::DeviceExt;
 
 use crate::Gpu;
+use crate::ground::cave_veins::{VEIN_PX, vein_mask};
 use crate::ground::textures::{GroundTextures, LEVELS, PX};
 use crate::looks::LOOKS;
 
@@ -51,6 +54,8 @@ impl PaintTextures {
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
+                // Past the baked ground's 3 to 6, which take this group's place when it's drawn.
+                entry(7, true),
             ],
         });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -108,10 +113,13 @@ impl PaintTextures {
     }
 }
 
-/// Each look's two texels, as `PaintTextures` has them, from `textures`.
+/// How many texels each look has.
+pub const LOOK_ROWS: usize = 5;
+
+/// Each look's texels, as `PaintTextures` has them, from `textures`.
 pub fn look_rows(textures: Option<&GroundTextures>) -> Vec<f32> {
     let count = LOOKS.names.len();
-    let mut out = vec![0.0; count * 2 * 4];
+    let mut out = vec![0.0; count * LOOK_ROWS * 4];
     for id in 0..count {
         let layer = usize::from(LOOKS.texture[id]);
         let look_tint = LOOKS.tint[id];
@@ -125,6 +133,14 @@ pub fn look_rows(textures: Option<&GroundTextures>) -> Vec<f32> {
         };
         out[id * 4..id * 4 + 4].copy_from_slice(&place);
         out[(count + id) * 4..(count + id) * 4 + 4].copy_from_slice(&[tint[0], tint[1], tint[2], 1.0]);
+        let veins = textures.and_then(|t| t.veins.get(id)?.as_ref());
+        let mut rows = crate::ground::caves::vein_rows(veins);
+        let [r, g, b, _] = &mut rows[0];
+        [*r, *g, *b] = [*r, *g, *b].map(|c| c.powf(2.2));
+        for (n, row) in rows.iter().enumerate() {
+            let at = ((2 + n) * count + id) * 4;
+            out[at..at + 4].copy_from_slice(row);
+        }
     }
     out
 }
@@ -184,7 +200,7 @@ fn group(
             label: Some("ground paint looks"),
             size: wgpu::Extent3d {
                 width: LOOKS.names.len() as u32,
-                height: 2,
+                height: LOOK_ROWS as u32,
                 depth_or_array_layers: 1,
             },
             mip_level_count: 1,
@@ -202,6 +218,26 @@ fn group(
         ..Default::default()
     });
     let looks_view = looks.create_view(&Default::default());
+    let veins = device.create_texture_with_data(
+        queue,
+        &wgpu::TextureDescriptor {
+            label: Some("ground veins"),
+            size: wgpu::Extent3d {
+                width: VEIN_PX as u32,
+                height: VEIN_PX as u32,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        },
+        wgpu::util::TextureDataOrder::LayerMajor,
+        &vein_mask(),
+    );
+    let veins_view = veins.create_view(&Default::default());
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("ground paint"),
         layout,
@@ -217,6 +253,10 @@ fn group(
             wgpu::BindGroupEntry {
                 binding: 2,
                 resource: wgpu::BindingResource::Sampler(sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: 7,
+                resource: wgpu::BindingResource::TextureView(&veins_view),
             },
         ],
     })
@@ -242,6 +282,7 @@ mod tests {
         let layer = usize::from(LOOKS.texture[grass]);
         let mut textures = GroundTextures {
             textures: LOOKS.textures.iter().map(|_| None).collect(),
+            veins: Vec::new(),
         };
         textures.textures[layer] = Some(Texture {
             ft: 4.0,
@@ -277,5 +318,31 @@ mod tests {
         assert_eq!(paint.take(&gpu, textures, true), made);
         // Waited for, it's there at once, with no textures too.
         assert!(PaintTextures::new(&gpu.device).take(&gpu, None, false).is_some());
+    }
+
+    #[test]
+    fn a_looks_veins_follow_its_tint_their_colour_linear_and_none_are_all_0() {
+        let count = LOOKS.names.len();
+        let basalt = usize::from(LOOKS.id("basalt").unwrap());
+        let mut textures = GroundTextures {
+            veins: LOOKS.names.iter().map(|_| None).collect(),
+            ..Default::default()
+        };
+        textures.veins[basalt] = Some(
+            serde_json::from_value(serde_json::json!({
+                "color": [255, 0, 0], "size": 12, "width": 0.05,
+                "glow": {"color": [255, 128, 0], "share": 0.9}
+            }))
+            .unwrap(),
+        );
+        let rows = look_rows(Some(&textures));
+        let texel = |row: usize, id: usize| &rows[(row * count + id) * 4..(row * count + id) * 4 + 4];
+        assert_eq!(texel(2, basalt), &[1.0, 0.0, 0.0, 0.8]);
+        assert_eq!(texel(3, basalt), &[12.0, 0.05, 0.5, 0.9]);
+        let glow = texel(4, basalt);
+        assert_eq!(glow[0], 1.0);
+        assert!((glow[1] - 0.5f32.powf(2.2)).abs() < 0.01, "{glow:?}");
+        let grass = usize::from(LOOKS.id("grass").unwrap());
+        assert!((2..LOOK_ROWS).all(|row| texel(row, grass) == [0.0; 4]));
     }
 }
