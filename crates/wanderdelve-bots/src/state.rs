@@ -37,6 +37,8 @@ pub struct State {
     pub aggro: BTreeMap<i64, i64>,
     /// When the server last told the bot something it tried failed, in its log.
     pub failed: f64,
+    /// The effect areas on the ground, by id, each with when it was heard of.
+    pub areas: BTreeMap<i64, (wanderdelve_protocol::messages::EffectAreaFromServer, f64)>,
 }
 
 /// A status on a character: when it ends (0 for never, till it's taken off), how long it was put
@@ -152,6 +154,12 @@ impl State {
             M::Resources(r) => {
                 (self.resources, self.max) = (r.resources.clone(), r.max.clone());
             }
+            M::EffectArea(a) => {
+                self.areas.insert(a.id, (a.clone(), self.now));
+            }
+            M::EffectAreaGone(a) => {
+                self.areas.remove(&a.id);
+            }
             M::Build(b) => {
                 self.build = Build {
                     specialization: b.specialization.clone(),
@@ -161,6 +169,40 @@ impl State {
             }
             _ => {}
         }
+    }
+
+    /// The areas on the ground that harm the bot, landed or still warning, as they are now: a
+    /// mob's that affects its enemies, or a player's that affects its allies and says it harms.
+    pub fn harmful_areas(&self) -> Vec<wanderdelve_nav::cover::Cover> {
+        let me = self.me.as_ref().map_or(0, |m| m.id);
+        self.areas
+            .values()
+            .filter(|(a, heard)| a.lasts <= 0.0 || self.now < heard + a.lasts)
+            .filter(|(a, _)| {
+                a.harmful
+                    && ((a.from < 0 && a.affects == "enemies")
+                        || (a.from > 0 && a.from != me && a.affects == "allies"))
+            })
+            .map(|(a, _)| {
+                let center = match a.follows {
+                    0 => a.at,
+                    id => self.unit(id).map_or(a.at, |c| c.at),
+                };
+                let form = match a.form.as_str() {
+                    "" if a.line => wanderdelve_nav::cover::Form::Line,
+                    name => wanderdelve_nav::cover::Form::named(name),
+                };
+                wanderdelve_nav::cover::Cover {
+                    form,
+                    center,
+                    radius: a.radius,
+                    width: a.width,
+                    dir: a.dir,
+                    height: a.height,
+                    cone: a.cone,
+                }
+            })
+            .collect()
     }
 
     /// Whether a status is on a character.

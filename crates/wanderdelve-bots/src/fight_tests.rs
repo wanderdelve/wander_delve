@@ -403,3 +403,26 @@ fn fight_walks_in_past_an_opener_its_done_with() {
     );
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn the_bot_steps_out_of_a_mobs_harmful_area_before_it_fights() {
+    let (mut s, mut c) = arena();
+    let mut f = fight(json!({}));
+    let area = |id: i64, from: i64, harmful: bool, warning: f64| {
+        json!({"type": "effectArea", "id": id, "from": from, "ability": "flames", "affects": "enemies",
+            "at": [8, 0, 0], "radius": 10, "dir": [1, 0], "lasts": 10, "harmful": harmful, "warning": warning})
+    };
+    hear(&mut s, 0.0, area(1, -1, false, 0.0));
+    hear(&mut s, 0.0, area(2, 1, true, 0.0));
+    acts(&mut f, &mut s, &mut c, 0.0);
+    assert_eq!(f.current, -1, "no harm to it: it fights");
+    hear(&mut s, 0.0, area(3, -1, true, 2.0));
+    let (was, _) = (c.at, acts(&mut f, &mut s, &mut c, 0.1));
+    let gx = c.goal.as_ref().expect("going somewhere").x;
+    assert!(gx < -2.0, "straight out from the middle, to {gx}");
+    assert!(c.at[0] < was[0], "on its way");
+    // Out of it, it fights again.
+    c.at = [-8.0, 0.0, 0.0];
+    acts(&mut f, &mut s, &mut c, 0.2);
+    assert!(c.goal.as_ref().is_none_or(|g| g.x > -8.0), "back to the goblin");
+}

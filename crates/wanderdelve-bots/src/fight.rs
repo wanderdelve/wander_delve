@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use serde_json::Value;
+use wanderdelve_nav::cover::Form;
 use wanderdelve_protocol::messages::Character;
 use wanderdelve_rules::combat::{Ability, Class, PLAYER_REACH, Pcg, holds_still};
 use wanderdelve_rules::rotation::{File, Rotation};
@@ -26,6 +27,11 @@ use super::upkeep::Sloppiness;
 pub(crate) const MELEE_FT: f64 = 15.0;
 /// How close the bot stands to fight in melee, leaving room for the target to move.
 const MELEE_STAND: f64 = 8.0;
+
+/// How far the bot's body reaches each side of it, for the areas it keeps out of, and how far past
+/// one's edge it steps to be clear of it, in feet.
+const BOT_BODY_FT: f64 = 1.5;
+const CLEAR_FT: f64 = 2.0;
 /// How long the bot waits for the server's answer before using anything else.
 const WAIT_AFTER_USE: f64 = 0.4;
 /// How long the bot leaves an ability the server refused.
@@ -210,6 +216,31 @@ impl Fight {
 
 impl Fight {
     /// Whether it has a mob to fight now.
+    /// Steps out of an area on the ground that harms it, or will when it lands, straight out from
+    /// its middle or across its axis to clear of its edge, and says whether it is.
+    fn dodging(&mut self, s: &State, c: &mut Controls) -> bool {
+        let at = c.at;
+        let Some(area) = s.harmful_areas().into_iter().find(|a| a.holds(at, BOT_BODY_FT)) else {
+            return false;
+        };
+        let (mut dx, mut dz) = (at[0] - area.center[0], at[2] - area.center[2]);
+        let mut out = area.radius;
+        if matches!(area.form, Form::Line | Form::Tube) {
+            let across = dx * area.dir[1] - dz * area.dir[0];
+            let side = if across < 0.0 { -1.0 } else { 1.0 };
+            (dx, dz) = (area.dir[1] * side, -area.dir[0] * side);
+            out = area.width / 2.0 - across.abs();
+        } else {
+            let n = dx.hypot(dz);
+            (dx, dz) = if n > 1e-6 { (dx / n, dz / n) } else { (0.0, -1.0) };
+            out -= n;
+        }
+        let far = out.max(0.0) + BOT_BODY_FT + CLEAR_FT;
+        c.move_toward(at[0] + dx * far, at[2] + dz * far, 0.5, None);
+        c.face(at[0] + dx * far, at[2] + dz * far);
+        true
+    }
+
     pub fn is_fighting(&self) -> bool {
         self.fighting
     }
@@ -217,7 +248,7 @@ impl Fight {
 
 impl Strategy for Fight {
     fn tick(&mut self, s: &mut State, c: &mut Controls, now: f64) {
-        if s.me.is_none() || self.starting(s, c) || self.fleeing(s, c, now) {
+        if s.me.is_none() || self.starting(s, c) || self.fleeing(s, c, now) || self.dodging(s, c) {
             return;
         }
         // One given a rotation does nothing till it has it, rather than what it'd do without.
