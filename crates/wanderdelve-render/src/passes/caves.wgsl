@@ -153,6 +153,26 @@ fn veins_at(v: Vary, p: vec3<f32>, w: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>) -
     return vec2<f32>(max(coarse, fine), near);
 }
 
+// Rock of colour `own` as variation `v` marks it: its colour with veins drawn in; what its glowing
+// veins shine, their colour times how much, and how much; and how they warm the rock round them.
+struct Marked {
+    rock: vec3<f32>,
+    shine: vec4<f32>,
+    halo: vec3<f32>,
+}
+
+fn marked(own: vec3<f32>, v: Vary, p: vec3<f32>, n: vec3<f32>, w: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>) -> Marked {
+    var rock = varied(own, v, p, n);
+    var vein = vec2<f32>(0.0);
+    if v.veins.w > 0.0 {
+        vein = veins_at(v, p, w, dx, dy);
+        rock = mix(rock, v.veins.rgb, v.veins.w * vein.x);
+    }
+    let share = v.vein_sizes.w;
+    let shine = share * vein.x;
+    return Marked(rock, vec4<f32>(v.glow * shine, shine), v.glow * share * 0.2 * vein.y * (1.0 - vein.x));
+}
+
 fn vary_at(x: u32, row: u32) -> vec4<f32> {
     return textureLoad(variations, vec2<u32>(x, row), 0);
 }
@@ -397,11 +417,15 @@ fn rock_shaded(in: CaveOut, over: vec4<f32>, glow: vec4<f32>) -> vec4<f32> {
     w /= w.x + w.y + w.z;
     // How much of it is floor and ceiling, its looks blending into theirs.
     let f = faced(min(smooth_n.y, facet.y + 0.15));
-    // Into a region, its variation and textures blend over its edge.
+    // Into a region, its variation and textures blend over its edge: each drawn whole, then
+    // blended, as sizes blended would bunch their bands up into stripes.
     let blended = in.mix > 0.001;
-    var v = vary_faced(in.vary, in.theme, f);
+    let own_v = vary_faced(in.vary, in.theme, f);
+    var other_v = own_v;
+    var v = own_v;
     if blended {
-        v = vary_mix(v, vary_faced(other_vary(in.other), in.theme, f), in.mix);
+        other_v = vary_faced(other_vary(in.other), in.theme, f);
+        v = vary_mix(own_v, other_v, in.mix);
     }
     let on_rock = stone_shade(in.looks.x, in.at, w, dx, dy, ft, v.sizes.z);
     let on_floor = stone_shade(in.looks.y, in.at, w, dx, dy, ft, v.sizes.z);
@@ -437,15 +461,20 @@ fn rock_shaded(in: CaveOut, over: vec4<f32>, glow: vec4<f32>) -> vec4<f32> {
         textured = mix(textured, mix(mix(b_rock.x, b_ceiling.x, f.y), b_floor.x, b_floored), in.mix);
     }
     let texture = mix(textured, 1.0, to_ground);
-    var rock = varied(in.color, v, in.at, smooth_n);
-    var vein = vec2<f32>(0.0);
-    if v.veins.w > 0.0 {
-        vein = veins_at(v, in.at, w, dx, dy);
-        rock = mix(rock, v.veins.rgb, v.veins.w * vein.x);
+    var mark = marked(in.color, own_v, in.at, smooth_n, w, dx, dy);
+    if blended {
+        let theirs = marked(in.color, other_v, in.at, smooth_n, w, dx, dy);
+        mark = Marked(
+            mix(mark.rock, theirs.rock, in.mix),
+            mix(mark.shine, theirs.shine, in.mix),
+            mix(mark.halo, theirs.halo, in.mix),
+        );
     }
+    var rock = mark.rock;
     if decal {
         rock = over.rgb;
-        vein = vec2<f32>(0.0);
+        mark.shine = vec4<f32>(0.0);
+        mark.halo = vec3<f32>(0.0);
     }
     let own = mix(rock * mix(1.0, v.wear, worn), in.ground_color, to_ground);
     let grain_share = (1.0 - to_ground) * mix(1.0, WORN_GRAIN, worn);
@@ -463,11 +492,8 @@ fn rock_shaded(in: CaveOut, over: vec4<f32>, glow: vec4<f32>) -> vec4<f32> {
         color += vec3<f32>(0.16, 0.18, 0.22) * glance * v.sizes.w;
     }
     // Glowing veins shine by themselves, and warm the rock just round them.
-    if v.vein_sizes.w > 0.0 {
-        let share = v.vein_sizes.w;
-        color = mix(color, v.glow * 1.6, share * vein.x);
-        color += v.glow * share * 0.2 * vein.y * (1.0 - vein.x);
-    }
+    color = color * (1.0 - mark.shine.w) + mark.shine.rgb * 1.6;
+    color += mark.halo;
     color = mix(color, glow.rgb * 1.6, glow.w);
     let shown = mix(to_srgb(color), frame.cave_fog.rgb, smoothstep(frame.cave_air.z, frame.cave_air.w, ft));
     return vec4<f32>(shown, alpha);
