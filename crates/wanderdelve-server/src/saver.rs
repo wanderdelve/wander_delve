@@ -367,6 +367,10 @@ fn file_report(
 
 fn run(mut saves: Saves, rx: mpsc::Receiver<Ask>) {
     for ask in rx {
+        // A hireling's body is kept with no character of its own.
+        if ask.character().is_some_and(crate::game::is_hireling) {
+            continue;
+        }
         match ask {
             Ask::ByName(name, reply) => {
                 let _ = reply.send(saves.character_by_name(&name).map_err(|e| e.to_string()));
@@ -504,6 +508,46 @@ fn run(mut saves: Saves, rx: mpsc::Receiver<Ask>) {
     }
 }
 
+impl Ask {
+    /// The character a save is of, where it's of one.
+    fn character(&self) -> Option<i64> {
+        use Ask::*;
+        match self {
+            SavePosition(id, ..)
+            | SaveBuild(id, ..)
+            | SaveProgress(id, ..)
+            | SaveDeath(id, ..)
+            | SaveSummons(id, ..)
+            | SaveKept(id, ..)
+            | SaveHome(id, ..)
+            | SaveCameIn(id, ..)
+            | SaveReturnStone(id, ..)
+            | SaveClass(id, ..)
+            | SaveGear(id, ..)
+            | SaveLooted(id, ..)
+            | SaveQuest(id, ..)
+            | SaveStanding(id, ..)
+            | SaveFlag(id, ..)
+            | SaveProfession(id, ..)
+            | SaveIgnore(id, ..)
+            | SaveAlly(id, ..)
+            | SaveFriends(id, ..)
+            | SaveAskedFriend(id, ..)
+            | SaveSeen(id, ..)
+            | SaveHired(id, ..)
+            | SaveDiscovered(id, ..)
+            | SaveRead(id, ..)
+            | SaveFound(id, ..)
+            | SaveAchievement(id, ..)
+            | SaveAchievementsVersion(id, ..)
+            | SaveTitle(id, ..)
+            | SaveBars(id, ..)
+            | SaveGridSpots(id, ..) => Some(*id),
+            _ => None,
+        }
+    }
+}
+
 /// Logs a save that failed.
 fn report(id: i64, what: &str, r: wanderdelve_saves::Result<bool>) {
     if let Err(e) = r {
@@ -547,5 +591,22 @@ mod tests {
             .position
             .unwrap();
         assert_eq!(pos.at, [1.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    fn a_hirelings_body_is_kept_with_no_character_of_its_own() {
+        let body = crate::game::HIRELING_IDS + 1;
+        let at = Position::default();
+        assert!(
+            Ask::SavePosition(body, at.clone())
+                .character()
+                .is_some_and(crate::game::is_hireling)
+        );
+        assert!(
+            !Ask::SavePosition(7, at)
+                .character()
+                .is_some_and(crate::game::is_hireling)
+        );
+        assert_eq!(Ask::DropLetter(3).character(), None);
     }
 }

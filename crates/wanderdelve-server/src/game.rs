@@ -66,6 +66,9 @@ mod leaving;
 mod leaving_tests;
 mod mail;
 pub(crate) use mail::LIFETIME as LETTER_LIFETIME;
+mod hireling_bodies;
+#[cfg(test)]
+mod hireling_bodies_tests;
 mod hiring;
 #[cfg(test)]
 mod hiring_tests;
@@ -92,6 +95,7 @@ mod social;
 #[cfg(test)]
 mod social_tests;
 mod stones;
+pub use hiring::{HIRELING_IDS, is_hireling};
 pub use stones::LINKSTONE_REACH_FT;
 #[cfg(test)]
 mod stones_tests;
@@ -311,8 +315,11 @@ pub struct Game {
     /// Whether the ground's made ahead of players, and when it was last asked for near them.
     warming: bool,
     warmed_at: Time,
-    /// The gear a sim gives characters to wear in place of their bags', by character.
+    /// The gear a sim gives characters to wear in place of their bags', by character, and
+    /// hirelings' bodies wear.
     sim_gear: HashMap<i64, Vec<wanderdelve_rules::items::Item>>,
+    /// Hirelings' bodies, by id.
+    bodies: BTreeMap<i64, hireling_bodies::Body>,
     /// The combat log, when it's on.
     logged: Option<meter::Logged>,
     /// The restart warnings still to give: when, and how many seconds they say are left.
@@ -364,6 +371,7 @@ impl Game {
             warming: false,
             warmed_at: Time::ZERO,
             sim_gear: HashMap::new(),
+            bodies: BTreeMap::new(),
         };
         game.hook_clock();
         game.read_lootables();
@@ -471,6 +479,7 @@ impl Game {
         self.wake_due();
         self.settle();
         self.look_ahead(now);
+        self.place_hirelings();
         self.tell_parties();
         self.tell_hirelings();
         self.tell_marks();
@@ -902,7 +911,9 @@ impl Game {
         self.combat.greet_standings(id);
         self.combat.greet_flags(id);
         self.combat.greet_quests(id);
-        self.social_enter(&social);
+        if !hiring::is_hireling(id) {
+            self.social_enter(&social);
+        }
         self.greet_mail(id);
         self.greet_texts(id);
         self.greet_ladders(id);

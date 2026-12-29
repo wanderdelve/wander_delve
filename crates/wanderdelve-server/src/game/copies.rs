@@ -308,7 +308,7 @@ impl Game {
     }
 
     /// Why a copy has no room for a character, or None when it has.
-    fn no_room(&self, key: &str, id: i64) -> Option<String> {
+    pub(super) fn no_room(&self, key: &str, id: i64) -> Option<String> {
         let dungeon = self.world.dungeons.get(&self.copies.list.get(key)?.dungeon)?;
         let others = self.others_in(key, id);
         if (others.len() as i64) < dungeon.players {

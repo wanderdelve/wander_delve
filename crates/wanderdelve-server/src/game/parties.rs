@@ -433,6 +433,10 @@ impl Game {
             if pt.members.is_empty() || !online.is_empty() {
                 self.write_hired(pt.manager, Vec::new());
             }
+            for h in &pt.hirelings {
+                self.combat.state.parties.of.remove(&h.id);
+                self.combat.state.parties.looks.remove(&h.id);
+            }
             for (id, _) in &pt.members {
                 self.combat.state.parties.of.remove(id);
                 if online.contains(id) {
@@ -525,7 +529,7 @@ impl Game {
     }
 
     /// What a player's party frame shows of it.
-    fn party_status_of(&self, id: i64) -> Option<ServerMessage> {
+    pub(super) fn party_status_of(&self, id: i64) -> Option<ServerMessage> {
         let p = self.player(id)?;
         let u = self.combat.get(id)?;
         let mut out = PartyStatusFromServer {

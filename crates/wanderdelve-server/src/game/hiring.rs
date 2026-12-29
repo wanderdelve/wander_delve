@@ -18,6 +18,11 @@ use super::parties::{GROUP_LOOT, Party, START_THRESHOLD};
 /// Where hirelings' ids start, clear of characters' and of mobs', which are below 0.
 pub const HIRELING_IDS: i64 = 1 << 40;
 
+/// Whether `id` is a hireling's.
+pub fn is_hireling(id: i64) -> bool {
+    id > HIRELING_IDS
+}
+
 /// A hireling in a party: its id there, the Tavern it came from by its key
 /// (`hirelings::tavern_key`), and who it is, as that Tavern's roster had it.
 #[derive(Debug, Clone, PartialEq)]
@@ -67,12 +72,23 @@ impl Game {
         {
             return Err(format!("{} is in your party already.", entry.name));
         }
+        self.take_hireling(id, &tavern, entry).map(|_| ())
+    }
+
+    /// Takes hireling `entry`, from Tavern `tavern`, into the party player `id` leads, or a new
+    /// one, and gives its id there.
+    pub(super) fn take_hireling(&mut self, id: i64, tavern: &str, entry: Entry) -> Result<i64, String> {
+        if self.party(id).is_some_and(|pt| pt.leader != id) {
+            return Err("Only your party's leader can hire.".into());
+        }
+        let tavern = tavern.to_string();
         let n = match self.party_number(id) {
             Some(n) => n,
             None => self.start_party(id),
         };
         let hid = self.next_hireling_id();
         let name = entry.name.clone();
+        self.combat.state.parties.of.insert(hid, n);
         let pt = self.combat.state.parties.list.get_mut(&n).expect("the party");
         pt.hirelings.push(Hired {
             id: hid,
@@ -86,7 +102,7 @@ impl Game {
         self.keep_hired(n);
         self.parties_changed(n);
         self.tell_party(n);
-        Ok(())
+        Ok(hid)
     }
 
     fn next_hireling_id(&mut self) -> i64 {
@@ -155,6 +171,7 @@ impl Game {
         let n = self.start_party(id);
         for (tavern, entry) in back {
             let hid = self.next_hireling_id();
+            self.combat.state.parties.of.insert(hid, n);
             let pt = self.combat.state.parties.list.get_mut(&n).expect("the party");
             pt.hirelings.push(Hired {
                 id: hid,
@@ -211,6 +228,7 @@ impl Game {
             self.answer(o, "status", &format!("{} is dismissed.", gone.entry.name));
         }
         self.combat.state.parties.looks.remove(&hireling);
+        self.combat.state.parties.of.remove(&hireling);
         self.settle_party(n);
         Ok(())
     }
@@ -249,6 +267,9 @@ impl Game {
 
     /// What a hireling's party frame shows of it: its class, and its leader's level.
     fn hireling_status(&self, pt: &Party, h: &Hired) -> ServerMessage {
+        if let Some(m) = self.party_status_of(h.id) {
+            return m;
+        }
         let level = self
             .combat
             .get(pt.leader)
