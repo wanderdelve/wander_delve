@@ -29,6 +29,78 @@ pub struct CaveTheme {
     /// The light and fog in its networks' caves, or None for a cave's cool dark.
     #[serde(default)]
     pub atmosphere: Option<wanderdelve_world::atmospheres::Atmosphere>,
+    /// How its rock varies, and how its stone's drawn.
+    #[serde(flatten)]
+    pub variation: Variation,
+}
+
+/// How a cave theme's rock varies across it, and how its stone's drawn where the theme says.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Variation {
+    /// Level bands of another colour, as in sandstone or basalt flows.
+    #[serde(default)]
+    pub strata: Option<Strata>,
+    /// Stains of another colour running down its walls, from seeps.
+    #[serde(default)]
+    pub streaks: Option<Streaks>,
+    /// Blotches of another colour, such as lichen, soot or salt.
+    #[serde(default)]
+    pub patches: Option<Patches>,
+    /// How strongly its textures' light and dark show, as a power: 0.65 where it says none.
+    #[serde(default)]
+    pub contrast: Option<f64>,
+    /// How much lighter rock a character can walk on is, worn: 1.2 where it says none.
+    #[serde(default)]
+    pub wear: Option<f64>,
+    /// How wet its rock shines at glancing angles, 0 to 1: 1 for smooth grain, 0 for the rest,
+    /// where it says none.
+    #[serde(default)]
+    pub sheen: Option<f64>,
+}
+
+/// Strata: bands `every` feet apart on average, `strength` of the way to their colour, sRGB.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Strata {
+    pub color: [u8; 3],
+    #[serde(default = "strata_every")]
+    pub every: f64,
+    #[serde(default = "half")]
+    pub strength: f64,
+}
+
+/// Streaks: stains running down walls, `strength` of the way to their colour, sRGB.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Streaks {
+    pub color: [u8; 3],
+    #[serde(default = "half")]
+    pub strength: f64,
+}
+
+/// Patches: blotches about `size` feet across over `share` of the rock, in their colour, sRGB.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Patches {
+    pub color: [u8; 3],
+    #[serde(default = "patch_size")]
+    pub size: f64,
+    #[serde(default = "patch_share")]
+    pub share: f64,
+}
+
+fn strata_every() -> f64 {
+    6.0
+}
+
+fn half() -> f64 {
+    0.5
+}
+
+fn patch_size() -> f64 {
+    8.0
+}
+
+fn patch_share() -> f64 {
+    0.3
 }
 
 /// The ground textures on the rock and the floors of each of `GRAINS`, where a theme names none.
@@ -50,6 +122,7 @@ impl CaveTheme {
             rock_texture: None,
             floor_texture: None,
             atmosphere: None,
+            variation: Variation::default(),
         }
     }
 
@@ -131,5 +204,29 @@ mod tests {
             ice.textures(),
             [[Some("ice"), Some("slab")], [None, Some("stony")]]
         );
+    }
+
+    #[test]
+    fn a_theme_may_vary_its_rock_in_strata_streaks_and_patches() {
+        let read = |json: &str| serde_json::from_str::<CaveTheme>(json).unwrap();
+        let plain = read(r#"{"rock":[1,2,3],"floor":[4,5,6],"grain":"jagged"}"#);
+        assert_eq!(plain.variation, Variation::default());
+        let basalt = read(
+            r#"{"rock":[1,2,3],"floor":[4,5,6],"grain":"jagged","strata":{"color":[60,20,18]},
+            "streaks":{"color":[200,200,190],"strength":0.3},"patches":{"color":[90,90,40],"share":0.1},
+            "contrast":0.9,"wear":1,"sheen":0.4}"#,
+        );
+        let v = basalt.variation;
+        assert_eq!(
+            v.strata,
+            Some(Strata {
+                color: [60, 20, 18],
+                every: 6.0,
+                strength: 0.5
+            })
+        );
+        assert_eq!(v.streaks.unwrap().strength, 0.3);
+        assert_eq!(v.patches.map(|p| (p.size, p.share)), Some((8.0, 0.1)));
+        assert_eq!((v.contrast, v.wear, v.sheen), (Some(0.9), Some(1.0), Some(0.4)));
     }
 }

@@ -37,6 +37,65 @@ pub struct CaveVertex {
     pub ground_color: [f32; 3],
     /// Looks with the textures of its rock and its floors, by id, or -1 for none.
     pub looks: [f32; 2],
+    /// Its theme's rock variation, its row among `variations()`, or -1 for none.
+    pub vary: f32,
+}
+
+/// How many themes' rock variations the cave shader tells apart; a theme past them is drawn plain.
+pub const VARIATIONS_MAX: usize = 256;
+
+/// A theme's rock variation as the cave shader reads it (passes/caves.wgsl's `vary_of`): its
+/// strata's colour and strength, its streaks', its patches' colour and share, then its strata's
+/// spacing, its patches' size, its contrast and its sheen, then its wear. Colours are sRGB 0 to 1.
+pub type VariationRow = [[f32; 4]; 5];
+
+/// Every theme's rock variation the meshes made so far have needed, each once, a row each.
+static VARIATIONS: std::sync::Mutex<Vec<VariationRow>> = std::sync::Mutex::new(Vec::new());
+
+/// The rock variation `theme` is drawn with.
+pub fn variation_row(theme: &CaveTheme) -> VariationRow {
+    let v = &theme.variation;
+    let unit = |c: [u8; 3]| c.map(|v| f32::from(v) / 255.0);
+    let with = |c: [u8; 3], amount: f64| {
+        let [r, g, b] = unit(c);
+        [r, g, b, amount.clamp(0.0, 1.0) as f32]
+    };
+    let strata = v.strata.as_ref().map_or([0.0; 4], |s| with(s.color, s.strength));
+    let streaks = v.streaks.as_ref().map_or([0.0; 4], |s| with(s.color, s.strength));
+    let patches = v.patches.as_ref().map_or([0.0; 4], |p| with(p.color, p.share));
+    let every = v.strata.as_ref().map_or(6.0, |s| s.every.max(0.5));
+    let size = v.patches.as_ref().map_or(8.0, |p| p.size.max(0.5));
+    let smooth = theme.grain_number() == 1;
+    let sheen = v.sheen.unwrap_or(if smooth { 1.0 } else { 0.0 });
+    let contrast = v.contrast.unwrap_or(0.65);
+    let wear = v.wear.unwrap_or(1.2);
+    [
+        strata,
+        streaks,
+        patches,
+        [every as f32, size as f32, contrast as f32, sheen as f32],
+        [wear as f32, 0.0, 0.0, 0.0],
+    ]
+}
+
+/// The row `theme`'s rock variation has among `variations()`, given one if it hasn't yet, or -1
+/// where there's no room left.
+pub fn variation_id(theme: &CaveTheme) -> f32 {
+    let row = variation_row(theme);
+    let mut all = VARIATIONS.lock().unwrap();
+    if let Some(at) = all.iter().position(|r| *r == row) {
+        return at as f32;
+    }
+    if all.len() >= VARIATIONS_MAX {
+        return -1.0;
+    }
+    all.push(row);
+    (all.len() - 1) as f32
+}
+
+/// Every rock variation given a row so far. Rows are only ever added.
+pub fn variations() -> Vec<VariationRow> {
+    VARIATIONS.lock().unwrap().clone()
 }
 
 /// What a cave's mesh needs of the ground round it.
@@ -67,6 +126,7 @@ pub fn cave_mesh<'a>(
     let walk_up = WALK_DEG.to_radians().cos();
     let (rock, floor, grain) = (theme.rock, theme.floor, theme.grain_number());
     let looks = looks_of(theme);
+    let vary = variation_id(theme);
     let unit = |c: [u8; 3]| c.map(|v| f32::from(v) / 255.0);
     let mut out = Vec::new();
     for (p, indices) in sections {
@@ -112,6 +172,7 @@ pub fn cave_mesh<'a>(
                     ground: if along { 1.0 } else { 0.0 },
                     ground_color: near,
                     looks,
+                    vary,
                 });
             }
         }

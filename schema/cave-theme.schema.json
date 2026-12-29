@@ -41,9 +41,60 @@
       "type": "string",
       "minLength": 1,
       "description": "the ground texture on rock a character can walk on, as rockTexture is, shaded in the floor's colour"
+    },
+    "strata": {
+      "type": "object",
+      "description": "level bands of another colour across its rock, as in sandstone or basalt flows; they wander and thin",
+      "required": ["color"],
+      "additionalProperties": false,
+      "properties": {
+        "color": {"$ref": "#/$defs/rgb", "description": "the bands' colour, sRGB"},
+        "every": {"type": "number", "exclusiveMinimum": 0, "description": "feet between bands, on average; 6 where left out"},
+        "strength": {"$ref": "#/$defs/share", "description": "how far toward their colour the bands go; 0.5 where left out"}
+      }
+    },
+    "streaks": {
+      "type": "object",
+      "description": "stains of another colour running down its walls, from seeps",
+      "required": ["color"],
+      "additionalProperties": false,
+      "properties": {
+        "color": {"$ref": "#/$defs/rgb", "description": "the stains' colour, sRGB"},
+        "strength": {"$ref": "#/$defs/share", "description": "how far toward their colour the stains go; 0.5 where left out"}
+      }
+    },
+    "patches": {
+      "type": "object",
+      "description": "blotches of another colour over its rock, such as lichen, soot or salt",
+      "required": ["color"],
+      "additionalProperties": false,
+      "properties": {
+        "color": {"$ref": "#/$defs/rgb", "description": "the blotches' colour, sRGB"},
+        "size": {"type": "number", "exclusiveMinimum": 0, "description": "about how many feet across a blotch is; 8 where left out"},
+        "share": {"$ref": "#/$defs/share", "description": "how much of the rock they cover; 0.3 where left out"}
+      }
+    },
+    "contrast": {
+      "type": "number",
+      "minimum": 0,
+      "description": "how strongly its textures' light and dark show, as a power: 0 flat, 1 as the texture is; 0.65 where left out"
+    },
+    "wear": {
+      "type": "number",
+      "minimum": 0,
+      "description": "how much lighter rock a character can walk on is, worn: 1 not at all; 1.2 where left out"
+    },
+    "sheen": {
+      "$ref": "#/$defs/share",
+      "description": "how wet its rock shines at glancing angles; 1 for smooth grain and 0 for the others where left out"
     }
   },
   "$defs": {
+    "share": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
     "rgb": {
       "type": "array",
       "items": {

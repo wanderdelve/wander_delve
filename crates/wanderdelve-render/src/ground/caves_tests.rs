@@ -1,4 +1,4 @@
-use super::caves::{CaveGround, CavesAs, cave_mesh, floors_only};
+use super::caves::{CaveGround, CavesAs, cave_mesh, floors_only, variation_id, variation_row, variations};
 use crate::looks::LOOKS;
 use wanderdelve_ground::cave_themes::CaveTheme;
 
@@ -126,6 +126,7 @@ fn a_themes_colours_and_grain_are_its_own() {
         rock_texture: Some("ice".into()),
         floor_texture: Some("nothing-like-it".into()),
         atmosphere: None,
+        variation: Default::default(),
     };
     let mesh = cave_mesh(std::iter::once((p.as_slice(), i.as_slice())), &theme, &Flat);
     assert_eq!(mesh[0].theme, 2.0);
@@ -189,4 +190,39 @@ fn walkable_floors_are_green_where_a_character_walks_and_amber_where_only_a_mob_
         green,
         "untinted keeps its own"
     );
+}
+
+#[test]
+fn a_themes_rock_variation_gets_a_row_shared_by_every_theme_varied_alike() {
+    use wanderdelve_ground::cave_themes::{Strata, Variation};
+    let mut basalt = CaveTheme::plain(false);
+    basalt.variation = Variation {
+        strata: Some(Strata {
+            color: [51, 0, 255],
+            every: 3.0,
+            strength: 0.25,
+        }),
+        contrast: Some(0.9),
+        ..Default::default()
+    };
+    let row = variation_row(&basalt);
+    assert_eq!(row[0], [0.2, 0.0, 1.0, 0.25]);
+    assert_eq!(row[1][3], 0.0, "no streaks");
+    assert_eq!(
+        row[3],
+        [3.0, 8.0, 0.9, 0.0],
+        "spacing, patch size, contrast, sheen"
+    );
+    assert_eq!(row[4][0], 1.2, "the usual wear");
+    let mut smooth = CaveTheme::plain(false);
+    smooth.grain = "smooth".into();
+    assert_eq!(variation_row(&smooth)[3][3], 1.0, "smooth rock shines");
+    let id = variation_id(&basalt);
+    assert!(id >= 0.0);
+    assert_eq!(variation_id(&basalt.clone()), id);
+    assert_ne!(variation_id(&smooth), id);
+    assert_eq!(variations()[id as usize], row);
+    let (p, i) = floor_and_wall(10.0, -40.0);
+    let mesh = cave_mesh(std::iter::once((p.as_slice(), i.as_slice())), &basalt, &Flat);
+    assert!(mesh.iter().all(|v| v.vary == id));
 }

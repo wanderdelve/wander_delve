@@ -74,6 +74,7 @@ The result gives where the entrance's tube ends, how each passage went, and warn
 - `{"op": "caveStamp", "net": "den", "kind": "pillar", "at": [8620, 16, 3180], "yaw": 90}` puts in one piece. Ledge, alcove, niche, shelf, overhang and pillar break up a wall or floor. Switchback, spiral and cutStair climb. A cutStair has to be at least as deep as it is high, or nobody can climb it. Arch, squeeze, stepDown and sinkhole change how you pass. Most go on the floor at `at`, facing `yaw`, and `size` is width, height and depth.
 - `{"op": "caveBrush", "net": "den", "work": "smooth", "shape": "sphere", "at": [8600, 20, 3180], "radius": 12}` touches up by hand. `work` is carve, fill, smooth or flatten, which takes a `level`. `shape` is sphere, cylinder, box or block.
 - `{"op": "caveHewn", "net": "den", "hewn": true}` and `{"op": "caveTheme", "net": "den", "theme": "stock-grounds:jagged"}` set its rock. `caveScore` sets its music.
+- A cave theme (a `cave-themes` asset) is a network's whole rock: `rock` and `floor` colours, `grain`, textures, and how the rock varies. `strata` bands it (`color`, `every` ft, `strength`), as basalt flows or sandstone do. `streaks` run down its walls from seeps (`color`, `strength`). `patches` blot it with lichen, soot or salt (`color`, `size` ft, `share`). `contrast`, `wear` and `sheen` change how its textures, worn floors and wet shine show. One network has one theme. A grotto that looks different is its own network, joined on.
 
 ## Join it to another
 

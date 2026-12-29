@@ -9,7 +9,7 @@ use std::thread::JoinHandle;
 
 use wgpu::util::DeviceExt;
 
-use crate::ground::caves::CaveVertex;
+use crate::ground::caves::{CaveVertex, VARIATIONS_MAX, VariationRow, variations};
 use crate::ground::loader::Shared;
 use crate::ground::tiles::CaveNetwork;
 use crate::lighting::caves::rock_light;
@@ -115,6 +115,8 @@ pub struct CavePass {
     /// The textures its rock's are among.
     paint: SharedPaint,
     paint_group: Option<wgpu::BindGroup>,
+    /// Its themes' rock variations, a row each.
+    variations: Variations,
     worker: Option<Worker>,
     /// The networks asked for, each at the version it was then; those being made; and those made.
     asked: HashMap<String, u64>,
@@ -123,6 +125,91 @@ pub struct CavePass {
     drawn: Vec<String>,
     /// The key of the light through the caves now.
     key: u64,
+}
+
+/// The rock variations of the themes networks are drawn in (`ground::caves::variations`), a row
+/// each, on the GPU, and how many of them are there.
+struct Variations {
+    layout: wgpu::BindGroupLayout,
+    texture: wgpu::Texture,
+    group: wgpu::BindGroup,
+    sent: usize,
+}
+
+impl Variations {
+    fn new(device: &wgpu::Device) -> Variations {
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("cave variations"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            }],
+        });
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("cave variations"),
+            size: wgpu::Extent3d {
+                width: std::mem::size_of::<VariationRow>() as u32 / 16,
+                height: VARIATIONS_MAX as u32,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba32Float,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&Default::default());
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("cave variations"),
+            layout: &layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&view),
+            }],
+        });
+        Variations {
+            layout,
+            texture,
+            group,
+            sent: 0,
+        }
+    }
+
+    /// Sends the rows added since last time.
+    fn send(&mut self, queue: &wgpu::Queue) {
+        let rows = variations();
+        if rows.len() == self.sent {
+            return;
+        }
+        let width = std::mem::size_of::<VariationRow>() as u32;
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &self.texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            bytemuck::cast_slice(&rows),
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(width),
+                rows_per_image: Some(rows.len() as u32),
+            },
+            wgpu::Extent3d {
+                width: width / 16,
+                height: rows.len() as u32,
+                depth_or_array_layers: 1,
+            },
+        );
+        self.sent = rows.len();
+    }
 }
 
 /// A network's rock on the GPU: its corners and how many, its corners' light, where they are for
@@ -148,9 +235,14 @@ impl CavePass {
     pub fn new(context: &Context<'_>, paint: SharedPaint) -> CavePass {
         let device = context.device;
         let module = shader(context, "caves", include_str!("caves.wgsl"));
+        let table = Variations::new(device);
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("caves"),
-            bind_group_layouts: &[Some(context.frame_layout), Some(&paint.lock().unwrap().layout)],
+            bind_group_layouts: &[
+                Some(context.frame_layout),
+                Some(&paint.lock().unwrap().layout),
+                Some(&table.layout),
+            ],
             immediate_size: 0,
         });
         // Its faces face the air, so its rock is seen only from inside. Its outline, seen from in the
@@ -169,7 +261,8 @@ impl CavePass {
                             step_mode: wgpu::VertexStepMode::Vertex,
                             attributes: &wgpu::vertex_attr_array![
                                 0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32,
-                                4 => Float32x3, 5 => Float32, 6 => Float32x3, 9 => Float32x2
+                                4 => Float32x3, 5 => Float32, 6 => Float32x3, 9 => Float32x2,
+                                10 => Float32
                             ],
                         }),
                         Some(wgpu::VertexBufferLayout {
@@ -217,6 +310,7 @@ impl CavePass {
             in_rock: false,
             paint,
             paint_group: None,
+            variations: table,
             worker: None,
             asked: HashMap::new(),
             making: HashSet::new(),
@@ -305,6 +399,8 @@ impl Pass for CavePass {
                 }
             }
         }
+        // The meshes just made may have brought new themes.
+        self.variations.send(&prepare.gpu.queue);
         // Each network made is lit again as the light through the caves changes.
         let (shine, key) = prepare.caves_light;
         self.key = key;
@@ -374,6 +470,7 @@ impl Pass for CavePass {
             &self.pipeline
         });
         pass.set_bind_group(1, self.paint_group.as_ref(), &[]);
+        pass.set_bind_group(2, &self.variations.group, &[]);
         for slug in &self.drawn {
             if let Some(Some(network)) = self.meshes.get(slug) {
                 pass.set_vertex_buffer(0, network.buffer.slice(..));

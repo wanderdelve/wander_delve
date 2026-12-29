@@ -90,6 +90,7 @@ impl Style {
             rock_texture,
             floor_texture,
             atmosphere: None,
+            variation: Default::default(),
         }
     }
 }

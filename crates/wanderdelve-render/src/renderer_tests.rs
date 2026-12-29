@@ -778,6 +778,7 @@ impl crate::ground::TileSource for FarCave {
             ground: 0.0,
             ground_color: [0.3; 3],
             looks: [-1.0; 2],
+            vary: -1.0,
         };
         Some(corners.into_iter().map(vertex).collect())
     }
@@ -4027,4 +4028,127 @@ fn a_glowing_mark_shines_by_itself_at_night_and_a_plain_one_doesnt() {
     let (cracks, seams, fungus) = (glow("cracks"), glow("seams"), glow("fungus"));
     assert!(seams[0] > cracks[0] + 100, "seams {seams:?}, cracks {cracks:?}");
     assert!(fungus[1] > cracks[1] + 80, "fungus {fungus:?}, cracks {cracks:?}");
+}
+
+/// `FarCave` with a wall in place of its floor, 40 ft high and facing south, untextured, drawn in
+/// a theme with this rock variation.
+struct VariedWall(wanderdelve_ground::cave_themes::Variation);
+
+impl crate::ground::TileSource for VariedWall {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        FarCave.tile(tx, tz)
+    }
+    fn caves(&self) -> Vec<crate::ground::tiles::CaveNetwork> {
+        FarCave.caves()
+    }
+    fn cave_mesh(&self, slug: &str) -> Option<Vec<crate::ground::caves::CaveVertex>> {
+        let mut theme = CaveTheme::plain(false);
+        theme.variation = self.0.clone();
+        let vary = crate::ground::caves::variation_id(&theme);
+        let mut mesh = FarCave.cave_mesh(slug)?;
+        for v in &mut mesh {
+            v.at = [v.at[0], FAR[1] + (v.at[2] - FAR[2] + 40.0) / 2.0, FAR[2]];
+            v.normal = [0.0, 0.0, -1.0];
+            v.vary = vary;
+        }
+        Some(mesh)
+    }
+    fn cave_air(&self, x: f64, z: f64) -> Vec<[f64; 2]> {
+        FarCave.cave_air(x, z)
+    }
+    fn near_caves(&self, x: f64, z: f64) -> bool {
+        FarCave.near_caves(x, z)
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_cave_themes_strata_band_its_rock_its_streaks_run_down_it_and_its_patches_blot_it() {
+    use wanderdelve_ground::cave_themes::{Patches, Strata, Streaks, Variation};
+    let gpu = Gpu::headless().unwrap();
+    let camera = Camera {
+        at: Vec3::from(FAR) + Vec3::new(0.0, 20.0, -30.0),
+        heading: 0.0,
+        tilt: 0.0,
+        fov: 70.0,
+        aspect: 320.0 / 180.0,
+    };
+    let seen = |variation: Variation, name: &str| {
+        let mut renderer = Renderer::new(&gpu);
+        renderer.ground = Some(std::sync::Arc::new(VariedWall(variation)));
+        let image = shot(&gpu, &mut renderer, &camera, name);
+        // How much redder than green it is: the rock's grey, the variations red.
+        let red = |x: u32, y: u32| {
+            let p = image.get_pixel(x, y).0;
+            f64::from(p[0]) - f64::from(p[1])
+        };
+        let spread = |values: Vec<f64>| {
+            let mean = values.iter().sum::<f64>() / values.len() as f64;
+            values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / values.len() as f64
+        };
+        // How much rows differ from one another, and columns.
+        let rows = spread(
+            (20..160)
+                .map(|y| (40..280).map(|x| red(x, y)).sum::<f64>() / 240.0)
+                .collect(),
+        );
+        let columns = spread(
+            (40..280)
+                .map(|x| (20..160).map(|y| red(x, y)).sum::<f64>() / 140.0)
+                .collect(),
+        );
+        let pixels = spread(
+            (20..160)
+                .flat_map(|y| (40..280).map(move |x| (x, y)))
+                .map(|(x, y)| red(x, y))
+                .collect(),
+        );
+        (rows, columns, pixels)
+    };
+    let plain = seen(Variation::default(), "cave-plain");
+    let red = [200, 40, 30];
+    let strata = seen(
+        Variation {
+            strata: Some(Strata {
+                color: red,
+                every: 4.0,
+                strength: 0.8,
+            }),
+            ..Default::default()
+        },
+        "cave-strata",
+    );
+    let streaks = seen(
+        Variation {
+            streaks: Some(Streaks {
+                color: red,
+                strength: 0.9,
+            }),
+            ..Default::default()
+        },
+        "cave-streaks",
+    );
+    let patches = seen(
+        Variation {
+            patches: Some(Patches {
+                color: red,
+                size: 6.0,
+                share: 0.4,
+            }),
+            ..Default::default()
+        },
+        "cave-patches",
+    );
+    assert!(
+        strata.0 > plain.0 * 4.0 + 4.0 && strata.0 > strata.1 * 3.0,
+        "strata {strata:?}, plain {plain:?}"
+    );
+    assert!(
+        streaks.1 > plain.1 * 3.0 + 1.0 && streaks.1 > streaks.0 * 2.0,
+        "streaks {streaks:?}, plain {plain:?}"
+    );
+    assert!(
+        patches.2 > plain.2 * 4.0 + 20.0,
+        "patches {patches:?}, plain {plain:?}"
+    );
 }
