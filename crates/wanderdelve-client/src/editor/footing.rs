@@ -66,6 +66,8 @@ pub struct Footing {
     /// Where it was looked at round, and the Land's edits then.
     looked: Option<([f64; 2], u64)>,
     structures: Vec<PlacedStructure>,
+    /// The joins with open ends, with where they stand bare of the ground.
+    bare: Vec<wanderdelve_ground::joins::Piece>,
     slabs: Vec<Slab>,
     /// The trees and objects near you, structures' own among them.
     things: Standing,
@@ -83,6 +85,7 @@ impl Footing {
             slug: slug.to_string(),
             looked: None,
             structures: Vec::new(),
+            bare: Vec::new(),
             slabs: Vec::new(),
             things: Standing::default(),
             ready: HashMap::new(),
@@ -147,6 +150,7 @@ impl Footing {
             };
             self.structures.push(place(ready, placed.at, placed.turn));
         }
+        self.bare = self.terrain.bare_joins();
         let plate = |v: f64| (v / wanderdelve_ground::PLATE_FT).floor() as i64;
         let reach = SLAB_REACH_FT + MOVED_FT;
         self.slabs.clear();
@@ -200,7 +204,12 @@ impl Footing {
             let (lowest, top) = (b[1] + st.at()[1], b[4] + st.at()[1]);
             st.in_footprint(x, z) && y >= lowest && (y <= top || !self.buried_structure(st))
         };
-        near && self.air_at([x, y, z]).is_none() && !self.structures.iter().any(inside)
+        let over_bare = |p: &wanderdelve_ground::joins::Piece| {
+            p.bare_at(x, z) && p.block_at(x, z).is_some_and(|[_, top]| y >= top)
+        };
+        near && self.air_at([x, y, z]).is_none()
+            && !self.structures.iter().any(inside)
+            && !self.bare.iter().any(over_bare)
     }
 
     /// Whether `st` is buried in a cave, its ground floor BURIED_FT or more under the ground.
@@ -273,6 +282,12 @@ impl WalkGround for Footing {
                 s.ground = wanderdelve_ground::EMPTY_FT;
                 s.open = false;
             }
+        }
+        // Nor where a join's block stands bare of it, by an open end: the block's top is.
+        for piece in self.bare.iter().filter(|p| p.bare_at(x, z)) {
+            s.ground = wanderdelve_ground::EMPTY_FT;
+            s.open = false;
+            s.footholds.extend(piece.block_at(x, z).map(|[_, top]| top));
         }
         Some(s)
     }

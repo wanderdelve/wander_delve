@@ -134,3 +134,29 @@ fn a_structure_buried_in_a_cave_leaves_the_ground_drawn_over_it() {
     let mask = mask_round(&source, [200.0, 300.0]);
     assert!(!mask.at(195.0, 315.0));
 }
+
+/// A join's block standing bare of the ground from (300, 400) to (320, 410).
+struct Bare;
+
+impl TileSource for Bare {
+    fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        None
+    }
+
+    fn bare_joins(&self) -> Vec<Vec<[f64; 2]>> {
+        vec![vec![
+            [300.0, 400.0],
+            [320.0, 400.0],
+            [320.0, 410.0],
+            [300.0, 410.0],
+        ]]
+    }
+}
+
+#[test]
+fn the_ground_gives_way_where_a_join_stands_bare_of_it() {
+    let source: Shared = Arc::new(Bare);
+    let mask = mask_round(&source, [300.0, 400.0]);
+    assert!(mask.at(310.0, 405.0));
+    assert!(!mask.at(330.0, 405.0));
+}

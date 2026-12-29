@@ -81,7 +81,7 @@ The result gives where the entrance's tube ends, how each passage went, and warn
 
 ## Join it to another
 
-A join is a piece you walk through from one network into another, or from a building's cellar into one. It has its own look and isn't meant to match either side, so each network keeps its own rock and music. Two networks can have any number of joins, at any heights.
+A join is a piece you walk through from one network into another, or into one from a building's cellar or the open. It has its own look and isn't meant to match either side, so each network keeps its own rock and music. Two networks can have any number of joins, at any heights.
 
 ```json
 {"op": "caveJoin", "net": "den", "at": [8600, 16, 3180], "to": [8720, 12, 3180], "style": "crack", "width": 10, "height": 12}
@@ -89,6 +89,7 @@ A join is a piece you walk through from one network into another, or from a buil
 
 - `at` is near the floor of the cave it starts in. Give `to`, a point in the other cave, or `yaw`, the way to go till it meets one. It finds both walls, and clears the rock in front of each end.
 - For a cellar, give `structure`, the placed structure's id, in place of `net`. The cellar needs a doorway in its outside wall, under the ground. It goes straight out of the doorway. With more than one such doorway, give `at` too.
+- For a way in from the open, give `"open": true` in place of `net`, with `at` on the ground, a slab or a structure's floor, and `to` or `yaw`. Where its block stands bare of the ground, from where the ground first comes up over its bottom to where it covers its top by a foot, the ground gives way round it, as round a cellar, and you can stand on its top. Use it for a dungeon's way out of a cave onto a hall's floor or a courtyard, or a mouth in a hillside.
 - Styles: `crack` narrows upward, `arch` is dressed stone, `timbered` is a mine's. `theme` names a cave theme to draw it in instead.
 - It's 6 to 32 ft wide, 8 to 32 tall, and goes through 96 ft of rock at most, no steeper than 50°. Run a passage nearer first for a longer way. It needs 3 ft of ground over its way through, so one out of a 12 ft cellar can be 9 ft tall.
 - `caveJoinSet` changes its `width`, `height`, `style` or `theme`, in `fields`. `caveRemove` takes its `id`.

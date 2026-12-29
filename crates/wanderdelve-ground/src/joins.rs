@@ -26,6 +26,10 @@ const HEAD_FT: f64 = 5.5;
 const FRONT_FT: f64 = 12.0;
 /// How near two heights are to be one.
 const SAME_FT: f64 = 1e-6;
+/// The ground a block needs over it where it isn't bare, feet.
+pub const COVER_FT: f64 = 1.0;
+/// How far apart the ground's looked at to find where an open end's block is bare, feet.
+const BARE_STEP_FT: f64 = 1.0;
 /// How far into a doorway a join that meets one starts, feet, so there's floor all the way. It's
 /// drawn from the middle of the doorway's wall on.
 pub const INTO_DOOR_FT: f64 = 0.5;
@@ -38,6 +42,9 @@ pub enum Into {
     Net(String),
     /// A placed structure, by its placement's id: the end stands against the outside of a doorway.
     Structure(String),
+    /// Open air, always true: the end opens onto a floor, a slab or the ground in the open, as a
+    /// cave's mouth does.
+    Open(bool),
 }
 
 /// One end of a join: what it opens into, and the middle of its floor, in continent feet.
@@ -114,19 +121,19 @@ impl Join {
     pub fn nets(&self) -> impl Iterator<Item = &str> {
         self.ends.iter().filter_map(|e| match &e.into {
             Into::Net(net) => Some(net.as_str()),
-            Into::Structure(_) => None,
+            Into::Structure(_) | Into::Open(_) => None,
         })
     }
 
     /// The network at distance `along` through it, the nearer end's, or the other's where that end
-    /// is a building's.
+    /// is a building's or open.
     fn net_at(&self, share: f64) -> &str {
         let near = usize::from(share >= 0.5);
         [near, 1 - near]
             .into_iter()
             .find_map(|n| match &self.ends[n].into {
                 Into::Net(net) => Some(net.as_str()),
-                Into::Structure(_) => None,
+                Into::Structure(_) | Into::Open(_) => None,
             })
             .unwrap_or_default()
     }
@@ -160,6 +167,9 @@ pub struct Piece {
     /// each, continent feet.
     inner: Vec<[[f64; 3]; 3]>,
     outer: Vec<[[f64; 3]; 3]>,
+    /// Where it stands bare of the ground, by an open end, as `bare` finds it: how far along it each
+    /// stretch starts and ends. The ground gives way there, as it does round a cellar.
+    pub bare: Vec<[f64; 2]>,
 }
 
 impl Piece {
@@ -177,6 +187,7 @@ impl Piece {
             length,
             inner: Vec::new(),
             outer: Vec::new(),
+            bare: Vec::new(),
             join,
         };
         (piece.inner, piece.outer) = piece.build([0.0, length]);
@@ -263,6 +274,85 @@ impl Piece {
             .collect()
     }
 
+    /// It, with `bare` found on `ground`, the ground's height at (x, z).
+    pub fn laid_bare(mut self, ground: impl Fn(f64, f64) -> Option<f64>) -> Piece {
+        self.bare = self.find_bare(ground);
+        self
+    }
+
+    /// Where it stands bare of the ground by each open end, on `ground`, the ground's height at
+    /// (x, z): from where the ground first comes up over its block's bottom, going in, to where it
+    /// first covers its whole top by COVER_FT. Each is how far along it it starts and ends.
+    pub fn find_bare(&self, ground: impl Fn(f64, f64) -> Option<f64>) -> Vec<[f64; 2]> {
+        let side = self.join.width / 2.0 + SIDE_FT;
+        let across = (side * 2.0 / 2.0).ceil() as usize;
+        let steps = (self.length / BARE_STEP_FT).ceil() as usize;
+        let mut out = Vec::new();
+        for n in [0, 1] {
+            if !matches!(self.join.ends[n].into, Into::Open(_)) {
+                continue;
+            }
+            let along = |k: usize| {
+                let s = (k as f64 * BARE_STEP_FT).min(self.length);
+                if n == 0 { s } else { self.length - s }
+            };
+            // The lowest and highest ground across the block `along` it; None off the ground.
+            let heights = |a: f64| {
+                let mut all = (0..=across).map(|j| {
+                    let s = -side + 2.0 * side * j as f64 / across as f64;
+                    let [x, _, z] = self.point(a, s, 0.0);
+                    ground(x, z)
+                });
+                all.try_fold((f64::INFINITY, f64::NEG_INFINITY), |b, g| {
+                    g.map(|g| (b.0.min(g), b.1.max(g)))
+                })
+            };
+            let Some(start) = (0..=steps).find(|&k| {
+                let a = along(k);
+                heights(a).is_none_or(|(_, high)| high > self.floor(a) - OVER_FT)
+            }) else {
+                continue;
+            };
+            let end = (start..=steps)
+                .find(|&k| {
+                    let a = along(k);
+                    let top = self.floor(a) + self.join.height + OVER_FT + COVER_FT;
+                    heights(a).is_some_and(|(low, _)| low >= top)
+                })
+                .unwrap_or(steps);
+            if end > start {
+                let [a, b] = [along(start), along(end)];
+                out.push([a.min(b), a.max(b)]);
+            }
+        }
+        out
+    }
+
+    /// Whether (x, z) is over a stretch of its block that's bare of the ground.
+    pub fn bare_at(&self, x: f64, z: f64) -> bool {
+        let (along, side) = self.frame(x, z);
+        side.abs() <= self.join.width / 2.0 + SIDE_FT
+            && self.bare.iter().any(|[a, b]| (*a..=*b).contains(&along))
+    }
+
+    /// The outlines, [x, z] corners, of its block's stretches bare of the ground.
+    pub fn bare_rings(&self) -> Vec<Vec<[f64; 2]>> {
+        let side = self.join.width / 2.0 + SIDE_FT;
+        let corner = |along: f64, s: f64| {
+            let [x, _, z] = self.point(along, s, 0.0);
+            [x, z]
+        };
+        let ring = |&[a, b]: &[f64; 2]| {
+            vec![
+                corner(a, -side),
+                corner(b, -side),
+                corner(b, side),
+                corner(a, side),
+            ]
+        };
+        self.bare.iter().map(ring).collect()
+    }
+
     /// The bottom and top of its block over (x, z), or None off it.
     pub fn block_at(&self, x: f64, z: f64) -> Option<[f64; 2]> {
         let (along, side) = self.frame(x, z);
@@ -304,7 +394,7 @@ impl Piece {
     pub fn drawn(&self) -> (Vec<f64>, Vec<u32>) {
         let [a, b] = [0, 1].map(|k| match self.join.ends[k].into {
             Into::Structure(_) => INTO_DOOR_FT.min(self.length / 4.0),
-            Into::Net(_) => 0.0,
+            Into::Net(_) | Into::Open(_) => 0.0,
         });
         let (inner, outer) = self.build([a, self.length - b]);
         as_mesh(&inner, &outer)

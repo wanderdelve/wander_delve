@@ -241,6 +241,14 @@ impl TileSource for Tiles {
         self.terrain.plate_slabs(px, pz)
     }
 
+    fn bare_joins(&self) -> Vec<Vec<[f64; 2]>> {
+        self.terrain
+            .bare_joins()
+            .iter()
+            .flat_map(|p| p.bare_rings())
+            .collect()
+    }
+
     fn caves(&self) -> Vec<CaveNetwork> {
         let caves = self.terrain.caves();
         let network = |c: &Arc<DrawnCave>| CaveNetwork {

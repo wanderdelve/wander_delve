@@ -163,6 +163,12 @@ pub trait TileSource {
         None
     }
 
+    /// The outlines, [x, z] corners, where the caves' joins stand bare of the ground by their open
+    /// ends, so the ground gives way there.
+    fn bare_joins(&self) -> Vec<Vec<[f64; 2]>> {
+        Vec::new()
+    }
+
     /// The water's level at (x, z), or None where it's dry.
     fn water_level(&self, _x: f64, _z: f64) -> Option<f64> {
         None
@@ -494,6 +500,11 @@ impl TileSource for Ground {
 
     fn ground_height(&self, x: f64, z: f64) -> Option<f64> {
         self.height_at(x, z).ok().flatten()
+    }
+
+    fn bare_joins(&self) -> Vec<Vec<[f64; 2]>> {
+        let joins = Ground::bare_joins(self).unwrap_or_default();
+        joins.iter().flat_map(|p| p.bare_rings()).collect()
     }
 
     fn water_level(&self, x: f64, z: f64) -> Option<f64> {

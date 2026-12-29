@@ -1,5 +1,6 @@
-//! Where structures stand over the ground, the ground isn't drawn (the old client's
-//! `render/groundHoles.js`): a mask of their footprints, less their courtyards, HOLES_FT across round
+//! Where structures stand over the ground, or caves' joins stand bare of it by their open ends, the
+//! ground isn't drawn (the old client's `render/groundHoles.js`): a mask of their footprints, less
+//! their courtyards, HOLES_FT across round
 //! the camera at HOLE_FT_PER_TEXEL a texel, that the ground's shader leaves out wherever it's set.
 //! It's made on a thread of its own, again each time the camera's moved MOVE_FT from where the last
 //! was made round.
@@ -130,6 +131,7 @@ pub fn mask_round(source: &Shared, centre: [f64; 2]) -> Mask {
             }
         }
     }
+    rings.extend(source.bare_joins());
     Mask::of(&rings, &holes, centre)
 }
 
@@ -151,8 +153,8 @@ pub struct HolesWorker {
     ask: Option<Sender<(usize, [f64; 2])>>,
     done: Receiver<(usize, Mask)>,
     thread: Option<JoinHandle<()>>,
-    /// Where the last mask asked for is round, and the version of the structures it's of.
-    asked: Option<([f64; 2], u64)>,
+    /// Where the last mask asked for is round, and the versions of the structures and caves it's of.
+    asked: Option<([f64; 2], [u64; 2])>,
     /// How many have been asked for, and which of them came last.
     asks: usize,
     came: usize,
@@ -197,9 +199,9 @@ impl HolesWorker {
     }
 
     /// Asks for a mask round the camera at (x, z), if it's moved far enough from the last or
-    /// the structures have changed.
+    /// the structures or caves have changed.
     pub fn follow(&mut self, x: f64, z: f64) {
-        let version = self.source.structures_version();
+        let version = [self.source.structures_version(), self.source.caves_version()];
         if self
             .asked
             .is_some_and(|([ax, az], of)| of == version && (x - ax).hypot(z - az) < MOVE_FT)

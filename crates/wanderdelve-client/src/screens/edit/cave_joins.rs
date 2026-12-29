@@ -26,11 +26,12 @@ const REACH_FT: f64 = 400.0;
 const BACK_FT: f64 = 3.0;
 const AIM: &str = "point at a cave's rock from inside it, or at a cellar doorway's dot";
 
-/// What an end's called: the cave it opens into, or the building.
+/// What an end's called: the cave it opens into, the building, or open air.
 fn end_name(into: &Into) -> String {
     match into {
         Into::Net(net) => net.clone(),
         Into::Structure(id) => format!("building {id}"),
+        Into::Open(_) => "open air".into(),
     }
 }
 

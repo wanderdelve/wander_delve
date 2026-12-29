@@ -584,6 +584,29 @@ impl Terrain {
         })
     }
 
+    /// The heights you can stand at at (x, z), feet: the ground's, and the floors of the slabs and
+    /// structures over it.
+    pub fn stands_at(&self, x: f64, z: f64) -> Vec<f64> {
+        let steep = crate::walking::WALK_DEG.to_radians().tan();
+        let mut out: Vec<f64> = self.height_at(x, z).into_iter().collect();
+        let slabs = self.slabs.read().expect("the editor's slabs");
+        out.extend(
+            slabs
+                .iter()
+                .filter(|s| s.near(x, z, 0.0))
+                .flat_map(|s| s.footholds(x, z, steep)),
+        );
+        drop(slabs);
+        for (p, plan) in self.structures() {
+            let placed =
+                wanderdelve_ground::place(Arc::new(wanderdelve_ground::prepare(&plan)), p.at, p.turn);
+            if placed.in_footprint(x, z) {
+                out.extend(placed.footholds(x, z, steep));
+            }
+        }
+        out
+    }
+
     /// The ground's height at (x, z) in feet, on the face of its cell it's over, as the game has
     /// it, or None off the ground.
     pub fn height_at(&self, x: f64, z: f64) -> Option<f64> {

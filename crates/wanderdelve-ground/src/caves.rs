@@ -932,7 +932,32 @@ impl Ground {
         if y >= ground || !self.near_caves(x, z)? {
             return Ok(false);
         }
-        Ok(!self.in_baked_air(x, y, z)? && !self.in_structure_at(x, y, z)?)
+        Ok(!self.in_baked_air(x, y, z)? && !self.in_structure_at(x, y, z)? && !self.over_bare(x, y, z)?)
+    }
+
+    /// Whether (x, y, z) is over a join's block where it stands bare of the ground, by an open end,
+    /// where the ground's given way.
+    fn over_bare(&self, x: f64, y: f64, z: f64) -> Result<bool> {
+        let over = |p: &&Arc<Piece>| p.block_at(x, z).is_some_and(|[_, top]| y >= top);
+        Ok(self
+            .bare_joins()?
+            .iter()
+            .filter(|p| p.bare_at(x, z))
+            .any(|p| over(&p)))
+    }
+
+    /// The joins with open ends, each with where it stands bare of the ground, worked out once.
+    pub fn bare_joins(&self) -> Result<Arc<Vec<Arc<Piece>>>> {
+        self.bare_joins.get(&(), || {
+            let caves = self.land_caves()?;
+            let open = caves.joins.iter().filter(|p| {
+                let ends = &p.join.ends;
+                ends.iter().any(|e| matches!(e.into, joins::Into::Open(_)))
+            });
+            let ground = |x: f64, z: f64| self.height_at(x, z).ok().flatten();
+            let laid = open.map(|p| Arc::new((**p).clone().laid_bare(ground)));
+            Ok(Arc::new(laid.filter(|p| !p.bare.is_empty()).collect()))
+        })
     }
 
     /// Whether (x, y, z) is in a structure standing over it, such as in its cellar: over its lowest

@@ -103,13 +103,14 @@
       "properties": {
         "net": { "$ref": "#/$defs/slug", "description": "the network it opens into" },
         "structure": { "type": "string", "description": "or the placed structure, by its placement's id, whose doorway it stands at" },
+        "open": { "const": true, "description": "or open air: it opens onto a floor, a slab or the ground in the open, as a cave's mouth does" },
         "at": { "$ref": "#/$defs/xyz", "description": "the middle of its floor" }
       },
-      "oneOf": [{ "required": ["net"] }, { "required": ["structure"] }]
+      "oneOf": [{ "required": ["net"] }, { "required": ["structure"] }, { "required": ["open"] }]
     },
     "join": {
       "type": "object",
-      "description": "A piece you walk through from one network into another, or from a building into one.",
+      "description": "A piece you walk through from one network into another, or into one from a building or the open air.",
       "required": ["id", "ends", "width", "height", "style"],
       "properties": {
         "id": { "type": "string", "pattern": "^j\\d+$" },

@@ -1,4 +1,5 @@
-//! Joins between caves, and from a building's doorway into a cave (`wanderdelve_ground::joins`):
+//! Joins between caves, and into a cave from a building's doorway or the open
+//! (`wanderdelve_ground::joins`):
 //! placing one, changing it, and keeping it right as the caves it joins change.
 //!
 //! You say where it starts and which way it goes, and it finds where the rock starts and where the
@@ -8,7 +9,7 @@
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use wanderdelve_ground::joins::{End, INTO_DOOR_FT, Into, Join, KIND, Piece, Style};
+use wanderdelve_ground::joins::{COVER_FT, End, INTO_DOOR_FT, Into, Join, KIND, Piece, Style};
 use wanderdelve_ground::{Doorway, place, prepare};
 use wanderdelve_source::land::Land;
 
@@ -39,14 +40,14 @@ const CLEAR_OVER_FT: f64 = 5.0;
 /// The room a character needs, and how far a floor may be from where you say, feet.
 const ROOM_FT: i32 = 6;
 const NEAR_FLOOR_FT: f64 = 12.0;
-/// The ground a block needs over it, feet, besides its own roof.
-const COVER_FT: f64 = 1.0;
 /// How far apart that's looked at, feet.
 const COVER_STEP_FT: f64 = 2.0;
 /// How near a doorway has to be to where you say one is, feet.
 const NEAR_DOOR_FT: f64 = 24.0;
 /// How far in front of an end you stand to go in.
 const FRONT_FT: f64 = 3.0;
+/// How near a floor in the open has to be to where you say, and to an open end's, feet.
+const NEAR_STAND_FT: f64 = 2.0;
 
 /// Where a join starts.
 #[derive(Debug, Clone, PartialEq)]
@@ -55,6 +56,8 @@ pub enum Start {
     Cave { net: String, at: [f64; 3] },
     /// At structure `id`'s doorway nearest `at`, or its only one into the ground.
     Door { id: String, at: Option<[f64; 3]> },
+    /// In the open, on the ground, a slab or a structure's floor near `at`.
+    Open { at: [f64; 3] },
 }
 
 /// Which way a join goes. One from a doorway goes straight out of it.
@@ -192,23 +195,38 @@ fn fine(v: f64) -> f64 {
 
 /// Lays a join `id` from `start` the way it's to go, made as `make` says.
 pub fn lay(land: &Land, t: &Terrain, id: &str, start: &Start, way: Way, make: &Make) -> Result<Join, String> {
+    let heading = |at: &[f64; 3]| -> Result<[f64; 2], String> {
+        match way {
+            Way::Yaw(yaw) => {
+                let (s, c) = yaw.to_radians().sin_cos();
+                Ok([s, c])
+            }
+            Way::To(to) => {
+                let (dx, dz) = (to[0] - at[0], to[2] - at[2]);
+                let far = dx.hypot(dz);
+                if far < 1.0 {
+                    return Err("give a point in the other cave, away from this one".into());
+                }
+                Ok([dx / far, dz / far])
+            }
+            Way::Out => Err("give to, a point in the other cave, or yaw".into()),
+        }
+    };
     let (from, into, [dx, dz]) = match start {
+        Start::Open { at } => {
+            let way = heading(at)?;
+            let off = |h: &f64| (h - at[1]).abs();
+            let stands = t.stands_at(at[0], at[2]);
+            let y = stands
+                .iter()
+                .copied()
+                .filter(|h| off(h) <= NEAR_STAND_FT)
+                .min_by(|a, b| off(a).total_cmp(&off(b)))
+                .ok_or("there's no ground, slab or floor to stand on there")?;
+            ([at[0], y, at[2]], Into::Open(true), way)
+        }
         Start::Cave { net, at } => {
-            let way = match way {
-                Way::Yaw(yaw) => {
-                    let (s, c) = yaw.to_radians().sin_cos();
-                    [s, c]
-                }
-                Way::To(to) => {
-                    let (dx, dz) = (to[0] - at[0], to[2] - at[2]);
-                    let far = dx.hypot(dz);
-                    if far < 1.0 {
-                        return Err("give a point in the other cave, away from this one".into());
-                    }
-                    [dx / far, dz / far]
-                }
-                Way::Out => return Err("give to, a point in the other cave, or yaw".into()),
-            };
+            let way = heading(at)?;
             let air = land.caves.get(net).ok_or_else(|| format!("no cave {net}"))?;
             let here = floor_near(&unpack(&air.voxels), at[0], at[2], at[1])
                 .filter(|a| (f64::from(a.lo) - at[1]).abs() <= NEAR_FLOOR_FT)
@@ -249,7 +267,7 @@ pub fn lay(land: &Land, t: &Terrain, id: &str, start: &Start, way: Way, make: &M
     let (mut wall, mut floor) = (0.0, from[1]);
     let own = match &into {
         Into::Net(net) => Some(cave(net)),
-        Into::Structure(_) => None,
+        Into::Structure(_) | Into::Open(_) => None,
     };
     let wanted = match way {
         Way::To(to) => {
@@ -309,7 +327,7 @@ pub fn lay(land: &Land, t: &Terrain, id: &str, start: &Start, way: Way, make: &M
             let out = ((LEAST_FT - rock) / 2.0).max(OUT_FT);
             (wall - out, far + out)
         }
-        Into::Structure(_) => (0.0, (far + OUT_FT).max(LEAST_FROM_DOOR_FT)),
+        Into::Structure(_) | Into::Open(_) => (0.0, (far + OUT_FT).max(LEAST_FROM_DOOR_FT)),
     };
     let level = |cols: &Cuts, s: f64, y: f64| {
         let [x, z] = on(s);
@@ -395,7 +413,12 @@ pub(crate) fn fits(land: &Land, t: &Terrain, join: &Join) -> Result<Vec<(String,
         return Err(format!("it's steeper than {WALK_DEG}°"));
     }
     let rock = block(&piece);
+    let piece = piece.laid_bare(|x, z| t.height_at(x, z));
     for [x, top, z] in piece.top(COVER_STEP_FT) {
+        // By an open end it may stand bare of the ground, which gives way round it.
+        if piece.bare_at(x, z) {
+            continue;
+        }
         let ground = t.height_at(x, z).ok_or("no ground over it")?;
         let short = top + COVER_FT - ground;
         if short > 1e-6 {
@@ -450,6 +473,12 @@ pub(crate) fn broken(land: &Land, t: &Terrain, join: &Join) -> Option<String> {
                     return Some(format!("its end in {net} opens onto rock, or over a drop"));
                 }
             }
+            Into::Open(_) => {
+                let [x, y, z] = front(join, n);
+                if !t.stands_at(x, z).iter().any(|h| (h - y).abs() <= NEAR_STAND_FT) {
+                    return Some("its open end opens onto nothing to stand on".into());
+                }
+            }
             Into::Structure(id) => {
                 let meets = |(_, d): &(String, Doorway)| {
                     let [x, y, z] = [0, 1, 2].map(|k| d.at[k] - end.at[k]);
@@ -488,13 +517,25 @@ fn make_of(op: &Value, was: Make) -> Result<Make, String> {
 /// What a `caveJoin` operation asks for, but its id.
 pub(crate) fn asked(op: &Value) -> Result<(Start, Way, Make), String> {
     let at = op.get("at").map(coord).transpose()?;
-    let start = match (op["net"].as_str(), op["structure"].as_str()) {
-        (Some(net), None) => Start::Cave {
+    let open = match op.get("open") {
+        None => false,
+        Some(Value::Bool(true)) => true,
+        _ => return Err("give open true, or leave it out".into()),
+    };
+    let start = match (op["net"].as_str(), op["structure"].as_str(), open) {
+        (Some(net), None, false) => Start::Cave {
             net: net.into(),
             at: at.ok_or("give at, [x, y, z] near the cave's floor")?,
         },
-        (None, Some(id)) => Start::Door { id: id.into(), at },
-        _ => return Err("give net, the cave it starts in, or structure, the building".into()),
+        (None, Some(id), false) => Start::Door { id: id.into(), at },
+        (None, None, true) => Start::Open {
+            at: at.ok_or("give at, [x, y, z] on the ground, a slab or a floor")?,
+        },
+        _ => {
+            return Err(
+                "give net, the cave it starts in, structure, the building, or open true, for the open".into(),
+            );
+        }
     };
     let way = match (op.get("to"), op["yaw"].as_f64()) {
         (Some(to), None) => Way::To(coord(to)?),
@@ -529,6 +570,7 @@ impl Dig<'_> {
                 "id",
                 "net",
                 "structure",
+                "open",
                 "at",
                 "to",
                 "yaw",
@@ -652,6 +694,10 @@ impl Dig<'_> {
                         at: Some(join.ends[0].at),
                     };
                     (door, Way::Out)
+                }
+                Into::Open(_) => {
+                    let start = Start::Open { at: join.ends[0].at };
+                    (start, Way::To(place(1)))
                 }
             };
             let make = Make {

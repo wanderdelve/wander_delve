@@ -216,6 +216,8 @@ pub struct Ground {
     cave_entrances: Cache<(), Arc<Vec<caves::CaveEntrance>>>,
     /// A package Land's cave networks, worked out once (caves.rs).
     land_caves: Cache<(), Arc<caves::LandCaves>>,
+    /// The joins with open ends, laid bare of the ground (caves.rs).
+    bare_joins: Cache<(), Arc<Vec<Arc<joins::Piece>>>>,
     /// Cave networks' bakes, by slug, None for none.
     bakes: Cache<String, Option<Arc<caves::CaveBake>>>,
     /// The bakes again, with the blocks of their joins cut out: what's drawn and walked by paths.
@@ -334,6 +336,7 @@ impl Ground {
             cave_index: Cache::default(),
             cave_entrances: Cache::default(),
             land_caves: Cache::default(),
+            bare_joins: Cache::default(),
             bakes: Cache::default(),
             cut_bakes: Cache::default(),
             cave_objects: Cache::default(),
@@ -398,6 +401,14 @@ impl Ground {
                 break;
             }
         }
+        // Nor where a join's block stands bare of it, by an open end: the block's top is.
+        let mut bare_tops = Vec::new();
+        if face.is_some() && self.near_caves(x, z)? {
+            for piece in self.bare_joins()?.iter().filter(|p| p.bare_at(x, z)) {
+                face = None;
+                bare_tops.extend(piece.block_at(x, z).map(|[_, top]| top));
+            }
+        }
         if let Some((h, slope)) = face {
             s.ground = h;
             s.steep = slope;
@@ -417,6 +428,7 @@ impl Ground {
                 s.footholds.extend(lava_holds(&s));
             }
         }
+        s.footholds.extend(bare_tops);
         // Every face a mob stands on, split by whether a character does.
         let (max, mob) = (max_climb(), mob_climb());
         let mut hold = |tops: Vec<f64>, slopes: Vec<f64>| {

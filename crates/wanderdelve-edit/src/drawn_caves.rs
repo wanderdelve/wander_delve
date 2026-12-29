@@ -305,6 +305,21 @@ impl Terrain {
         self.drawn_caves.joins.read().expect("the editor's joins").clone()
     }
 
+    /// The pieces joining caves that have open ends, each with where it stands bare of the ground
+    /// as the ground is now.
+    pub fn bare_joins(&self) -> Vec<Piece> {
+        let joins = self.cave_joins();
+        let open = joins.iter().filter(|j| {
+            j.piece
+                .join
+                .ends
+                .iter()
+                .any(|e| matches!(e.into, wanderdelve_ground::joins::Into::Open(_)))
+        });
+        open.map(|j| (*j.piece).clone().laid_bare(|x, z| self.height_at(x, z)))
+            .collect()
+    }
+
     /// Has joins `now` drawn in place of those there were, those that haven't changed as they were.
     fn set_joins(&self, now: Vec<(Join, CaveTheme)>) {
         let mut joins = self.drawn_caves.joins.write().expect("the editor's joins");

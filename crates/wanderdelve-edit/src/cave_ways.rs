@@ -167,7 +167,7 @@ impl Editing {
                     .iter()
                     .position(|name| name == of)
                     .map(|k| (k, front(&piece.join, n))),
-                Into::Structure(_) => None,
+                Into::Structure(_) | Into::Open(_) => None,
             });
             match opens {
                 [Some(a), Some(b)] => joins.push([a, b]),
@@ -226,7 +226,7 @@ impl Editing {
                 for n in [0, 1] {
                     let ours = matches!(&ends[n].into, Into::Net(of) if names.contains(&of.as_str()));
                     let beyond = match &ends[1 - n].into {
-                        Into::Structure(_) => true,
+                        Into::Structure(_) | Into::Open(_) => true,
                         Into::Net(of) => land.caves.get(of).is_none(),
                     };
                     if ours && (beyond || piece.join.nets().count() == 1) {

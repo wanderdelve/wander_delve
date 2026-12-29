@@ -355,3 +355,61 @@ fn joins_of_every_size_and_angle_are_clear_to_walk_through_in_the_game() {
         assert!(seen.contains(&goal), "{what}: no path");
     }
 }
+
+/// A join from the open ground east of the hill, at 10 ft, west into `pit`.
+fn open_join() -> Value {
+    json!({"op": "caveJoin", "open": true, "at": [1100, 10, 800], "yaw": 270, "width": 12, "height": 12})
+}
+
+#[test]
+fn a_join_opens_a_cave_onto_the_open_ground() {
+    let (dir, mut e) = two();
+    let (shown, problem) = e.join_preview(&open_join()).unwrap();
+    assert_eq!(problem, None);
+    let done = dig(&mut e, open_join());
+    assert_eq!(done["joined"], "j1");
+    let j = e.cave_joins().remove(0);
+    assert_eq!(j, shown);
+    assert_eq!(j.ends[0].into, Into::Open(true));
+    assert_eq!(j.ends[0].at, [1100.0, 10.0, 800.0]);
+    assert_eq!(j.nets().collect::<Vec<_>>(), ["pit"]);
+    assert_eq!(says(&mut e), Vec::<String>::new());
+    assert_eq!(
+        e.cave_ways("pit").unwrap().unreached,
+        Vec::<[f64; 3]>::new(),
+        "it's a way out"
+    );
+    // In the game the ground gives way where its block stands bare of the hill, and its top's there
+    // to stand on; the hill over it stays.
+    let ground = played(&dir, &mut e);
+    let bare = ground.at(1086.0, 800.0).unwrap();
+    assert_eq!(bare.ground, wanderdelve_ground::EMPTY_FT);
+    assert!(
+        bare.footholds.iter().any(|h| (h - 24.0).abs() < 1.0),
+        "its top: {:?}",
+        bare.footholds
+    );
+    let inside = bare.stand(10.5, 1.0).unwrap();
+    assert!((inside.at - 10.0).abs() < 0.5, "on its floor: {}", inside.at);
+    assert_eq!(ground.at(1060.0, 800.0).unwrap().ground, 50.0);
+    assert!(
+        !ground.in_cave_rock(1086.0, 30.0, 800.0, 40.0).unwrap(),
+        "the hill's given way over it"
+    );
+    assert_eq!(ground.bare_joins().unwrap()[0].bare_rings().len(), 1);
+}
+
+#[test]
+fn an_open_join_needs_something_to_stand_on() {
+    let (_dir, mut e) = two();
+    let mut op = open_join();
+    op["at"] = json!([1100, 40, 800]);
+    let said = e.cave_op(&op).unwrap_err();
+    assert!(said.contains("nothing") || said.contains("no ground"), "{said}");
+    let mut op = open_join();
+    op["open"] = json!(false);
+    assert!(e.cave_op(&op).unwrap_err().contains("open true"));
+    let mut op = open_join();
+    op["net"] = json!("pit");
+    assert!(e.cave_op(&op).unwrap_err().contains("or open true"));
+}
