@@ -107,9 +107,19 @@ fn changes_that_cant_be_are_refused_saying_why() {
         .unwrap();
     assert_eq!((back.own_levels(), editing.unit_levels(&back)), (None, [2, 4]));
     let why = editing
-        .change_units(&ids, &set(json!({"name": "Fang"})))
+        .change_units(&ids, &set(json!({"title": "the Hungry"})))
         .unwrap_err();
-    assert!(why.contains("is a creature, so has no name"), "{why}");
+    assert!(why.contains("is a creature, so has no title"), "{why}");
+    let [named] = editing
+        .change_units(&ids, &set(json!({"name": "Fang"})))
+        .unwrap()
+        .try_into()
+        .unwrap();
+    assert_eq!(
+        named.settings["name"], "Fang",
+        "a placed creature takes a name of its own"
+    );
+    editing.change_units(&ids, &set(json!({"name": null}))).unwrap();
     let why = editing
         .change_units(&ids, &set(json!({"respawn": -5})))
         .unwrap_err();

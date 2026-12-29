@@ -470,7 +470,7 @@ impl EditScreen {
             let texts: &[(&str, &str)] = if u.is_npc() {
                 &[("name", "Name"), ("title", "Title"), ("faction", "Faction")]
             } else {
-                &[("faction", "Faction"), ("pack", "Pack")]
+                &[("name", "Name"), ("faction", "Faction"), ("pack", "Pack")]
             };
             for (key, label) in texts {
                 if let Some(t) = self.zone_field(ui, id(key), label, &words(u, key), "") {

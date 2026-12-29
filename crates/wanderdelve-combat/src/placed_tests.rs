@@ -35,6 +35,18 @@ fn placing(id: &str, continent: &str, at: [f64; 3], levels: [i64; 2]) -> Placed 
     }
 }
 
+/// A placed creature with a name of its own goes by it, in place of its creature's.
+#[test]
+fn a_placed_creature_goes_by_its_own_name() {
+    let mut f = Fight::new();
+    let named = Placed {
+        name: "Snaggle".into(),
+        ..placing("p1", "main", [100.0, 50.0, 110.0], [3, 3])
+    };
+    f.cm.add_placed(-2, &named, Arc::new(goblin()), None);
+    assert_eq!(f.cm.get(-2).unwrap().body.name, "Snaggle");
+}
+
 #[test]
 fn placed_creatures_stand_in_the_world() {
     let mut f = Fight::new();

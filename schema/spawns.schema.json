@@ -141,7 +141,7 @@
           },
           "name": {
             "type": "string",
-            "description": "a placed NPC's own name, in place of its kind's"
+            "description": "a placed NPC's or creature's own name, in place of its kind's, shown over it and in its target frame"
           },
           "title": {
             "type": "string",

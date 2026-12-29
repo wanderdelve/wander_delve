@@ -24,9 +24,8 @@ use crate::walking::{SWIM_FT, WALK_DEG};
 pub const KIND: &str = "spawns";
 /// Seconds a mob placed takes to come back after it dies, unless it says.
 pub const DEFAULT_RESPAWN: f64 = 300.0;
-/// What only an NPC has, which a placed creature can't.
-pub const NPC_OWN: [&str; 11] = [
-    "name",
+/// What only an NPC has, which a placed creature can't. Either can have its own name.
+pub const NPC_OWN: [&str; 10] = [
     "title",
     "lean",
     "dialogue",

@@ -464,7 +464,27 @@ fn unit_places_lists_checks_moves_changes_and_removes_units() {
     let changed = delvedit(&["unit", "change", f, "--id", &id, "--set", set]).unwrap();
     assert_eq!(changed[0]["levels"], json!([3, 4]));
     assert!(delvedit(&["unit", "change", f, "--id", &id, "--set", r#"{"title": "Sir"}"#]).is_err());
-    assert_eq!(delvedit(&["unit", "remove", f, "--id", &id]).unwrap()["count"], 1);
+    let named = delvedit(&[
+        "unit",
+        "place",
+        f,
+        "--creature",
+        "shark",
+        "--at",
+        "200,100",
+        "--name",
+        "Old Jaws",
+    ])
+    .unwrap();
+    assert_eq!(
+        named["name"], "Old Jaws",
+        "a placed creature takes a name of its own"
+    );
+    let other = named["id"].as_str().unwrap().to_string();
+    assert_eq!(
+        delvedit(&["unit", "remove", f, "--id", &id, "--id", &other]).unwrap()["count"],
+        2
+    );
     assert_eq!(delvedit(&["unit", "list", f]).unwrap(), json!([]));
 }
 

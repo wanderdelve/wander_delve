@@ -336,6 +336,9 @@ pub enum UnitCommand {
         /// The Land's flow its group is in, by id: where --group looks.
         #[arg(long, value_name = "ID")]
         flow: Option<String>,
+        /// Its own name, shown in place of its kind's.
+        #[arg(long)]
+        name: Option<String>,
     },
     /// Lists the creatures and NPC kinds that can be placed. Changes nothing.
     Kinds {
@@ -1380,6 +1383,7 @@ pub(super) fn unit(command: UnitCommand) -> Result<Printed> {
             yaw,
             group,
             flow,
+            name,
         } => {
             let who = match (creature, npc) {
                 (Some(c), _) => Who::Creature(c),
@@ -1395,9 +1399,13 @@ pub(super) fn unit(command: UnitCommand) -> Result<Printed> {
             let mut placed = editing
                 .place_unit(&who, &at, clockwise::degrees(yaw))
                 .map_err(msg)?;
+            let ids = [placed.id.clone()];
+            if let Some(name) = name {
+                let named = serde_json::Map::from_iter([("name".into(), name.into())]);
+                placed = editing.change_units(&ids, &named).map_err(msg)?.remove(0);
+            }
             // Nothing's saved if the group's refused.
             if let Some(group) = group {
-                let ids = [placed.id.clone()];
                 placed = editing.group_units(&ids, &group).map_err(msg)?.remove(0);
             }
             saved(editing, clockwise::units(serde_json::to_value(placed)?))
