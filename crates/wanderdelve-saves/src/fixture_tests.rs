@@ -82,6 +82,11 @@ fn every_fixture_opens_in_this_version_with_what_it_had() {
             assert_eq!(saves.hidden().unwrap()[0].thing, "old-sword", "{version}");
             assert_eq!(saves.matched_world().unwrap().as_deref(), Some("fragment 0.4"));
         }
+        if version >= 25 {
+            let roster = saves.roster("main/inn").unwrap().expect("its roster is kept");
+            assert_eq!(roster[0].name, "Bram Hale", "{version}");
+            assert_eq!(saves.seed().unwrap(), 42, "{version}");
+        }
     }
 }
 
@@ -105,6 +110,20 @@ fn make_this_version_s_fixture() {
         )
         .unwrap();
     saves.set_matched_world("fragment 0.4").unwrap();
+    saves.set_setting("seed", Some("42")).unwrap();
+    saves
+        .set_roster(
+            "main/inn",
+            &[crate::KeptHireling {
+                place: 0,
+                name: "Bram Hale".into(),
+                origin: "human".into(),
+                class: "knight".into(),
+                specialization: "guard".into(),
+                look: json!({"hair": "dark"}).as_object().unwrap().clone(),
+            }],
+        )
+        .unwrap();
     saves
         .create_character(&NewCharacter {
             player: "Nev".into(),

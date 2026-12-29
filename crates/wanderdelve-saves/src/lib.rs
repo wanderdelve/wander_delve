@@ -9,6 +9,7 @@ mod admin;
 #[cfg(test)]
 mod fixture_tests;
 mod hidden;
+mod hirelings;
 mod kept;
 mod keys;
 mod listing;
@@ -17,6 +18,7 @@ mod package_ids;
 mod records;
 mod reports;
 pub use hidden::{Hidden, HiddenThing, Rematched};
+pub use hirelings::KeptHireling;
 mod social;
 mod spots;
 
@@ -439,6 +441,21 @@ const MIGRATIONS: &[&str] = &[
         kind TEXT NOT NULL,
         thing TEXT NOT NULL,
         value TEXT NOT NULL
+    ) STRICT;",
+    // The Taverns whose rosters the game has made, and the hirelings it made for each, by the
+    // Tavern, `<continent>/<id>`, and their place in its roster.
+    "CREATE TABLE IF NOT EXISTS rosters (
+        tavern TEXT PRIMARY KEY
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS hirelings (
+        tavern TEXT NOT NULL REFERENCES rosters (tavern) ON DELETE CASCADE,
+        place INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        origin TEXT NOT NULL,
+        class TEXT NOT NULL,
+        specialization TEXT NOT NULL,
+        look TEXT NOT NULL DEFAULT '{}',
+        PRIMARY KEY (tavern, place)
     ) STRICT;",
 ];
 
