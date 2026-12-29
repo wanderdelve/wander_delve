@@ -74,6 +74,7 @@ mod cave_ground;
 #[cfg(test)]
 mod cave_ground_tests;
 pub mod cave_joins;
+pub mod cave_lips;
 pub mod cave_near;
 pub mod cave_ops;
 #[cfg(test)]

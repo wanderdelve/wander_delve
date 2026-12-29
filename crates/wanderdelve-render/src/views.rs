@@ -99,12 +99,27 @@ pub struct Drawing {
     /// Whether a dungeon is drawn under its own sky, time and atmosphere, as play has it.
     pub own: bool,
     pub settings: crate::Settings,
+    /// How caves are drawn. Drawing only their floors leaves out the ground, so they're seen from
+    /// over it.
+    pub caves_as: crate::ground::caves::CavesAs,
 }
+
+/// The passes left out to show caves' floors from over the ground.
+pub const FLOORS_LEAVE_OUT: [&str; 3] = ["ground", "clutter", "sea"];
 
 /// `ground`, a Land's of `world`, with the world's packages' objects and paint.
 pub fn with_objects(
     world: &wanderdelve_world::World,
     ground: std::sync::Arc<wanderdelve_ground::Ground>,
+) -> anyhow::Result<crate::ground::loader::Shared> {
+    with_objects_as(world, ground, Default::default())
+}
+
+/// The same, its caves drawn as `caves_as` says.
+pub fn with_objects_as(
+    world: &wanderdelve_world::World,
+    ground: std::sync::Arc<wanderdelve_ground::Ground>,
+    caves_as: crate::ground::caves::CavesAs,
 ) -> anyhow::Result<crate::ground::loader::Shared> {
     let set = &world.source.set;
     let catalogue = crate::objects::Catalogue::read(set)?.owned_by(&world.source.slug);
@@ -114,6 +129,7 @@ pub fn with_objects(
         catalogue: std::sync::Arc::new(catalogue),
         grounds: std::sync::Arc::new(grounds),
         yours: None,
+        caves_as,
     }))
 }
 
@@ -175,7 +191,10 @@ impl Scene {
         let (sky, air) = sky_of(dungeon.filter(|_| how.own), how.time, how.sky);
         renderer.sky = sky;
         renderer.air = air;
-        renderer.ground = Some(with_objects(world, ground.clone())?);
+        renderer.ground = Some(with_objects_as(world, ground.clone(), how.caves_as)?);
+        if how.caves_as != crate::ground::caves::CavesAs::Played {
+            renderer.left_out.extend(FLOORS_LEAVE_OUT);
+        }
         Ok(Scene {
             ground,
             renderer,

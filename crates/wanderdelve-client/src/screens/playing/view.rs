@@ -1006,6 +1006,7 @@ impl Session {
                 },
                 grounds: crate::packages::ground_textures(&packages),
                 yours: Some(walking.yours.clone()),
+                caves_as: Default::default(),
             })
         });
         drop(timed);

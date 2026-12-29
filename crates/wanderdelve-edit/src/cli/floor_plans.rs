@@ -109,6 +109,7 @@ pub fn floor_plan(command: FloorPlanCommand) -> Result<Printed> {
                 sky: None,
                 own: false,
                 settings: Default::default(),
+                caves_as: Default::default(),
             };
             let shown = Shown {
                 figures: Vec::new(),

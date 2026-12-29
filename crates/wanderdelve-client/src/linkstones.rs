@@ -336,6 +336,7 @@ mod tests {
             catalogue,
             grounds: Arc::default(),
             yours: None,
+            caves_as: Default::default(),
         }));
         let lit = shapes(&here(&source, "main", Some(dungeon)), 12.3);
         renderer.shapes = Some(Arc::new(std::sync::Mutex::new(lit)));

@@ -202,6 +202,11 @@ pub enum Command {
         /// Leaves out the people and creatures placed on it.
         #[arg(long)]
         no_units: bool,
+        /// How caves are drawn: as played; only their floors, with the ground left out so they're
+        /// seen from over it; or their floors green where a character walks and amber where only
+        /// a mob climbs, with red along each lip a character drops off and can't walk back up.
+        #[arg(long, value_enum, default_value_t)]
+        caves: CavesShown,
         /// The installed packages it's drawn among: the newest of each it depends on.
         #[arg(long, default_value = "packages")]
         packages: PathBuf,
@@ -957,6 +962,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
             time,
             sky,
             no_units,
+            caves,
             packages,
         } => {
             let how = wanderdelve_render::views::Drawing {
@@ -968,6 +974,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
                 sky,
                 own: true,
                 settings: Default::default(),
+                caves_as: caves.into(),
             };
             render(&folder, &views, &out, land, how, !no_units, &packages)
         }
@@ -1431,5 +1438,25 @@ fn land_key(folder: &Folder, land: Option<&str>) -> Result<String> {
             [] => bail!("the package has no Land"),
             _ => bail!("the package has more than one Land: say which with --land"),
         },
+    }
+}
+
+/// How `render` draws caves.
+#[derive(clap::ValueEnum, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CavesShown {
+    #[default]
+    Played,
+    Floors,
+    Walkable,
+}
+
+impl From<CavesShown> for wanderdelve_render::ground::caves::CavesAs {
+    fn from(c: CavesShown) -> Self {
+        use wanderdelve_render::ground::caves::CavesAs;
+        match c {
+            CavesShown::Played => CavesAs::Played,
+            CavesShown::Floors => CavesAs::Floors,
+            CavesShown::Walkable => CavesAs::Walkable,
+        }
     }
 }

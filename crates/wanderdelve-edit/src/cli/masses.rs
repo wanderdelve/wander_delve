@@ -408,6 +408,7 @@ fn overview(args: &OverviewArgs) -> Result<Printed> {
         sky: None,
         own: false,
         settings: Default::default(),
+        caves_as: Default::default(),
     };
     let shown = Shown {
         figures: Vec::new(),
@@ -471,6 +472,7 @@ pub(super) fn from_behind(
         sky: None,
         own: false,
         settings: Default::default(),
+        caves_as: Default::default(),
     };
     let shown = Shown {
         figures,

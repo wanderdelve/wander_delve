@@ -1,4 +1,4 @@
-use super::caves::{CaveGround, cave_mesh};
+use super::caves::{CaveGround, CavesAs, cave_mesh, floors_only};
 use crate::looks::LOOKS;
 use wanderdelve_ground::cave_themes::CaveTheme;
 
@@ -138,5 +138,55 @@ fn a_themes_colours_and_grain_are_its_own() {
         texture(floor),
         "soil",
         "its grain's, where there's none by its name"
+    );
+}
+
+/// A slope rising `deg` degrees toward +x, 4 ft across, facing up.
+fn slope(deg: f64) -> (Vec<f64>, Vec<u32>) {
+    let rise = 4.0 * deg.to_radians().tan();
+    let p = vec![0.0, -40.0, 0.0, 0.0, -40.0, 4.0, 4.0, -40.0 + rise, 0.0];
+    (p, vec![0, 1, 2])
+}
+
+fn drawn(deg: f64, how: CavesAs) -> Vec<super::caves::CaveVertex> {
+    let (p, i) = slope(deg);
+    let mesh = cave_mesh(
+        std::iter::once((p.as_slice(), i.as_slice())),
+        &CaveTheme::plain(false),
+        &Flat,
+    );
+    floors_only(mesh, how)
+}
+
+#[test]
+fn floors_only_keeps_what_a_mob_stands_on_lit_as_the_ground() {
+    let (p, i) = floor_and_wall(10.0, -40.0);
+    let mesh = cave_mesh(
+        std::iter::once((p.as_slice(), i.as_slice())),
+        &CaveTheme::plain(false),
+        &Flat,
+    );
+    assert_eq!(floors_only(mesh.clone(), CavesAs::Played), mesh);
+    let floors = floors_only(mesh, CavesAs::Floors);
+    assert_eq!(floors.len(), 3, "the wall's gone");
+    assert!(
+        floors
+            .iter()
+            .all(|v| v.ground == 1.0 && v.day == 1.0 && v.looks == [-1.0, -1.0])
+    );
+    assert_eq!(drawn(65.0, CavesAs::Floors).len(), 3, "a mob climbs 65°");
+    assert!(drawn(75.0, CavesAs::Floors).is_empty(), "nobody stands on 75°");
+}
+
+#[test]
+fn walkable_floors_are_green_where_a_character_walks_and_amber_where_only_a_mob_does() {
+    let green = drawn(30.0, CavesAs::Walkable)[0].color;
+    let amber = drawn(60.0, CavesAs::Walkable)[0].color;
+    assert!(green[1] > green[0] && green[1] > green[2], "{green:?}");
+    assert!(amber[0] > amber[1] && amber[1] > amber[2], "{amber:?}");
+    assert_ne!(
+        drawn(30.0, CavesAs::Floors)[0].color,
+        green,
+        "untinted keeps its own"
     );
 }

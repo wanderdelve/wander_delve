@@ -423,7 +423,19 @@ pub(super) fn render(
     } else {
         Vec::new()
     };
-    let written = wanderdelve_render::views::draw_with(&gpu, &world, &key, &list, out, how, figures)?;
+    let shapes = match how.caves_as {
+        wanderdelve_render::ground::caves::CavesAs::Walkable => {
+            let ground = wanderdelve_ground::Ground::of_place(world.source.clone(), &world.dungeons, &key);
+            crate::cave_lips::lip_shapes(&crate::cave_lips::cave_lips(&ground)?)
+        }
+        _ => Vec::new(),
+    };
+    let shown = wanderdelve_render::views::Shown {
+        figures,
+        shapes,
+        ..Default::default()
+    };
+    let written = wanderdelve_render::views::draw_shown(&gpu, &world, &key, &list, out, how, shown)?;
     Printed::json(&json!(written))
 }
 

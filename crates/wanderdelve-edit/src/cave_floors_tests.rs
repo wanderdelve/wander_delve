@@ -92,10 +92,9 @@ fn mouths_of(v: &wanderdelve_source::Voxels) -> std::collections::HashSet<(i64, 
         .collect()
 }
 
-/// Fragment 0.4's mine mouths, from the cluster's packages: e1 and e2 have lips, e3 doesn't.
-#[test]
-#[ignore = "reads the cluster's package releases; run by hand"]
-fn fragment_0_4_s_lips() {
+/// Fragment 0.4's ground, from the cluster's packages, or the release FRAGMENT names, upgraded to
+/// the format read now, with its caves as saved.
+pub(crate) fn fragment_0_4() -> (wanderdelve_ground::Ground, wanderdelve_source::Caves) {
     use std::sync::Arc;
     let dir = std::path::PathBuf::from(std::env::var("CLUSTER_ROOT").unwrap()).join("packages");
     let fragment = std::env::var("FRAGMENT").unwrap_or("fragment-0.4-c8569275".into());
@@ -109,13 +108,13 @@ fn fragment_0_4_s_lips() {
         "stock-soundfonts-1.0-c76468d3",
     ];
     // They're in format 1, so upgraded first: what the World pins, then the World by the new pins.
-    let out = tempfile::tempdir().unwrap();
+    let out = tempfile::tempdir().unwrap().keep();
     let mut pins = std::collections::BTreeMap::new();
     let mut paths = Vec::new();
     for n in names.iter().skip(1).chain(names.iter().take(1)) {
         let old = dir.join(format!("{n}.zip"));
         let up = wanderdelve_formats::upgrade_through(&old, wanderdelve_formats::STEPS, &pins).unwrap();
-        let path = out.path().join(format!("{n}.zip"));
+        let path = out.join(format!("{n}.zip"));
         std::fs::write(&path, &up.bytes).unwrap();
         pins.insert(
             wanderdelve_source::release::hash_of(&old).unwrap(),
@@ -126,9 +125,16 @@ fn fragment_0_4_s_lips() {
     let set = Arc::new(wanderdelve_source::PackageSet::open(&paths).unwrap());
     let source = Arc::new(wanderdelve_world::source::Source::package(set, "fragment").unwrap());
     let g = wanderdelve_ground::Ground::of(source, "fragment");
-    let land = paths.last().unwrap();
-    let folder = wanderdelve_source::files::Folder::open(land).unwrap();
+    let folder = wanderdelve_source::files::Folder::open(paths.last().unwrap()).unwrap();
     let caves = wanderdelve_source::land::Land::read_caves(&folder, "fragment").unwrap();
+    (g, caves)
+}
+
+/// Fragment 0.4's mine mouths, from the cluster's packages: e1 and e2 have lips, e3 doesn't.
+#[test]
+#[ignore = "reads the cluster's package releases; run by hand"]
+fn fragment_0_4_s_lips() {
+    let (g, caves) = fragment_0_4();
     for b in g.cave_boxes().unwrap().iter() {
         let started = std::time::Instant::now();
         let slug = b.slug.clone();

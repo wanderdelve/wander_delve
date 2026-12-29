@@ -69,6 +69,7 @@ delvedit details $W --at 800,800 --radius 200 --packages $P           # everythi
 delvedit render $W views.json --out renders --packages $P           # with its people and creatures; --no-units leaves them out
 delvedit render $W views.json --out renders --packages $P --land KEY   # another Land, such as an instanced one, with its creatures
 delvedit render $W views.json --out renders --packages $P --time dusk --sky overcast   # at a time of day, under a kind of sky; an instanced Land is drawn at its own time and atmosphere unless given, anywhere else at midday
+delvedit render $W views.json --out renders --packages $P --caves walkable   # caves as their floors only, the ground left out: green where a character walks, amber where only a mob climbs, red along lips you can't walk back up; --caves floors leaves out the colours
 delvedit picture $W object:ID creature:ID --person --out row.png --packages $P   # by themselves, on a lawn
 ```
 

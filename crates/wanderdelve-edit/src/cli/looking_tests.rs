@@ -125,6 +125,10 @@ fn render_refuses_a_land_the_package_hasnt_and_views_that_dont_read() {
     assert!(unread.to_string().contains("view 1 needs at"), "{unread}");
     let sized = delvedit(&["render", at, views, "--out", out, "--size", "wide"]).unwrap_err();
     assert!(sized.to_string().contains("WIDTHxHEIGHT"), "{sized}");
+    let caves = delvedit(&["render", at, views, "--out", out, "--caves", "blocks"]).unwrap_err();
+    assert!(caves.to_string().contains("walkable"), "{caves}");
+    let floors = delvedit(&["render", at, views, "--out", out, "--caves", "walkable"]).unwrap_err();
+    assert!(floors.to_string().contains("view 1 needs at"), "{floors}");
 }
 
 #[test]

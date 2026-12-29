@@ -68,15 +68,6 @@ pub fn cave_mesh<'a>(
     let (rock, floor, grain) = (theme.rock, theme.floor, theme.grain_number());
     let looks = looks_of(theme);
     let unit = |c: [u8; 3]| c.map(|v| f32::from(v) / 255.0);
-    let linear = |c: [f32; 3]| {
-        c.map(|v| {
-            if v <= 0.04045 {
-                v / 12.92
-            } else {
-                ((v + 0.055) / 1.055).powf(2.4)
-            }
-        })
-    };
     let mut out = Vec::new();
     for (p, indices) in sections {
         let count = p.len() / 3;
@@ -126,6 +117,70 @@ pub fn cave_mesh<'a>(
         }
     }
     out
+}
+
+/// How a cave's drawn: as it's played, or only its floors, as a plan of where you stand.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CavesAs {
+    #[default]
+    Played,
+    /// Only what faces up enough for a mob to stand on, lit as the ground is.
+    Floors,
+    /// The same, green where a character walks and amber where only a mob climbs.
+    Walkable,
+}
+
+/// The steepest a mob walks up, degrees.
+const MOB_DEG: f64 = 70.0;
+/// The floors' colours, sRGB: where a character walks, and where only a mob does.
+pub const WALKS: [f32; 3] = [0.36, 0.66, 0.34];
+pub const MOB_ONLY: [f32; 3] = [0.88, 0.62, 0.2];
+
+/// Of a cave's mesh, a triangle list, only the floors, as `how` draws them: lit by the day as the
+/// ground is, in the floor's own colour or by who walks there. Played gives it back as it is.
+pub fn floors_only(mesh: Vec<CaveVertex>, how: CavesAs) -> Vec<CaveVertex> {
+    if how == CavesAs::Played {
+        return mesh;
+    }
+    let (walk_up, mob_up) = (WALK_DEG.to_radians().cos(), MOB_DEG.to_radians().cos());
+    let mut out = Vec::new();
+    for t in mesh.as_chunks::<3>().0 {
+        let p: Vec<f64> = t.iter().flat_map(|v| v.at.map(f64::from)).collect();
+        let n = cross(&p, 0, 1, 2);
+        let l = n[0].hypot(n[1]).hypot(n[2]);
+        if l <= 0.0 || n[1] / l < mob_up {
+            continue;
+        }
+        let normal = n.map(|v| (v / l) as f32);
+        let tint = match (how, n[1] / l >= walk_up) {
+            (CavesAs::Walkable, true) => Some(WALKS),
+            (CavesAs::Walkable, false) => Some(MOB_ONLY),
+            _ => None,
+        };
+        for v in t {
+            let own = if v.ground > 0.5 { v.color } else { linear(v.color) };
+            out.push(CaveVertex {
+                normal,
+                day: 1.0,
+                color: tint.map_or(own, linear),
+                ground: 1.0,
+                looks: [-1.0, -1.0],
+                ..*v
+            });
+        }
+    }
+    out
+}
+
+/// An sRGB colour, 0 to 1, made linear.
+fn linear(c: [f32; 3]) -> [f32; 3] {
+    c.map(|v| {
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    })
 }
 
 /// How much triangle a, b, c faces up: its unit normal's y.

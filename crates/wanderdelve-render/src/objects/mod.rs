@@ -155,6 +155,8 @@ pub struct WithObjects {
     pub grounds: Arc<crate::ground::textures::GroundTextures>,
     /// What only you see, in play.
     pub yours: Option<Arc<yours::Yours>>,
+    /// How its caves are drawn.
+    pub caves_as: crate::ground::caves::CavesAs,
 }
 
 impl TileSource for WithObjects {
@@ -180,7 +182,8 @@ impl TileSource for WithObjects {
         self.inner.caves_version()
     }
     fn cave_mesh(&self, slug: &str) -> Option<Vec<CaveVertex>> {
-        self.inner.cave_mesh(slug)
+        let mesh = self.inner.cave_mesh(slug)?;
+        Some(crate::ground::caves::floors_only(mesh, self.caves_as))
     }
     fn cave_theme_at(&self, at: [f64; 3]) -> Option<wanderdelve_ground::cave_themes::CaveTheme> {
         self.inner.cave_theme_at(at)

@@ -210,6 +210,7 @@ fn main() -> anyhow::Result<()> {
                 sky: None,
                 own: true,
                 settings: settings.unwrap_or_default(),
+                caves_as: Default::default(),
             };
             for file in views::draw(&gpu, &world, &continent, &list, &out, how)? {
                 println!("{}", file.display());

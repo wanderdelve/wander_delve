@@ -66,6 +66,7 @@ fn source() -> (Arc<WithObjects>, Arc<Yours>) {
         catalogue: Arc::new(Catalogue::read(&crate::testworld::assets()).unwrap()),
         grounds: Default::default(),
         yours: Some(yours.clone()),
+        caves_as: Default::default(),
     };
     (Arc::new(source), yours)
 }
@@ -195,6 +196,7 @@ fn a_placed_object_is_drawn_and_shades_only_while_its_there_for_you() {
         catalogue: Default::default(),
         grounds: Default::default(),
         yours: Some(yours.clone()),
+        caves_as: Default::default(),
     };
     let there = || (source.placed_objects(0, 0).len(), source.tile_things(0, 0).len());
     assert_eq!(there(), (1, 1));

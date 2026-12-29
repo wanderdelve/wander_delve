@@ -221,4 +221,4 @@ pub fn stuck(
 
 #[cfg(test)]
 #[path = "cave_floors_tests.rs"]
-mod tests;
+pub(crate) mod tests;

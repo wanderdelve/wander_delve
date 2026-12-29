@@ -113,5 +113,6 @@ A join is a piece you walk through from one network into another, or from a buil
 2. `delvedit check ready $W --packages $P` finds parts cut off from a mouth, and joins whose ends open onto rock or aren't at a doorway.
 3. Render it: the mouth from where players come, each cavern from where they enter it, and its far end looking back. Give each camera a height of its own, about 6 ft over the floor and clear of the walls, or it looks out from inside the rock.
 4. Read the renders as a player would. Is the way on clear? Does each room look unlike the last?
+5. To see the floors a character walks, render with `--caves walkable` from over the cave, looking down. The ground's left out, so the floors read as a plan: green where a character walks, amber where only a mob climbs, and red along each lip a character drops off and can't walk back up. Fix a red lip with a ramp, or a way round.
 
 Caves hold no water yet. For a sea cave, see [landform](../landform/SKILL.md).
