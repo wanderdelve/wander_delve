@@ -139,6 +139,46 @@ fn a_caves_water_is_a_quad_at_each_columns_top_marked_as_in_a_cave_and_a_sump_ha
         ([108.0, 200.0], wet(-10.0, Liquid::Water)),
     ];
     let mesh = super::water::cave_water_surface(&columns);
+    let fall = wanderdelve_ground::cave_pools::Fall {
+        at: [20.0, 4.0],
+        across: [0.0, 1.0],
+        width: 4.0,
+        top: 6.0,
+        bottom: -2.0,
+        liquid: Liquid::Water,
+        flow: wanderdelve_ground::cave_pools::Flow {
+            way: 90.0,
+            speed: 3.0,
+        },
+    };
+    let sheet = super::water::cave_falls(&[fall]);
+    assert_eq!(sheet.len(), 6);
+    let (xs, ys, zs) = (
+        sheet.iter().map(|v| v.at[0]).collect::<Vec<_>>(),
+        sheet.iter().map(|v| v.at[1]).collect::<Vec<_>>(),
+        sheet.iter().map(|v| v.at[2]).collect::<Vec<_>>(),
+    );
+    assert!(xs.iter().all(|&x| x == 20.0), "it stands on the line: {xs:?}");
+    assert_eq!(
+        (
+            ys.iter().copied().fold(f32::MAX, f32::min),
+            ys.iter().copied().fold(f32::MIN, f32::max)
+        ),
+        (-2.0, 6.0)
+    );
+    assert_eq!(
+        (
+            zs.iter().copied().fold(f32::MAX, f32::min),
+            zs.iter().copied().fold(f32::MIN, f32::max)
+        ),
+        (2.0, 6.0)
+    );
+    assert!(
+        sheet
+            .iter()
+            .all(|v| v.still == 0.0 && v.flow[0] > 7.0 && v.emissive[3] == 2.0),
+        "rushing, a fall"
+    );
     assert_eq!(mesh.len(), 12, "two quads, the sump's left out");
     assert!(
         mesh.iter()

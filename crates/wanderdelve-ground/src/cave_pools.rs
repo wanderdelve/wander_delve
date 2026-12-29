@@ -93,12 +93,34 @@ impl Wet {
     }
 }
 
-/// A network's flooded air, by its columns, counted from its box's northwest corner.
+/// A small waterfall where a moving pool spills into a lower one: a sheet standing on the line
+/// between two columns, `width` across, centred on `at`, continent feet, running along `across`, a
+/// unit [x, z], from the upper pool's top down to the lower's. `liquid` and `flow` are the upper
+/// pool's.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Fall {
+    pub at: [f64; 2],
+    pub across: [f64; 2],
+    pub width: f64,
+    pub top: f64,
+    pub bottom: f64,
+    pub liquid: Liquid,
+    pub flow: Flow,
+}
+
+/// How far down the flow a moving pool looks for a lower one to fall into, columns, and the least
+/// drop that's a fall.
+const FALL_REACH: i64 = 3;
+const FALL_FT: f64 = 1.0;
+
+/// A network's flooded air, by its columns, counted from its box's northwest corner, and the falls
+/// between its pools.
 #[derive(Debug, Clone, Default)]
 pub struct Flooded {
     x0: f64,
     z0: f64,
     columns: HashMap<(i64, i64), Vec<Wet>>,
+    pub falls: Vec<Fall>,
 }
 
 impl Flooded {
@@ -176,6 +198,7 @@ pub fn flood(net: &Network, pools: &[Pool]) -> Flooded {
         x0: net.bounds[0] as f64,
         z0: net.bounds[2] as f64,
         columns: HashMap::new(),
+        falls: Vec::new(),
     };
     // The level each flooded span has, and whose: by column and span.
     let mut wet: HashMap<(i64, i64, usize), (f64, usize)> = HashMap::new();
@@ -228,6 +251,65 @@ pub fn flood(net: &Network, pools: &[Pool]) -> Flooded {
     }
     for spans in out.columns.values_mut() {
         spans.sort_by(|a, b| a.bottom.total_cmp(&b.bottom));
+    }
+    out.falls = falls(&out);
+    out
+}
+
+/// The falls of `flooded`: each moving pool's, down its flow along whichever of x and z it runs
+/// more along, over the line before the first column of a pool at least FALL_FT lower within
+/// FALL_REACH columns.
+fn falls(flooded: &Flooded) -> Vec<Fall> {
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut keys: Vec<_> = flooded.columns.keys().copied().collect();
+    keys.sort_unstable();
+    for (i, k) in keys {
+        for w in &flooded.columns[&(i, k)] {
+            let Some(flow) = w.flow else { continue };
+            let [vx, vz] = flow.velocity();
+            let (si, sk) = if vx.abs() >= vz.abs() {
+                (vx.signum() as i64, 0)
+            } else {
+                (0, vz.signum() as i64)
+            };
+            for step in 1..=FALL_REACH {
+                let (ni, nk) = (i + si * step, k + sk * step);
+                let there = flooded.columns.get(&(ni, nk)).map_or(&[][..], Vec::as_slice);
+                if there.iter().any(|o| o.pool == w.pool) {
+                    continue;
+                }
+                let lower = there
+                    .iter()
+                    .filter(|o| {
+                        o.top() <= w.top() - FALL_FT
+                            && o.top() >= w.bottom - 4.0 * VOXEL_FT * FALL_REACH as f64
+                    })
+                    .map(|o| o.top())
+                    .fold(f64::NEG_INFINITY, f64::max);
+                if !lower.is_finite() {
+                    continue;
+                }
+                // On the line between (ni, nk) and the column before it.
+                let edge = (ni * 2 - si, nk * 2 - sk);
+                if seen.insert((edge, w.pool)) {
+                    let (cx, cz) = (
+                        flooded.x0 + (ni as f64 + 0.5 - si as f64 * 0.5) * VOXEL_FT,
+                        flooded.z0 + (nk as f64 + 0.5 - sk as f64 * 0.5) * VOXEL_FT,
+                    );
+                    out.push(Fall {
+                        at: [cx, cz],
+                        across: [sk.abs() as f64, si.abs() as f64],
+                        width: VOXEL_FT,
+                        top: w.top(),
+                        bottom: lower,
+                        liquid: w.liquid,
+                        flow,
+                    });
+                }
+                break;
+            }
+        }
     }
     out
 }

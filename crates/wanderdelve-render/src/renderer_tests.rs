@@ -4313,3 +4313,69 @@ fn a_caves_pools_show_dark_water_and_glowing_lava_over_its_floor() {
     );
     assert!(hot > 120 * 80 / 6, "{hot} pixels of the lava glow");
 }
+
+/// FarCave with water falling across the camera's view, 12 ft to 3 ft over its floor.
+struct FallingCave;
+
+impl crate::ground::TileSource for FallingCave {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        FarCave.tile(tx, tz)
+    }
+    fn caves(&self) -> Vec<crate::ground::tiles::CaveNetwork> {
+        FarCave.caves()
+    }
+    fn cave_mesh(&self, slug: &str) -> Option<Vec<crate::ground::caves::CaveVertex>> {
+        FarCave.cave_mesh(slug)
+    }
+    fn cave_air(&self, x: f64, z: f64) -> Vec<[f64; 2]> {
+        FarCave.cave_air(x, z)
+    }
+    fn near_caves(&self, x: f64, z: f64) -> bool {
+        FarCave.near_caves(x, z)
+    }
+    fn cave_falls(&self, tile: (i64, i64)) -> Vec<wanderdelve_ground::cave_pools::Fall> {
+        let [x, y, z] = FAR.map(f64::from);
+        let at = [x, z + 6.0];
+        if ((at[0] / 512.0).floor() as i64, (at[1] / 512.0).floor() as i64) != tile {
+            return Vec::new();
+        }
+        vec![wanderdelve_ground::cave_pools::Fall {
+            at,
+            across: [1.0, 0.0],
+            width: 16.0,
+            top: y + 12.0,
+            bottom: y + 3.0,
+            liquid: wanderdelve_ground::cave_pools::Liquid::Water,
+            flow: wanderdelve_ground::cave_pools::Flow { way: 0.0, speed: 3.0 },
+        }]
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_fall_between_a_caves_pools_shows_white_where_it_rushes() {
+    let gpu = Gpu::headless().unwrap();
+    let camera = Camera {
+        at: Vec3::from(FAR) + Vec3::new(0.0, 8.0, -20.0),
+        heading: 0.0,
+        tilt: 0.0,
+        fov: 70.0,
+        aspect: 320.0 / 180.0,
+    };
+    let seen = |source: std::sync::Arc<dyn crate::ground::TileSource + Send + Sync>, name: &str| {
+        let mut renderer = Renderer::new(&gpu);
+        renderer.ground = Some(source);
+        shot(&gpu, &mut renderer, &camera, name)
+    };
+    let dry = seen(std::sync::Arc::new(FarCave), "cave-no-fall");
+    let fall = seen(std::sync::Arc::new(FallingCave), "cave-fall");
+    // It hangs in the middle, over the floor and the dark beyond, white in streaks.
+    let changed = (70..120)
+        .flat_map(|y| (130..190).map(move |x| (x, y)))
+        .filter(|&(x, y)| {
+            let (a, b) = (dry.get_pixel(x, y).0, fall.get_pixel(x, y).0);
+            (0..3).any(|c| a[c].abs_diff(b[c]) > 20)
+        })
+        .count();
+    assert!(changed > 60 * 50 / 2, "{changed} pixels show the fall");
+}

@@ -194,6 +194,9 @@ impl TileSource for WithObjects {
     fn cave_water(&self, tile: (i64, i64)) -> Vec<([f64; 2], wanderdelve_ground::cave_pools::Wet)> {
         self.inner.cave_water(tile)
     }
+    fn cave_falls(&self, tile: (i64, i64)) -> Vec<wanderdelve_ground::cave_pools::Fall> {
+        self.inner.cave_falls(tile)
+    }
     fn cave_floors(
         &self,
         tile: (i64, i64),

@@ -95,3 +95,60 @@ fn where_two_pools_reach_the_same_air_the_higher_holds_it() {
     let v = w.flow.unwrap().velocity();
     assert!((v[0] - 2.0).abs() < 1e-9 && v[1].abs() < 1e-9, "east: {v:?}");
 }
+
+/// Two basins 16 ft across along x, floored at 0 and at -8, a lip at 8 between, air to 24.
+fn steps() -> Network {
+    let mut v = Voxels::empty([0, 0, 0], [0, -8, 0], [40, 24, 8]);
+    let (w, _) = v.size();
+    for k in 0..2 {
+        for i in 0..10 {
+            // Columns 0-3 floored at 0, 4 the lip at 8, 5-9 floored at -8; in voxels from -8 up.
+            let floor = match i {
+                0..=3 => 2,
+                4 => 4,
+                _ => 0,
+            };
+            v.columns[k * w + i] = vec![Span {
+                floor,
+                height: 8 - floor,
+                open: false,
+            }];
+        }
+    }
+    Network::of(&v)
+}
+
+#[test]
+fn a_moving_pool_falls_into_a_lower_one_over_the_lip_between() {
+    let upper = Pool {
+        at: [6.0, 2.0, 4.0],
+        level: 6.0,
+        flow: Some(Flow {
+            way: 90.0,
+            speed: 3.0,
+        }),
+        ..pool(0.0)
+    };
+    let lower = Pool {
+        id: "q".into(),
+        at: [30.0, -6.0, 4.0],
+        level: -2.0,
+        ..pool(0.0)
+    };
+    let both = flood(&steps(), &[upper.clone(), lower.clone()]);
+    assert_eq!(
+        both.falls.len(),
+        2,
+        "one for each column across: {:?}",
+        both.falls
+    );
+    let f = both.falls[0];
+    assert_eq!((f.top, f.bottom), (6.0, -2.0));
+    assert_eq!(f.at[0], 20.0, "on the lip's far side");
+    assert_eq!(f.across, [0.0, 1.0]);
+    let still = Pool { flow: None, ..upper };
+    assert!(
+        flood(&steps(), &[still, lower]).falls.is_empty(),
+        "a still pool doesn't spill"
+    );
+}

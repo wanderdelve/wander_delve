@@ -124,6 +124,11 @@ pub trait TileSource {
         Vec::new()
     }
 
+    /// The falls between its caves' pools that stand in tile (tx, tz).
+    fn cave_falls(&self, _tile: (i64, i64)) -> Vec<wanderdelve_ground::cave_pools::Fall> {
+        Vec::new()
+    }
+
     /// Calls `each` with the theme and baked rock of each cave network whose box reaches tile
     /// (tx, tz), for the clutter on its floors.
     fn cave_floors(
@@ -399,6 +404,17 @@ impl TileSource for Ground {
         out
     }
 
+    fn cave_falls(&self, tile: (i64, i64)) -> Vec<wanderdelve_ground::cave_pools::Fall> {
+        let caves = TileSource::caves(self);
+        let mut out = Vec::new();
+        for c in caves {
+            if let Some(flooded) = self.cave_pools_of(&c.slug).ok().flatten() {
+                out.extend(falls_in_tile(&flooded, tile));
+            }
+        }
+        out
+    }
+
     fn cave_floors(
         &self,
         (tx, tz): (i64, i64),
@@ -659,6 +675,18 @@ impl Slots {
 }
 
 /// The columns of `flooded` in tile `tile`, each its northwest corner and its spans.
+/// The falls of `flooded` that stand in tile (tx, tz).
+pub fn falls_in_tile(
+    flooded: &wanderdelve_ground::cave_pools::Flooded,
+    (tx, tz): (i64, i64),
+) -> Vec<wanderdelve_ground::cave_pools::Fall> {
+    let tile = |v: f64| (v / TILE_FT).floor() as i64;
+    let f = flooded.falls.iter();
+    f.filter(|f| (tile(f.at[0]), tile(f.at[1])) == (tx, tz))
+        .copied()
+        .collect()
+}
+
 pub fn in_tile(
     flooded: &wanderdelve_ground::cave_pools::Flooded,
     (tx, tz): (i64, i64),

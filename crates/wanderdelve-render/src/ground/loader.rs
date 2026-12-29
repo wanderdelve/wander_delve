@@ -16,7 +16,7 @@ use crate::ground::cliffs::{CliffFaces, cliff_faces, with_mouth};
 use crate::ground::colors;
 use crate::ground::features::{paint_of, with_features};
 use crate::ground::paint_maps::{self, PaintMaps};
-use crate::ground::water::{WaterVertex, cave_water_surface, water_surface};
+use crate::ground::water::{WaterVertex, cave_falls, cave_water_surface, water_surface};
 use crate::ground::ways::{self, Binned};
 
 /// A tile ready for the GPU.
@@ -162,7 +162,8 @@ fn ready(cache: &mut Cache<'_>, tile: (i64, i64)) -> Option<Ready> {
     let mouths = mouth.map_or(&[][..], |m| &m.cells);
     let cliffs = with_mouth(cliff_faces(&heights, mouths, x0, z0), mouth, x0, z0);
     let mut water = water_surface(tile, near);
-    let cave = cave_water_surface(&cache.source.cave_water(tile));
+    let mut cave = cave_water_surface(&cache.source.cave_water(tile));
+    cave.extend(cave_falls(&cache.source.cave_falls(tile)));
     if !cave.is_empty() {
         water.get_or_insert_with(Vec::new).extend(cave);
     }

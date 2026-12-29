@@ -304,6 +304,15 @@ impl TileSource for Tiles {
             .collect()
     }
 
+    fn cave_falls(&self, tile: (i64, i64)) -> Vec<wanderdelve_ground::cave_pools::Fall> {
+        let caves = self.terrain.caves();
+        caves
+            .iter()
+            .filter(|c| !c.pools.is_empty() && c.reaches(tile))
+            .flat_map(|c| wanderdelve_render::ground::tiles::falls_in_tile(&c.pools, tile))
+            .collect()
+    }
+
     fn cave_floors(
         &self,
         tile: (i64, i64),

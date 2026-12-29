@@ -3,7 +3,8 @@
 // phases half a cycle apart so they never smear; deeper water is darker and more opaque, fast
 // shallow water foams, and it fades in at its shore so the waterline is soft. Where a biome's
 // water is lava, it's molten rock instead, as render/lavaMaterial.js draws it. A cave's water and
-// lava (emissive's w 1) are lit by the cave's light and fade into its fog, as its rock does.
+// lava (emissive's w 1) are lit by the cave's light and fade into its fog, as its rock does, and
+// so do the streaked falls between its pools (emissive's w 2).
 
 @group(1) @binding(4) var noise: texture_2d<f32>;
 @group(1) @binding(7) var repeat: sampler;
@@ -23,6 +24,10 @@ const RUSH = vec2<f32>(2.0, 6.0);
 const CAVE_WATER_LIGHT: f32 = 1.8;
 // How deep the water is where it's no longer faded at its shore.
 const SHORE_FADE_FT: f32 = 0.25;
+// A fall between a cave's pools (emissive's w 2): streaks this many feet across and long, sliding
+// down this fast, ft/s.
+const FALL_STREAK_FT = vec2<f32>(6.0, 40.0);
+const FALL_FT: f32 = 9.0;
 
 struct WaterIn {
     @location(0) at: vec3<f32>,
@@ -165,6 +170,11 @@ fn fs(in: WaterOut) -> @location(0) vec4<f32> {
     // Worked out everywhere and picked between after, since textures are sampled in both.
     let molten = lava(in);
     let lava_shade = to_srgb(lit(molten[0], vec3<f32>(0.0, 1.0, 0.0)) + molten[1]);
+    let streak = textureSample(
+        noise,
+        repeat,
+        vec2<f32>(in.at.x + in.at.z, in.at.y + frame.drift.z * FALL_FT) / FALL_STREAK_FT,
+    ).g;
     let phase = fract(frame.drift.z / CYCLE_S);
     let other = fract(phase + 0.5);
     let weight = abs(1.0 - 2.0 * phase);
@@ -193,6 +203,18 @@ fn fs(in: WaterOut) -> @location(0) vec4<f32> {
     let is_lava = in.lava > 0.5;
     let shaded = select(water_shade, lava_shade, is_lava);
     let out_alpha = select(alpha, 1.0, is_lava);
+    if in.cave > 1.5 {
+        // A fall: white water in streaks over its darker water, or streaked lava glowing.
+        let air = frame.cave_light.rgb * frame.cave_air.y;
+        let white = mix(to_linear(in.color.rgb), vec3<f32>(0.9, 0.95, 1.0), smoothstep(0.35, 0.65, streak));
+        let falling_water = to_srgb(white * (air * CAVE_WATER_LIGHT + vec3<f32>(0.06)));
+        let hot = molten[1] * (0.6 + 0.8 * streak);
+        let falling_lava = to_srgb(molten[0] * air + hot);
+        let fog = smoothstep(frame.cave_air.z, frame.cave_air.w, distance(frame.camera.xyz, in.at));
+        let murk = select(fog, fog * 0.5, is_lava);
+        let shade = mix(select(falling_water, falling_lava, is_lava), frame.cave_fog.rgb, murk);
+        return vec4<f32>(shade, select(0.55 + 0.4 * streak, 1.0, is_lava));
+    }
     if in.cave > 0.5 {
         let air = frame.cave_light.rgb * frame.cave_air.y;
         // Seen at a glance, still water mirrors the cave's murk over it.

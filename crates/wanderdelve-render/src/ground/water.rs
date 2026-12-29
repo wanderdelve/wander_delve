@@ -225,6 +225,55 @@ const CAVE_LAVA: (u32, u32) = (0xc8501a, 0xff6a1e);
 /// The surface of the water and lava in caves' flooded `columns`, each its northwest corner and a
 /// span of it: a quad at its top for each, none where it's filled to the ceiling. Its corners are
 /// marked as in a cave, by emissive's w, for the shader to light it as the cave's rock is lit.
+/// How fast a fall's water runs down its sheet, ft/s, for its foam; and how thin it's drawn,
+/// for the shallows' white.
+const FALL_RUSH_FT: f32 = 8.0;
+const FALL_DEPTH_FT: f32 = 0.4;
+
+/// A fall's sheet for each of `falls`, standing from the upper pool's top to the lower's, white
+/// with foam where it's water and glowing where it's lava.
+pub fn cave_falls(falls: &[wanderdelve_ground::cave_pools::Fall]) -> Vec<WaterVertex> {
+    use wanderdelve_ground::cave_pools::Liquid;
+    let mut out = Vec::with_capacity(falls.len() * 6);
+    for f in falls {
+        let lava = f.liquid == Liquid::Lava;
+        let (color, emissive) = if lava {
+            (rgb(CAVE_LAVA.0).to_array(), rgb(CAVE_LAVA.1).to_array())
+        } else {
+            (rgb(CAVE_WATER.0).to_array(), [0.0; 3])
+        };
+        let half = (f.width / 2.0) as f32;
+        let [ax, az] = f.across.map(|v| v as f32);
+        let [cx, cz] = f.at.map(|v| v as f32);
+        let ends = [[cx - ax * half, cz - az * half], [cx + ax * half, cz + az * half]];
+        let (top, bottom) = (f.top as f32, f.bottom as f32);
+        let [vx, vz] = f.flow.velocity().map(|v| v as f32);
+        let speed = (vx * vx + vz * vz).sqrt().max(0.01);
+        let flow = [vx / speed * FALL_RUSH_FT, vz / speed * FALL_RUSH_FT];
+        let corner = |[x, z]: [f32; 2], y: f32| WaterVertex {
+            at: [x, y, z],
+            depth: FALL_DEPTH_FT,
+            flow,
+            still: 0.0,
+            lava: if lava { 1.0 } else { 0.0 },
+            color: [color[0], color[1], color[2], 1.0],
+            emissive: [emissive[0], emissive[1], emissive[2], 2.0],
+        };
+        let [a, b] = ends;
+        for (end, y) in [
+            (a, top),
+            (a, bottom),
+            (b, top),
+            (b, top),
+            (a, bottom),
+            (b, bottom),
+        ] {
+            out.push(corner(end, y));
+        }
+    }
+    out
+}
+
 pub fn cave_water_surface(columns: &[([f64; 2], wanderdelve_ground::cave_pools::Wet)]) -> Vec<WaterVertex> {
     use wanderdelve_ground::cave_pools::Liquid;
     let mut out = Vec::with_capacity(columns.len() * 6);
