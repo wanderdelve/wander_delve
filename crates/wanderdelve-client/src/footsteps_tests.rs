@@ -128,3 +128,22 @@ fn a_step_in_water_knows_how_deep_it_is() {
         "running through water isn't running"
     );
 }
+
+/// A runner's splash is louder than a walker's, and a step on dry ground the same either way.
+#[test]
+fn running_splashes_harder_than_walking() {
+    let step = |wet: f64, speed: f64| crate::footsteps::Step {
+        at: [0.0; 3],
+        mine: true,
+        landing: false,
+        wet,
+        speed,
+    };
+    let walk = step(0.5, 7.5).sound("splash").volume;
+    let run = step(0.5, 21.0).sound("splash").volume;
+    assert!(run > walk * 1.2, "a run's splash {run} against a walk's {walk}");
+    assert_eq!(
+        step(0.0, 21.0).sound("footstep").volume,
+        step(0.0, 7.5).sound("footstep").volume
+    );
+}

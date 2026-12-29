@@ -872,11 +872,18 @@ impl Session {
                 mine: step.mine,
                 ..Default::default()
             };
-            shared.audio.start(
-                crate::audio::Bus::Effects,
-                &step.sound(&self.sounds.footstep),
-                how,
-            );
+            // In water it splashes, or steps where the World has no splash.
+            let splashed = step.wet > 0.0
+                && shared
+                    .audio
+                    .start(crate::audio::Bus::Effects, &step.sound(&self.sounds.splash), how);
+            if !splashed {
+                shared.audio.start(
+                    crate::audio::Bus::Effects,
+                    &step.sound(&self.sounds.footstep),
+                    how,
+                );
+            }
         }
         self.stage.auras(&self.scene, &self.looks);
         self.stage.frame(&self.scene);

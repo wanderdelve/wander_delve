@@ -2242,6 +2242,9 @@
             "footstep": {
               "ref": "common.schema.json#/$defs/soundRef"
             },
+            "splash": {
+              "ref": "common.schema.json#/$defs/soundRef"
+            },
             "swing": {
               "ref": "common.schema.json#/$defs/soundRef"
             }

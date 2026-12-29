@@ -23,6 +23,8 @@ pub const LANDING: f64 = 1.4;
 pub const WET_FT: f64 = 0.2;
 /// Faster than this is running: halfway from a walk to a run.
 pub const RUNNING_FT_S: f64 = 14.0;
+/// A runner's splash is this much louder than a walker's.
+pub const RUNNING_SPLASH: f64 = 1.35;
 
 /// Steps a second at `speed` feet a second: a stroll's about two, a sprint about three and a
 /// third, as people walk and run.
@@ -77,10 +79,18 @@ impl Step {
 }
 
 impl Step {
-    /// How it sounds, a step of sound `footstep`.
+    /// How it sounds, a step of sound `footstep`, or in water a splash of it, harder running.
     pub fn sound(&self, footstep: &str) -> Sound {
+        let splash = if self.wet > 0.0 && self.running() {
+            RUNNING_SPLASH
+        } else {
+            1.0
+        };
         Sound {
-            volume: VOLUME * if self.mine { 1.0 } else { THEIRS } * if self.landing { LANDING } else { 1.0 },
+            volume: VOLUME
+                * if self.mine { 1.0 } else { THEIRS }
+                * if self.landing { LANDING } else { 1.0 }
+                * splash,
             pitch: if self.landing { 0.9 } else { 1.0 },
             pitch_variation: 0.04,
             ..Sound::named(footstep)

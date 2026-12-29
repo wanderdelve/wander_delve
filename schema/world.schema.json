@@ -222,6 +222,10 @@
           "$ref": "common.schema.json#/$defs/soundRef",
           "description": "a foot coming down, stock-audio:footstep by default"
         },
+        "splash": {
+          "$ref": "common.schema.json#/$defs/soundRef",
+          "description": "a foot coming down in water, in place of the footstep, stock-audio:splash by default; where it isn't there, the footstep plays"
+        },
         "swing": {
           "$ref": "common.schema.json#/$defs/soundRef",
           "description": "a plain swing at someone, one that isn't an ability, stock-audio:whoosh by default"

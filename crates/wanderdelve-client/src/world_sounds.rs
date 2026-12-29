@@ -1,5 +1,5 @@
 //! The sounds a World names in its settings for what's played without an ability asking: a
-//! footstep, and a plain swing at someone. Each is a sound's name as its records name one, and
+//! footstep, a splash for one in water, and a plain swing at someone. Each is a sound's name as its records name one, and
 //! one the World doesn't name is stock-audio'.
 
 use serde::Deserialize;
@@ -10,6 +10,8 @@ use wanderdelve_world::source::Source;
 #[serde(default)]
 pub struct WorldSounds {
     pub footstep: String,
+    /// A foot coming down in water, in place of the footstep.
+    pub splash: String,
     pub swing: String,
 }
 
@@ -17,6 +19,7 @@ impl Default for WorldSounds {
     fn default() -> WorldSounds {
         WorldSounds {
             footstep: "stock-audio:footstep".into(),
+            splash: "stock-audio:splash".into(),
             swing: "stock-audio:whoosh".into(),
         }
     }

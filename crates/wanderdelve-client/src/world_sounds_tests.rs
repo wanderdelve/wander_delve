@@ -25,6 +25,7 @@ fn world_with(dir: &std::path::Path, settings: serde_json::Value) -> Source {
 fn a_world_names_its_footstep_and_swing_or_plays_stock_sounds() {
     let stock = WorldSounds::default();
     assert_eq!(stock.footstep, "stock-audio:footstep");
+    assert_eq!(stock.splash, "stock-audio:splash");
     assert_eq!(stock.swing, "stock-audio:whoosh");
     assert_eq!(WorldSounds::of(None), stock);
 
@@ -35,12 +36,13 @@ fn a_world_names_its_footstep_and_swing_or_plays_stock_sounds() {
     let dir = tempfile::tempdir().unwrap();
     let own = world_with(
         dir.path(),
-        json!({"name": "Own", "sounds": {"footstep": "crunch", "swing": "my-sounds:swish"}}),
+        json!({"name": "Own", "sounds": {"footstep": "crunch", "splash": "slosh", "swing": "my-sounds:swish"}}),
     );
     assert_eq!(
         WorldSounds::of(Some(&own)),
         WorldSounds {
             footstep: "crunch".into(),
+            splash: "slosh".into(),
             swing: "my-sounds:swish".into()
         }
     );
@@ -51,4 +53,5 @@ fn a_world_names_its_footstep_and_swing_or_plays_stock_sounds() {
         json!({"name": "Half", "sounds": {"footstep": "crunch"}}),
     );
     assert_eq!(WorldSounds::of(Some(&half)).swing, stock.swing);
+    assert_eq!(WorldSounds::of(Some(&half)).splash, stock.splash);
 }
