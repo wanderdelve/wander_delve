@@ -198,7 +198,77 @@ impl Recipe {
     }
 }
 
+/// The least glow a piece casts light with, the least glowing area an object casts light with, sq
+/// ft, and how far that light reaches by the area: GLOW_REACH times its root, within these.
+pub const GLOW_CASTS: f64 = 0.5;
+pub const GLOW_AREA_FT2: f64 = 16.0;
+const GLOW_REACH: f64 = 3.0;
+const GLOW_REACH_FT: [f64; 2] = [10.0, 60.0];
+
 impl Recipe {
+    /// The light its glowing pieces cast, where it has no light of its own: pieces glowing
+    /// GLOW_CASTS or more, together GLOW_AREA_FT2 or more across their broadest sides, shining
+    /// from their middle in their colours, by their area, as bright as they glow. Lava rolls
+    /// (`shift`) and clouds, its flames, flicker. None where it has its own light, or too little
+    /// glows.
+    pub fn glow_light(&self) -> Option<crate::lighting::sources::Light> {
+        use crate::lighting::sources::{Light, Motion};
+        if self.light.is_some() {
+            return None;
+        }
+        let (mut area, mut at, mut color, mut glow) = (0.0, [0.0; 3], [0.0; 3], 0.0);
+        let (mut lava, mut flames) = (0.0, 0.0);
+        for p in &self.pieces {
+            let (shine, surface) = match p.kind.as_str() {
+                "flowingSurface" => {
+                    let name = p.flow.surface.as_deref().unwrap_or_default();
+                    (super::flowing::surface(name).glow, name)
+                }
+                _ => (p.glow(), ""),
+            };
+            if shine < GLOW_CASTS {
+                continue;
+            }
+            let mut sides = p.size.map(f64::abs);
+            sides.sort_by(f64::total_cmp);
+            let a = sides[1] * sides[2];
+            let Some(c) = self.palette.get(p.color).and_then(|s| hex_rgb(&s.color)) else {
+                continue;
+            };
+            area += a;
+            glow += shine * a;
+            for k in 0..3 {
+                at[k] += p.at[k] * a;
+                color[k] += c[k] * a;
+            }
+            if surface == "lava" {
+                lava += a;
+            } else if p.kind == "cloud" {
+                flames += a;
+            }
+        }
+        if area < GLOW_AREA_FT2 {
+            return None;
+        }
+        let [r, g, b] = color.map(|c| (c / area).round().clamp(0.0, 255.0) as u8);
+        let motion = if lava * 2.0 >= area {
+            Motion::Shift
+        } else if flames * 2.0 >= area {
+            Motion::Flicker
+        } else {
+            Motion::Steady
+        };
+        Some(Light {
+            color: format!("#{r:02x}{g:02x}{b:02x}"),
+            motion,
+            night: false,
+            radius: (GLOW_REACH * area.sqrt()).clamp(GLOW_REACH_FT[0], GLOW_REACH_FT[1]),
+            strength: glow / area,
+            at: at.map(|v| v / area),
+            also: Vec::new(),
+        })
+    }
+
     /// It with its light out: no light, none of its pieces that shine by themselves, such as
     /// flames and embers, and no glow on the rest, such as a lamp's glass.
     pub fn out(&self) -> Recipe {
@@ -276,4 +346,10 @@ impl Piece {
             || (self.kind == "tubes" && self.bark.is_some())
             || (self.kind == "leafset" && self.sheet.is_some())
     }
+}
+
+/// A "#rrggbb" colour's red, green and blue, 0 to 255.
+fn hex_rgb(hex: &str) -> Option<[f64; 3]> {
+    let v = u32::from_str_radix(hex.strip_prefix('#')?, 16).ok()?;
+    Some([(v >> 16) & 255, (v >> 8) & 255, v & 255].map(f64::from))
 }

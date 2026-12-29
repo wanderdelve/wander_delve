@@ -139,7 +139,7 @@ impl LightWork {
 
     /// The placed lights near (x, z) from `source`, all that shine, as the shaders take them.
     pub fn work(&mut self, source: &dyn TileSource, x: f64, z: f64) -> Shown {
-        let mut sources = sources_within(source, x, z, ACTIVE_FT, &mut self.caves);
+        let mut sources = sources_within(source, x, z, ACTIVE_FT, &mut self.caves, true);
         // Where lights of more kinds meet than can be kept apart, the nearest keep theirs.
         let away = |s: &Source| (s.at[0] - x).hypot(s.at[2] - z);
         sources.sort_by(|a, b| away(a).total_cmp(&away(b)));
@@ -401,10 +401,21 @@ fn spread_id(m: &Mouth, s: &Source) -> String {
     format!("{kind}:{},{}:{}", m.first.0, m.first.1, m.columns)
 }
 
-/// The placed lights within `reach` of (x, z).
-fn sources_within(source: &dyn TileSource, x: f64, z: f64, reach: f64, caves: &mut CaveAir) -> Vec<Source> {
+/// The placed lights within `reach` of (x, z), with the light glowing pieces cast where `glows`.
+fn sources_within(
+    source: &dyn TileSource,
+    x: f64,
+    z: f64,
+    reach: f64,
+    caves: &mut CaveAir,
+    glows: bool,
+) -> Vec<Source> {
     let mut sources = Vec::new();
-    each_source(source, x, z, reach, caves, &mut |s, _| sources.push(s));
+    each_source(source, x, z, reach, caves, &mut |s, owner| {
+        if glows || !matches!(owner, Owner::Glow(_)) {
+            sources.push(s);
+        }
+    });
     sources
 }
 
@@ -429,11 +440,17 @@ pub(super) fn each_source(
     };
     for (tx, tz) in within(x as f32, z as f32, reach as f32) {
         for object in source.placed_objects(tx, tz) {
-            let Some(light) = source.object_recipe(&object.kind).and_then(|r| r.light.clone()) else {
+            let Some(recipe) = source.object_recipe(&object.kind) else {
                 continue;
             };
-            for s in sources_of(&object, &light, 1.0) {
-                give(s, Owner::Object(&object.kind));
+            if let Some(light) = &recipe.light {
+                for s in sources_of(&object, light, 1.0) {
+                    give(s, Owner::Object(&object.kind));
+                }
+            } else if let Some(glow) = recipe.glow_light() {
+                for s in sources_of(&object, &glow, 1.0) {
+                    give(s, Owner::Glow(&object.kind));
+                }
             }
         }
     }
@@ -532,7 +549,8 @@ impl LightWork {
     /// line from their light, past slabs, structures and the ground. And the near lights and what
     /// could hide them, to look again as the camera moves.
     pub fn halos(&mut self, source: &dyn TileSource, eye: [f64; 3], sight: f64) -> (Vec<Halo>, Sight) {
-        let sources = sources_within(source, eye[0], eye[2], sight, &mut self.caves);
+        // Glowing pieces show already, with no glow of a lamp round them.
+        let sources = sources_within(source, eye[0], eye[2], sight, &mut self.caves, false);
         let near = |s: &Source| distance3(s.at, eye) < NEAR_HALO_FT;
         let plates = if sources.iter().any(near) {
             plates_round(&[Source {

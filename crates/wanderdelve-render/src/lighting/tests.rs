@@ -1546,3 +1546,94 @@ fn a_pools_light_can_be_switched_off_scaled_or_held_steady() {
             .all(|(_, w)| !w.light.on)
     );
 }
+
+#[test]
+fn an_objects_broad_glowing_pieces_light_round_it_as_they_glow() {
+    use super::sources::Motion;
+    use crate::objects::recipe::Recipe;
+    let parse = |json: &str| Recipe::parse(json.as_bytes()).unwrap();
+    // A 6 by 6 ft slab glowing 0.8, and a 2 ft cube glowing 1, off to one side.
+    let basin = parse(
+        r##"{"palette": [{"color": "#ff8000"}, {"color": "#ffffff"}], "pieces": [
+            {"type": "box", "size": [6, 0.5, 6], "at": [0, 1, 0], "glow": 0.8},
+            {"type": "box", "size": [2, 2, 2], "at": [8, 1, 0], "glow": 1, "color": 1},
+            {"type": "box", "size": [6, 6, 6], "at": [0, -3, 0]}]}"##,
+    );
+    let light = basin.glow_light().unwrap();
+    assert_eq!(light.motion, Motion::Steady);
+    // 36 and 4 sq ft: from their middle, by their area, their glows and colours mixed by it.
+    assert!((light.at[0] - 0.8).abs() < 1e-9, "{:?}", light.at);
+    assert!((light.radius - 3.0 * 40f64.sqrt()).abs() < 1e-9);
+    assert!((light.strength - (0.8 * 36.0 + 4.0) / 40.0).abs() < 1e-9);
+    assert_eq!(light.color, "#ff8d1a");
+    let small = parse(
+        r##"{"palette": [{"color": "#ff8000"}], "pieces": [{"type": "box", "size": [3, 1, 3], "at": [0, 0, 0], "glow": 1}]}"##,
+    );
+    assert!(small.glow_light().is_none(), "under 16 sq ft");
+    let dim = parse(
+        r##"{"palette": [{"color": "#ff8000"}], "pieces": [{"type": "box", "size": [8, 1, 8], "at": [0, 0, 0], "glow": 0.4}]}"##,
+    );
+    assert!(dim.glow_light().is_none(), "too faint");
+    let lamp = parse(
+        r##"{"palette": [{"color": "#ff8000"}], "pieces": [{"type": "box", "size": [8, 1, 8], "at": [0, 0, 0], "glow": 1}],
+            "light": {"color": "#ffb86b", "radius": 40, "strength": 1, "at": [0, 8, 0]}}"##,
+    );
+    assert!(lamp.glow_light().is_none(), "it has its own light");
+    let lava = parse(
+        r##"{"palette": [{"color": "#c03000"}], "pieces": [{"type": "flowingSurface", "size": [10, 0.2, 10], "at": [0, 0, 0],
+            "surface": "lava"}]}"##,
+    );
+    assert_eq!(lava.glow_light().unwrap().motion, Motion::Shift);
+}
+
+/// A lava basin, its glowing pieces its only light, at (100, 0, 100).
+struct Basin;
+
+impl crate::ground::tiles::TileSource for Basin {
+    fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        None
+    }
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(0.0)
+    }
+    fn placed_objects(&self, tx: i64, tz: i64) -> Vec<PlacedObject> {
+        let mut basin = Lamps(vec![[100.0, 0.0, 100.0]]).placed_objects(tx, tz);
+        for b in &mut basin {
+            b.kind = "basin".into();
+        }
+        basin
+    }
+    fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
+        (kind == "basin").then(|| {
+            std::sync::Arc::new(
+                crate::objects::recipe::Recipe::parse(
+                    br##"{"palette": [{"color": "#ff6000"}], "pieces": [{"type": "box", "size": [6, 0.5, 6], "at": [0, 1, 0], "glow": 1}]}"##,
+                )
+                .unwrap(),
+            )
+        })
+    }
+}
+
+#[test]
+fn a_glowing_piece_lights_the_ground_round_it_with_no_lamps_glow() {
+    use super::window::LightWork;
+    let mut work = LightWork::default();
+    let shown = work.work(&Basin, 100.0, 100.0);
+    assert_eq!(shown.lights, 1);
+    let texel = |x: f64, z: f64| {
+        let (i, j) = (
+            (x / 8.0) as i64 - shown.window_at.0,
+            (z / 8.0) as i64 - shown.window_at.1,
+        );
+        let at = (j as usize * super::window::WINDOW_TEXELS + i as usize) * 4;
+        [&shown.window[0][at..at + 4], &shown.window[1][at..at + 4]].concat()
+    };
+    assert!(
+        texel(104.0, 100.0).iter().any(|v| *v > 0),
+        "it lights the ground by it"
+    );
+    assert!(texel(160.0, 100.0).iter().all(|v| *v == 0), "18 ft at most");
+    let (halos, _) = work.halos(&Basin, [100.0, 6.0, 90.0], 500.0);
+    assert!(halos.is_empty());
+}

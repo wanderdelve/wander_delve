@@ -22,6 +22,8 @@ pub enum Owner<'a> {
     Object(&'a str),
     /// A placed structure, by its placement's id: one of its fixtures, or the sky's light in it.
     Structure(&'a str),
+    /// A placed object's glowing pieces, by its kind.
+    Glow(&'a str),
 }
 
 /// A light that looks like another.
@@ -87,7 +89,7 @@ pub fn crowded(source: &dyn TileSource, x: f64, z: f64, reach: f64) -> (Vec<Crow
     each_source(source, x, z, reach + ROUND_FT, &mut caves, &mut |s, owner| {
         lights.push((s, None));
         owners.push(match owner {
-            Owner::Object(kind) => (Some(kind.to_owned()), None),
+            Owner::Object(kind) | Owner::Glow(kind) => (Some(kind.to_owned()), None),
             Owner::Structure(id) => (None, Some(id.to_owned())),
         });
     });
