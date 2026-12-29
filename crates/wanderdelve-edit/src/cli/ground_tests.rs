@@ -203,6 +203,28 @@ fn run_does_a_list_of_operations_or_none_of_them() {
 }
 
 #[test]
+fn run_works_in_the_flow_it_is_given_for_a_dungeon_s_stages() {
+    let dir = hills();
+    crate::testing::flow_saved(dir.path(), "Den");
+    let at = dir.path().to_str().unwrap();
+    let lair = ["--name", "Lair", "--type", "cave", "--at", "800,-60,800"];
+    let size = ["--size", "60,60", "--height", "24"];
+    delvedit(&[&["mass", "add", at, "--flow", "den"][..], &lair, &size].concat()).unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let ops = elsewhere.path().join("ops.json");
+    std::fs::write(&ops, r#"[{"op": "caveDraft", "net": "den"}]"#).unwrap();
+    let ops = ops.to_str().unwrap();
+
+    let refused = delvedit(&["run", at, ops]).unwrap_err();
+    assert!(refused.to_string().contains("--flow"), "{refused}");
+    assert!(delvedit(&["run", at, ops, "--flow", "nowhere"]).is_err());
+    let said = delvedit(&["run", at, ops, "--flow", "den"]).unwrap();
+    assert_eq!(said["changed"]["caverns"][0]["mass"], "lair", "{said}");
+    let package = Package::read(dir.path()).unwrap();
+    assert!(package.lands["main"].caves.get("den").is_some(), "drafted");
+}
+
+#[test]
 fn lakes_pools_and_touched_up_water_are_set_from_the_command_line() {
     let dir = hills();
     let at = dir.path().to_str().unwrap();

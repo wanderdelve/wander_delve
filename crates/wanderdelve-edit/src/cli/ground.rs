@@ -1,6 +1,6 @@
 //! The commands that shape the ground and its water.
 
-use super::{Among, OnLand, Printed, editing, opened_among, place, saved};
+use super::{Among, InFlow, OnLand, Printed, editing, opened_among, opened_among_in, place, saved};
 use crate::ops::Op;
 use crate::river::River;
 use crate::water::{Kind, Lake};
@@ -238,8 +238,8 @@ pub(super) fn erode(
 }
 
 /// An isolated copy of the Land is saved once after every operation has succeeded.
-pub(super) fn run_ops(land: &OnLand, among: &Among, list: Vec<Value>) -> Result<Printed> {
-    let mut e = opened_among(land, among)?;
+pub(super) fn run_ops(at: &InFlow, among: &Among, list: Vec<Value>) -> Result<Printed> {
+    let mut e = opened_among_in(at, among)?;
     let mut batch = crate::locations::LocationBatch::default();
     let mut changed = vec![];
     for (i, v) in list.into_iter().enumerate() {

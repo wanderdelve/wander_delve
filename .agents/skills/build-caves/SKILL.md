@@ -71,7 +71,7 @@ The result gives where the entrance's tube ends, how each passage went, and warn
 
 ## Draft it from masses
 
-A dungeon flow's cave masses can be drafted into a network in one go: `{"op": "caveDraft", "net": "warren", "seed": 1}`, with the flow open. Each cave mass becomes a cavern filling it, in the shape `mass set --cavern` names, or the kit's shape nearest its size. Its markings become ways by kind: a door a winding passage, stairs a ramped one, a gap a squeeze, and a hole or stacked ladder a 16 ft shaft. A marking to a structure mass becomes a join from the doorway of the structure standing there, so draft and place the structures first. Stairs or a door to a surface mass become a join opening onto it. Each cavern's kept as a cave point named for its mass, with the mass's graph space, for passages to aim at. It drafts into a new network only. What it couldn't lay is listed under `unsettled`.
+A dungeon flow's cave masses can be drafted into a network in one go: `{"op": "caveDraft", "net": "warren", "seed": 1}`, with the flow open: `delvedit run $W ops.json --flow ID`. Each cave mass becomes a cavern filling it, in the shape `mass set --cavern` names, or the kit's shape nearest its size. Its markings become ways by kind: a door a winding passage, stairs a ramped one, a gap a squeeze, and a hole or stacked ladder a 16 ft shaft. A marking to a structure mass becomes a join from the doorway of the structure standing there, so draft and place the structures first. Stairs or a door to a surface mass become a join opening onto it. Each cavern's kept as a cave point named for its mass, with the mass's graph space, for passages to aim at. It drafts into a new network only. What it couldn't lay is listed under `unsettled`.
 
 ## Shape the rooms
 

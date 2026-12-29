@@ -511,7 +511,7 @@ pub enum Command {
     /// Location overlaps are checked at the end. Nothing is saved on validation failure.
     Run {
         #[command(flatten)]
-        land: OnLand,
+        at: InFlow,
         #[command(flatten)]
         among: Among,
         /// The operations file.
@@ -1200,12 +1200,12 @@ pub fn run(cli: Cli) -> Result<Printed> {
             crate::erosion::Pass::Valleys,
             amount,
         ),
-        Command::Run { land, among, ops } => {
+        Command::Run { at, among, ops } => {
             let text =
                 std::fs::read_to_string(&ops).with_context(|| format!("couldn't read {}", ops.display()))?;
             let list: Vec<Value> = serde_json::from_str(&text)
                 .with_context(|| format!("{} isn't a list of operations", ops.display()))?;
-            run_ops(&land, &among, list)
+            run_ops(&at, &among, list)
         }
         Command::Water(c) => water(c),
         Command::Object(c) => object(c),
