@@ -79,6 +79,16 @@ pub static ACTIONS: LazyLock<Vec<Action>> = LazyLock::new(|| {
             default: key.into(),
         })
         .collect();
+    actions.extend(
+        crate::target_marks::key_actions()
+            .into_iter()
+            .map(|(id, label, key)| Action {
+                id,
+                label,
+                group: "Marking".into(),
+                default: key,
+            }),
+    );
     for (bar, modifier) in BAR_MODIFIERS.iter().enumerate() {
         for (slot, code) in SLOT_CODES.iter().enumerate() {
             actions.push(Action {

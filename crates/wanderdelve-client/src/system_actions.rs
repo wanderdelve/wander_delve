@@ -6,7 +6,7 @@
 pub const PREFIX: &str = "sys:";
 
 /// Each one: its id, its name, what it does, and the key action it runs.
-pub const ACTIONS: [(&str, &str, &str, &str); 13] = [
+pub const ACTIONS: [(&str, &str, &str, &str); 15] = [
     (
         "sys:autorun",
         "Auto run",
@@ -75,6 +75,18 @@ pub const ACTIONS: [(&str, &str, &str, &str); 13] = [
         "Loots or uses what's in front of you and near.",
         "useAhead",
     ),
+    (
+        "sys:markmenu",
+        "Marker menu",
+        "Opens the marker menu, to put a mark over your target that your party sees, or clear marks.",
+        "markMenu",
+    ),
+    (
+        "sys:markattack",
+        "Order an attack",
+        "Marks your target with the attack order, for your party. Only your party's leader can.",
+        "mark.attack",
+    ),
 ];
 
 /// Whether `id` is a system action's.
@@ -107,5 +119,6 @@ mod tests {
             (Some("quickMap"), Some("map"))
         );
         assert!(is_system("sys:use") && !is_system("attack"));
+        assert_eq!(action_of("sys:markattack"), Some("mark.attack"));
     }
 }

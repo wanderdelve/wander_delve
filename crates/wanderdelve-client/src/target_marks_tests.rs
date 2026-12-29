@@ -121,3 +121,23 @@ fn picture_of_target_marks() {
         .save(crate::testing::pictures_dir().join("target-marks.png"))
         .unwrap();
 }
+
+#[test]
+fn marking_keys_ask_for_the_menu_a_mark_or_clearing_and_their_keys_are_their_own() {
+    use super::{KeyAsk, key_ask};
+    assert_eq!(key_ask("markMenu"), Some(KeyAsk::Menu));
+    assert_eq!(key_ask("mark.3"), Some(KeyAsk::Set("3")));
+    assert_eq!(key_ask("mark.moon"), Some(KeyAsk::Set("moon")));
+    assert_eq!(key_ask("mark.attack"), Some(KeyAsk::Set("attack")));
+    assert_eq!(key_ask("markClear"), Some(KeyAsk::Clear));
+    assert_eq!(key_ask("markClearAll"), Some(KeyAsk::ClearAll));
+    assert_eq!((key_ask("mark.banana"), key_ask("forward")), (None, None));
+    let mut seen = std::collections::BTreeSet::new();
+    for action in crate::keys::ACTIONS.iter().filter(|a| !a.default.is_empty()) {
+        assert!(
+            seen.insert(action.default.as_str()),
+            "{} is taken twice",
+            action.default
+        );
+    }
+}

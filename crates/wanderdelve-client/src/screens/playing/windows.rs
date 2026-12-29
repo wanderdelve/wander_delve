@@ -275,6 +275,35 @@ impl Session {
         }
     }
 
+    /// Does what marking keys in `pressed` ask: opens the marker menu on your target, puts a
+    /// mark over it or clears its mark, or clears every mark.
+    pub(super) fn marking(&mut self, pressed: &[&str]) {
+        use crate::target_marks::KeyAsk;
+        let target = self.scene.you.as_ref().map_or(0, |you| you.target);
+        for ask in pressed.iter().filter_map(|a| crate::target_marks::key_ask(a)) {
+            if target == 0 && ask != KeyAsk::ClearAll {
+                self.log.add("You have no target to mark.", "error", "");
+                continue;
+            }
+            let (target, mark) = match ask {
+                KeyAsk::Menu => {
+                    // Under the target frame's mark button, or failing that near the top left.
+                    let at = self
+                        .party_frames
+                        .mark_button
+                        .map_or(egui::pos2(240.0, 80.0), |(button, _)| button.left_bottom());
+                    self.open_marker_menu(target, at);
+                    continue;
+                }
+                KeyAsk::Set(mark) => (target, mark.to_string()),
+                KeyAsk::Clear => (target, String::new()),
+                KeyAsk::ClearAll => (0, String::new()),
+            };
+            self.conn
+                .send(ClientMessage::Mark(MarkFromClient { target, mark }));
+        }
+    }
+
     /// Opens the marker menu on `target` at `at`.
     pub(super) fn open_marker_menu(&mut self, target: i64, at: egui::Pos2) {
         self.marker_menu = Some(crate::marker_menu::MarkerMenu { target, at });

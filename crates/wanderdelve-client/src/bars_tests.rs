@@ -81,15 +81,20 @@ fn attack_starts_on_your_target_and_stops_while_youre_attacking() {
 }
 
 #[test]
-fn a_phone_starts_with_what_you_know_on_its_registers_and_system_actions_on_their_taps() {
+fn a_phone_starts_with_what_you_know_on_its_registers_and_system_actions_where_they_go() {
     let ids: Vec<String> = (0..60).map(|k| format!("a{k}")).collect();
     let known: Vec<&str> = ids.iter().map(String::as_str).collect();
     let bars = phone_bars_for(None, &known);
     assert_eq!(bars.len(), PHONE_BARS);
-    // Round the first register's ways, then the next's, then the shifted ones.
+    // Round the first register's ways, then the next's, then the shifted ones, past the third's
+    // shifted tap and flick up, which open the marker menu and give the attack order.
     assert_eq!(
         (bars[0][1].as_str(), bars[1][1].as_str(), bars[5][8].as_str()),
-        ("a0", "a8", "a47")
+        ("a0", "a8", "a46")
+    );
+    assert_eq!(
+        (bars[5][0].as_str(), bars[5][1].as_str(), bars[5][2].as_str()),
+        ("sys:markmenu", "sys:markattack", "a40")
     );
     let taps: Vec<&str> = [0, 1, 2, 6].iter().map(|b| bars[*b][0].as_str()).collect();
     assert_eq!(taps, ["sys:target", "sys:talk", "sys:use", "sys:map"]);

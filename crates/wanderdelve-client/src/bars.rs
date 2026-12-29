@@ -43,33 +43,37 @@ pub fn default_bars(known: &[&str]) -> Vec<Vec<String>> {
 /// first three 9 long and the utility register's 6, then two kept for a second utility register.
 pub const PHONE_BARS: usize = registers::BARS;
 
-/// The system actions a phone starts with, by register, tap and way: the registers' taps target,
-/// talk to and use what's ahead, and the utility register's opens the quick map, with autorun up
-/// and bags right.
-const PHONE_DEFAULTS: [(usize, Option<Way>, &str); 6] = [
-    (0, None, "sys:target"),
-    (1, None, "sys:talk"),
-    (2, None, "sys:use"),
-    (MORE, None, "sys:map"),
-    (MORE, Some(Way::Up), "sys:autorun"),
-    (MORE, Some(Way::Right), "sys:bags"),
+/// The system actions a phone starts with, by register, shifted or not, tap and way: the
+/// registers' taps target, talk to and use what's ahead, and the utility register's opens the
+/// quick map, with autorun up and bags right. The third register's shifted tap opens the marker
+/// menu, and its shifted flick up gives the attack order.
+const PHONE_DEFAULTS: [(usize, bool, Option<Way>, &str); 8] = [
+    (0, false, None, "sys:target"),
+    (1, false, None, "sys:talk"),
+    (2, false, None, "sys:use"),
+    (MORE, false, None, "sys:map"),
+    (MORE, false, Some(Way::Up), "sys:autorun"),
+    (MORE, false, Some(Way::Right), "sys:bags"),
+    (2, true, None, "sys:markmenu"),
+    (2, true, Some(Way::Up), "sys:markattack"),
 ];
 
-/// A phone's bars to start with: what you know, in order, round the three registers' ways and
-/// then their shifted ways, and the system actions.
+/// A phone's bars to start with: the system actions, and what you know, in order, round the
+/// three registers' ways and then their shifted ways, past those the system actions hold.
 pub fn default_phone_bars(known: &[&str]) -> Vec<Vec<String>> {
     let mut bars: Vec<Vec<String>> = (0..PHONE_BARS)
         .map(|b| vec![String::new(); registers::bar_len(b)])
         .collect();
-    let flicks = (0..2 * MORE).flat_map(|b| (1..registers::bar_len(b)).map(move |s| (b, s)));
-    for ((b, s), id) in flicks.zip(known) {
+    for (register, shifted, way, id) in PHONE_DEFAULTS {
+        let (b, s) = match way {
+            Some(way) => registers::slot_at(register, way, shifted),
+            None => registers::tap_at(register, shifted),
+        };
         bars[b][s] = id.to_string();
     }
-    for (register, way, id) in PHONE_DEFAULTS {
-        let (b, s) = match way {
-            Some(way) => registers::slot_at(register, way, false),
-            None => registers::tap_at(register, false),
-        };
+    let flicks = (0..2 * MORE).flat_map(|b| (1..registers::bar_len(b)).map(move |s| (b, s)));
+    let free: Vec<(usize, usize)> = flicks.filter(|(b, s)| bars[*b][*s].is_empty()).collect();
+    for ((b, s), id) in free.into_iter().zip(known) {
         bars[b][s] = id.to_string();
     }
     bars

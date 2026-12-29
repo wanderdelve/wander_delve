@@ -259,6 +259,7 @@ impl Session {
             pick = Some(picked);
         }
         self.targets(&pressed, &shown, &mut pick);
+        self.marking(&pressed);
         // A click on the world, clear of the bars and frames, closes the windows open over it, and
         // does nothing else.
         let binding = self.touch.binding;
@@ -385,6 +386,7 @@ impl Session {
                 walking.pressed(action);
             }
             self.targets(&system, &shown, &mut pick);
+            self.marking(&system);
             self.ahead(shared, &system, walking, &standing, &mut pick);
         }
         if let Some(picked) = pick

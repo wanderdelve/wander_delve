@@ -31,6 +31,53 @@ pub const SYMBOLS: [&str; 6] = ["skull", "cross", "star", "ring", "moon", "flame
 /// The mark only a party's leader can set.
 pub const ATTACK: &str = "attack";
 
+/// What a marking key asks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeyAsk {
+    /// Opens the marker menu on your target.
+    Menu,
+    /// Puts this mark over your target.
+    Set(&'static str),
+    /// Clears your target's mark.
+    Clear,
+    /// Clears every mark.
+    ClearAll,
+}
+
+/// The marking keys' actions, as key settings list them: the menu, each mark, then clearing.
+/// Ctrl and a digit set the numbers, Ctrl, Shift and a digit the symbols, and Ctrl and the key
+/// left of 1 opens the menu. The attack order and clearing have no keys till you give them some.
+pub fn key_actions() -> Vec<(String, String, String)> {
+    let mut out = vec![("markMenu".into(), "Marker menu".into(), "Ctrl+Backquote".into())];
+    for (id, name) in MARKS {
+        let (label, key) = match SYMBOLS.iter().position(|s| *s == id) {
+            Some(k) => (
+                format!("Mark {}", name.to_lowercase()),
+                format!("Ctrl+Shift+Digit{}", k + 1),
+            ),
+            None if id == ATTACK => ("Order an attack".into(), String::new()),
+            None => (format!("Mark {name}"), format!("Ctrl+Digit{id}")),
+        };
+        out.push((format!("mark.{id}"), label, key));
+    }
+    out.push(("markClear".into(), "Clear target's mark".into(), String::new()));
+    out.push(("markClearAll".into(), "Clear all marks".into(), String::new()));
+    out
+}
+
+/// What key action `action` asks of marks, if it's a marking key's.
+pub fn key_ask(action: &str) -> Option<KeyAsk> {
+    match action {
+        "markMenu" => Some(KeyAsk::Menu),
+        "markClear" => Some(KeyAsk::Clear),
+        "markClearAll" => Some(KeyAsk::ClearAll),
+        _ => {
+            let id = action.strip_prefix("mark.")?;
+            MARKS.iter().find(|m| m.0 == id).map(|m| KeyAsk::Set(m.0))
+        }
+    }
+}
+
 /// Mark `id`'s name, if it's one.
 pub fn name_of(id: &str) -> Option<&'static str> {
     MARKS.iter().find(|m| m.0 == id).map(|m| m.1)
