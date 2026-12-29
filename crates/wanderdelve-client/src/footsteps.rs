@@ -1,7 +1,7 @@
 //! Footsteps: one quiet recorded step each time someone near you puts a foot down, and a louder,
 //! lower one as they land from a jump or fall. Bodies aren't drawn walking yet, so the footfalls
-//! come from how far they've gone, at a walker's cadence for their speed. Every ground sounds the
-//! same for now.
+//! come from how far they've gone, at a walker's cadence for their speed. A foot come down in water
+//! knows how deep, for its splash. Every dry ground sounds the same for now.
 
 use std::collections::HashMap;
 
@@ -19,6 +19,10 @@ pub const VOLUME: f64 = 0.0014;
 pub const THEIRS: f64 = 0.7;
 /// Coming down is this much louder, and a little lower.
 pub const LANDING: f64 = 1.4;
+/// Water deeper than this over the feet splashes.
+pub const WET_FT: f64 = 0.2;
+/// Faster than this is running: halfway from a walk to a run.
+pub const RUNNING_FT_S: f64 = 14.0;
 
 /// Steps a second at `speed` feet a second: a stroll's about two, a sprint about three and a
 /// third, as people walk and run.
@@ -35,6 +39,16 @@ pub struct Body {
     /// On their feet on the ground: not in the air, swimming or carried.
     pub grounded: bool,
     pub mine: bool,
+    /// The water's surface over their feet, or NaN where there's none.
+    pub water: f64,
+}
+
+impl Body {
+    /// How deep the water over their feet is, or 0 where it's too shallow to splash.
+    pub fn wet(&self) -> f64 {
+        let deep = self.water - self.at[1];
+        if deep > WET_FT { deep } else { 0.0 }
+    }
 }
 
 /// A foot come down.
@@ -43,6 +57,23 @@ pub struct Step {
     pub at: [f64; 3],
     pub mine: bool,
     pub landing: bool,
+    /// How deep the water over the foot is, or 0 on dry ground.
+    pub wet: f64,
+    /// Feet a second they were going.
+    pub speed: f64,
+}
+
+impl Step {
+    /// Whether it's a runner's: harder, with more splash.
+    pub fn running(&self) -> bool {
+        self.speed > RUNNING_FT_S
+    }
+
+    /// Where the water's surface is over it, for its splash, if it's in water.
+    pub fn surface(&self) -> Option<[f64; 3]> {
+        let [x, y, z] = self.at;
+        (self.wet > 0.0).then_some([x, y + self.wet, z])
+    }
 }
 
 impl Step {
@@ -106,10 +137,13 @@ impl Footsteps {
                 kept.aloft += dt;
                 continue;
             }
+            let speed = moved / dt;
             let step = |landing| Step {
                 at: body.at,
                 mine: body.mine,
                 landing,
+                wet: body.wet(),
+                speed,
             };
             if kept.aloft > LANDED_AFTER_S {
                 kept.aloft = 0.0;
@@ -118,7 +152,6 @@ impl Footsteps {
                 continue;
             }
             kept.aloft = 0.0;
-            let speed = moved / dt;
             if moved > TELEPORT_FT {
                 continue;
             }

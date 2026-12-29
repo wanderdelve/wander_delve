@@ -9,6 +9,7 @@ fn body(id: i64, x: f64, grounded: bool) -> Body {
         at: [x, 0.0, 0.0],
         grounded,
         mine: id == 1,
+        water: f64::NAN,
     }
 }
 
@@ -86,5 +87,44 @@ fn yours_are_louder_than_others_and_the_gone_are_forgotten() {
     assert!(
         feet.frame(dt, &[body(1, 0.0, true), body(2, 500.0, true)])
             .is_empty()
+    );
+}
+
+/// A foot come down in water knows how deep, and where the surface is for its splash; a damp one
+/// doesn't splash, and a runner's is a runner's.
+#[test]
+fn a_step_in_water_knows_how_deep_it_is() {
+    let steps = |water: f64, speed: f64| {
+        let mut feet = Footsteps::default();
+        let dt = 1.0 / 60.0;
+        let mut all = Vec::new();
+        for k in 0..=120 {
+            let b = Body {
+                water,
+                ..body(1, speed * dt * k as f64, true)
+            };
+            all.extend(feet.frame(dt, &[b]));
+        }
+        all
+    };
+    let wading = steps(0.8, 7.5);
+    assert!(!wading.is_empty());
+    for s in &wading {
+        assert!((s.wet - 0.8).abs() < 1e-9 && !s.running(), "{s:?}");
+        assert_eq!(s.surface().map(|at| at[1]), Some(0.8));
+    }
+    assert!(
+        steps(0.1, 7.5)
+            .iter()
+            .all(|s| s.wet == 0.0 && s.surface().is_none()),
+        "damp feet splashed"
+    );
+    assert!(
+        steps(f64::NAN, 7.5).iter().all(|s| s.wet == 0.0),
+        "dry feet splashed"
+    );
+    assert!(
+        steps(0.8, 21.0).iter().all(|s| s.running()),
+        "running through water isn't running"
     );
 }

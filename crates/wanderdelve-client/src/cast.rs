@@ -9,7 +9,7 @@ use wanderdelve_render::characters::cast::{Stance, Unit, Way};
 use crate::footsteps::Body;
 use crate::scene::Scene;
 use crate::stage::Stage;
-use crate::walker::{Gait, Walker};
+use crate::walker::{Gait, WalkGround, Walker};
 use crate::walking::Walking;
 
 /// Which way someone moving `forward` and `strafe` goes against the way they face.
@@ -122,20 +122,23 @@ pub fn by_need(units: &mut [Unit<'_>], yours: Option<i64>, camera: &Camera) {
     units.sort_by(|a, b| need(a).partial_cmp(&need(b)).unwrap_or(std::cmp::Ordering::Equal));
 }
 
-/// You and everyone near you, as drawn now, for their footsteps.
+/// You and everyone near you, as drawn now, for their footsteps, with the water over their feet.
 pub fn bodies(scene: &Scene, walking: &Walking) -> Vec<Body> {
     let w = &walking.walker;
+    let water = |[x, y, z]: [f64; 3]| walking.ground.sample(x, z).map_or(f64::NAN, |s| s.water_for(y));
     let you = scene.you.as_ref().map(|you| Body {
         id: you.id,
         at: w.at,
         grounded: w.air_time == 0.0 && !w.motion.swimming && w.trip.is_none() && !w.dead,
         mine: true,
+        water: water(w.at),
     });
     let others = walking.others.drawn.iter().map(|(id, d)| Body {
         id: *id,
         at: d.shown,
         grounded: d.vy == 0.0 && !d.mv.swim && d.trip.is_none(),
         mine: false,
+        water: water(d.shown),
     });
     you.into_iter().chain(others).collect()
 }
