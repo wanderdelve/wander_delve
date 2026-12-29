@@ -78,6 +78,7 @@ pub use wanderdelve_server::manage;
 pub mod map;
 pub mod map_shapes;
 pub mod map_view;
+pub mod marker_menu;
 pub mod menu;
 pub mod meter;
 pub mod motes;

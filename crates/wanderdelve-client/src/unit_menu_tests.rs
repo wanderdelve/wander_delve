@@ -5,7 +5,7 @@ use super::{Pick, UnitMenu, entries};
 use crate::log_view::LineAsk;
 
 #[test]
-fn a_player_can_be_asked_and_focused_and_a_mob_only_focused() {
+fn a_player_can_be_asked_focused_and_marked_and_a_mob_only_focused_and_marked() {
     let labels = |e: Vec<(&'static str, Pick)>| e.into_iter().map(|(l, _)| l).collect::<Vec<_>>();
     assert_eq!(
         labels(entries(true, false)),
@@ -15,10 +15,11 @@ fn a_player_can_be_asked_and_focused_and_a_mob_only_focused() {
             "Invite to party",
             "Add as ally",
             "Ignore",
-            "Set focus"
+            "Set focus",
+            "Mark"
         ]
     );
-    assert_eq!(labels(entries(false, true)), ["Clear focus"]);
+    assert_eq!(labels(entries(false, true)), ["Clear focus", "Mark"]);
 }
 
 #[test]

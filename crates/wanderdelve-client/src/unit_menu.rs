@@ -1,6 +1,6 @@
 //! The menu a held touch on a unit's frame opens on a phone, as the old client's `unitMenu.js`
 //! has it: for a player, inspecting, whispering, inviting, adding as an ally and ignoring them,
-//! and for anyone, making them your focus or letting it go.
+//! and for anyone, making them your focus or letting it go, and marking them.
 
 use crate::log_view::LineAsk;
 
@@ -10,6 +10,8 @@ pub enum Pick {
     Ask(LineAsk),
     /// Makes them your focus, or lets your focus go if they're it.
     Focus,
+    /// Opens the marker menu on them.
+    Mark,
 }
 
 /// The menu open on a unit: who, and where.
@@ -20,14 +22,15 @@ pub struct UnitMenu {
     pub at: egui::Pos2,
 }
 
-/// A unit's entries: a `player`'s asks, then focus, as Set or Clear by whether they're `focused`.
+/// A unit's entries: a `player`'s asks, then focus, as Set or Clear by whether they're `focused`,
+/// then marking them.
 pub fn entries(player: bool, focused: bool) -> Vec<(&'static str, Pick)> {
     let asks = LineAsk::ALL
         .iter()
         .filter(|_| player)
         .map(|a| (a.label(), Pick::Ask(*a)));
     let focus = if focused { "Clear focus" } else { "Set focus" };
-    asks.chain([(focus, Pick::Focus)]).collect()
+    asks.chain([(focus, Pick::Focus), ("Mark", Pick::Mark)]).collect()
 }
 
 impl UnitMenu {

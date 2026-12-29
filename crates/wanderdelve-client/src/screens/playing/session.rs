@@ -115,6 +115,8 @@ pub(super) struct Session {
     pub(super) announce: crate::phone_hud::Announce,
     /// On a phone, the menu a held touch on a frame opened, while it's open.
     pub(super) unit_menu: Option<crate::unit_menu::UnitMenu>,
+    /// The marker menu, while it's open.
+    pub(super) marker_menu: Option<crate::marker_menu::MarkerMenu>,
     /// Where the pet bar's top was last drawn, while it shows, for the cast bar to go over it.
     pub(super) pet_bar_top: Option<f32>,
     /// On a phone, where the next alert down the middle goes this frame.
@@ -259,6 +261,7 @@ impl Session {
             notice: Default::default(),
             announce: Default::default(),
             unit_menu: None,
+            marker_menu: None,
             pet_bar_top: None,
             alerts: None,
             chat_typed: false,

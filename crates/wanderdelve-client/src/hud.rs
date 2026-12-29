@@ -531,6 +531,8 @@ pub struct Shown {
     pub statuses: Vec<(Rect, StatusView)>,
     /// Where the party grid is, while it shows.
     pub grid: Option<Rect>,
+    /// The target frame's mark button, with its target's id, while it shows.
+    pub mark_button: Option<(Rect, i64)>,
 }
 
 /// The status whose tile is under `pointer`, if any.
@@ -944,6 +946,10 @@ pub fn frames(
         // Your target's frame, for a held touch on it.
         if let (1, Some(id)) = (k, target) {
             out.targets.push((rect, id));
+            out.mark_button = Some((crate::target_marks::button_of(rect), id));
+            if !scene.marks.contains_key(&id) {
+                crate::target_marks::empty_badge(painter, rect);
+            }
         }
         if k == 0 {
             below = rect.bottom() + GAP;

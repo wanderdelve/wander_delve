@@ -1,6 +1,6 @@
 //! The play screen's windows: showing them, opening them by their keys, and Escape closing them.
 
-use wanderdelve_protocol::messages::{Character, ClientMessage};
+use wanderdelve_protocol::messages::{Character, ClientMessage, MarkFromClient};
 
 use crate::Shared;
 use crate::net::Connection;
@@ -32,6 +32,7 @@ impl Session {
             self.conn.send(answer);
         }
         self.show_unit_menu(ctx);
+        self.show_marker_menu(ctx);
         let phone = shared.options.interface.phone_mode().then_some(&self.inventory);
         self.spellbook.show(ctx, &self.scene, &self.book, phone);
         self.report_problems(ctx, shared);
@@ -245,11 +246,44 @@ impl Session {
             Some(crate::unit_menu::Pick::Focus) => {
                 self.scene.focus = if focused { 0 } else { menu.id };
             }
+            Some(crate::unit_menu::Pick::Mark) => self.open_marker_menu(menu.id, menu.at),
             None => {}
         }
         if open {
             self.unit_menu = Some(menu);
         }
+    }
+
+    /// The marker menu, putting the mark picked over its target or clearing them.
+    fn show_marker_menu(&mut self, ctx: &egui::Context) {
+        let Some(menu) = self.marker_menu.take() else {
+            return;
+        };
+        let now = self.scene.marks.get(&menu.target).map(String::as_str);
+        let (picked, open) = menu.show(ctx, self.leads(), now);
+        let ask = picked.map(|pick| match pick {
+            crate::marker_menu::Pick::Set(mark) => (menu.target, mark),
+            crate::marker_menu::Pick::Clear => (menu.target, String::new()),
+            crate::marker_menu::Pick::ClearAll => (0, String::new()),
+        });
+        if let Some((target, mark)) = ask {
+            self.conn
+                .send(ClientMessage::Mark(MarkFromClient { target, mark }));
+        }
+        if open {
+            self.marker_menu = Some(menu);
+        }
+    }
+
+    /// Opens the marker menu on `target` at `at`.
+    pub(super) fn open_marker_menu(&mut self, target: i64, at: egui::Pos2) {
+        self.marker_menu = Some(crate::marker_menu::MarkerMenu { target, at });
+    }
+
+    /// Whether you lead your party, or play alone, so the attack order's yours to give.
+    pub(super) fn leads(&self) -> bool {
+        let you = self.scene.you.as_ref().map_or(0, |y| y.id);
+        self.scene.party.as_ref().is_none_or(|p| p.leader == you)
     }
 
     /// The map and minimap, once you're in the world, keeping the ground round you.

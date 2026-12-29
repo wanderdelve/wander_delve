@@ -78,8 +78,42 @@ pub fn paint(painter: &Painter, center: Pos2, r: f32, id: &str) {
 /// A frame's mark, as a badge over its top right corner.
 pub fn badge(painter: &Painter, frame: Rect, id: Option<&String>) {
     if let Some(id) = id {
-        paint(painter, frame.right_top() + vec2(-4.0, 4.0), 9.0, id);
+        paint(painter, badge_at(frame), BADGE_R, id);
     }
+}
+
+/// How big a frame's badge is round its middle, and how big the button over it, for a finger.
+const BADGE_R: f32 = 9.0;
+const BUTTON: f32 = 28.0;
+
+fn badge_at(frame: Rect) -> Pos2 {
+    frame.right_top() + vec2(-4.0, 4.0)
+}
+
+/// The target frame's mark button, over its badge: a click on it opens the marker menu.
+pub fn button_of(frame: Rect) -> Rect {
+    Rect::from_center_size(badge_at(frame), vec2(BUTTON, BUTTON))
+}
+
+/// Where a frame with no mark has its badge, a faint empty shield, to show where to click.
+pub fn empty_badge(painter: &Painter, frame: Rect) {
+    let (center, r) = (badge_at(frame), BADGE_R);
+    let points = vec![
+        center + vec2(-r * 0.85, -r * 0.9),
+        center + vec2(r * 0.85, -r * 0.9),
+        center + vec2(r * 0.85, r * 0.15),
+        center + vec2(0.0, r),
+        center + vec2(-r * 0.85, r * 0.15),
+    ];
+    painter.add(Shape::convex_polygon(
+        points.clone(),
+        Color32::from_black_alpha(90),
+        Stroke::new(2.5, EDGE),
+    ));
+    painter.add(Shape::closed_line(
+        points,
+        Stroke::new(1.0, Color32::from_white_alpha(110)),
+    ));
 }
 
 /// A number, white and bold on a dark shield with a gold rim.

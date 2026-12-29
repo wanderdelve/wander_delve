@@ -733,3 +733,52 @@ fn a_party_too_big_for_the_screen_s_height_goes_on_in_another_column() {
     let columns: std::collections::BTreeSet<i64> = frames.iter().map(|r| r.left() as i64).collect();
     assert!(columns.len() > 1, "all in one column: {columns:?}");
 }
+
+#[test]
+fn your_target_s_frame_has_a_mark_button_over_its_badge_corner() {
+    let mut scene = Scene::default();
+    scene.hear(&ServerMessage::Welcome(WelcomeFromServer {
+        you: Character {
+            id: 1,
+            name: "Ada".into(),
+            target: -9,
+            ..Default::default()
+        },
+        ..Default::default()
+    }));
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 400.0));
+    let shown = |scene: &Scene| {
+        let ctx = egui::Context::default();
+        let mut shown = None;
+        let mut out = ctx.run_ui(Default::default(), |ui| {
+            let painter = egui::Painter::new(ui.ctx().clone(), egui::LayerId::background(), screen);
+            let looks = crate::looks::Looks::default();
+            let interface = crate::options::Interface::default();
+            shown = Some(crate::hud::frames(
+                &painter,
+                screen,
+                scene,
+                &book(),
+                &looks,
+                &interface,
+            ));
+        });
+        out.textures_delta.clear();
+        shown.unwrap()
+    };
+    assert_eq!(shown(&scene).mark_button, None, "no target in sight, no button");
+    scene.near.insert(
+        -9,
+        Character {
+            id: -9,
+            name: "Goblin".into(),
+            npc: true,
+            ..Default::default()
+        },
+    );
+    let shown = shown(&scene);
+    let (button, id) = shown.mark_button.expect("a button on the target's frame");
+    let frame = shown.targets.iter().find(|(_, t)| *t == -9).unwrap().0;
+    assert_eq!(id, -9);
+    assert!(button.contains(frame.right_top() + egui::vec2(-4.0, 4.0)));
+}

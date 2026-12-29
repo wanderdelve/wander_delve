@@ -269,6 +269,19 @@ impl Session {
             .filter(|pos| !self.party_frames.targets.iter().any(|(r, _)| r.contains(*pos)))
             .filter(|pos| hud::status_under(&self.party_frames, *pos).is_none());
         let clicked = response.clicked() && !(outside.is_some() && self.close_from_outside());
+        // A click or tap on the target frame's mark button opens the marker menu, and does
+        // nothing else.
+        let badge = response
+            .interact_pointer_pos()
+            .filter(|_| clicked)
+            .and_then(|pos| {
+                let (button, id) = self.party_frames.mark_button?;
+                button.contains(pos).then_some((id, pos))
+            });
+        if let Some((id, at)) = badge {
+            self.open_marker_menu(id, at);
+        }
+        let clicked = clicked && badge.is_none();
         // On a phone a tap on a status says what it does, and a tap on something you can use
         // uses it, as a right-click does.
         let tap = response
