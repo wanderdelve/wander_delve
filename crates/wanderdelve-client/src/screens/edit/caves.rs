@@ -535,6 +535,7 @@ impl EditScreen {
             self.do_cave(&json!({"op": "caveTheme", "net": net, "theme": to}));
         }
         self.scatter_row(ui, net, named("theme").is_some());
+        self.regions_box(ui, cave);
         self.pools_box(ui, cave);
         let unset = "from the place above";
         if let Some(to) = pick_look(ui, "Music", &scores, named("score"), unset, true) {

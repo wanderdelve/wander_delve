@@ -73,6 +73,11 @@ pub struct DrawnJoin {
 }
 
 impl DrawnCave {
+    /// Its regions as they're kept, every one, from its origin.
+    pub fn cave_regions(&self) -> Vec<wanderdelve_source::caves::Region> {
+        self.cave.regions.clone()
+    }
+
     /// Its theme with its regions'.
     pub fn themed(&self) -> Themed {
         Themed {

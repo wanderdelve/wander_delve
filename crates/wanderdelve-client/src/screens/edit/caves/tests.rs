@@ -212,6 +212,36 @@ fn a_themed_cave_scatters_its_themes_things_from_a_seed_rolled_again() {
 }
 
 #[test]
+fn a_region_is_drawn_round_where_you_are_in_the_theme_picked_and_taken_away() {
+    let (_dir, mut h) = window(Harness::builder());
+    open_at(&mut h, 800.0);
+    press(&mut h, "Pick entrances");
+    let here = h.get_by_label("Here");
+    assert!(here.accesskit_node().is_disabled(), "no theme picked");
+    let theme = {
+        let editing = h.state().0.editing.as_ref().unwrap();
+        editing.cave_looks("cave-themes")[0].name.clone()
+    };
+    let floor = caves(&h)[0].air.spans_at(850.0, 800.0)[0].floor as f32;
+    h.state_mut().0.caves.region_theme = Some(theme.clone());
+    h.state_mut().0.fly.as_mut().unwrap().at = glam::Vec3::new(850.0, floor + 5.0, 800.0);
+    h.run_ok();
+    press(&mut h, "Here");
+    let says = h.state().0.caves.says.clone();
+    assert_eq!(says, "Region r1 added.");
+    let regions = caves(&h)[0].cave_regions();
+    assert_eq!((regions.len(), regions[0].theme.as_str()), (1, theme.as_str()));
+    assert_eq!(regions[0].sphere.as_ref().unwrap().radius, 30.0);
+    assert_eq!(caves(&h)[0].regions.len(), 1, "drawn in its theme");
+    // A cave carved by hand has no drafted caverns to cover.
+    press(&mut h, "This cavern");
+    assert!(h.state().0.caves.refused, "{}", h.state().0.caves.says);
+    h.get_by_label("Region r1, a sphere");
+    press(&mut h, "Remove");
+    assert!(caves(&h)[0].cave_regions().is_empty());
+}
+
+#[test]
 fn a_cave_is_flooded_from_where_you_are_its_pool_turned_to_lava_and_drained() {
     let (_dir, mut h) = window(Harness::builder());
     open_at(&mut h, 800.0);

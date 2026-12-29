@@ -86,6 +86,9 @@ pub struct CaveTool {
     pub floors: super::cave_floors::CaveFloors,
     /// The seed the next fill of a cave with its theme's scatters is laid out from.
     pub scatter_seed: i32,
+    /// The theme the next region's drawn in, and how far round you it reaches, feet.
+    pub region_theme: Option<String>,
+    pub region_radius: f64,
     /// Where the camera was last, for flooding a cave from there.
     pub eye: Option<[f64; 3]>,
     pub aimed: Option<wanderdelve_edit::drawn_caves::CaveHit>,
