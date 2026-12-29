@@ -135,6 +135,41 @@ impl EditScreen {
         details(ctx, "Spawn area", view, |ui| self.spawn_details(ui, &a));
     }
 
+    /// Which cave's floors the area's mobs stand on, among those near it, or the ground.
+    fn spawn_cave(&mut self, ui: &mut egui::Ui, a: &SpawnArea) {
+        let Some(editing) = &self.editing else {
+            return;
+        };
+        let middle = a
+            .points
+            .iter()
+            .fold([0.0, 0.0], |m, p| [m[0] + p[0], m[1] + p[1]]);
+        let n = a.points.len().max(1) as f64;
+        let mut near = editing.caves_near([middle[0] / n, middle[1] / n]);
+        if !a.cave.is_empty() && !near.contains(&a.cave) {
+            near.insert(0, a.cave.clone());
+        }
+        if near.is_empty() {
+            return;
+        }
+        let mut cave = a.cave.clone();
+        egui::ComboBox::from_label("Stands in")
+            .selected_text(if cave.is_empty() { "the ground" } else { cave.as_str() })
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut cave, String::new(), "the ground");
+                for net in near {
+                    let named = format!("cave {net}");
+                    ui.selectable_value(&mut cave, net, named);
+                }
+            })
+            .response
+            .on_hover_text("Where its mobs are scattered: over the ground, or a cave's floors. Scatter again to move them");
+        if cave != a.cave {
+            let to = if cave.is_empty() { Value::Null } else { json!(cave) };
+            self.change_spawn(&a.id, "cave", to);
+        }
+    }
+
     fn spawn_details(&mut self, ui: &mut egui::Ui, a: &SpawnArea) {
         let mobs = self.editing.as_ref().map_or(0, |e| e.area_mobs(&a.id).len());
         ui.strong("Picked spawn area");
@@ -157,6 +192,7 @@ impl EditScreen {
         {
             self.change_spawn(&a.id, "refill", if refill { json!(true) } else { Value::Null });
         }
+        self.spawn_cave(ui, a);
         ui.label(format!("{} in it", widgets::count(mobs, "mob")));
         ui.separator();
         let creatures: Vec<(String, String)> = self

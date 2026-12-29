@@ -10,7 +10,8 @@
 //! taken (best-candidate sampling), then a few rounds of moving each spot to the middle of the
 //! ground nearest it (Lloyd's relaxation over the ground sampled in a grid). Creatures that live
 //! in water scatter over water deep enough to swim in, and the rest over dry ground not too steep
-//! to walk.
+//! to walk. An area in a cave network scatters over that network's floors instead, on every level
+//! of it its outline holds.
 
 use std::collections::BTreeSet;
 
@@ -81,11 +82,35 @@ pub struct SpawnArea {
     pub area: String,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub refill: bool,
+    /// The cave network whose floors its mobs stand on, or "" for the ground.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub cave: String,
     #[serde(default)]
     pub spawns: Vec<Spawn>,
     /// Its notes and anything else, as they are.
     #[serde(flatten)]
     pub rest: Map<String, Value>,
+}
+
+/// A walkable floor of a cave's bake at (x, z) for a creature that lives as `lives`, one of them
+/// picked by where it is where there are several, so the levels share the mobs; None where there's
+/// none, or for a creature that lives in water, as caves hold none.
+fn cave_floor(bake: &wanderdelve_ground::CaveBake, x: f64, z: f64, lives: Lives) -> Option<f64> {
+    if lives == Lives::Water {
+        return None;
+    }
+    let floors: Vec<f64> = bake
+        .floors_at(x, z)
+        .into_iter()
+        .filter(|c| c.slope <= WALK_DEG)
+        .map(|c| c.height)
+        .collect();
+    if floors.is_empty() {
+        return None;
+    }
+    // By the 8 ft square it's in, so a spot moved a little keeps its level.
+    let pick = crate::noise::hash2((x / 8.0).floor() as i32, (z / 8.0).floor() as i32, 0x5ca7);
+    Some(floors[(pick * floors.len() as f64) as usize])
 }
 
 /// How many mobs a spawn of `density` puts in `points`.
@@ -274,6 +299,9 @@ impl Editing {
                 "{id} needs an outline: 3 corners or more, edges not crossing"
             ));
         }
+        if !a.cave.is_empty() && self.package.lands[&self.land].caves.get(&a.cave).is_none() {
+            return Some(format!("{id} is in cave {}, which there isn't", a.cave));
+        }
         for s in &a.spawns {
             let Some(kind) = self.unit_kind(false, &s.creature) else {
                 return Some(format!("{id} spawns {}, which there isn't", s.creature));
@@ -338,7 +366,7 @@ impl Editing {
     }
 
     /// Changes spawn area `id`: each key of `changes` set to its value, or taken away for null:
-    /// `name`, `points`, `refill`, `spawns` and `notes`. An older area's outline moves onto it.
+    /// `name`, `points`, `refill`, `cave`, `spawns` and `notes`. An older area's outline moves onto it.
     /// Its mobs stay as they are: scatter again for new ones. Gives it as changed.
     pub fn change_spawn_area(&mut self, id: &str, changes: &Map<String, Value>) -> Result<SpawnArea, String> {
         if changes.contains_key("id") {
@@ -419,10 +447,22 @@ impl Editing {
 
         let bounds = bounds(&a.points);
         let [x0, z0, x1, z1] = bounds;
+        let bake = match a.cave.as_str() {
+            "" => None,
+            net => Some(
+                self.cave_ground()?
+                    .cave_bake_of(net)
+                    .map_err(|e| e.to_string())?
+                    .ok_or_else(|| format!("{id} is in cave {net}, which has no air"))?,
+            ),
+        };
         let terrain = &self.terrain;
         let ground = |x: f64, z: f64, lives: Lives| -> Option<f64> {
             if !in_polygon(&a.points, [x, z]) {
                 return None;
+            }
+            if let Some(bake) = &bake {
+                return cave_floor(bake, x, z, lives);
             }
             let y = terrain.height_at(x, z)?;
             let swims = terrain.water_at(x, z).is_some_and(|w| w - y > SWIM_FT);
@@ -547,7 +587,12 @@ impl Editing {
                     id: new_id(&s.creature, at, &mut taken),
                     creature: s.creature.clone(),
                     npc: String::new(),
-                    at: (at[0], None, at[2]),
+                    // In a cave it stands on the floor it was put on, a tenth of a foot up at most.
+                    at: (
+                        at[0],
+                        (!a.cave.is_empty()).then(|| (at[1] * 10.0).ceil() / 10.0),
+                        at[2],
+                    ),
                     yaw: (random.draw() * 360.0).floor(),
                     settings,
                 });

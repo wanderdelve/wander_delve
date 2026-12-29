@@ -23,6 +23,9 @@ pub(in crate::screens::edit) fn window(
     std::fs::write(themes.join("grotto.cave-theme.json"), def.to_string()).unwrap();
     let hills = dir.path().join("hills");
     let mut package = Package::read(&hills).unwrap();
+    let wolf = json!({"id": "wolf", "name": "Wolf", "levels": [2, 6]});
+    let wolf = wolf.as_object().unwrap().clone();
+    package.records.insert("creatures", "wolf", wolf).unwrap();
     let ground = &mut package.lands.get_mut("main").unwrap().ground;
     for gz in 0..=512 {
         for gx in 101..=512 {
@@ -206,6 +209,41 @@ fn a_themed_cave_scatters_its_themes_things_from_a_seed_rolled_again() {
     press(&mut h, "Another");
     assert_eq!(h.state().0.caves.scatter_seed, 1);
     assert!(h.state().0.caves.says.starts_with("Scattered "));
+}
+
+#[test]
+fn a_spawn_area_over_a_cave_can_stand_its_mobs_on_the_caves_floors() {
+    let (_dir, mut h) = window(Harness::builder());
+    open_at(&mut h, 800.0);
+    let id = {
+        let editing = h.state_mut().0.editing.as_mut().unwrap();
+        let outline = vec![[780.0, 780.0], [880.0, 780.0], [880.0, 820.0], [780.0, 820.0]];
+        let (a, _) = editing
+            .add_spawn_area("Den", outline, Vec::new(), false, 0)
+            .unwrap();
+        editing.end_stroke();
+        a.id
+    };
+    let screen = &mut h.state_mut().0;
+    screen.brush.tool = crate::editor::brush::Tool::SpawnArea;
+    screen.spawning.picked = Some(id.clone());
+    h.run_ok();
+    press(&mut h, "Stands in");
+    press(&mut h, "cave cave-1");
+    let cave = |h: &Window| {
+        h.state()
+            .0
+            .editing
+            .as_ref()
+            .unwrap()
+            .spawn_area(&id)
+            .unwrap()
+            .cave
+    };
+    assert_eq!(cave(&h), "cave-1");
+    press(&mut h, "Stands in");
+    press(&mut h, "the ground");
+    assert_eq!(cave(&h), "");
 }
 
 /// Saves the window as it looks, the world drawn under what's over it, as `target/screens/<name>`.

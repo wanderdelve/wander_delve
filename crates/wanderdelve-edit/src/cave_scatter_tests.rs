@@ -227,3 +227,44 @@ fn a_cave_scatter_needs_a_network_with_a_theme() {
     let err = e.cave_op(&json!({"op":"caveScatter","net":"den"})).unwrap_err();
     assert!(err.contains("has no theme"), "{err}");
 }
+
+#[test]
+fn a_spawn_area_in_a_cave_stands_its_mobs_on_the_caves_floors() {
+    let (_dir, mut e) = dug(three_ways());
+    let wolf = json!({"id": "wolf", "name": "Wolf", "levels": [2, 6]});
+    e.package
+        .records
+        .insert("creatures", "wolf", crate::testing::fields(wolf))
+        .unwrap();
+    let wolves = crate::spawn_areas::Spawn {
+        creature: "wolf".into(),
+        density: 2000.0,
+        levels: json!(2),
+        ..Default::default()
+    };
+    let outline = vec![[790.0, 780.0], [930.0, 780.0], [930.0, 820.0], [790.0, 820.0]];
+    let (area, _) = e
+        .add_spawn_area("Den", outline.clone(), vec![wolves.clone()], false, 0)
+        .unwrap();
+    let cave = Value::from("den");
+    let changes = serde_json::Map::from_iter([("cave".to_string(), cave)]);
+    e.change_spawn_area(&area.id, &changes).unwrap();
+    let mobs = e.scatter_spawn_area(&area.id, 1).unwrap();
+    assert!(mobs.len() > 3, "{} mobs", mobs.len());
+    let ground = e.cave_ground().unwrap();
+    let bake = ground.cave_bake_of("den").unwrap().unwrap();
+    for m in &mobs {
+        let y = m.at.1.expect("it stands at a height");
+        let floors = bake.floors_at(m.at.0, m.at.2);
+        assert!(
+            floors.iter().any(|c| (c.height - y).abs() < 0.5),
+            "{:?} on none of {:?}",
+            m.at,
+            floors.iter().map(|c| c.height).collect::<Vec<_>>()
+        );
+        assert!(y < 40.0, "under the hill's top: {y}");
+    }
+    let nowhere = serde_json::Map::from_iter([("cave".to_string(), Value::from("nope"))]);
+    let err = e.change_spawn_area(&area.id, &nowhere).unwrap_err();
+    assert!(err.contains("which there isn't"), "{err}");
+}

@@ -476,7 +476,7 @@ pub enum SpawnAreaCommand {
         #[arg(long, default_value_t = 0)]
         seed: u32,
     },
-    /// Changes a spawn area's name, points, refill, spawns or notes, leaving its mobs as they are,
+    /// Changes a spawn area's name, points, refill, cave, spawns or notes, leaving its mobs as they are,
     /// and saves the Land. Prints it as changed.
     Change {
         #[command(flatten)]

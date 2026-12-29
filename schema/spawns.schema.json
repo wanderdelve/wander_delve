@@ -61,6 +61,11 @@
             "type": "string",
             "description": "free-form notes on intent and backstory; the game never reads them"
           },
+          "cave": {
+            "type": "string",
+            "minLength": 1,
+            "description": "the Land's cave network whose walkable floors its mobs are scattered over, on every level its outline holds, in place of the ground"
+          },
           "refill": {
             "type": "boolean",
             "description": "its mobs come back faster the fewer of them are alive, up to 10 times faster with none, for mobs many players need at once"
