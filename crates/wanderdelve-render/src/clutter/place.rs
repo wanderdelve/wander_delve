@@ -7,7 +7,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use serde::Deserialize;
-use wanderdelve_ground::{Biomes, CELL_FT, TILE_FT};
+use wanderdelve_ground::cave_themes::CaveClutter;
+use wanderdelve_ground::{Biomes, CELL_FT, CaveBake, TILE_FT};
 
 use crate::ground::cliffs::{hash2, value_noise};
 
@@ -329,6 +330,103 @@ pub fn tile_clutter(
             for rule in table.rules.get(cell.biome).into_iter().flatten() {
                 if rule.takes(&cell) {
                     add(&rule.kind, rule.per, rule.patches, rule.r, rule.floats(&cell));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Cave clutter's own seed, so it doesn't grow as the ground's does over it.
+const CAVE_SEED: i32 = 0x6361_7665;
+
+/// The floor of `bake` at (x, z) nearest `near` feet up, within 4 ft of it: its height and slope.
+fn floor_near(bake: &CaveBake, x: f64, z: f64, near: f64) -> Option<(f64, f64)> {
+    bake.floors_at(x, z)
+        .into_iter()
+        .map(|c| (c.height, c.slope))
+        .filter(|(h, _)| (h - near).abs() <= 4.0)
+        .min_by(|a, b| (a.0 - near).abs().total_cmp(&(b.0 - near).abs()))
+}
+
+/// Tile (tx, tz)'s clutter on the floors of the cave `bake` is, by its theme's `rules`, on every
+/// level of it. `looks(kind)` gives what a rule's kind grows as, None for one there's nothing of.
+/// Each rule counts as a biome's does, its rolls by where each cell is and which floor of it.
+pub fn cave_clutter(
+    tx: i64,
+    tz: i64,
+    rules: &[CaveClutter],
+    bake: &CaveBake,
+    looks: &dyn Fn(&str) -> Option<Arc<Look>>,
+) -> Vec<Clutter> {
+    let n = (TILE_FT / CELL_FT) as usize;
+    let per_cell = (CELL_FT / 4.0).powi(2);
+    let walk = STEEP_DEG.to_radians().tan();
+    let mut out = Vec::new();
+    let numbered: Vec<(i32, &CaveClutter, Arc<Look>)> = rules
+        .iter()
+        .enumerate()
+        .filter_map(|(k, r)| {
+            let look = looks(&r.kind).filter(|l| !l.variants.is_empty())?;
+            let key = format!("{}|{k}", r.kind);
+            let hash = key.bytes().fold(0x811c_9dc5_u32, |h, b| {
+                (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
+            });
+            Some(((hash % (1 << 20)) as i32, r, look))
+        })
+        .collect();
+    if numbered.is_empty() {
+        return out;
+    }
+    for j in 0..n {
+        for i in 0..n {
+            let (gi, gj) = (
+                (tx * n as i64 + i as i64) as i32,
+                (tz * n as i64 + j as i64) as i32,
+            );
+            let (cx, cz) = ((f64::from(gi) + 0.5) * CELL_FT, (f64::from(gj) + 0.5) * CELL_FT);
+            for floor in bake.floors_at(cx, cz) {
+                if floor.slope >= walk {
+                    continue;
+                }
+                // Which floor of the column, by its height, so each level rolls its own.
+                let level = (floor.height / 8.0).floor() as i32;
+                for (r, rule, look) in &numbered {
+                    let mut per = rule.per * per_cell;
+                    let seed =
+                        CAVE_SEED ^ (r + 1).wrapping_mul(0x632b_e5ab) ^ level.wrapping_mul(0x27d4_eb2d);
+                    if rule.patches > 0.0 {
+                        let p = fbm(cx, cz, seed, PATCH_FT / 2.0, 2);
+                        per *= ((p - (0.5 - rule.patches)) * 8.0).clamp(0.0, 1.0);
+                    }
+                    let roll =
+                        |m: i32, q: i32| hash2(gi, gj, seed ^ (m * 32 + q + 1).wrapping_mul(0x2545_f491));
+                    let count = per.floor() as i32 + i32::from(roll(0, 0) < per % 1.0);
+                    for m in 0..count {
+                        let x = (f64::from(gi) + roll(m, 1)) * CELL_FT;
+                        let z = (f64::from(gj) + roll(m, 2)) * CELL_FT;
+                        let Some((y, slope)) = floor_near(bake, x, z, floor.height) else {
+                            continue;
+                        };
+                        if slope >= walk {
+                            continue;
+                        }
+                        let height = |x: f64, z: f64| floor_near(bake, x, z, y).map_or(y, |f| f.0);
+                        let variant = (roll(m, 5) * look.variants.len() as f64) as usize;
+                        out.push(Clutter {
+                            kind: look.variants[variant.min(look.variants.len() - 1)].clone(),
+                            x,
+                            y,
+                            z,
+                            yaw: roll(m, 3) * std::f64::consts::TAU,
+                            scale: look.size[0] + (look.size[1] - look.size[0]) * roll(m, 4),
+                            normal: if look.lie {
+                                ground_normal(&height, x, z)
+                            } else {
+                                [0.0, 1.0, 0.0]
+                            },
+                        });
+                    }
                 }
             }
         }

@@ -135,7 +135,7 @@ impl Terrain {
     }
 
     /// Marks these tiles to be drawn again by each of `by`.
-    fn mark_for(&self, by: &[Draws], tiles: &[(i64, i64)]) {
+    pub(crate) fn mark_for(&self, by: &[Draws], tiles: &[(i64, i64)]) {
         let mut changed = self.changed.lock().expect("the editor's changed tiles");
         for &by in by {
             changed.entry(by).or_default().extend(tiles);

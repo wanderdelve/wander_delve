@@ -4,6 +4,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 
+use crate::terrain::Draws;
 use serde_json::{Map, Value};
 use wanderdelve_ground::baking::{Network, bake};
 use wanderdelve_ground::cave_themes::{self, CaveTheme};
@@ -186,8 +187,17 @@ impl DrawnCave {
         self.mouths.iter().flat_map(mouth_tiles).chain(objects).collect()
     }
 
+    /// The tiles its box reaches.
+    fn box_tiles(&self) -> Vec<(i64, i64)> {
+        let side = TILE_FT as i64;
+        let b = self.air.bounds;
+        let (x0, x1) = (b[0].div_euclid(side), (b[3] - 1).div_euclid(side));
+        let (z0, z1) = (b[2].div_euclid(side), (b[5] - 1).div_euclid(side));
+        (z0..=z1).flat_map(|z| (x0..=x1).map(move |x| (x, z))).collect()
+    }
+
     /// Whether its box reaches tile (tx, tz).
-    fn reaches(&self, (tx, tz): (i64, i64)) -> bool {
+    pub fn reaches(&self, (tx, tz): (i64, i64)) -> bool {
         let side = TILE_FT as i64;
         let b = self.air.bounds;
         b[0] < (tx + 1) * side && b[3] > tx * side && b[2] < (tz + 1) * side && b[5] > tz * side
@@ -355,6 +365,18 @@ impl Terrain {
         self.drawn_caves.next();
         let tiles: BTreeSet<_> = changed.iter().flat_map(|c| c.tiles()).collect();
         self.mark(tiles.into_iter().collect());
+        // Clutter grows on a cave's floors wherever its box reaches.
+        let cluttered: BTreeSet<_> = changed
+            .iter()
+            .filter(|c| {
+                !c.theme.clutter.is_empty()
+                    || was
+                        .iter()
+                        .any(|w| w.slug == c.slug && !w.theme.clutter.is_empty())
+            })
+            .flat_map(|c| c.box_tiles())
+            .collect();
+        self.mark_for(&[Draws::Clutter], &cluttered.into_iter().collect::<Vec<_>>());
     }
 
     /// The height things stand at on the ground at (x, z), and how steep it is there, rise over run,

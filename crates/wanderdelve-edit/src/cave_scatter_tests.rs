@@ -23,7 +23,7 @@ fn grotto(installed: &std::path::Path, scatters: Value) {
     let meta = json!({"name": "Grotto", "file": "grotto.cave-theme.json"});
     std::fs::write(themes.join("grotto.json"), meta.to_string()).unwrap();
     let def = json!({"rock": [90, 90, 90], "floor": [120, 110, 100], "grain": "smooth",
-        "scatters": scatters});
+        "scatters": scatters, "clutter": [{"kind": "bio:pebble", "per": 1}]});
     std::fs::write(themes.join("grotto.cave-theme.json"), def.to_string()).unwrap();
 }
 
@@ -269,4 +269,32 @@ fn a_spawn_area_in_a_cave_stands_its_mobs_on_the_caves_floors() {
     let nowhere = serde_json::Map::from_iter([("cave".to_string(), Value::from("nope"))]);
     let err = e.change_spawn_area(&area.id, &nowhere).unwrap_err();
     assert!(err.contains("which there isn't"), "{err}");
+}
+
+#[test]
+fn theming_a_cave_with_clutter_draws_the_clutter_again_wherever_its_box_reaches() {
+    let (dir, installed) = package();
+    objects(&installed);
+    grotto(&installed, json!([]));
+    let mut e = Editing::open(&dir.path().join("hills"), None).unwrap();
+    e.read_biomes(&[installed]).unwrap();
+    for x in 101..=135 {
+        for z in 90..=125 {
+            e.set_height((x, z), 200);
+        }
+    }
+    e.end_stroke();
+    dig(&mut e, entrance("den", "e1", 800.));
+    dig(
+        &mut e,
+        json!({"op":"cavePassage","from":"e1","to":[1060,8,800],"id":"p1"}),
+    );
+    use crate::terrain::Draws;
+    e.terrain.take_changed_for(Draws::Clutter);
+    e.terrain.take_changed_for(Draws::Ground);
+    dig(&mut e, json!({"op":"caveTheme","net":"den","theme":"bio:grotto"}));
+    let clutter = e.terrain.take_changed_for(Draws::Clutter);
+    assert!(clutter.contains(&(2, 1)), "the passage's far end: {clutter:?}");
+    let ground = e.terrain.take_changed_for(Draws::Ground);
+    assert!(!ground.contains(&(2, 1)), "its ground is as it was: {ground:?}");
 }

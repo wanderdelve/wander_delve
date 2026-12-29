@@ -295,6 +295,18 @@ impl TileSource for Tiles {
         Some(mesh_on(self, &in_mouth, bake.meshes().chain(backs), &cave.theme))
     }
 
+    fn cave_floors(
+        &self,
+        tile: (i64, i64),
+        each: &mut dyn FnMut(&wanderdelve_ground::cave_themes::CaveTheme, &wanderdelve_ground::CaveBake),
+    ) {
+        for cave in self.terrain.caves().iter() {
+            if !cave.theme.clutter.is_empty() && cave.reaches(tile) {
+                each(&cave.theme, cave.bake());
+            }
+        }
+    }
+
     fn cave_entrances(&self) -> Arc<Vec<CaveEntrance>> {
         let caves = self.terrain.caves();
         Arc::new(caves.iter().flat_map(|c| c.entrances.clone()).collect())

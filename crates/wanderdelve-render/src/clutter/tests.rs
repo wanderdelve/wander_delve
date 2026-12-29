@@ -289,3 +289,74 @@ fn rules_grow_by_the_water_they_name() {
         "nothing grows too steep to walk"
     );
 }
+
+/// A cave 96 ft square on two levels, floors at 0 and 24 ft, each 12 ft high, in tile (0, 0).
+fn two_levels() -> wanderdelve_ground::CaveBake {
+    use wanderdelve_ground::baking::{Network, bake};
+    use wanderdelve_source::caves::{Span, Voxels};
+    let mut v = Voxels::empty([0, 0, 0], [96, 0, 96], [192, 48, 192]);
+    let (w, _) = v.size();
+    for k in 0..24 {
+        for i in 0..24 {
+            v.columns[k * w + i] = vec![
+                Span {
+                    floor: 0,
+                    height: 3,
+                    open: false,
+                },
+                Span {
+                    floor: 6,
+                    height: 3,
+                    open: false,
+                },
+            ];
+        }
+    }
+    let n = Network::of(&v);
+    wanderdelve_ground::CaveBake::of(n.origin, bake(&n))
+}
+
+#[test]
+fn a_cave_themes_clutter_grows_on_each_of_its_floors_and_nowhere_else() {
+    use super::place::cave_clutter;
+    use wanderdelve_ground::cave_themes::CaveClutter;
+    let bake = two_levels();
+    let rules = [
+        CaveClutter {
+            kind: "stock-objects:clutter/pebble".into(),
+            per: 1.0,
+            patches: 0.0,
+        },
+        CaveClutter {
+            kind: "nothing:here".into(),
+            per: 4.0,
+            patches: 0.0,
+        },
+    ];
+    let ours = cave_clutter(0, 0, &rules, &bake, &looks);
+    assert_eq!(
+        ours,
+        cave_clutter(0, 0, &rules, &bake, &looks),
+        "the same each time"
+    );
+    let (mut low, mut high) = (0, 0);
+    for c in &ours {
+        assert!(
+            (96.0..192.0).contains(&c.x) && (96.0..192.0).contains(&c.z),
+            "in the cave: {c:?}"
+        );
+        let on = bake
+            .floors_at(c.x, c.z)
+            .iter()
+            .any(|f| (f.height - c.y).abs() < 0.01);
+        assert!(on, "on a floor: {c:?}");
+        assert!(c.kind.starts_with("stock-objects:clutter/pebble-"), "{}", c.kind);
+        if c.y < 12.0 { low += 1 } else { high += 1 }
+    }
+    // 96 ft square is 576 squares 4 ft across; the walls' edges take some.
+    assert!(low > 300 && high > 300, "{low} low, {high} high");
+    assert!(
+        cave_clutter(1, 0, &rules, &bake, &looks).is_empty(),
+        "none off its box"
+    );
+}

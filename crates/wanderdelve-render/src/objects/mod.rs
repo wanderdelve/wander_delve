@@ -191,6 +191,13 @@ impl TileSource for WithObjects {
     fn mouth_rock(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::MouthRock> {
         self.inner.mouth_rock(tx, tz)
     }
+    fn cave_floors(
+        &self,
+        tile: (i64, i64),
+        each: &mut dyn FnMut(&wanderdelve_ground::cave_themes::CaveTheme, &wanderdelve_ground::CaveBake),
+    ) {
+        self.inner.cave_floors(tile, each)
+    }
     fn cave_entrances(&self) -> Arc<Vec<wanderdelve_ground::CaveEntrance>> {
         self.inner.cave_entrances()
     }

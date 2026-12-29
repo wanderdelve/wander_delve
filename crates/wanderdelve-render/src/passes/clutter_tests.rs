@@ -165,6 +165,61 @@ impl crate::ground::tiles::TileSource for WithHouse {
     }
 }
 
+/// The test world's ground over a cave 64 ft square at (100, -40, 100), its floor's theme growing
+/// pebbles.
+struct OverACave(wanderdelve_ground::Ground, wanderdelve_ground::CaveBake);
+
+impl crate::ground::tiles::TileSource for OverACave {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        self.0.tile(tx, tz)
+    }
+    fn ground_height(&self, x: f64, z: f64) -> Option<f64> {
+        crate::ground::tiles::TileSource::ground_height(&self.0, x, z)
+    }
+    fn cave_floors(
+        &self,
+        tile: (i64, i64),
+        each: &mut dyn FnMut(&wanderdelve_ground::cave_themes::CaveTheme, &wanderdelve_ground::CaveBake),
+    ) {
+        if tile == (0, 0) {
+            let mut theme = wanderdelve_ground::cave_themes::CaveTheme::plain(false);
+            theme.clutter = vec![wanderdelve_ground::cave_themes::CaveClutter {
+                kind: "stock-objects:clutter/pebble".into(),
+                per: 0.5,
+                patches: 0.0,
+            }];
+            each(&theme, &self.1);
+        }
+    }
+}
+
+#[test]
+fn a_caves_floors_under_a_tile_grow_its_themes_clutter_with_the_grounds() {
+    use wanderdelve_ground::baking::{Network, bake};
+    use wanderdelve_source::caves::{Span, Voxels};
+    let mut v = Voxels::empty([0, 0, 0], [100, -40, 100], [164, -24, 164]);
+    let (w, _) = v.size();
+    for k in 0..16 {
+        for i in 0..16 {
+            v.columns[k * w + i] = vec![Span {
+                floor: 0,
+                height: 3,
+                open: false,
+            }];
+        }
+    }
+    let n = Network::of(&v);
+    let cave = OverACave(
+        crate::testworld::fixture_ground(),
+        wanderdelve_ground::CaveBake::of(n.origin, bake(&n)),
+    );
+    let grown = make(&with_objects(std::sync::Arc::new(cave)), (0, 0));
+    let under: Vec<_> = grown.iter().filter(|c| c.y < -30.0).collect();
+    assert!(under.len() > 50, "{} on the cave's floor", under.len());
+    assert!(under.iter().all(|c| c.kind.contains("/pebble-")));
+    assert!(grown.len() > under.len() + 1000, "the ground's grows over it");
+}
+
 #[test]
 fn nothing_grows_where_a_structure_stands() {
     let inside = |c: &&Clutter| (300.0..360.0).contains(&c.x) && (300.0..360.0).contains(&c.z);

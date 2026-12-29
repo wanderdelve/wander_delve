@@ -118,6 +118,15 @@ pub trait TileSource {
         None
     }
 
+    /// Calls `each` with the theme and baked rock of each cave network whose box reaches tile
+    /// (tx, tz), for the clutter on its floors.
+    fn cave_floors(
+        &self,
+        _tile: (i64, i64),
+        _each: &mut dyn FnMut(&CaveTheme, &wanderdelve_ground::CaveBake),
+    ) {
+    }
+
     /// The continent's cave entrances.
     fn cave_entrances(&self) -> Arc<Vec<CaveEntrance>> {
         Arc::default()
@@ -370,6 +379,28 @@ impl TileSource for Ground {
             eprintln!("couldn't read tile {tx}, {tz}'s cave mouths: {e}");
             None
         })
+    }
+
+    fn cave_floors(
+        &self,
+        (tx, tz): (i64, i64),
+        each: &mut dyn FnMut(&CaveTheme, &wanderdelve_ground::CaveBake),
+    ) {
+        let (x0, z0) = (tx as f32 * TILE_FT as f32, tz as f32 * TILE_FT as f32);
+        let (x1, z1) = (x0 + TILE_FT as f32, z0 + TILE_FT as f32);
+        for c in TileSource::caves(self) {
+            let b = c.bounds;
+            if b[0] >= x1 || b[3] <= x0 || b[2] >= z1 || b[5] <= z0 {
+                continue;
+            }
+            let theme = self.cave_theme(&c.slug);
+            if theme.clutter.is_empty() {
+                continue;
+            }
+            if let Some(bake) = self.cave_cut_of(&c.slug).ok().flatten() {
+                each(&theme, &bake);
+            }
+        }
     }
 
     fn cave_entrances(&self) -> Arc<Vec<CaveEntrance>> {

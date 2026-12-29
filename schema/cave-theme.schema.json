@@ -102,6 +102,24 @@
       "description": "what an editor's fill places over its networks, in order, the first placed first so the later fill round it; ordinary objects an author can move or delete",
       "items": {"$ref": "#/$defs/scatter"}
     },
+    "clutter": {
+      "type": "array",
+      "description": "the walk-through things drawn on its networks' floors, never stored, worked out as the ground's clutter is; nothing grows steeper than 50 degrees",
+      "items": {
+        "type": "object",
+        "required": ["kind", "per"],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "pattern": "^([a-z0-9-]+:)?.+$",
+            "description": "walk-through objects, as a variant set, <package>:<collection>/<set>, each piece one of its variants, or one object as <package>:<id>; a bare one is its own package's"
+          },
+          "per": {"type": "number", "minimum": 0, "description": "how many a 4 ft square of floor"},
+          "patches": {"type": "number", "minimum": 0, "maximum": 1, "description": "gathered into patches covering about this much"}
+        },
+        "additionalProperties": false
+      }
+    },
     "contrast": {
       "type": "number",
       "minimum": 0,

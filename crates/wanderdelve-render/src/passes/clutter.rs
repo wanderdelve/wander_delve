@@ -16,7 +16,7 @@ use glam::{DQuat, DVec3};
 use wgpu::util::DeviceExt;
 
 use crate::clutter::cells::{cell, near_water};
-use crate::clutter::place::{Clutter, Look, tile_clutter};
+use crate::clutter::place::{Clutter, Look, cave_clutter, tile_clutter};
 use crate::ground::loader::Shared;
 use crate::ground::tiles::within;
 use crate::passes::objects::{GpuRange, Wears, decode, parts};
@@ -126,7 +126,7 @@ fn slabs_near(source: &Shared, tile: (i64, i64)) -> Vec<wanderdelve_ground::Slab
 }
 
 /// Tile `tile`'s clutter, from `source`, less what grows on roads, under level slabs, where
-/// structures stand or where cave mouths reach.
+/// structures stand or where cave mouths reach, and what grows on the floors of the caves under it.
 pub fn make(source: &Shared, tile: (i64, i64)) -> Vec<Clutter> {
     let Some(own) = source.tile(tile.0, tile.1) else {
         return Vec::new();
@@ -182,14 +182,19 @@ pub fn make(source: &Shared, tile: (i64, i64)) -> Vec<Clutter> {
             .is_some_and(|r| r.get(k).is_some_and(|&v| v != 0))
     };
     let (x0, z0) = (tile.0 as f64 * TILE_FT, tile.1 as f64 * TILE_FT);
-    all.into_iter()
+    let mut out: Vec<Clutter> = all
+        .into_iter()
         .filter(|c| {
             let i = (((c.x - x0) / CELL_FT).floor() as usize).min(TILE_CELLS - 1);
             let j = (((c.z - z0) / CELL_FT).floor() as usize).min(TILE_CELLS - 1);
             let k = j * TILE_CELLS + i;
             !mouths.contains(&k) && !covered.contains(&k) && !road(k) && !standing.at(c.x, c.z)
         })
-        .collect()
+        .collect();
+    source.cave_floors(tile, &mut |theme, bake| {
+        out.extend(cave_clutter(tile.0, tile.1, &theme.clutter, bake, &looks));
+    });
+    out
 }
 
 #[cfg(test)]

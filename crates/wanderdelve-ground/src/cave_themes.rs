@@ -35,6 +35,20 @@ pub struct CaveTheme {
     /// What an editor's fill places over its networks' floors, ledges, walls and ceilings.
     #[serde(default)]
     pub scatters: Vec<CaveScatter>,
+    /// The walk-through things drawn on its networks' floors, never stored.
+    #[serde(default)]
+    pub clutter: Vec<CaveClutter>,
+}
+
+/// One kind of walk-through thing on a cave theme's floors: `per` of it to a 4 ft square of floor
+/// not too steep to walk, gathered into patches covering about `patches` of it where it says.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+pub struct CaveClutter {
+    /// A variant set, `<package>:<collection>/<set>`, or one object as `<package>:<id>`.
+    pub kind: String,
+    pub per: f64,
+    #[serde(default)]
+    pub patches: f64,
 }
 
 /// Bands: [min, max] at full density, or [min, max, share] at that share of it.
@@ -210,6 +224,7 @@ impl CaveTheme {
             atmosphere: None,
             variation: Variation::default(),
             scatters: Vec::new(),
+            clutter: Vec::new(),
         }
     }
 

@@ -128,6 +128,7 @@ fn a_themes_colours_and_grain_are_its_own() {
         atmosphere: None,
         variation: Default::default(),
         scatters: Vec::new(),
+        clutter: Vec::new(),
     };
     let mesh = cave_mesh(std::iter::once((p.as_slice(), i.as_slice())), &theme, &Flat);
     assert_eq!(mesh[0].theme, 2.0);

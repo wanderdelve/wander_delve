@@ -2,7 +2,7 @@
   "slug": "stock-gameplay",
   "name": "Stock gameplay",
   "version": "1.15",
-  "format": "2.10",
+  "format": "2.11",
   "dependencies": [
     {
       "slug": "stock-audio",

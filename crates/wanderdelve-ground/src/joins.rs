@@ -92,6 +92,7 @@ impl Style {
             atmosphere: None,
             variation: Default::default(),
             scatters: Vec::new(),
+            clutter: Vec::new(),
         }
     }
 }
