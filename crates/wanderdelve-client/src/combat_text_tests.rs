@@ -122,6 +122,14 @@ fn a_hits_line_says_who_used_what_on_whom() {
         hit_line(&drown, &scene, &book),
         Some(("You're drowning, and take 6 damage.".into(), "status"))
     );
+    let lava = HitFromServer {
+        environment: "lava".into(),
+        ..drown.clone()
+    };
+    assert_eq!(
+        hit_line(&lava, &scene, &book),
+        Some(("The lava burns you for 6 damage.".into(), "status"))
+    );
     let fall = HitFromServer {
         environment: "falling".into(),
         ..drown

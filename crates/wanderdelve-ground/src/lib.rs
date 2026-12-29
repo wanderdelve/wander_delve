@@ -121,7 +121,7 @@ pub use navsearch::{Entrance, Room, Way, pull_taut};
 pub use placements::{Looks, Placement as ObjectPlacement};
 pub use plate::{CELL_CORNERS, CELL_FT, CHUNK_CELLS, PLATE_FT, PLATE_TILES, TILE_CELLS, TILE_FT};
 pub use platemesh::{MeshEntry, MeshPiece, MeshSpot, MeshStep};
-pub use sample::{SWIM_DEPTH, Sample, Stand, max_climb, mob_climb};
+pub use sample::{LAVA_SINK_FT, SWIM_DEPTH, Sample, Stand, max_climb, mob_climb};
 pub use sight::{RockAt, SIGHT_CHEST_FT, SightSolid, sight_clear};
 pub use slabs::{SLAB_REACH_FT, Slab};
 pub use solids::{ObjectSolid, PlacedSolid, SightCut, SolidBody, SolidPlacement, SolidRecipe, turned};
@@ -368,7 +368,8 @@ impl Ground {
         kept.unwrap_or_else(|_| unreachable!("making what's kept can't fail"))
     }
 
-    /// Samples the ground at continent feet (x, z). Off the tiles is sea.
+    /// Samples the ground at continent feet (x, z). Off the tiles is sea. A cave's lava holds feet
+    /// up a little way into it, as a foothold.
     pub fn at(&self, x: f64, z: f64) -> Result<Sample> {
         self.at_by(x, z, Who::NoOne)
     }
@@ -409,6 +410,7 @@ impl Ground {
             (s.floors, s.floor_slopes, s.open) = self.cave_floors(x, z, h)?;
             if !s.floors.is_empty() {
                 s.pools = self.cave_water_at(x, z)?;
+                s.footholds.extend(lava_holds(&s));
             }
         }
         // Every face a mob stands on, split by whether a character does.
@@ -903,4 +905,22 @@ impl Ground {
             })?
             .unwrap_or(false))
     }
+}
+
+/// Where a cave's lava holds feet up at a sample, with its pools and floors: sunk LAVA_SINK_FT into
+/// each lava span, or on its bed where it's shallower than that.
+pub fn lava_holds(s: &Sample) -> Vec<f64> {
+    s.pools
+        .iter()
+        .filter(|w| w.liquid == cave_pools::Liquid::Lava && !w.sump())
+        .map(|w| {
+            let bed = s
+                .floors
+                .iter()
+                .copied()
+                .filter(|&f| f >= w.bottom - 4.0 && f <= w.top())
+                .fold(w.bottom, f64::max);
+            (w.top() - sample::LAVA_SINK_FT).max(bed)
+        })
+        .collect()
 }

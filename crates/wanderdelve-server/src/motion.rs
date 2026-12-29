@@ -44,6 +44,8 @@ pub const WALK_FT: f64 = 7.5;
 /// Backing up at a run.
 pub const BACK_FT: f64 = 13.5;
 pub const SWIM_FT: f64 = 14.2;
+/// Wading through a cave's lava.
+pub const LAVA_FT: f64 = 10.5;
 /// Upward speed at takeoff: a jump rises about 5 ft.
 pub const JUMP_FT: f64 = 22.0;
 pub const GRAVITY: f64 = 48.0;
@@ -129,6 +131,8 @@ struct Footing {
     on: bool,
     /// On a face too steep to walk on, the ground's or a cave floor's, not in deep water.
     steep: bool,
+    /// In a cave's lava.
+    lava: bool,
 }
 
 /// What a player's movement checks remember. Times are seconds: the server's by its clock, the
@@ -356,6 +360,10 @@ impl Motion {
 
         let across = horizontal(self.at, r.at);
         let mut speed = self.speed(r);
+        // Lava's waded through slower than water's swum.
+        if self.footing.lava {
+            speed = speed.min(LAVA_FT * (1.0 + self.pace.leeway) * (1.0 + self.swim_pace.leeway));
+        }
         if self.footing.steep {
             speed += SLIDE_FT;
         }
@@ -452,6 +460,7 @@ impl Motion {
             ..Default::default()
         };
         f.deep = s.deep_for(y);
+        f.lava = s.lava_for(y).is_some();
         if f.deep {
             f.stand = s.swim_top(y);
         }
@@ -1037,6 +1046,38 @@ mod tests {
         r.at[0] = 280.0;
         assert_eq!(
             r.want(Correct, 0.1, 280.0, -39.0, 100.0, swimming()),
+            "swam where there's no deep water"
+        );
+    }
+
+    /// `cave_pool`, with lava from -40 to -30 in place of its water.
+    fn lava_pool() -> Fake {
+        Fake {
+            at: Box::new(|x, z| {
+                let mut s = (cave_pool().at)(x, z);
+                for w in &mut s.pools {
+                    w.liquid = wanderdelve_ground::cave_pools::Liquid::Lava;
+                }
+                s.footholds.extend(wanderdelve_ground::lava_holds(&s));
+                s
+            }),
+            enters: Box::new(|_, _| None),
+        }
+    }
+
+    #[test]
+    fn a_caves_lava_holds_you_up_in_it_and_slows_you() {
+        let mut r = on_ground(lava_pool(), -33.0);
+        r.at[0] = 310.0;
+        r.want(Accept, 0.1, 310.0, -33.0, 100.0, running());
+        r.want(Accept, 1.0, 320.0, -33.0, 100.0, None);
+        let why = r.want(Correct, 1.0, 340.0, -33.0, 100.0, None);
+        assert!(why.contains("more than"), "{why}");
+        // There's no swimming down into it.
+        let mut r = on_ground(lava_pool(), -33.0);
+        r.at[0] = 310.0;
+        assert_eq!(
+            r.want(Correct, 0.1, 310.0, -33.0, 100.0, swimming()),
             "swam where there's no deep water"
         );
     }

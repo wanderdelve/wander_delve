@@ -303,4 +303,21 @@ fn under_a_caves_water_its_breath_runs_out_but_never_in_lava() {
     at_y(&mut f, p, -38.0);
     breathing(&mut f, p, 65.0, &mut heard);
     assert_eq!(drownings(&heard, "drowning"), 0, "lava doesn't drown");
+
+    // It burns a twentieth of its most health as it touches it and each second it stays.
+    let (mut f, p) = swimming(Arc::new(CavePool(-30.0, Liquid::Lava)));
+    let most = f.cm.get(p).unwrap().max_health;
+    let mut heard = Vec::new();
+    at_y(&mut f, p, -33.0);
+    breathing(&mut f, p, 3.5, &mut heard);
+    assert_eq!(drownings(&heard, "lava"), 4);
+    let want = most * 0.8;
+    assert!(
+        (f.health(p) - want).abs() <= 0.01,
+        "health = {}, want {want}",
+        f.health(p)
+    );
+    at_y(&mut f, p, -20.0);
+    breathing(&mut f, p, 3.0, &mut heard);
+    assert_eq!(drownings(&heard, "lava"), 4, "out of it, it doesn't");
 }

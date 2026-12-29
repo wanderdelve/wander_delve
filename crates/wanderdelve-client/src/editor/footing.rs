@@ -248,6 +248,8 @@ impl WalkGround for Footing {
         s.open = !floors.is_empty() && self.terrain.in_mouth(x, z);
         (s.floors, s.floor_slopes) = floors.into_iter().unzip();
         s.pools.sort_by(|a, b| a.bottom.total_cmp(&b.bottom));
+        let lava = wanderdelve_ground::lava_holds(&s);
+        s.footholds.extend(lava);
         let climb = max_climb() + 1e-9;
         for slab in self.slabs.iter().filter(|s| s.near(x, z, 0.0)) {
             s.footholds.extend(slab.footholds(x, z, climb));

@@ -380,6 +380,8 @@ pub struct Airs {
     pub open: bool,
     /// When to look again.
     pub open_at: Time,
+    /// When lava it's in burns it next.
+    pub burn_at: Time,
 }
 
 /// How much breath or fatigue a player has left, and what it was last told of it.

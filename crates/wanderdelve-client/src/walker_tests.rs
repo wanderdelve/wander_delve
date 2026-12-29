@@ -326,11 +326,32 @@ fn you_are_drawn_moving_as_your_walker_goes() {
 struct CavePool {
     level: f64,
     ceiling: f64,
+    liquid: wanderdelve_ground::cave_pools::Liquid,
 }
 
 impl WalkGround for CavePool {
     fn sample(&self, _x: f64, _z: f64) -> Option<Sample> {
-        Some(Sample {
+        let mut s = self.dry();
+        s.footholds = wanderdelve_ground::lava_holds(&s);
+        Some(s)
+    }
+
+    fn blocks(&self, _a: [f64; 3], _b: [f64; 3]) -> bool {
+        false
+    }
+}
+
+impl CavePool {
+    fn water(level: f64, ceiling: f64) -> CavePool {
+        CavePool {
+            level,
+            ceiling,
+            liquid: wanderdelve_ground::cave_pools::Liquid::Water,
+        }
+    }
+
+    fn dry(&self) -> Sample {
+        Sample {
             ground: 50.0,
             water: f64::NAN,
             floors: vec![-39.0],
@@ -339,25 +360,18 @@ impl WalkGround for CavePool {
                 bottom: -40.0,
                 ceiling: self.ceiling,
                 level: self.level,
-                liquid: wanderdelve_ground::cave_pools::Liquid::Water,
+                liquid: self.liquid,
                 flow: None,
                 pool: 0,
             }],
             ..Default::default()
-        })
-    }
-
-    fn blocks(&self, _a: [f64; 3], _b: [f64; 3]) -> bool {
-        false
+        }
     }
 }
 
 #[test]
 fn swims_in_a_caves_pool_and_under_a_sumps_rock() {
-    let pool = CavePool {
-        level: -30.0,
-        ceiling: -16.0,
-    };
+    let pool = CavePool::water(-30.0, -16.0);
     let mut w = Walker::new([0.0, -39.0, 0.0], 0.0, &pool);
     assert_eq!(w.at[1], -30.0 - SWIM_DEPTH, "it floats up to swim");
     assert!(w.swimming(&pool));
@@ -366,12 +380,25 @@ fn swims_in_a_caves_pool_and_under_a_sumps_rock() {
     run(&mut w, 2.0, held(|c| c.down = true), &pool);
     assert!((w.at[1] + 39.0).abs() < 0.01, "down to the floor: {:?}", w.at);
 
-    let sump = CavePool {
-        level: -10.0,
-        ceiling: -30.0,
-    };
+    let sump = CavePool::water(-10.0, -30.0);
     let mut w = Walker::new([0.0, -39.0, 0.0], 0.0, &sump);
     run(&mut w, 3.0, held(|c| c.jump = true), &sump);
     assert_eq!(w.at[1], -36.0, "kept 6 ft under the rock");
     assert!(w.swimming(&sump));
+}
+
+#[test]
+fn wades_through_a_caves_lava_slower_and_never_goes_under() {
+    let lava = CavePool {
+        liquid: wanderdelve_ground::cave_pools::Liquid::Lava,
+        ..CavePool::water(-30.0, -16.0)
+    };
+    let mut w = Walker::new([0.0, -33.0, 0.0], 0.0, &lava);
+    assert_eq!(w.at[1], -33.0, "held 3 ft into it");
+    assert!(!w.swimming(&lava));
+    run(&mut w, 1.0, held(|c| c.forward = true), &lava);
+    assert!((w.at[2] - crate::walker::LAVA_FT).abs() < 0.5, "{:?}", w.at);
+    assert_eq!(w.at[1], -33.0);
+    run(&mut w, 1.0, held(|c| c.down = true), &lava);
+    assert_eq!(w.at[1], -33.0, "there's no diving in it");
 }

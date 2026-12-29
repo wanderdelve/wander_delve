@@ -90,6 +90,12 @@ pub fn hit_line(hit: &HitFromServer, scene: &Scene, book: &Book) -> Option<(Stri
                 "status",
             ));
         }
+        "lava" => {
+            return Some((
+                format!("The lava burns you for {} damage.", hit.amount.round()),
+                "status",
+            ));
+        }
         _ => {}
     }
     let what = if hit.ability.is_empty() {

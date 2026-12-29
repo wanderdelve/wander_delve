@@ -21,6 +21,8 @@ pub const WALK_FT: f64 = 7.5;
 /// Backing up at a run.
 pub const BACK_FT: f64 = 13.5;
 pub const SWIM_FT: f64 = 14.2;
+/// How fast it wades through lava, ft/s.
+pub const LAVA_FT: f64 = 10.5;
 /// Upward speed at takeoff: a jump rises about 5 ft.
 pub const JUMP_FT: f64 = 22.0;
 pub const GRAVITY: f64 = 48.0;
@@ -331,7 +333,7 @@ impl Walker {
             0.0
         };
         let swim_ft = SWIM_FT * self.swim_share;
-        let plain = if swimming {
+        let mut plain = if swimming {
             swim_ft
         } else if self.gait == Gait::Walk {
             WALK_FT
@@ -340,6 +342,14 @@ impl Walker {
         } else {
             RUN_FT
         };
+        // Lava's thick: it's waded through slower than water's swum.
+        let feet = self.at[1];
+        if ground
+            .sample(self.at[0], self.at[2])
+            .is_some_and(|s| s.lava_for(feet).is_some())
+        {
+            plain = plain.min(LAVA_FT * self.swim_share);
+        }
         let speed = if length > 0.0 || rise != 0.0 {
             self.speed_share * plain
         } else {

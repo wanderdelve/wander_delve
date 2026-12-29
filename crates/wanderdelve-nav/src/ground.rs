@@ -334,6 +334,28 @@ impl<G: NavGround> NavGround for KeptGround<G> {
         let Some(s) = self.ground.at(x, z)? else {
             return Ok(None);
         };
+        // No mob wades into a cave's lava.
+        let mut s = s;
+        if !s.pools.is_empty() {
+            let burning = s.footholds.iter().any(|&h| s.lava_for(h).is_some());
+            if burning {
+                let footholds: Vec<f64> = s
+                    .footholds
+                    .iter()
+                    .copied()
+                    .filter(|&h| s.lava_for(h).is_none())
+                    .collect();
+                let kept: Vec<usize> = (0..s.floors.len())
+                    .filter(|&n| s.lava_for(s.floors[n]).is_none())
+                    .collect();
+                s.floor_slopes = kept
+                    .iter()
+                    .filter_map(|&n| s.floor_slopes.get(n).copied())
+                    .collect();
+                s.floors = kept.iter().map(|&n| s.floors[n]).collect();
+                s.footholds = footholds;
+            }
+        }
         let deep = !s.water.is_nan() && s.water - SWIM_DEPTH > s.ground;
         // A cave's pools, each deep where its floor is.
         let pool_deep = |s: &Sample| s.floors.iter().any(|&f| s.pool_for(f).is_some() && s.deep_for(f));
@@ -344,7 +366,6 @@ impl<G: NavGround> NavGround for KeptGround<G> {
             return Ok(None);
         }
         // Out of the water, keeping out of deep pools too: their floors and water left out.
-        let mut s = s;
         if pool_deep(&s) {
             let swum = |f: f64| s.pool_for(f).is_some() && s.deep_for(f);
             let deep_pools: Vec<_> = s

@@ -2,7 +2,8 @@
 //! swimming in the open sea, out of reach of land, tires. Each runs out in a minute and fills
 //! again ten times as fast; run out, it takes a tenth of its most health every 2 s, which absorbs
 //! don't stop, till it's out of the water or dies. A status with a `waterBreathing` effect keeps
-//! its breath. Mobs never drown or tire. How mobs keep in or out of water as they find their way
+//! its breath. Mobs never drown or tire. A player in a cave's lava burns for a twentieth of its
+//! most health each second. How mobs keep in or out of water as they find their way
 //! comes with mobs.
 
 use wanderdelve_protocol::messages::{BreathFromServer, ServerMessage};
@@ -30,6 +31,9 @@ pub const OPEN_SEA_RINGS: i64 = 5;
 /// Places on each ring.
 pub const OPEN_SEA_WAYS: i64 = 16;
 pub const OPEN_SEA_EVERY: Duration = SECOND;
+/// Of its most health, each time lava burns it, and how often.
+pub const LAVA_HURT_SHARE: f64 = 0.05;
+pub const LAVA_EVERY: Duration = SECOND;
 /// How far under the ground a character can be and still be on it, rather than in a cave under
 /// it (movement.go's underFt).
 pub const UNDER_FT: f64 = 2.0;
@@ -79,6 +83,46 @@ impl<S: CombatState> Combat<S> {
         let (most, open) = (a.breath_most, a.open);
         self.air_step(u, false, "breath", most, under && !breathes, dt, now);
         self.air_step(u, true, "fatigue", FATIGUE_S, open, dt, now);
+        self.burn(u, now);
+    }
+
+    /// Burns a player in a cave's lava: a twentieth of its most health as it touches it, and
+    /// each second it stays.
+    fn burn(&mut self, u: i64, now: Time) {
+        let lava = self.in_lava(u);
+        let Some(a) = self
+            .units
+            .get_mut(&u)
+            .and_then(|v| v.fighter.as_mut())
+            .map(|f| &mut f.air)
+        else {
+            return;
+        };
+        if !lava {
+            a.burn_at = Time::ZERO;
+            return;
+        }
+        if now.before(a.burn_at) {
+            return;
+        }
+        a.burn_at = now.add(LAVA_EVERY);
+        let mut h = hit(u, u, "damage");
+        h.environment = "lava".to_string();
+        let most_health = self.units[&u].max_health;
+        self.harm(None, u, most_health * LAVA_HURT_SHARE, &mut h, None, now);
+        self.show_hit(u, u, h);
+    }
+
+    /// Whether a unit's feet are in a cave's lava.
+    pub(crate) fn in_lava(&self, u: i64) -> bool {
+        let Some(unit) = self.units.get(&u) else {
+            return false;
+        };
+        let Some(g) = self.state.ground(&unit.body.continent) else {
+            return false;
+        };
+        let at = unit.body.at;
+        matches!(g.at(at[0], at[2]), Ok(Some(s)) if s.lava_for(at[1]).is_some())
     }
 
     fn bar(&mut self, u: i64, fatigue: bool) -> Option<&mut AirBar> {
@@ -187,10 +231,9 @@ impl<S: CombatState> Combat<S> {
             Ok(Some(s)) => s,
             _ => return (false, false),
         };
-        // In a cave's pool, its head under the level; lava's never over a head.
+        // In a cave's pool, its head under the level. Lava's never over a head.
         if let Some(w) = s.pool_for(at[1]) {
-            let water = w.liquid == wanderdelve_ground::cave_pools::Liquid::Water;
-            return (water && w.level > at[1] + HEAD_FT, false);
+            return (w.level > at[1] + HEAD_FT, false);
         }
         if at[1] < s.ground - UNDER_FT {
             return (false, false); // off the land, or in a cave under it

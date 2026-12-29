@@ -17,6 +17,9 @@ pub const SWIM_DEPTH: f64 = 4.5;
 /// How far under a sump's ceiling a swimmer's feet keep, so its head stays out of the rock.
 pub const SUMP_HEAD_FT: f64 = 6.0;
 
+/// How far into lava feet sink: it's too thick to go under, and a body's middle stays over it.
+pub const LAVA_SINK_FT: f64 = 3.0;
+
 /// How far under a cave pool's bed its floor may be smoothed and still be its bed.
 const BED_SLACK_FT: f64 = 4.0;
 
@@ -72,9 +75,21 @@ impl Sample {
         self.water
     }
 
-    /// The cave pool feet at this height are in, or None.
+    /// The cave pool of water feet at this height are in, or None. Lava isn't water: it holds feet
+    /// up (`lava_for`).
     pub fn pool_for(&self, feet: f64) -> Option<&crate::cave_pools::Wet> {
-        self.pools.iter().rev().find(|w| w.holds(feet))
+        self.pools
+            .iter()
+            .rev()
+            .find(|w| w.liquid == crate::cave_pools::Liquid::Water && w.holds(feet))
+    }
+
+    /// The cave lava feet at this height are in, or None.
+    pub fn lava_for(&self, feet: f64) -> Option<&crate::cave_pools::Wet> {
+        self.pools
+            .iter()
+            .rev()
+            .find(|w| w.liquid == crate::cave_pools::Liquid::Lava && w.holds(feet))
     }
 
     /// The bottom of the water feet at this height are in: a cave pool's floor, the highest of the

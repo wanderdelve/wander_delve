@@ -2344,9 +2344,10 @@
           "enum": [
             "drowning",
             "fatigue",
-            "falling"
+            "falling",
+            "lava"
           ],
-          "description": "what hurt it, for a hit from no one: running out of breath, tiring in the open sea, or landing from a fall"
+          "description": "what hurt it, for a hit from no one: running out of breath, tiring in the open sea, landing from a fall, or standing in a cave's lava"
         },
         "health": {
           "type": "number"

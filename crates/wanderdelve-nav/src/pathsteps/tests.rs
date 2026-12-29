@@ -134,3 +134,34 @@ fn a_caves_deep_pool_keeps_out_mobs_of_the_land_and_keeps_in_those_of_the_water(
         "down to its bed"
     );
 }
+
+#[test]
+fn no_mob_wades_into_a_caves_lava() {
+    struct Lava;
+    impl NavGround for Lava {
+        fn at(&self, x: f64, z: f64) -> wanderdelve_ground::Result<Option<wanderdelve_ground::Sample>> {
+            let mut s = CavePool(-30.0).at(x, z)?.unwrap();
+            s.pools[0].liquid = wanderdelve_ground::cave_pools::Liquid::Lava;
+            s.footholds = wanderdelve_ground::lava_holds(&s);
+            Ok(Some(s))
+        }
+        fn enters(&self, _: [f64; 3], _: [f64; 3]) -> wanderdelve_ground::Result<Option<String>> {
+            Ok(None)
+        }
+        fn sees(&self, _: [f64; 3], _: [f64; 3]) -> wanderdelve_ground::Result<bool> {
+            Ok(true)
+        }
+    }
+    assert_eq!(Lava.at(0.0, 0.0).unwrap().unwrap().footholds, [-33.0]);
+    for aquatic in [false, true] {
+        let kept = KeptGround {
+            ground: Lava,
+            aquatic,
+        }
+        .at(0.0, 0.0)
+        .unwrap();
+        if let Some(s) = kept {
+            assert!(s.footholds.is_empty() && s.floors.is_empty(), "{s:?}");
+        }
+    }
+}
