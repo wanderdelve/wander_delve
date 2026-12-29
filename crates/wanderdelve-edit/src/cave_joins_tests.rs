@@ -6,7 +6,7 @@ use crate::cave_ops_tests::{dig, entrance, hill};
 
 /// Caves `den`, with a mouth, and `pit`, with none, in the hill: a passage whose end's round (900,
 /// 800), and a dome whose middle's (1000, 800), its floor 4 ft up from the passage's.
-fn two() -> (tempfile::TempDir, Editing) {
+pub(crate) fn two() -> (tempfile::TempDir, Editing) {
     let (dir, mut e) = hill();
     dig(&mut e, entrance("den", "e1", 800.));
     dig(
@@ -357,7 +357,7 @@ fn joins_of_every_size_and_angle_are_clear_to_walk_through_in_the_game() {
 }
 
 /// A join from the open ground east of the hill, at 10 ft, west into `pit`.
-fn open_join() -> Value {
+pub(crate) fn open_join() -> Value {
     json!({"op": "caveJoin", "open": true, "at": [1100, 10, 800], "yaw": 270, "width": 12, "height": 12})
 }
 

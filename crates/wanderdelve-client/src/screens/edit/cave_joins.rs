@@ -226,6 +226,19 @@ impl EditScreen {
                 json!({"style": now.style, "width": now.width, "height": now.height, "theme": now.theme});
             self.do_cave(&json!({"op": "caveJoinSet", "id": j.id, "fields": fields}));
         }
+        if j.ends.iter().any(|e| matches!(e.into, Into::Open(_)))
+            && ui
+                .button("Dress its open end")
+                .on_hover_text(
+                    "Stands the stones or timbers round it that suit its style and the slope there",
+                )
+                .clicked()
+            && let Some(done) = self.do_cave(&json!({"op": "caveDress", "join": j.id}))
+        {
+            let named = done["template"].as_str().unwrap_or_default();
+            self.caves
+                .say(format!("Dressed with {named}: {} objects.", done["objects"]));
+        }
         if ui
             .button("Delete join")
             .on_hover_text("Puts the rock back between them")

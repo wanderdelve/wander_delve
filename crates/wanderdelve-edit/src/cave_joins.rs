@@ -760,4 +760,4 @@ impl Editing {
 
 #[cfg(test)]
 #[path = "cave_joins_tests.rs"]
-mod tests;
+pub(crate) mod tests;

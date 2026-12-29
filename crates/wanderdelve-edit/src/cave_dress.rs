@@ -1,5 +1,5 @@
-//! Dressing a cave entrance's mouth with stones or timbers, after the old editor's
-//! `mouthDressing.js`. What dresses it is a template tagged `mouth`, the entrance's style (`natural`
+//! Dressing a cave entrance's mouth, or a join's open end, with stones or timbers, after the old
+//! editor's `mouthDressing.js`. What dresses it is a template tagged `mouth`, the entrance's style (`natural`
 //! or `mine`) and the ground's slope there (`gentle`, `sloped`, `steep` or `cliff`), made for an
 //! entrance `MADE_FOR_FT` wide, its anchor the middle of the mouth's floor and the way in along +z.
 //! Its objects with heights of their own are fitted to the mouth: one up at the roof lies on the
@@ -13,6 +13,7 @@ use crate::{
 };
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
+use wanderdelve_ground::joins::{Into, Piece, Style};
 use wanderdelve_ground::mouths::{Mouth, PIECE_FT};
 use wanderdelve_source::{caves::Cave, edit::Stroke, placements::Placement};
 
@@ -52,11 +53,27 @@ fn reach(e: &Entrance, mouth: &Mouth) -> (f64, f64) {
     (far.max(0.), top.iter().sum::<f64>() / top.len() as f64 - y)
 }
 
-/// Template `t` scaled to entrance `e`'s width and fitted to its mouth: its face where the mouth
-/// ends, what's before that spread along the mouth, and what's past it as far past it as it was.
-fn fitted(mut t: Template, e: &Entrance, mouth: &Mouth) -> Template {
+/// A way into a cave to dress: an entrance's mouth or a join's open end.
+struct Opening {
+    /// The middle of its floor where it opens, and the way in, degrees from +z toward +x.
+    anchor: [f64; 3],
+    yaw: f64,
+    width: f64,
+    /// Natural or mine.
+    style: String,
+    /// Whether its floor slopes down, 1 ft in 5, the way in.
+    down: bool,
+    /// How far in its rim reaches furthest, and how high over its anchor the rim is there.
+    far: f64,
+    rise: f64,
+    net: String,
+}
+
+/// Template `t` scaled to opening `e`'s width and fitted to it: its face where the rim is, what's
+/// before that spread along the way in, and what's past it as far past it as it was.
+fn fitted(mut t: Template, e: &Opening) -> Template {
     let k = e.width / MADE_FOR_FT;
-    let (far, rise) = reach(e, mouth);
+    let (far, rise) = (e.far, e.rise);
     // the face is the nearest of what's fitted, in from the anchor
     let face = t
         .objects
@@ -75,7 +92,7 @@ fn fitted(mut t: Template, e: &Entrance, mouth: &Mouth) -> Template {
         o.y = match o.y {
             Some(y) if y >= MADE_FOR_FT / 2. => Some(rise - BED_FT),
             Some(y) => {
-                let floor = if e.slope == "down" { -0.2 * o.at[1] } else { 0. };
+                let floor = if e.down { -0.2 * o.at[1] } else { 0. };
                 Some(floor + y * k)
             }
             None => None,
@@ -98,34 +115,25 @@ impl Editing {
     /// its style and slope, in place of what dressed it before. Its objects go in the entrance's
     /// network, so they move with it.
     pub(crate) fn dress_mouth(&mut self, op: &Value) -> Result<Value, String> {
-        crate::cave_ops::only(op, &["id", "template"])?;
-        let id = op["id"].as_str().ok_or("give an entrance id")?;
+        crate::cave_ops::only(op, &["id", "join", "template"])?;
         let wanted = match op.get("template") {
             None | Some(Value::Null) => None,
             Some(Value::String(t)) => Some(t.as_str()),
             Some(_) => return Err("give template, a template's id".into()),
         };
+        let (id, e) = match (op["id"].as_str(), op["join"].as_str()) {
+            (Some(id), None) => (id.to_string(), self.entrance_opening(id)?),
+            (None, Some(id)) => (id.to_string(), self.join_opening(id)?),
+            _ => return Err("give id, an entrance's, or join, a join's with an open end".into()),
+        };
+        let net = e.net.clone();
         let land = &self.package.lands[&self.land];
-        let record = land
-            .records
-            .get(ENTRY, id)
-            .ok_or_else(|| format!("no cave entrance {id}"))?;
-        let e = entrance_of(record)?;
-        let net = record
-            .get("net")
-            .and_then(Value::as_str)
-            .ok_or("missing cave network")?
-            .to_string();
         let cave = land
             .caves
             .get(&net)
             .cloned()
             .ok_or_else(|| format!("no cave {net}"))?;
-        let mouth = cave_ground::mouths(land, &net, &cave.voxels)
-            .into_iter()
-            .find(|m| m.entrance == id)
-            .ok_or_else(|| format!("entrance {id} opens no mouth in the ground"))?;
-        let [x, _, z] = e.mouth;
+        let [x, _, z] = e.anchor;
         let (s, c) = e.yaw.to_radians().sin_cos();
         let ground = |d: f64| {
             self.terrain
@@ -133,7 +141,7 @@ impl Editing {
                 .ok_or("no ground at the mouth")
         };
         // the steepest it rises anywhere from the mouth's floor to where it ends
-        let steps = (reach(&e, &mouth).0 / PIECE_FT).ceil() as usize;
+        let steps = (e.far / PIECE_FT).ceil() as usize;
         let mut rise: f64 = 0.;
         for d in (0..=steps).map(|n| n as f64 * PIECE_FT) {
             rise = rise.max(ground(d + LOOK_FT)? - ground(d - LOOK_FT)?);
@@ -166,19 +174,19 @@ impl Editing {
                 "template {found} has to be objects alone to dress a mouth"
             ));
         }
-        let laid = self.preview(&fitted(t, &e, &mouth), &e.mouth, e.yaw)?;
+        let laid = self.preview(&fitted(t, &e), &e.anchor, e.yaw)?;
         let origin = cave.voxels.origin.map(f64::from);
         // what dressed this mouth before: from a mouth's template, and nearer this mouth than others
-        let others: Vec<[f64; 3]> = self.package.lands[&self.land]
-            .records
-            .of(ENTRY)
-            .filter(|(other, r)| *other != id && r.get("net").and_then(Value::as_str) == Some(&net))
-            .filter_map(|(_, r)| Some(entrance_of(r).ok()?.mouth))
+        let others: Vec<[f64; 3]> = self
+            .openings(&net)
+            .into_iter()
+            .filter(|(other, _)| *other != id)
+            .map(|(_, at)| at)
             .collect();
         let dressed = |p: &Placement| {
             let from = p.settings.as_ref().and_then(|s| s.get("template"));
             let far = |m: &[f64; 3]| (p.x() + origin[0] - m[0]).hypot(p.z() + origin[2] - m[2]);
-            all.iter().any(|t| from == Some(&json!(t.id))) && others.iter().all(|o| far(&e.mouth) <= far(o))
+            all.iter().any(|t| from == Some(&json!(t.id))) && others.iter().all(|o| far(&e.anchor) <= far(o))
         };
         let mut objects: Vec<Placement> = cave.objects.iter().filter(|p| !dressed(p)).cloned().collect();
         let replaced = cave.objects.len() - objects.len();
@@ -229,5 +237,99 @@ impl Editing {
         Ok(
             json!({"dressed":id,"net":net,"template":found,"slope":slope,"objects":placed,"replaced":replaced}),
         )
+    }
+}
+
+impl Editing {
+    /// Entrance `id`'s mouth, as an opening to dress.
+    fn entrance_opening(&self, id: &str) -> Result<Opening, String> {
+        let land = &self.package.lands[&self.land];
+        let record = land
+            .records
+            .get(ENTRY, id)
+            .ok_or_else(|| format!("no cave entrance {id}"))?;
+        let e = entrance_of(record)?;
+        let net = record
+            .get("net")
+            .and_then(Value::as_str)
+            .ok_or("missing cave network")?
+            .to_string();
+        let cave = land.caves.get(&net).ok_or_else(|| format!("no cave {net}"))?;
+        let mouth = cave_ground::mouths(land, &net, &cave.voxels)
+            .into_iter()
+            .find(|m| m.entrance == id)
+            .ok_or_else(|| format!("entrance {id} opens no mouth in the ground"))?;
+        let (far, rise) = reach(&e, &mouth);
+        Ok(Opening {
+            anchor: e.mouth,
+            yaw: e.yaw,
+            width: e.width,
+            style: e.style.clone(),
+            down: e.slope == "down",
+            far,
+            rise,
+            net,
+        })
+    }
+
+    /// Join `id`'s open end, as an opening to dress: its rim is where the ground first covers its
+    /// block, and a timbered join's dressed as a mine's.
+    fn join_opening(&self, id: &str) -> Result<Opening, String> {
+        let land = &self.package.lands[&self.land];
+        let join = crate::cave_joins::joins(land)
+            .into_iter()
+            .find(|j| j.id == id)
+            .ok_or_else(|| format!("no cave join {id}"))?;
+        let n = (0..2)
+            .find(|&n| matches!(join.ends[n].into, Into::Open(_)))
+            .ok_or_else(|| format!("join {id} has no open end"))?;
+        let net = join.nets().next().ok_or("it opens into no cave")?.to_string();
+        let (at, other) = (join.ends[n].at, join.ends[1 - n].at);
+        let (dx, dz) = (other[0] - at[0], other[2] - at[2]);
+        let piece = Piece::of(join.clone())
+            .ok_or("its ends are in one place")?
+            .laid_bare(|x, z| self.terrain.height_at(x, z));
+        let length = dx.hypot(dz);
+        // How far in from the open end the bare stretch reaches.
+        let far = piece
+            .bare
+            .iter()
+            .map(|[a, b]| if n == 0 { *b } else { length - a })
+            .fold(0.0, f64::max);
+        let (way_x, way_z) = (dx / length, dz / length);
+        let rim = self
+            .terrain
+            .height_at(at[0] + way_x * far, at[2] + way_z * far)
+            .unwrap_or(at[1] + join.height);
+        let style = match join.style {
+            Style::Timbered => "mine",
+            Style::Crack | Style::Arch => "natural",
+        };
+        Ok(Opening {
+            anchor: at,
+            yaw: dx.atan2(dz).to_degrees(),
+            width: join.width,
+            style: style.into(),
+            down: false,
+            far,
+            rise: rim - at[1],
+            net,
+        })
+    }
+
+    /// The openings into network `net` dressings belong to: its entrances' mouths and its joins'
+    /// open ends, by their ids.
+    fn openings(&self, net: &str) -> Vec<(String, [f64; 3])> {
+        let land = &self.package.lands[&self.land];
+        let entrances = land
+            .records
+            .of(ENTRY)
+            .filter(|(_, r)| r.get("net").and_then(Value::as_str) == Some(net))
+            .filter_map(|(id, r)| Some((id.to_string(), entrance_of(r).ok()?.mouth)));
+        let joins = crate::cave_joins::of_net(land, net).into_iter().filter_map(|j| {
+            let end = j.ends.iter().find(|e| matches!(e.into, Into::Open(_)))?;
+            Some((j.id.clone(), end.at))
+        });
+        entrances.chain(joins).collect()
     }
 }

@@ -156,3 +156,35 @@ fn a_mouth_with_nothing_to_dress_it_is_refused() {
     }
     assert!(placed(&e, "den").is_empty());
 }
+
+#[test]
+fn a_joins_open_end_is_dressed_as_a_mouth() {
+    let (_dir, mut e) = crate::cave_joins::tests::two();
+    dig(&mut e, crate::cave_joins::tests::open_join());
+    keep(&mut e, &["mouth", "natural", "gentle"]);
+    let cliff = keep(&mut e, &["mouth", "natural", "cliff"]);
+    let done = dig(&mut e, json!({"op": "caveDress", "join": "j1"}));
+    // The hill rises sheer from the open ground east of it.
+    assert_eq!(
+        (&done["template"], &done["slope"]),
+        (&json!(cliff), &json!("cliff")),
+        "{done}"
+    );
+    assert_eq!((&done["net"], &done["objects"]), (&json!("pit"), &json!(4)));
+    let all = placed(&e, "pit");
+    // It faces west, into the hill: the lintel lies on the hill where it covers the join, the
+    // rock outside it east of the open end, on the ground.
+    let (_, lintel) = of(&all, "lintel");
+    assert!(lintel[0] < 1090.0 && lintel[0] > 1070.0, "{lintel:?}");
+    assert!(
+        (lintel[1] - 24.5).abs() < 1.0,
+        "on the rim, over its 24 ft top: {lintel:?}"
+    );
+    let (_, rock) = of(&all, "rock");
+    assert!(rock[0] > 1100.0, "{rock:?}");
+    // Dressing it again replaces it; dressing a join with no open end is refused.
+    dig(&mut e, json!({"op": "caveDress", "join": "j1"}));
+    assert_eq!(placed(&e, "pit").len(), 4);
+    let said = e.cave_op(&json!({"op": "caveDress", "join": "j9"})).unwrap_err();
+    assert!(said.contains("no cave join j9"), "{said}");
+}
