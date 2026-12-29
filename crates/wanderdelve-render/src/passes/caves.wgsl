@@ -44,6 +44,8 @@ const FACING = vec2<f32>(0.25, 0.55);
 @group(2) @binding(0) var variations: texture_2d<f32>;
 @group(2) @binding(1) var vein_mask: texture_2d<f32>;
 @group(2) @binding(2) var vein_repeat: sampler;
+// The decals' pictures (ground/cave_decals.rs), a layer each.
+@group(2) @binding(3) var decal_pictures: texture_2d_array<f32>;
 // How many coarse cells the mask has on a side, and how far from an edge, a share of a cell, its
 // most is.
 const VEIN_CELLS: f32 = 6.0;
@@ -178,6 +180,10 @@ struct CaveOut {
 
 @vertex
 fn vs(in: CaveIn) -> CaveOut {
+    return cave_out(in);
+}
+
+fn cave_out(in: CaveIn) -> CaveOut {
     var out: CaveOut;
     out.clip = frame.view_projection * vec4<f32>(in.at, 1.0);
     out.at = in.at;
@@ -313,6 +319,15 @@ fn stone_shade(id: f32, p: vec3<f32>, w: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>
 
 @fragment
 fn fs(in: CaveOut) -> @location(0) vec4<f32> {
+    return rock_shaded(in, vec4<f32>(0.0, 0.0, 0.0, -1.0), vec4<f32>(0.0));
+}
+
+// The rock's colour at in, sRGB, and its alpha: 1, or where a decal's picture `over` is laid on it
+// (w 0 or more), its picture's colour in place of the rock's, shaded as the rock is, its alpha the
+// picture's, and shining by itself `glow.w` of the way to glow's colour, linear.
+fn rock_shaded(in: CaveOut, over: vec4<f32>, glow: vec4<f32>) -> vec4<f32> {
+    let decal = over.w >= 0.0;
+    let alpha = select(1.0, over.w, decal);
     let facet_raw = normalize(cross(dpdx(in.from_camera), dpdy(in.from_camera)));
     let smooth_n = normalize(in.normal);
     let facet = select(facet_raw, -facet_raw, dot(facet_raw, smooth_n) < 0.0);
@@ -329,8 +344,9 @@ fn fs(in: CaveOut) -> @location(0) vec4<f32> {
     let on_floor = stone_shade(in.looks.y, in.at, w, dx, dy, ft, v.sizes.z);
     if in.ground > 0.5 {
         // Along the ground in a mouth: drawn as the ground, lit by the day.
-        let shaded = to_srgb(lit(in.color * on_floor.x, smooth_n));
-        return vec4<f32>(fogged(shaded, in.at), 1.0);
+        let ground = select(in.color, pow(over.rgb, vec3<f32>(2.2)), decal);
+        let shaded = to_srgb(mix(lit(ground * on_floor.x, smooth_n), glow.rgb * 1.6, glow.w));
+        return vec4<f32>(fogged(shaded, in.at), alpha);
     }
     let stone = cave_stone(in.at, in.theme);
     let jagged = in.theme < 0.5;
@@ -347,6 +363,10 @@ fn fs(in: CaveOut) -> @location(0) vec4<f32> {
     if v.veins.w > 0.0 {
         vein = veins_at(v, in.at, w, dx, dy);
         rock = mix(rock, v.veins.rgb, v.veins.w * vein.x);
+    }
+    if decal {
+        rock = over.rgb;
+        vein = vec2<f32>(0.0);
     }
     let own = mix(rock * mix(1.0, v.wear, worn), in.ground_color, to_ground);
     let grain_share = (1.0 - to_ground) * mix(1.0, WORN_GRAIN, worn);
@@ -369,8 +389,58 @@ fn fs(in: CaveOut) -> @location(0) vec4<f32> {
         color = mix(color, v.glow * 1.6, share * vein.x);
         color += v.glow * share * 0.2 * vein.y * (1.0 - vein.x);
     }
+    color = mix(color, glow.rgb * 1.6, glow.w);
     let shown = mix(to_srgb(color), frame.cave_fog.rgb, smoothstep(frame.cave_air.z, frame.cave_air.w, ft));
-    return vec4<f32>(shown, 1.0);
+    return vec4<f32>(shown, alpha);
+}
+
+struct DecalOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) at: vec3<f32>,
+    @location(1) theme: f32,
+    @location(2) normal: vec3<f32>,
+    @location(3) day: f32,
+    @location(4) color: vec3<f32>,
+    @location(5) ground: f32,
+    @location(6) ground_color: vec3<f32>,
+    @location(7) lamp: vec3<f32>,
+    @location(8) from_camera: vec3<f32>,
+    @location(9) @interpolate(flat) looks: vec2<f32>,
+    @location(10) @interpolate(flat) vary: f32,
+    // Where it is on its picture, its picture's layer and its glow's share; and its glow's colour.
+    @location(11) picture: vec4<f32>,
+    @location(12) @interpolate(flat) glow: vec4<f32>,
+}
+
+@vertex
+fn vs_decal(in: CaveIn, @location(11) picture: vec4<f32>, @location(12) glow: vec4<f32>) -> DecalOut {
+    let c = cave_out(in);
+    return DecalOut(
+        c.clip, c.at, c.theme, c.normal, c.day, c.color, c.ground, c.ground_color, c.lamp,
+        c.from_camera, c.looks, c.vary, picture, glow,
+    );
+}
+
+// A decal: its picture laid on the rock, shaded as the rock is, its bright parts shining by
+// themselves as its glow says.
+@fragment
+fn fs_decal(in: DecalOut) -> @location(0) vec4<f32> {
+    var over = textureSample(decal_pictures, vein_repeat, in.picture.xy, i32(in.picture.z + 0.5));
+    // It fades out by its box's edges, so nothing's cut off along a line.
+    let uv = in.picture.xy;
+    let edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
+    over.a *= smoothstep(0.0, 0.12, edge);
+    if over.a < 0.02 {
+        discard;
+    }
+    let c = CaveOut(
+        in.clip, in.at, in.theme, in.normal, in.day, in.color, in.ground, in.ground_color, in.lamp,
+        in.from_camera, in.looks, in.vary,
+    );
+    // The picture's sRGB, as the rock's colour is; what's bright in it is what shines.
+    let srgb = to_srgb(over.rgb);
+    let shines = in.picture.w * smoothstep(0.35, 0.8, brightness(srgb));
+    return rock_shaded(c, vec4<f32>(srgb, over.a), vec4<f32>(in.glow.rgb, shines));
 }
 
 // Seen from in the rock round it, a cave's only its shape: the edges of its rock's faces, drawn

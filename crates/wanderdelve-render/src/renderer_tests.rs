@@ -894,6 +894,124 @@ impl crate::ground::TileSource for FarCave {
     }
 }
 
+/// `FarCave` with a rolling floor, swells 2 ft high, and decals laid over it.
+struct DecalCave;
+
+/// `DecalCave`'s floor's height at (x, z) from `FAR`.
+fn rolling(x: f32, z: f32) -> f32 {
+    1.0 * (x / 4.0).sin() * (z / 5.0).cos() + 0.6 * (x / 2.3 + z / 3.1).sin()
+}
+
+impl crate::ground::TileSource for DecalCave {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        FarCave.tile(tx, tz)
+    }
+    fn caves(&self) -> Vec<crate::ground::tiles::CaveNetwork> {
+        FarCave.caves()
+    }
+    fn cave_mesh(&self, _slug: &str) -> Option<Vec<crate::ground::caves::CaveVertex>> {
+        let step = 1.0f32;
+        let vertex = |x: f32, z: f32| {
+            let h = rolling(x, z);
+            let e = 0.05;
+            let n = glam::Vec3::new(
+                rolling(x - e, z) - rolling(x + e, z),
+                2.0 * e,
+                rolling(x, z - e) - rolling(x, z + e),
+            )
+            .normalize();
+            crate::ground::caves::CaveVertex {
+                at: [FAR[0] + x, FAR[1] + h, FAR[2] + z],
+                theme: 0.0,
+                normal: n.to_array(),
+                color: [0.55; 3],
+                ground_color: [0.3; 3],
+                looks: [-1.0; 2],
+                vary: -1.0,
+                ..Default::default()
+            }
+        };
+        // Each 1 ft cell's two triangles, wound to face up.
+        let mut cells = Vec::new();
+        let mut x = -30.0;
+        while x < 30.0 {
+            let mut z = -30.0;
+            while z < 30.0 {
+                let (x1, z1) = (x + step, z + step);
+                cells.extend([vertex(x, z), vertex(x, z1), vertex(x1, z1)]);
+                cells.extend([vertex(x, z), vertex(x1, z1), vertex(x1, z)]);
+                z = z1;
+            }
+            x += step;
+        }
+        Some(cells)
+    }
+    fn cave_decals(&self, _slug: &str) -> Vec<crate::ground::cave_decals::Decal> {
+        let lava = Some([1.0, 0.25, 0.04, 0.9]);
+        let runes = Some([0.35, 0.15, 1.0, 0.8]);
+        let decal = |x: f32, z: f32, size: f32, look: usize, glow| crate::ground::cave_decals::Decal {
+            at: [FAR[0] + x, FAR[1] + rolling(x, z), FAR[2] + z],
+            facing: [0.0, -1.0, 0.0],
+            up: [0.3, 0.0, -1.0],
+            size: [size, size],
+            depth: 3.0,
+            look,
+            glow,
+        };
+        vec![
+            decal(-4.0, 6.0, 8.0, 0, lava),
+            decal(4.0, 10.0, 6.0, 2, runes),
+            decal(-1.0, 16.0, 7.0, 4, lava),
+            decal(7.0, 3.0, 5.0, 5, None),
+        ]
+    }
+    fn cave_air(&self, x: f64, z: f64) -> Vec<[f64; 2]> {
+        FarCave.cave_air(x, z)
+    }
+    fn near_caves(&self, x: f64, z: f64) -> bool {
+        FarCave.near_caves(x, z)
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn decals_lie_over_a_caves_rolling_floor_and_their_seams_glow() {
+    let gpu = Gpu::headless().unwrap();
+    let camera = Camera {
+        at: Vec3::from(FAR) + Vec3::new(0.0, 7.0, -6.0),
+        heading: 0.0,
+        tilt: -30.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(DecalCave));
+    let image = shot(&gpu, &mut renderer, &camera, "cave-decals");
+    let glowing = image
+        .pixels()
+        .filter(|p| p.0[0] > 170 && u16::from(p.0[0]) > u16::from(p.0[2]) + 90)
+        .count();
+    assert!(glowing > 100, "{glowing} glowing");
+    if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+        for (name, at, heading, tilt) in [
+            ("cave-decals-big", Vec3::new(0.0, 7.0, -6.0), 0.0, -30.0),
+            ("cave-decals-low", Vec3::new(-12.0, 2.5, 2.0), 70.0, -10.0),
+        ] {
+            let view = Camera {
+                at: Vec3::from(FAR) + at,
+                heading,
+                tilt,
+                aspect: 16.0 / 9.0,
+                ..camera
+            };
+            renderer.settle(&gpu, &view);
+            let picture = Offscreen::new(&gpu, 960, 540);
+            renderer.draw(&gpu, &view, &picture.view(), (960, 540));
+            picture.read(&gpu).save(format!("{dir}/{name}.png")).unwrap();
+        }
+    }
+}
+
 #[test]
 #[ignore = "needs a GPU"]
 fn a_flat_cave_floor_far_out_has_no_speckles_up_close() {

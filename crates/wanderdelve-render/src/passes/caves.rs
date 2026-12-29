@@ -9,6 +9,7 @@ use std::thread::JoinHandle;
 
 use wgpu::util::DeviceExt;
 
+use crate::ground::cave_decals::{DECAL_LOOKS, DECAL_PX, DecalCorner, clip_decals, decal_pictures};
 use crate::ground::cave_veins::{VEIN_PX, vein_mask};
 use crate::ground::caves::{CaveVertex, VARIATIONS_MAX, VariationRow, variations};
 use crate::ground::loader::Shared;
@@ -26,6 +27,12 @@ const KEEP_SHARE: f32 = 1.5;
 /// Where each corner of a network's rock is and the way it faces.
 type Points = Arc<Vec<([f32; 3], [f32; 3])>>;
 
+/// A network's decals' corners, what else they have, and their corners' light.
+type Decals = (Vec<CaveVertex>, Vec<DecalCorner>, Vec<[f32; CHANNELS]>);
+
+/// A network's rock's corners, where they are, their light, and its decals.
+type MadeMesh = (Vec<CaveVertex>, Points, Vec<[f32; CHANNELS]>, Decals);
+
 /// What the thread's asked for: a network's mesh, lit by the light through the caves' air with its
 /// key, or only its corners' light from that.
 enum Job {
@@ -38,7 +45,7 @@ enum Made {
     Mesh(
         String,
         u64,
-        Option<(Vec<CaveVertex>, Points, Vec<[f32; CHANNELS]>)>,
+        Option<MadeMesh>,
     ),
     Light(String, u64, Vec<[f32; CHANNELS]>),
 }
@@ -73,7 +80,10 @@ impl Worker {
                                     let points: Points =
                                         Arc::new(corners.iter().map(|c| (c.at, c.normal)).collect());
                                     let light = rock_light(&points, &shine);
-                                    (corners, points, light)
+                                    let (on, extra) = clip_decals(&corners, &source.cave_decals(&slug));
+                                    let on_points: Vec<_> = on.iter().map(|c| (c.at, c.normal)).collect();
+                                    let decal_light = rock_light(&on_points, &shine);
+                                    (corners, points, light, (on, extra, decal_light))
                                 });
                                 Made::Mesh(slug, key, lit)
                             }
@@ -110,6 +120,7 @@ impl Drop for Worker {
 
 pub struct CavePass {
     pipeline: wgpu::RenderPipeline,
+    decals: wgpu::RenderPipeline,
     /// For its shape from in the rock round it, and whether the camera's there.
     outline: wgpu::RenderPipeline,
     in_rock: bool,
@@ -168,6 +179,17 @@ impl Variations {
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
+                // The decals' pictures (ground/cave_decals.rs), a layer each.
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2Array,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
             ],
         });
         let texture = device.create_texture(&wgpu::TextureDescriptor {
@@ -206,6 +228,29 @@ impl Variations {
             &vein_mask(),
         );
         let veins_view = veins.create_view(&Default::default());
+        let pictures = device.create_texture_with_data(
+            queue,
+            &wgpu::TextureDescriptor {
+                label: Some("cave decals"),
+                size: wgpu::Extent3d {
+                    width: DECAL_PX,
+                    height: DECAL_PX,
+                    depth_or_array_layers: DECAL_LOOKS.len() as u32,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8UnormSrgb,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+            },
+            wgpu::util::TextureDataOrder::LayerMajor,
+            &decal_pictures(),
+        );
+        let pictures_view = pictures.create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::D2Array),
+            ..Default::default()
+        });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("cave veins"),
             address_mode_u: wgpu::AddressMode::Repeat,
@@ -229,6 +274,10 @@ impl Variations {
                 wgpu::BindGroupEntry {
                     binding: 2,
                     resource: wgpu::BindingResource::Sampler(&sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(&pictures_view),
                 },
             ],
         });
@@ -275,6 +324,9 @@ impl Variations {
 struct Network {
     buffer: wgpu::Buffer,
     count: u32,
+    /// Its decals' corners, what else they have and their light, and how many, if it has any. They're
+    /// lit as the light was when the mesh was made.
+    decals: Option<(wgpu::Buffer, wgpu::Buffer, wgpu::Buffer, u32)>,
     light: wgpu::Buffer,
     points: Points,
     lit: u64,
@@ -305,13 +357,23 @@ impl CavePass {
         });
         // Its faces face the air, so its rock is seen only from inside. Its outline, seen from in the
         // rock round it, shows all of them, through one another and the ground overhead.
-        let pipeline = |outline: bool| {
+        // Decals are laid over the rock, blended, after it.
+        let pipeline = |outline: bool, decal: bool| {
+            let decal_corners = wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<DecalCorner>() as u64,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &wgpu::vertex_attr_array![11 => Float32x4, 12 => Float32x4],
+            };
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some("caves"),
                 layout: Some(&layout),
                 vertex: wgpu::VertexState {
                     module: &module,
-                    entry_point: Some(if outline { "vs_outline" } else { "vs" }),
+                    entry_point: Some(match (outline, decal) {
+                        (true, _) => "vs_outline",
+                        (_, true) => "vs_decal",
+                        _ => "vs",
+                    }),
                     compilation_options: Default::default(),
                     buffers: &[
                         Some(wgpu::VertexBufferLayout {
@@ -328,15 +390,20 @@ impl CavePass {
                             step_mode: wgpu::VertexStepMode::Vertex,
                             attributes: &wgpu::vertex_attr_array![7 => Float32x4, 8 => Float32x4],
                         }),
+                        decal.then_some(decal_corners),
                     ],
                 },
                 fragment: Some(wgpu::FragmentState {
                     module: &module,
-                    entry_point: Some(if outline { "fs_outline" } else { "fs" }),
+                    entry_point: Some(match (outline, decal) {
+                        (true, _) => "fs_outline",
+                        (_, true) => "fs_decal",
+                        _ => "fs",
+                    }),
                     compilation_options: Default::default(),
                     targets: &[Some(wgpu::ColorTargetState {
                         format: COLOR_FORMAT,
-                        blend: outline.then_some(wgpu::BlendState::ALPHA_BLENDING),
+                        blend: (outline || decal).then_some(wgpu::BlendState::ALPHA_BLENDING),
                         write_mask: wgpu::ColorWrites::ALL,
                     })],
                 }),
@@ -346,7 +413,7 @@ impl CavePass {
                 },
                 depth_stencil: Some(wgpu::DepthStencilState {
                     format: DEPTH_FORMAT,
-                    depth_write_enabled: Some(!outline),
+                    depth_write_enabled: Some(!outline && !decal),
                     depth_compare: Some(match outline {
                         true => wgpu::CompareFunction::Always,
                         false => wgpu::CompareFunction::GreaterEqual,
@@ -363,8 +430,9 @@ impl CavePass {
             })
         };
         CavePass {
-            pipeline: pipeline(false),
-            outline: pipeline(true),
+            pipeline: pipeline(false, false),
+            outline: pipeline(true, false),
+            decals: pipeline(false, true),
             in_rock: false,
             paint,
             paint_group: None,
@@ -424,7 +492,22 @@ impl Pass for CavePass {
                     if !self.asked.contains_key(&slug) {
                         continue;
                     }
-                    let made = mesh.map(|(corners, points, light)| Network {
+                    let made = mesh.map(|(corners, points, light, (on, extra, decal_light))| Network {
+                        decals: (!on.is_empty()).then(|| {
+                            let buffer = |label, contents: &[u8]| {
+                                device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                                    label: Some(label),
+                                    contents,
+                                    usage: wgpu::BufferUsages::VERTEX,
+                                })
+                            };
+                            (
+                                buffer("cave decals", bytemuck::cast_slice(&on)),
+                                buffer("cave decals' pictures", bytemuck::cast_slice(&extra)),
+                                buffer("cave decals' light", bytemuck::cast_slice(&decal_light)),
+                                on.len() as u32,
+                            )
+                        }),
                         buffer: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                             label: Some("cave"),
                             contents: bytemuck::cast_slice(&corners),
@@ -534,6 +617,22 @@ impl Pass for CavePass {
                 pass.set_vertex_buffer(0, network.buffer.slice(..));
                 pass.set_vertex_buffer(1, network.light.slice(..));
                 pass.draw(0..network.count, 0..1);
+            }
+        }
+        if self.in_rock {
+            return;
+        }
+        pass.set_pipeline(&self.decals);
+        for slug in &self.drawn {
+            if let Some(Some(Network {
+                decals: Some((corners, pictures, light, count)),
+                ..
+            })) = self.meshes.get(slug)
+            {
+                pass.set_vertex_buffer(0, corners.slice(..));
+                pass.set_vertex_buffer(1, light.slice(..));
+                pass.set_vertex_buffer(2, pictures.slice(..));
+                pass.draw(0..*count, 0..1);
             }
         }
     }

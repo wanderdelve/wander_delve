@@ -108,6 +108,11 @@ pub trait TileSource {
         None
     }
 
+    /// The decals on cave network `slug`'s rock.
+    fn cave_decals(&self, _slug: &str) -> Vec<crate::ground::cave_decals::Decal> {
+        Vec::new()
+    }
+
     /// The theme of the cave network whose box holds `at`, or None where none does.
     fn cave_theme_at(&self, _at: [f64; 3]) -> Option<CaveTheme> {
         None

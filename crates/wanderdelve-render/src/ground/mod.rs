@@ -1,5 +1,6 @@
 //! The ground: each tile's heights and colours on the GPU, drawn from one shared grid.
 
+pub mod cave_decals;
 pub mod cave_veins;
 pub mod caves;
 pub mod cdlod;
@@ -17,6 +18,8 @@ pub mod tiles;
 pub mod water;
 pub mod ways;
 
+#[cfg(test)]
+mod cave_decals_tests;
 #[cfg(test)]
 mod caves_tests;
 #[cfg(test)]
