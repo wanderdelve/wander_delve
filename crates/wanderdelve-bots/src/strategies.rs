@@ -9,7 +9,7 @@ use super::state::{State, distance};
 
 /// A bot's behavior. The runner calls tick about ten times a second once the bot has entered,
 /// with the time in seconds.
-pub trait Strategy {
+pub trait Strategy: Send {
     fn tick(&mut self, s: &mut State, c: &mut Controls, now: f64);
 
     /// The fight strategy, when this is one, for a sim to set and read.

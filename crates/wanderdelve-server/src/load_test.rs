@@ -376,7 +376,7 @@ async fn play(
         }
         let _ = sink.close().await;
     });
-    // A runner isn't Send, so each plays on a thread of its own, a tick at a time.
+    // Each runner plays on a thread of its own, a tick at a time.
     let played = tokio::task::spawn_blocking(move || {
         let mut runner = Runner::new(Box::new(Roam::new(i, &name, spam.as_ref())?));
         let grounds: Mutex<HashMap<String, Arc<dyn NavGround>>> = Mutex::new(HashMap::new());

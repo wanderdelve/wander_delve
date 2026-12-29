@@ -37,5 +37,5 @@ pub use fight::Fight;
 pub use log::Log;
 pub use runner::{ClassOf, Conn, GroundOf, Runner, TICK};
 pub use state::{Lasting, State, distance};
-pub use strategies::{Config, ConfigError, Strategy, build};
+pub use strategies::{Config, ConfigError, Follow, Strategy, build};
 pub use upkeep::{SLOPPINESSES, Sloppiness};

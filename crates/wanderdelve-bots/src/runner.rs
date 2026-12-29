@@ -20,10 +20,10 @@ use super::strategies::Strategy;
 pub const TICK: f64 = 0.1;
 
 /// Finds a continent's ground by its key.
-pub type GroundOf = Box<dyn Fn(&str) -> Option<Arc<dyn NavGround>>>;
+pub type GroundOf = Box<dyn Fn(&str) -> Option<Arc<dyn NavGround>> + Send>;
 
 /// Finds one of the world's classes by its id.
-pub type ClassOf = Box<dyn Fn(&str) -> Option<Arc<Class>>>;
+pub type ClassOf = Box<dyn Fn(&str) -> Option<Arc<Class>> + Send>;
 
 /// The bot's connection to the game.
 pub trait Conn {
