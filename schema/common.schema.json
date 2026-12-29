@@ -1435,6 +1435,10 @@
           "minItems": 1,
           "description": "effectArea: where it goes once it lands, at speed: each point so many ft along the way it faces and so many across to its right, from where it landed"
         },
+        "sight": {
+          "type": "boolean",
+          "description": "effectArea: it reaches only those who can be seen from its middle (a sphere's centre, a line's or tube's axis, a cone's point), so they can hide behind things from it"
+        },
         "mobsAvoid": {
           "type": "boolean",
           "description": "effectArea: mobs it harms keep out of it and walk out of it, where they'd otherwise pay it no heed"

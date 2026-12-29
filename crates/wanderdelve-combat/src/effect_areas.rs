@@ -75,6 +75,8 @@ pub struct EffectArea {
     pub lands: Time,
     /// Mobs it harms keep out of it.
     pub mobs_avoid: bool,
+    /// It reaches only those seen from its middle or axis.
+    pub sight: bool,
     /// Its size at first and at the end, as shares; its radius and width at full size.
     pub grows: Option<[f64; 2]>,
     pub full: [f64; 2],
@@ -121,6 +123,8 @@ pub struct EffectShape {
     /// For an effect area on the ground, what it covers: those standing on it are inside, seen
     /// from its middle or not.
     pub cover: Option<Cover>,
+    /// With a cover, it reaches only those seen from its middle or axis.
+    pub sight: bool,
 }
 
 /// A unit an effect area reaches, and how far it is from the effect area's middle.
@@ -312,6 +316,7 @@ impl<S: CombatState> Combat<S> {
         z.width = e.width;
         z.dir = line_way(yaw, spot, e, at);
         z.mobs_avoid = e.mobs_avoid;
+        z.sight = e.sight;
         z.full = [e.radius, e.width];
         z.grows = e.grows;
         if let Some([from, _]) = e.grows {
@@ -404,6 +409,7 @@ impl<S: CombatState> Combat<S> {
             look: String::new(),
             lands: Time::ZERO,
             mobs_avoid: false,
+            sight: false,
             grows: None,
             full: [radius, 0.0],
             path: Vec::new(),
@@ -801,8 +807,10 @@ impl<S: CombatState> Combat<S> {
         }
         let foe = self.units.get(&z.from.id).is_some_and(|u| u.foe());
         let cover = (z.id != 0).then(|| z.cover(center));
+        let sight = z.sight;
         let found = self.in_effect_area(&EffectShape {
             cover,
+            sight,
             center,
             continent,
             from: z.from.id,
@@ -942,8 +950,12 @@ impl<S: CombatState> Combat<S> {
                 ),
                 None => a.reaches(u.body.at, reach_of(Some(u))),
             };
-            if ok && a.holding.is_empty() && a.cover.is_none() {
-                ok = self.sees(&a.continent, a.center, u.body.at);
+            if ok && a.holding.is_empty() {
+                match &a.cover {
+                    None => ok = self.sees(&a.continent, a.center, u.body.at),
+                    Some(c) if a.sight => ok = self.sees(&a.continent, c.seen_from(u.body.at), u.body.at),
+                    Some(_) => {}
+                }
             }
             if ok {
                 found.push(Reach { v, gap });

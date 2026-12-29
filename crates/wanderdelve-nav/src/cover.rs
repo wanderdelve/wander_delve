@@ -96,6 +96,17 @@ impl Cover {
         }
     }
 
+    /// Where it sees p from, for one that needs to: the nearest point of a line's or tube's axis,
+    /// or its middle, a sphere's centre or a cone's point.
+    pub fn seen_from(&self, p: [f64; 3]) -> [f64; 3] {
+        let c = self.center;
+        if !matches!(self.form, Form::Line | Form::Tube) {
+            return c;
+        }
+        let along = ((p[0] - c[0]) * self.dir[0] + (p[2] - c[2]) * self.dir[1]).clamp(0.0, self.radius);
+        [c[0] + self.dir[0] * along, c[1], c[2] + self.dir[1] * along]
+    }
+
     /// The corners of a box on the ground that holds it, least x and z first.
     pub fn bounds(&self) -> ([f64; 2], [f64; 2]) {
         let c = [self.center[0], self.center[2]];

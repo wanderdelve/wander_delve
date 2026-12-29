@@ -1,5 +1,7 @@
 //! effectAreas_test.go's tests of effect areas and auras.
 
+use std::sync::Arc;
+
 use serde_json::{Value, json};
 
 use crate::effect_areas::EffectShape;
@@ -418,4 +420,39 @@ fn mobs_keep_out_of_an_area_they_avoid_and_walk_out_of_it() {
     f.walker(-2, [middle[0] + 15.0, middle[1], middle[2]]);
     f.walk_for(-2, middle, 10.0, 0.0, "run", 60);
     assert!(gap(&f, -2, middle) < 1.0, "it pays one it doesn't avoid no heed");
+}
+
+/// Flat ground at a height with a wall standing across x = `wall` that nothing sees through.
+struct Walled(f64, f64);
+
+impl wanderdelve_nav::NavGround for Walled {
+    fn at(&self, _: f64, _: f64) -> wanderdelve_ground::Result<Option<wanderdelve_ground::Sample>> {
+        Ok(Some(wanderdelve_nav::testing::sample(self.0, f64::NAN)))
+    }
+    fn enters(&self, _: [f64; 3], _: [f64; 3]) -> wanderdelve_ground::Result<Option<String>> {
+        Ok(None)
+    }
+    fn sees(&self, from: [f64; 3], to: [f64; 3]) -> wanderdelve_ground::Result<bool> {
+        Ok((from[0] - self.1) * (to[0] - self.1) > 0.0)
+    }
+}
+
+#[test]
+fn an_effect_area_that_needs_sight_misses_those_hidden_from_its_middle() {
+    let hits = |sight: bool| {
+        let (mut f, p) = effect_area_fight(
+            json!({"radius": 12, "lasts": 3, "every": 1, "sight": sight, "effect": ouch_every(5.0)}),
+        );
+        let at = f.cm.get(p).unwrap().body.at;
+        f.cm.state
+            .grounds
+            .insert("main".into(), Arc::new(Walled(at[1], at[0] + 4.0)));
+        f.cm.get_mut(-1).unwrap().body.at = [at[0] + 8.0, at[1], at[2]];
+        let was = f.damage(-1);
+        f.use_(p, "lay");
+        f.pass(1.1);
+        f.damage(-1) > was
+    };
+    assert!(hits(false), "it needn't see by default");
+    assert!(!hits(true), "behind the wall from its middle");
 }
