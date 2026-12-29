@@ -1,10 +1,11 @@
 //! Caves' rock, from their networks' bakes, as players see it (the old client's
 //! `create/caveBakeMesh.js`). Inside a mouth, which the ground leaves out, the bake's triangles
 //! that lie along the ground, facing up near its height, are drawn as the ground. The rest is rock:
-//! its network's cave theme's colours, textures and grain, its floors' where a character can walk,
-//! and near the ground the day's light and the ground's colour on it, fading `DAY_FT` down.
+//! its network's cave theme's colours, textures and grain, or its regions', its floors' where a
+//! character can walk, and near the ground the day's light and the ground's colour on it, fading `DAY_FT` down.
 
 use bytemuck::{Pod, Zeroable};
+use wanderdelve_ground::cave_regions::Themed;
 use wanderdelve_ground::cave_themes::{CaveTheme, Face, Faced, Variation};
 
 use crate::looks::LOOKS;
@@ -40,7 +41,21 @@ pub struct CaveVertex {
     /// Its theme's rock variations on its walls, floors and ceilings, their rows among
     /// `variations()`, or -1 for none.
     pub vary: [f32; 3],
+    /// The looks and variations of the region it blends into on its walls, floors and ceilings,
+    /// each `other_of` one look and one variation.
+    pub other: [f32; 3],
+    /// How far it's blended into the other: 0 all its own theme's, 1 all the region's.
+    pub mix: f32,
 }
+
+/// A look's id and a variation's row, -1 for none, as one number (passes/caves.wgsl's
+/// `other_looks` and `other_vary` take it apart).
+pub fn other_of(look: f32, vary: f32) -> f32 {
+    (look + 1.0) * OTHER_STEP + vary + 1.0
+}
+
+/// How the cave shader packs a look and a variation together: past every variation's row.
+pub const OTHER_STEP: f32 = 512.0;
 
 /// How many themes' rock variations the cave shader tells apart; a theme past them is drawn plain.
 pub const VARIATIONS_MAX: usize = 256;
@@ -151,18 +166,41 @@ fn face_of(y: f64, up: f64) -> Face {
     }
 }
 
+/// What a mesh draws in one theme: its facings, its looks and its variations.
+struct Drawn {
+    faced: Vec<Faced>,
+    looks: [f32; 3],
+    vary: [f32; 3],
+}
+
+impl Drawn {
+    fn of(theme: &CaveTheme) -> Drawn {
+        Drawn {
+            faced: Face::ALL.iter().map(|&f| theme.faced(f)).collect(),
+            looks: looks_of(theme),
+            vary: variation_ids(theme),
+        }
+    }
+
+    fn on(&self, face: Face) -> &Faced {
+        &self.faced[Face::ALL.iter().position(|&f| f == face).unwrap_or(0)]
+    }
+}
+
 /// A network's mesh, its sections each given as positions (three numbers a corner, continent
-/// feet) and triangles' indices, drawn in cave theme `theme`: a triangle list.
+/// feet) and triangles' indices, drawn in `themed`, its theme and its regions': a triangle list.
+/// Each triangle's drawn in the last region reaching it, blending into the layer under it.
 pub fn cave_mesh<'a>(
     sections: impl Iterator<Item = (&'a [f64], &'a [u32])>,
-    theme: &CaveTheme,
+    themed: &Themed,
     ground: &dyn CaveGround,
 ) -> Vec<CaveVertex> {
     let walk_up = WALK_DEG.to_radians().cos();
-    let faced: Vec<Faced> = Face::ALL.iter().map(|&f| theme.faced(f)).collect();
-    let on = |face: Face| &faced[Face::ALL.iter().position(|&f| f == face).unwrap_or(0)];
-    let looks = looks_of(theme);
-    let vary = variation_ids(theme);
+    let layers: Vec<Drawn> = std::iter::once(&themed.theme)
+        .chain(themed.regions.iter().map(|r| &r.theme))
+        .map(Drawn::of)
+        .collect();
+    let layer = |n: Option<usize>| &layers[n.map_or(0, |n| n + 1)];
     let unit = |c: [u8; 3]| c.map(|v| f32::from(v) / 255.0);
     let mut out = Vec::new();
     for (p, indices) in sections {
@@ -183,7 +221,17 @@ pub fn cave_mesh<'a>(
                     .height_at(mid[0], mid[2])
                     .is_some_and(|g| (g - mid[1]).abs() <= ALONG_FT)
                 && face_up(p, a, b, c) >= ALONG_UP;
-            let grain = on(face_of(face_up(p, a, b, c), walk_up)).grain;
+            let (below, top) = themed.layers(&[at(a), at(b), at(c)]);
+            let (own, over) = (layer(below), layer(top));
+            let mixed = |v: usize| themed.cover(top, at(v)) as f32;
+            let face = face_of(face_up(p, a, b, c), walk_up);
+            let middle = (mixed(a) + mixed(b) + mixed(c)) / 3.0;
+            let grain = if middle >= 0.5 {
+                over.on(face).grain
+            } else {
+                own.on(face).grain
+            };
+            let other = std::array::from_fn(|k| other_of(over.looks[k], over.vary[k]));
             for v in [a, b, c] {
                 let [x, y, z] = at(v);
                 let normal = normals[v];
@@ -193,10 +241,13 @@ pub fn cave_mesh<'a>(
                 } else {
                     [0.0; 3]
                 };
+                let mix = mixed(v);
                 let color = if along {
                     linear(near)
                 } else {
-                    unit(on(face_of(f64::from(normal[1]), walk_up)).color)
+                    let facing = face_of(f64::from(normal[1]), walk_up);
+                    let [a, b] = [own, over].map(|d| unit(d.on(facing).color));
+                    std::array::from_fn(|k| a[k] + (b[k] - a[k]) * mix)
                 };
                 out.push(CaveVertex {
                     at: [x as f32, y as f32, z as f32],
@@ -206,8 +257,10 @@ pub fn cave_mesh<'a>(
                     color,
                     ground: if along { 1.0 } else { 0.0 },
                     ground_color: near,
-                    looks,
-                    vary,
+                    looks: own.looks,
+                    vary: own.vary,
+                    other,
+                    mix,
                 });
             }
         }

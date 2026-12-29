@@ -1,5 +1,6 @@
 use super::caves::{CaveGround, CavesAs, cave_mesh, floors_only, variation_id, variation_row, variations};
 use crate::looks::LOOKS;
+use wanderdelve_ground::cave_regions::Themed;
 use wanderdelve_ground::cave_themes::CaveTheme;
 
 /// Flat ground at height 0, a mouth west of x = 0, grass green.
@@ -49,7 +50,7 @@ fn walkable_floors_are_lighter_than_walls() {
     let (p, i) = floor_and_wall(10.0, -40.0);
     let mesh = cave_mesh(
         std::iter::once((p.as_slice(), i.as_slice())),
-        &CaveTheme::plain(false),
+        &Themed::plain(CaveTheme::plain(false)),
         &Flat,
     );
     assert_eq!(mesh.len(), 6);
@@ -73,7 +74,7 @@ fn deep_rock_gets_no_day_and_rock_near_the_ground_does() {
     let (near, _) = floor_and_wall(10.0, -3.0);
     let mesh = cave_mesh(
         [(deep.as_slice(), i.as_slice()), (near.as_slice(), i.as_slice())].into_iter(),
-        &CaveTheme::plain(false),
+        &Themed::plain(CaveTheme::plain(false)),
         &Flat,
     );
     assert_eq!(mesh[0].day, 0.0);
@@ -86,7 +87,7 @@ fn in_a_mouth_what_lies_along_the_ground_is_drawn_as_the_ground() {
     let (p, i) = floor_and_wall(-10.0, -1.0);
     let mesh = cave_mesh(
         std::iter::once((p.as_slice(), i.as_slice())),
-        &CaveTheme::plain(false),
+        &Themed::plain(CaveTheme::plain(false)),
         &Flat,
     );
     assert!(
@@ -107,7 +108,7 @@ fn a_plain_networks_grain_is_mined_where_its_hewn_else_jagged() {
     let grain = |hewn| {
         cave_mesh(
             std::iter::once((p.as_slice(), i.as_slice())),
-            &CaveTheme::plain(hewn),
+            &Themed::plain(CaveTheme::plain(hewn)),
             &Flat,
         )[0]
         .theme
@@ -134,7 +135,11 @@ fn a_themes_colours_and_grain_are_its_own() {
         scatters: Vec::new(),
         clutter: Vec::new(),
     };
-    let mesh = cave_mesh(std::iter::once((p.as_slice(), i.as_slice())), &theme, &Flat);
+    let mesh = cave_mesh(
+        std::iter::once((p.as_slice(), i.as_slice())),
+        &Themed::plain(theme.clone()),
+        &Flat,
+    );
     assert_eq!(mesh[0].theme, 2.0);
     assert_eq!(mesh[0].color, [0.0, 0.0, 1.0], "the floor");
     assert_eq!(mesh[3].color, [1.0, 0.0, 0.0], "the wall");
@@ -159,7 +164,7 @@ fn drawn(deg: f64, how: CavesAs) -> Vec<super::caves::CaveVertex> {
     let (p, i) = slope(deg);
     let mesh = cave_mesh(
         std::iter::once((p.as_slice(), i.as_slice())),
-        &CaveTheme::plain(false),
+        &Themed::plain(CaveTheme::plain(false)),
         &Flat,
     );
     floors_only(mesh, how)
@@ -170,7 +175,7 @@ fn floors_only_keeps_what_a_mob_stands_on_lit_as_the_ground() {
     let (p, i) = floor_and_wall(10.0, -40.0);
     let mesh = cave_mesh(
         std::iter::once((p.as_slice(), i.as_slice())),
-        &CaveTheme::plain(false),
+        &Themed::plain(CaveTheme::plain(false)),
         &Flat,
     );
     assert_eq!(floors_only(mesh.clone(), CavesAs::Played), mesh);
@@ -250,7 +255,11 @@ fn a_themes_rock_variation_gets_a_row_shared_by_every_theme_varied_alike() {
     assert_ne!(variation_id(&smooth), id);
     assert_eq!(variations()[id as usize], row);
     let (p, i) = floor_and_wall(10.0, -40.0);
-    let mesh = cave_mesh(std::iter::once((p.as_slice(), i.as_slice())), &basalt, &Flat);
+    let mesh = cave_mesh(
+        std::iter::once((p.as_slice(), i.as_slice())),
+        &Themed::plain(basalt.clone()),
+        &Flat,
+    );
     assert!(mesh.iter().all(|v| v.vary == [id; 3]));
 }
 
@@ -275,7 +284,11 @@ fn a_theme_draws_its_floors_walls_and_ceilings_each_as_it_sets_them_apart() {
     // And a ceiling facing down over them.
     p.extend([10.0, -30.0, 0.0, 14.0, -30.0, 0.0, 10.0, -30.0, 4.0]);
     i.extend([6, 7, 8]);
-    let mesh = cave_mesh(std::iter::once((p.as_slice(), i.as_slice())), &theme, &Flat);
+    let mesh = cave_mesh(
+        std::iter::once((p.as_slice(), i.as_slice())),
+        &Themed::plain(theme.clone()),
+        &Flat,
+    );
     assert!(mesh[6].normal[1] < -0.99, "the ceiling faces down");
     let colors: Vec<[f32; 3]> = [0, 3, 6].iter().map(|&k| mesh[k].color).collect();
     assert_eq!(colors, [[0.0, 1.0, 0.0], [110.0 / 255.0; 3], [1.0, 0.0, 1.0]]);
@@ -299,5 +312,66 @@ fn a_theme_draws_its_floors_walls_and_ceilings_each_as_it_sets_them_apart() {
     assert!(
         mesh.iter()
             .all(|v| v.vary == mesh[0].vary && v.looks == mesh[0].looks)
+    );
+}
+
+#[test]
+fn a_region_draws_its_part_of_the_rock_in_its_theme_blending_out_over_its_edge() {
+    use super::caves::{OTHER_STEP, other_of, variation_ids};
+    use wanderdelve_ground::cave_regions::ThemedRegion;
+    use wanderdelve_source::caves::{Region, Sphere};
+    let hot = CaveTheme {
+        rock: [255, 0, 0],
+        floor: [255, 0, 0],
+        grain: "smooth".into(),
+        ..CaveTheme::plain(false)
+    };
+    let themed = Themed {
+        theme: CaveTheme::plain(false),
+        regions: vec![ThemedRegion {
+            region: Region {
+                id: "r1".into(),
+                theme: "hot".into(),
+                sphere: Some(Sphere {
+                    at: [0.0, -40.0, 0.0],
+                    radius: 20.0,
+                }),
+                prism: None,
+            },
+            theme: hot.clone(),
+        }],
+    };
+    // A floor well in it, one at its edge, and one out of it.
+    let (mut p, mut i) = (Vec::new(), Vec::new());
+    for x0 in [0.0, 18.0, 60.0] {
+        let (q, _) = floor_and_wall(x0, -40.0);
+        let n = (p.len() / 3) as u32;
+        p.extend(&q[..9]);
+        i.extend([n, n + 1, n + 2]);
+    }
+    let mesh = cave_mesh(std::iter::once((p.as_slice(), i.as_slice())), &themed, &Flat);
+    let (inside, edge, out) = (&mesh[0], &mesh[3..6], &mesh[6]);
+    assert_eq!((inside.mix, inside.color), (1.0, [1.0, 0.0, 0.0]));
+    assert_eq!(inside.theme, 1.0, "the region's grain");
+    let ids = variation_ids(&hot);
+    let looks = super::caves::looks_of(&hot);
+    assert_eq!(inside.other, std::array::from_fn(|k| other_of(looks[k], ids[k])));
+    assert_eq!(
+        inside.vary,
+        variation_ids(&CaveTheme::plain(false)),
+        "over the network's own"
+    );
+    assert!(
+        edge.iter().any(|v| v.mix > 0.0 && v.mix < 1.0),
+        "blends over its edge"
+    );
+    assert_eq!((out.mix, out.theme), (0.0, 0.0));
+    assert_eq!(
+        out.color,
+        CaveTheme::plain(false).floor.map(|v| f32::from(v) / 255.0)
+    );
+    assert!(
+        OTHER_STEP > super::caves::VARIATIONS_MAX as f32,
+        "a row fits under a look"
     );
 }

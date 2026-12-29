@@ -17,6 +17,7 @@ use wanderdelve_ground::joins::Piece;
 use crate::ground::caves::{CaveGround, CaveVertex, cave_mesh};
 use crate::ground::colors;
 use crate::structures::fittings::built_into_tile;
+use wanderdelve_ground::cave_regions::Themed;
 
 /// A structure shown but not placed: where it stands, its plan, and whether it clashes with what's
 /// placed, drawn red where it does.
@@ -372,27 +373,27 @@ impl CaveGround for GroundRound<'_> {
     }
 }
 
-/// The rock of `sections`, a bake's (`CaveBake::meshes`), drawn in cave theme `theme`, on `ground`, whose mouths `in_mouth` says are
+/// The rock of `sections`, a bake's (`CaveBake::meshes`), drawn in `themed`, a theme and its regions', on `ground`, whose mouths `in_mouth` says are
 /// where.
 pub fn mesh_on<'a>(
     ground: &dyn TileSource,
     in_mouth: &dyn Fn(f64, f64) -> bool,
     sections: impl Iterator<Item = (&'a [f64], &'a [u32])>,
-    theme: &CaveTheme,
+    themed: &Themed,
 ) -> Vec<CaveVertex> {
     let round = GroundRound {
         ground,
         in_mouth,
         colors: RefCell::new(HashMap::new()),
     };
-    cave_mesh(sections, theme, &round)
+    cave_mesh(sections, themed, &round)
 }
 
 /// The piece joining caves `piece`, drawn in `theme`, on `ground`.
 pub fn join_mesh(ground: &dyn TileSource, piece: &Piece, theme: &CaveTheme) -> Vec<CaveVertex> {
     let (corners, triangles) = piece.drawn();
     let whole = std::iter::once((&corners[..], &triangles[..]));
-    mesh_on(ground, &|_, _| false, whole, theme)
+    mesh_on(ground, &|_, _| false, whole, &Themed::plain(theme.clone()))
 }
 
 impl TileSource for Ground {
@@ -552,7 +553,7 @@ impl TileSource for Ground {
 
     fn cave_theme_at(&self, at: [f64; 3]) -> Option<CaveTheme> {
         let network = self.caves().into_iter().find(|c| in_box(c.bounds, at))?;
-        Some(self.cave_theme(&network.slug))
+        Some(self.cave_themed(&network.slug).theme_at(at).clone())
     }
 
     fn cave_decals(&self, slug: &str) -> Vec<crate::ground::cave_decals::Decal> {
@@ -581,7 +582,7 @@ impl TileSource for Ground {
             self,
             &in_mouth,
             bake.meshes().chain(backs),
-            &self.cave_theme(slug),
+            &self.cave_themed(slug),
         ))
     }
 }

@@ -282,6 +282,7 @@ fn blend(tri: &[CaveVertex], weights: &[f32; 3]) -> CaveVertex {
     out.theme = near.theme;
     out.looks = near.looks;
     out.vary = near.vary;
+    out.other = near.other;
     out.ground = near.ground;
     out
 }

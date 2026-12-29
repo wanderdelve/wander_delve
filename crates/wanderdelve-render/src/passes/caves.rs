@@ -358,7 +358,7 @@ impl CavePass {
             let decal_corners = wgpu::VertexBufferLayout {
                 array_stride: std::mem::size_of::<DecalCorner>() as u64,
                 step_mode: wgpu::VertexStepMode::Vertex,
-                attributes: &wgpu::vertex_attr_array![11 => Float32x4, 12 => Float32x4],
+                attributes: &wgpu::vertex_attr_array![13 => Float32x4, 14 => Float32x4],
             };
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some("caves"),
@@ -378,7 +378,7 @@ impl CavePass {
                             attributes: &wgpu::vertex_attr_array![
                                 0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32,
                                 4 => Float32x3, 5 => Float32, 6 => Float32x3, 9 => Float32x3,
-                                10 => Float32x3
+                                10 => Float32x3, 11 => Float32x3, 12 => Float32
                             ],
                         }),
                         Some(wgpu::VertexBufferLayout {

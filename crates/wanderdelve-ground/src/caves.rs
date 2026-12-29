@@ -539,6 +539,8 @@ pub(crate) struct LandCaves {
     objects: HashMap<String, Arc<Vec<Placement>>>,
     /// The decals laid on each network's rock, where they are on the Land.
     decals: HashMap<String, Arc<Vec<wanderdelve_source::caves::Decal>>>,
+    /// Each network's regions, in the order they were added, where they are on the Land.
+    regions: HashMap<String, Arc<Vec<wanderdelve_source::caves::Region>>>,
     entrances: Arc<Vec<CaveEntrance>>,
     pub(crate) mouths: HashMap<(i64, i64), Vec<Mouth>>,
     /// The pieces that join them to each other and to buildings, by id.
@@ -596,6 +598,13 @@ impl Ground {
                     })
                     .collect();
                 out.decals.insert(slug.to_string(), Arc::new(decals));
+                let at = origin.map(|v| v as f64);
+                let regions = cave
+                    .regions
+                    .iter()
+                    .map(|r| crate::cave_regions::on_land(r, at))
+                    .collect();
+                out.regions.insert(slug.to_string(), Arc::new(regions));
                 let b = CaveBox {
                     slug: slug.to_string(),
                     bounds: Some(network.bounds),
@@ -823,6 +832,12 @@ impl Ground {
     pub fn cave_decals(&self, slug: &str) -> Result<Arc<Vec<wanderdelve_source::caves::Decal>>> {
         let caves = self.land_caves()?;
         Ok(caves.decals.get(slug).cloned().unwrap_or_default())
+    }
+
+    /// Network `slug`'s regions, in the order they were added, where they are on the Land.
+    pub fn cave_regions(&self, slug: &str) -> Result<Arc<Vec<wanderdelve_source::caves::Region>>> {
+        let caves = self.land_caves()?;
+        Ok(caves.regions.get(slug).cloned().unwrap_or_default())
     }
 
     /// The objects placed in network `slug`, read once.

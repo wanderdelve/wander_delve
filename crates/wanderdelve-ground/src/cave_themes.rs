@@ -401,6 +401,30 @@ pub fn find(set: &PackageSet, own: &str, name: &str) -> Result<Option<CaveTheme>
 }
 
 impl Ground {
+    /// Cave network `slug`'s theme with its regions': each region whose theme isn't there is left
+    /// out.
+    pub fn cave_themed(&self, slug: &str) -> crate::cave_regions::Themed {
+        let mut out = crate::cave_regions::Themed::plain(self.cave_theme(slug));
+        let regions = self.cave_regions(slug).unwrap_or_else(|e| {
+            tracing::warn!("cave network {slug}'s regions: {e}");
+            Default::default()
+        });
+        let world = &**self.source();
+        for r in regions.iter() {
+            match find(&world.set, &self.at.slug, &r.theme) {
+                Ok(Some(theme)) => out.regions.push(crate::cave_regions::ThemedRegion {
+                    region: r.clone(),
+                    theme,
+                }),
+                Ok(None) => {
+                    tracing::warn!("cave network {slug}'s region {}: no cave theme {}", r.id, r.theme)
+                }
+                Err(e) => tracing::warn!("cave network {slug}'s region {}: {e}", r.id),
+            }
+        }
+        out
+    }
+
     /// The theme cave network `slug` is drawn in: the one it names, or plain where it names none
     /// or one that isn't there.
     pub fn cave_theme(&self, slug: &str) -> CaveTheme {

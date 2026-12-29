@@ -7,6 +7,7 @@ use std::sync::{Arc, OnceLock};
 use crate::terrain::Draws;
 use serde_json::{Map, Value};
 use wanderdelve_ground::baking::{Network, bake};
+use wanderdelve_ground::cave_regions::{Themed, ThemedRegion};
 use wanderdelve_ground::cave_themes::{self, CaveTheme};
 use wanderdelve_ground::entrance_mouths::{mouth_cells, mouth_tiles};
 use wanderdelve_ground::joins::{Join, Piece, joined};
@@ -34,6 +35,9 @@ pub struct LaidEntrance {
 pub struct DrawnCave {
     pub slug: String,
     pub theme: CaveTheme,
+    /// Its regions where they are on the Land, in the order they were added, each with its theme;
+    /// those naming a theme that isn't there are left out.
+    pub regions: Vec<ThemedRegion>,
     pub air: Arc<Network>,
     /// What's placed in it, where it is on the Land.
     pub objects: Vec<Placement>,
@@ -69,6 +73,14 @@ pub struct DrawnJoin {
 }
 
 impl DrawnCave {
+    /// Its theme with its regions'.
+    pub fn themed(&self) -> Themed {
+        Themed {
+            theme: self.theme.clone(),
+            regions: self.regions.clone(),
+        }
+    }
+
     /// Its pools' records, each by its id.
     pub fn pool_records(&self) -> &[(String, Map<String, Value>)] {
         &self.pool_rows
@@ -590,6 +602,18 @@ impl Editing {
                 .zip(set)
                 .and_then(|(name, set)| cave_themes::find(set, &self.package.manifest.slug, name).ok()?)
                 .unwrap_or_else(|| CaveTheme::plain(hewn));
+            let origin = cave.voxels.origin.map(f64::from);
+            let regions: Vec<ThemedRegion> = cave
+                .regions
+                .iter()
+                .filter_map(|r| {
+                    let theme = cave_themes::find(set?, &self.package.manifest.slug, &r.theme).ok()??;
+                    Some(ThemedRegion {
+                        region: wanderdelve_ground::cave_regions::on_land(r, origin),
+                        theme,
+                    })
+                })
+                .collect();
             let ends: Vec<_> = land
                 .records
                 .of(ENTRY)
@@ -625,6 +649,7 @@ impl Editing {
                 c.points == points
                     && alike(&c.joins)
                     && c.theme == theme
+                    && c.regions == regions
                     && c.ends == ends
                     && c.record == kept
                     && c.pool_rows == pool_rows
@@ -637,7 +662,9 @@ impl Editing {
             let rock = old.filter(|c| c.cave.voxels == cave.voxels);
             let air = rock.map_or_else(|| Arc::new(Network::of(&cave.voxels)), |c| c.air.clone());
             let mouths = cave_ground::mouths(land, net, &cave.voxels);
-            let looks = rock.filter(|c| c.theme == theme && c.mouths == mouths && alike(&c.joins));
+            let looks = rock.filter(|c| {
+                c.theme == theme && c.regions == regions && c.mouths == mouths && alike(&c.joins)
+            });
             let version = looks.map_or_else(|| self.terrain.drawn_caves.next(), |c| c.version());
             let laid = |(id, r): &(String, Map<String, Value>)| {
                 Some(LaidEntrance {
@@ -646,7 +673,6 @@ impl Editing {
                     locked: cave_ground::is_locked(r),
                 })
             };
-            let origin = cave.voxels.origin.map(f64::from);
             let objects = cave.objects.iter().map(|p| {
                 let mut p = p.clone();
                 let last = p.at.len() - 1;
@@ -672,6 +698,7 @@ impl Editing {
                 pools,
                 pool_rows,
                 theme,
+                regions,
                 air,
                 objects: objects.collect(),
                 decals: cave

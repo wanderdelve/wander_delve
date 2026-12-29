@@ -195,6 +195,21 @@ struct CaveIn {
     @location(9) looks: vec3<f32>,
     // Its theme's rock variations' rows on its walls, floors and ceilings, or -1.
     @location(10) vary: vec3<f32>,
+    // The region's looks and variations it blends into, each a look and a row packed together
+    // (other_looks, other_vary), and how far it's blended into them.
+    @location(11) other: vec3<f32>,
+    @location(12) mix: f32,
+}
+
+// How a look and a variation's row are packed into one number (ground/caves.rs's OTHER_STEP).
+const OTHER_STEP: f32 = 512.0;
+
+fn other_looks(other: vec3<f32>) -> vec3<f32> {
+    return floor(other / OTHER_STEP + 0.001) - 1.0;
+}
+
+fn other_vary(other: vec3<f32>) -> vec3<f32> {
+    return other - (other_looks(other) + 1.0) * OTHER_STEP - 1.0;
 }
 
 struct CaveOut {
@@ -213,6 +228,8 @@ struct CaveOut {
     @location(8) from_camera: vec3<f32>,
     @location(9) @interpolate(flat) looks: vec3<f32>,
     @location(10) @interpolate(flat) vary: vec3<f32>,
+    @location(11) @interpolate(flat) other: vec3<f32>,
+    @location(12) mix: f32,
 }
 
 @vertex
@@ -233,6 +250,8 @@ fn cave_out(in: CaveIn) -> CaveOut {
     out.ground_color = in.ground_color;
     out.looks = in.looks;
     out.vary = in.vary;
+    out.other = in.other;
+    out.mix = in.mix;
     out.lamp = placed_light(in.light_a, in.light_b, in.at, 1.0);
     return out;
 }
@@ -378,7 +397,12 @@ fn rock_shaded(in: CaveOut, over: vec4<f32>, glow: vec4<f32>) -> vec4<f32> {
     w /= w.x + w.y + w.z;
     // How much of it is floor and ceiling, its looks blending into theirs.
     let f = faced(min(smooth_n.y, facet.y + 0.15));
-    let v = vary_faced(in.vary, in.theme, f);
+    // Into a region, its variation and textures blend over its edge.
+    let blended = in.mix > 0.001;
+    var v = vary_faced(in.vary, in.theme, f);
+    if blended {
+        v = vary_mix(v, vary_faced(other_vary(in.other), in.theme, f), in.mix);
+    }
     let on_rock = stone_shade(in.looks.x, in.at, w, dx, dy, ft, v.sizes.z);
     let on_floor = stone_shade(in.looks.y, in.at, w, dx, dy, ft, v.sizes.z);
     var on_ceiling = on_rock;
@@ -400,7 +424,19 @@ fn rock_shaded(in: CaveOut, over: vec4<f32>, glow: vec4<f32>) -> vec4<f32> {
     // Where floor meets wall, the higher of the two's textures shows first.
     let level = f.x;
     let floored = smoothstep(0.25, 0.75, level + (on_floor.y - on_rock.y) * level * (1.0 - level) * 2.0);
-    let texture = mix(mix(mix(on_rock.x, on_ceiling.x, f.y), on_floor.x, floored), 1.0, to_ground);
+    var textured = mix(mix(on_rock.x, on_ceiling.x, f.y), on_floor.x, floored);
+    let looks_b = other_looks(in.other);
+    if blended && any(looks_b != in.looks) {
+        let b_rock = stone_shade(looks_b.x, in.at, w, dx, dy, ft, v.sizes.z);
+        let b_floor = stone_shade(looks_b.y, in.at, w, dx, dy, ft, v.sizes.z);
+        var b_ceiling = b_rock;
+        if f.y > 0.0 && looks_b.z != looks_b.x {
+            b_ceiling = stone_shade(looks_b.z, in.at, w, dx, dy, ft, v.sizes.z);
+        }
+        let b_floored = smoothstep(0.25, 0.75, level + (b_floor.y - b_rock.y) * level * (1.0 - level) * 2.0);
+        textured = mix(textured, mix(mix(b_rock.x, b_ceiling.x, f.y), b_floor.x, b_floored), in.mix);
+    }
+    let texture = mix(textured, 1.0, to_ground);
     var rock = varied(in.color, v, in.at, smooth_n);
     var vein = vec2<f32>(0.0);
     if v.veins.w > 0.0 {
@@ -450,17 +486,19 @@ struct DecalOut {
     @location(8) from_camera: vec3<f32>,
     @location(9) @interpolate(flat) looks: vec3<f32>,
     @location(10) @interpolate(flat) vary: vec3<f32>,
+    @location(11) @interpolate(flat) other: vec3<f32>,
+    @location(12) mix: f32,
     // Where it is on its picture, its picture's layer and its glow's share; and its glow's colour.
-    @location(11) picture: vec4<f32>,
-    @location(12) @interpolate(flat) glow: vec4<f32>,
+    @location(13) picture: vec4<f32>,
+    @location(14) @interpolate(flat) glow: vec4<f32>,
 }
 
 @vertex
-fn vs_decal(in: CaveIn, @location(11) picture: vec4<f32>, @location(12) glow: vec4<f32>) -> DecalOut {
+fn vs_decal(in: CaveIn, @location(13) picture: vec4<f32>, @location(14) glow: vec4<f32>) -> DecalOut {
     let c = cave_out(in);
     return DecalOut(
         c.clip, c.at, c.theme, c.normal, c.day, c.color, c.ground, c.ground_color, c.lamp,
-        c.from_camera, c.looks, c.vary, picture, glow,
+        c.from_camera, c.looks, c.vary, c.other, c.mix, picture, glow,
     );
 }
 
@@ -478,7 +516,7 @@ fn fs_decal(in: DecalOut) -> @location(0) vec4<f32> {
     }
     let c = CaveOut(
         in.clip, in.at, in.theme, in.normal, in.day, in.color, in.ground, in.ground_color, in.lamp,
-        in.from_camera, in.looks, in.vary,
+        in.from_camera, in.looks, in.vary, in.other, in.mix,
     );
     // The picture's sRGB, as the rock's colour is; what's bright in it is what shines.
     let srgb = to_srgb(over.rgb);

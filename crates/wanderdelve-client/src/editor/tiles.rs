@@ -273,7 +273,7 @@ impl TileSource for Tiles {
         let cave = caves
             .iter()
             .find(|c| in_box(c.air.bounds.map(|v| v as f32), at))?;
-        Some(cave.theme.clone())
+        Some(cave.themed().theme_at(at).clone())
     }
 
     fn cave_decals(&self, slug: &str) -> Vec<wanderdelve_render::ground::cave_decals::Decal> {
@@ -299,19 +299,24 @@ impl TileSource for Tiles {
         if floors != CavesAs::Played {
             let bake = cave.cut_bake();
             return Some(floors_only(
-                mesh_on(self, &in_mouth, bake.meshes(), &cave.theme),
+                mesh_on(self, &in_mouth, bake.meshes(), &cave.themed()),
                 floors,
             ));
         }
         if self.blocks.load(Ordering::Relaxed) {
             let (corners, triangles) = cave.cut(cave.blocks(&self.terrain));
             let blocks = std::iter::once((&corners[..], &triangles[..]));
-            return Some(mesh_on(self, &in_mouth, blocks, &cave.theme));
+            return Some(mesh_on(self, &in_mouth, blocks, &cave.themed()));
         }
         let bake = cave.cut_bake();
         let backs = cave.backs(&bake);
         let backs = std::iter::once((&backs.0[..], &backs.1[..]));
-        Some(mesh_on(self, &in_mouth, bake.meshes().chain(backs), &cave.theme))
+        Some(mesh_on(
+            self,
+            &in_mouth,
+            bake.meshes().chain(backs),
+            &cave.themed(),
+        ))
     }
 
     fn cave_water(&self, tile: (i64, i64)) -> Vec<([f64; 2], wanderdelve_ground::cave_pools::Wet)> {

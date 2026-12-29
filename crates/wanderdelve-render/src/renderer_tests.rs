@@ -883,6 +883,8 @@ impl crate::ground::TileSource for FarCave {
             ground_color: [0.3; 3],
             looks: [-1.0; 3],
             vary: [-1.0; 3],
+            other: [0.0; 3],
+            mix: 0.0,
         };
         Some(corners.into_iter().map(vertex).collect())
     }
@@ -4402,6 +4404,75 @@ fn a_cave_theme_draws_its_floors_as_it_sets_them_apart_from_its_walls() {
     let on_floor = redness(false, floor, "cave-faced-floor");
     let on_wall = redness(true, wall, "cave-faced-wall");
     assert!(on_floor > on_wall + 20.0, "floor {on_floor}, wall {on_wall}");
+}
+
+/// `FarCave`'s floor blending east into a region blotted red.
+struct RegionedCave;
+
+impl crate::ground::TileSource for RegionedCave {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        FarCave.tile(tx, tz)
+    }
+    fn caves(&self) -> Vec<crate::ground::tiles::CaveNetwork> {
+        FarCave.caves()
+    }
+    fn cave_mesh(&self, slug: &str) -> Option<Vec<crate::ground::caves::CaveVertex>> {
+        use wanderdelve_ground::cave_themes::{Patches, Variation};
+        let mut hot = CaveTheme::plain(false);
+        hot.variation = Variation {
+            patches: Some(Patches {
+                color: [220, 30, 20],
+                size: 6.0,
+                share: 0.9,
+            }),
+            ..Default::default()
+        };
+        let ids = crate::ground::caves::variation_ids(&hot);
+        let mut mesh = FarCave.cave_mesh(slug)?;
+        for v in &mut mesh {
+            v.other = ids.map(|id| crate::ground::caves::other_of(-1.0, id));
+            v.mix = if v.at[0] > FAR[0] { 1.0 } else { 0.0 };
+        }
+        Some(mesh)
+    }
+    fn cave_air(&self, x: f64, z: f64) -> Vec<[f64; 2]> {
+        FarCave.cave_air(x, z)
+    }
+    fn near_caves(&self, x: f64, z: f64) -> bool {
+        FarCave.near_caves(x, z)
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_cave_region_draws_its_theme_blending_from_the_networks_own() {
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(RegionedCave));
+    let camera = Camera {
+        at: Vec3::from(FAR) + Vec3::new(0.0, 12.0, 0.0),
+        heading: 0.0,
+        tilt: -89.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    let image = shot(&gpu, &mut renderer, &camera, "cave-region");
+    let redness = |xs: std::ops::Range<u32>| {
+        let n = xs.len() as f64 * 100.0;
+        let red: f64 = (40..140)
+            .flat_map(|y| xs.clone().map(move |x| (x, y)))
+            .map(|(x, y)| {
+                let p = image.get_pixel(x, y).0;
+                f64::from(p[0]) - f64::from(p[1])
+            })
+            .sum();
+        red / n
+    };
+    let (west, east) = (redness(20..100), redness(220..300));
+    assert!(
+        (west - east).abs() > 10.0,
+        "one side's blotted: west {west}, east {east}"
+    );
 }
 
 #[test]

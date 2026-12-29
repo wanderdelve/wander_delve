@@ -12,6 +12,7 @@ pub mod biome_assets;
 mod biomes;
 mod cache;
 pub mod cave_pools;
+pub mod cave_regions;
 pub mod cave_themes;
 mod cavemesh;
 mod caves;
