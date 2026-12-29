@@ -1,6 +1,6 @@
 use serde_json::{Map, Value, json};
 
-use crate::look::{BodyBase, CHOICES, COLORS, OTHER_EYE, Rule, SLIDERS, set_other_eye};
+use crate::person_look::{BodyBase, CHOICES, COLORS, OTHER_EYE, Rule, SLIDERS, set_other_eye};
 
 fn origin_look(json: &str) -> Map<String, Value> {
     let origin: Value = serde_json::from_str(json).unwrap();

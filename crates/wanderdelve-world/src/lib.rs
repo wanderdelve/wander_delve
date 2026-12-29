@@ -41,6 +41,9 @@ pub mod names;
 #[cfg(test)]
 mod names_tests;
 mod objectkinds;
+pub mod person_look;
+#[cfg(test)]
+mod person_look_tests;
 pub mod professions;
 pub mod quests;
 #[cfg(test)]

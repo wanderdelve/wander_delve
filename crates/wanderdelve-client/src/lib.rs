@@ -227,8 +227,6 @@ mod log_tests;
 #[cfg(test)]
 mod log_view_tests;
 #[cfg(test)]
-mod look_tests;
-#[cfg(test)]
 mod loot_tests;
 #[cfg(test)]
 mod mail_tests;

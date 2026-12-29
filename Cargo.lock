@@ -6211,6 +6211,7 @@ dependencies = [
 name = "wanderdelve-world"
 version = "0.1.0"
 dependencies = [
+ "fastrand",
  "serde",
  "serde_json",
  "sha2",
