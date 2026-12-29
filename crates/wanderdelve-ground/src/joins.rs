@@ -99,6 +99,9 @@ impl Style {
             floor_texture,
             atmosphere: None,
             variation: Default::default(),
+            floors: None,
+            walls: None,
+            ceilings: None,
             scatters: Vec::new(),
             clutter: Vec::new(),
         }

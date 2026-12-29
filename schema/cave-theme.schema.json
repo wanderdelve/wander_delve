@@ -138,9 +138,38 @@
     "sheen": {
       "$ref": "#/$defs/share",
       "description": "how wet its rock shines at glancing angles; 1 for smooth grain and 0 for the others where left out"
+    },
+    "floors": {
+      "$ref": "#/$defs/facing",
+      "description": "what's set apart on rock facing up, as floors do, over what the theme says for all; walls and ceilings blend into it by how their rock faces"
+    },
+    "walls": {
+      "$ref": "#/$defs/facing",
+      "description": "what's set apart on rock facing to a side, as floors is"
+    },
+    "ceilings": {
+      "$ref": "#/$defs/facing",
+      "description": "what's set apart on rock facing down, as floors is"
     }
   },
   "$defs": {
+    "facing": {
+      "type": "object",
+      "description": "a theme's look on one facing of its rock: each part given in place of the theme's own, the rest as the theme has it",
+      "additionalProperties": false,
+      "properties": {
+        "color": {"$ref": "#/$defs/rgb", "description": "its colour, sRGB, in place of rock or floor"},
+        "grain": {"$ref": "#/properties/grain"},
+        "texture": {"type": "string", "minLength": 1, "description": "its ground texture, a grounds asset's name, in place of rockTexture or floorTexture"},
+        "strata": {"$ref": "#/properties/strata"},
+        "streaks": {"$ref": "#/properties/streaks"},
+        "patches": {"$ref": "#/properties/patches"},
+        "veins": {"$ref": "#/properties/veins"},
+        "contrast": {"$ref": "#/properties/contrast"},
+        "wear": {"$ref": "#/properties/wear"},
+        "sheen": {"$ref": "#/properties/sheen"}
+      }
+    },
     "where": {
       "type": "object",
       "description": "the surfaces it goes on, and conditions, each a list of bands in feet: none outside them all",

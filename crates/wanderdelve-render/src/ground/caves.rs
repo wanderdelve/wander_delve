@@ -5,7 +5,7 @@
 //! and near the ground the day's light and the ground's colour on it, fading `DAY_FT` down.
 
 use bytemuck::{Pod, Zeroable};
-use wanderdelve_ground::cave_themes::CaveTheme;
+use wanderdelve_ground::cave_themes::{CaveTheme, Face, Faced, Variation};
 
 use crate::looks::LOOKS;
 
@@ -23,7 +23,7 @@ const WALK_DEG: f64 = 50.0;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub struct CaveVertex {
     pub at: [f32; 3],
-    /// Its stone's grain, its number among `cave_themes::GRAINS`.
+    /// Its stone's grain, its number among `cave_themes::GRAINS`: its triangle's facing's.
     pub theme: f32,
     pub normal: [f32; 3],
     /// How much of the day reaches it, 0 to 1: 1 at the ground, 0 `DAY_FT` under.
@@ -35,10 +35,11 @@ pub struct CaveVertex {
     pub ground: f32,
     /// The ground's colour near it, sRGB.
     pub ground_color: [f32; 3],
-    /// Looks with the textures of its rock and its floors, by id, or -1 for none.
-    pub looks: [f32; 2],
-    /// Its theme's rock variation, its row among `variations()`, or -1 for none.
-    pub vary: f32,
+    /// Looks with the textures of its theme's walls, floors and ceilings, by id, or -1 for none.
+    pub looks: [f32; 3],
+    /// Its theme's rock variations on its walls, floors and ceilings, their rows among
+    /// `variations()`, or -1 for none.
+    pub vary: [f32; 3],
 }
 
 /// How many themes' rock variations the cave shader tells apart; a theme past them is drawn plain.
@@ -54,9 +55,13 @@ pub type VariationRow = [[f32; 4]; 8];
 /// Every theme's rock variation the meshes made so far have needed, each once, a row each.
 static VARIATIONS: std::sync::Mutex<Vec<VariationRow>> = std::sync::Mutex::new(Vec::new());
 
-/// The rock variation `theme` is drawn with.
+/// The rock variation `theme` is drawn with where it sets nothing apart.
 pub fn variation_row(theme: &CaveTheme) -> VariationRow {
-    let v = &theme.variation;
+    row_of(&theme.variation, theme.grain_number())
+}
+
+/// The rock variation `v` is drawn with on stone of grain `grain`.
+fn row_of(v: &Variation, grain: usize) -> VariationRow {
     let unit = |c: [u8; 3]| c.map(|v| f32::from(v) / 255.0);
     let with = |c: [u8; 3], amount: f64| {
         let [r, g, b] = unit(c);
@@ -67,7 +72,7 @@ pub fn variation_row(theme: &CaveTheme) -> VariationRow {
     let patches = v.patches.as_ref().map_or([0.0; 4], |p| with(p.color, p.share));
     let every = v.strata.as_ref().map_or(6.0, |s| s.every.max(0.5));
     let size = v.patches.as_ref().map_or(8.0, |p| p.size.max(0.5));
-    let smooth = theme.grain_number() == 1;
+    let smooth = grain == 1;
     let sheen = v.sheen.unwrap_or(if smooth { 1.0 } else { 0.0 });
     let contrast = v.contrast.unwrap_or(0.65);
     let wear = v.wear.unwrap_or(1.2);
@@ -84,10 +89,22 @@ pub fn variation_row(theme: &CaveTheme) -> VariationRow {
     ]
 }
 
-/// The row `theme`'s rock variation has among `variations()`, given one if it hasn't yet, or -1
-/// where there's no room left.
+/// The row `theme`'s rock variation has among `variations()` where it sets nothing apart, given
+/// one if it hasn't yet, or -1 where there's no room left.
 pub fn variation_id(theme: &CaveTheme) -> f32 {
-    let row = variation_row(theme);
+    id_of(variation_row(theme))
+}
+
+/// The rows `theme`'s rock variations on its walls, floors and ceilings have among
+/// `variations()`, each as `variation_id` gives it.
+pub fn variation_ids(theme: &CaveTheme) -> [f32; 3] {
+    Face::ALL.map(|face| {
+        let faced = theme.faced(face);
+        id_of(row_of(&faced.variation, faced.grain))
+    })
+}
+
+fn id_of(row: VariationRow) -> f32 {
     let mut all = VARIATIONS.lock().unwrap();
     if let Some(at) = all.iter().position(|r| *r == row) {
         return at as f32;
@@ -114,12 +131,24 @@ pub trait CaveGround {
     fn color_at(&self, x: f64, z: f64) -> [f32; 3];
 }
 
-/// Looks with the textures of `theme`'s rock and its floors, by id, or -1 for none.
-pub(crate) fn looks_of(theme: &CaveTheme) -> [f32; 2] {
-    theme.textures().map(|names| {
-        let look = names.into_iter().flatten().find_map(|n| LOOKS.with_texture(n));
+/// Looks with the textures of `theme`'s walls, floors and ceilings, by id, or -1 for none.
+pub(crate) fn looks_of(theme: &CaveTheme) -> [f32; 3] {
+    Face::ALL.map(|face| {
+        let textures = theme.faced(face).textures;
+        let look = textures.iter().flatten().find_map(|n| LOOKS.with_texture(n));
         look.map_or(-1.0, |id| id as f32)
     })
+}
+
+/// Which way a surface faces, by its unit normal's y, where up is `up` or more.
+fn face_of(y: f64, up: f64) -> Face {
+    if y >= up {
+        Face::Floor
+    } else if y <= -up {
+        Face::Ceiling
+    } else {
+        Face::Wall
+    }
 }
 
 /// A network's mesh, its sections each given as positions (three numbers a corner, continent
@@ -130,9 +159,10 @@ pub fn cave_mesh<'a>(
     ground: &dyn CaveGround,
 ) -> Vec<CaveVertex> {
     let walk_up = WALK_DEG.to_radians().cos();
-    let (rock, floor, grain) = (theme.rock, theme.floor, theme.grain_number());
+    let faced: Vec<Faced> = Face::ALL.iter().map(|&f| theme.faced(f)).collect();
+    let on = |face: Face| &faced[Face::ALL.iter().position(|&f| f == face).unwrap_or(0)];
     let looks = looks_of(theme);
-    let vary = variation_id(theme);
+    let vary = variation_ids(theme);
     let unit = |c: [u8; 3]| c.map(|v| f32::from(v) / 255.0);
     let mut out = Vec::new();
     for (p, indices) in sections {
@@ -153,6 +183,7 @@ pub fn cave_mesh<'a>(
                     .height_at(mid[0], mid[2])
                     .is_some_and(|g| (g - mid[1]).abs() <= ALONG_FT)
                 && face_up(p, a, b, c) >= ALONG_UP;
+            let grain = on(face_of(face_up(p, a, b, c), walk_up)).grain;
             for v in [a, b, c] {
                 let [x, y, z] = at(v);
                 let normal = normals[v];
@@ -164,10 +195,8 @@ pub fn cave_mesh<'a>(
                 };
                 let color = if along {
                     linear(near)
-                } else if f64::from(normal[1]) >= walk_up {
-                    unit(floor)
                 } else {
-                    unit(rock)
+                    unit(on(face_of(f64::from(normal[1]), walk_up)).color)
                 };
                 out.push(CaveVertex {
                     at: [x as f32, y as f32, z as f32],
@@ -231,7 +260,7 @@ pub fn floors_only(mesh: Vec<CaveVertex>, how: CavesAs) -> Vec<CaveVertex> {
                 day: 1.0,
                 color: tint.map_or(own, linear),
                 ground: 1.0,
-                looks: [-1.0, -1.0],
+                looks: [-1.0; 3],
                 ..*v
             });
         }

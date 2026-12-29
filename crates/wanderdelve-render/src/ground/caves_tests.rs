@@ -128,6 +128,9 @@ fn a_themes_colours_and_grain_are_its_own() {
         floor_texture: Some("nothing-like-it".into()),
         atmosphere: None,
         variation: Default::default(),
+        floors: None,
+        walls: None,
+        ceilings: None,
         scatters: Vec::new(),
         clutter: Vec::new(),
     };
@@ -136,7 +139,7 @@ fn a_themes_colours_and_grain_are_its_own() {
     assert_eq!(mesh[0].color, [0.0, 0.0, 1.0], "the floor");
     assert_eq!(mesh[3].color, [1.0, 0.0, 0.0], "the wall");
     let texture = |look: f32| LOOKS.textures[usize::from(LOOKS.texture[look as usize])].as_str();
-    let [rock, floor] = mesh[0].looks;
+    let [rock, floor, _] = mesh[0].looks;
     assert_eq!(texture(rock), "ice");
     assert_eq!(
         texture(floor),
@@ -176,7 +179,7 @@ fn floors_only_keeps_what_a_mob_stands_on_lit_as_the_ground() {
     assert!(
         floors
             .iter()
-            .all(|v| v.ground == 1.0 && v.day == 1.0 && v.looks == [-1.0, -1.0])
+            .all(|v| v.ground == 1.0 && v.day == 1.0 && v.looks == [-1.0; 3])
     );
     assert_eq!(drawn(65.0, CavesAs::Floors).len(), 3, "a mob climbs 65°");
     assert!(drawn(75.0, CavesAs::Floors).is_empty(), "nobody stands on 75°");
@@ -248,5 +251,53 @@ fn a_themes_rock_variation_gets_a_row_shared_by_every_theme_varied_alike() {
     assert_eq!(variations()[id as usize], row);
     let (p, i) = floor_and_wall(10.0, -40.0);
     let mesh = cave_mesh(std::iter::once((p.as_slice(), i.as_slice())), &basalt, &Flat);
-    assert!(mesh.iter().all(|v| v.vary == id));
+    assert!(mesh.iter().all(|v| v.vary == [id; 3]));
+}
+
+#[test]
+fn a_theme_draws_its_floors_walls_and_ceilings_each_as_it_sets_them_apart() {
+    use wanderdelve_ground::cave_themes::{Facing, Variation};
+    let mut theme = CaveTheme::plain(false);
+    theme.floors = Some(Facing {
+        color: Some([0, 255, 0]),
+        grain: Some("smooth".into()),
+        texture: Some("ice".into()),
+        variation: Variation {
+            wear: Some(1.0),
+            ..Default::default()
+        },
+    });
+    theme.ceilings = Some(Facing {
+        color: Some([255, 0, 255]),
+        ..Default::default()
+    });
+    let (mut p, mut i) = floor_and_wall(10.0, -40.0);
+    // And a ceiling facing down over them.
+    p.extend([10.0, -30.0, 0.0, 14.0, -30.0, 0.0, 10.0, -30.0, 4.0]);
+    i.extend([6, 7, 8]);
+    let mesh = cave_mesh(std::iter::once((p.as_slice(), i.as_slice())), &theme, &Flat);
+    assert!(mesh[6].normal[1] < -0.99, "the ceiling faces down");
+    let colors: Vec<[f32; 3]> = [0, 3, 6].iter().map(|&k| mesh[k].color).collect();
+    assert_eq!(colors, [[0.0, 1.0, 0.0], [110.0 / 255.0; 3], [1.0, 0.0, 1.0]]);
+    assert_eq!(
+        [0, 3, 6].map(|k| mesh[k].theme),
+        [1.0, 0.0, 0.0],
+        "the floor's own grain"
+    );
+    let texture = |look: f32| LOOKS.textures[usize::from(LOOKS.texture[look as usize])].as_str();
+    let [wall, floor, ceiling] = mesh[0].looks;
+    assert_eq!(
+        [texture(wall), texture(floor), texture(ceiling)],
+        ["slab", "ice", "slab"]
+    );
+    let [walls, floors, ceilings] = mesh[0].vary;
+    assert_eq!(walls, variation_id(&CaveTheme::plain(false)));
+    assert_eq!(ceilings, walls, "a ceiling varied as the rest");
+    assert_ne!(floors, walls);
+    assert_eq!(variations()[floors as usize][4][0], 1.0, "the floor's own wear");
+    assert_eq!(variations()[floors as usize][3][3], 1.0, "smooth grain shines");
+    assert!(
+        mesh.iter()
+            .all(|v| v.vary == mesh[0].vary && v.looks == mesh[0].looks)
+    );
 }

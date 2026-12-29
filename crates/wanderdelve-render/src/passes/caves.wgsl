@@ -51,6 +51,12 @@ const FACING = vec2<f32>(0.25, 0.55);
 const VEIN_CELLS: f32 = 6.0;
 const VEIN_REACH: f32 = 0.5;
 
+// How much of rock whose normal's y is `y` is a floor and a ceiling, the rest being wall: the
+// floor's texture and look start where FLOOR_FROM says, and the ceiling's as far the other way.
+fn faced(y: f32) -> vec2<f32> {
+    return vec2<f32>(smoothstep(FLOOR_FROM.x, FLOOR_FROM.y, y), smoothstep(FLOOR_FROM.x, FLOOR_FROM.y, -y));
+}
+
 // A theme's rock variation: strata, streaks and patches, each a colour (sRGB 0 to 1) and how much
 // of it there is; strata's spacing, patches' size, its contrast and its sheen; and its wear.
 struct Vary {
@@ -64,6 +70,37 @@ struct Vary {
     veins: vec4<f32>,
     vein_sizes: vec4<f32>,
     glow: vec3<f32>,
+}
+
+// The variation of rows `ids`, a theme's on its walls, floors and ceilings, blended by how much of
+// the rock is floor and ceiling in `f`.
+fn vary_faced(ids: vec3<f32>, theme: f32, f: vec2<f32>) -> Vary {
+    let wall = vary_of(ids.x, theme);
+    if all(ids == vec3<f32>(ids.x)) {
+        return wall;
+    }
+    var v = wall;
+    if f.x > 0.0 {
+        v = vary_mix(v, vary_of(ids.y, theme), f.x);
+    }
+    if f.y > 0.0 {
+        v = vary_mix(v, vary_of(ids.z, theme), f.y);
+    }
+    return v;
+}
+
+// Variation a, `t` of the way to b, each part blended.
+fn vary_mix(a: Vary, b: Vary, t: f32) -> Vary {
+    return Vary(
+        mix(a.strata, b.strata, t),
+        mix(a.streaks, b.streaks, t),
+        mix(a.patches, b.patches, t),
+        mix(a.sizes, b.sizes, t),
+        mix(a.wear, b.wear, t),
+        mix(a.veins, b.veins, t),
+        mix(a.vein_sizes, b.vein_sizes, t),
+        mix(a.glow, b.glow, t),
+    );
 }
 
 // Row `id`'s variation, or none, as smooth grain has a sheen and the rest don't, for -1.
@@ -154,10 +191,10 @@ struct CaveIn {
     // The placed lights' amounts by channel (lighting/caves.rs).
     @location(7) light_a: vec4<f32>,
     @location(8) light_b: vec4<f32>,
-    // The looks whose textures its rock and floors have, or -1.
-    @location(9) looks: vec2<f32>,
-    // Its theme's rock variation's row, or -1.
-    @location(10) vary: f32,
+    // The looks whose textures its theme's walls, floors and ceilings have, or -1.
+    @location(9) looks: vec3<f32>,
+    // Its theme's rock variations' rows on its walls, floors and ceilings, or -1.
+    @location(10) vary: vec3<f32>,
 }
 
 struct CaveOut {
@@ -174,8 +211,8 @@ struct CaveOut {
     // Where it is from the camera. Which way a face points is worked out from this: far out on a
     // continent, places are too coarse to tell two pixels apart up close.
     @location(8) from_camera: vec3<f32>,
-    @location(9) @interpolate(flat) looks: vec2<f32>,
-    @location(10) @interpolate(flat) vary: f32,
+    @location(9) @interpolate(flat) looks: vec3<f32>,
+    @location(10) @interpolate(flat) vary: vec3<f32>,
 }
 
 @vertex
@@ -339,9 +376,15 @@ fn rock_shaded(in: CaveOut, over: vec4<f32>, glow: vec4<f32>) -> vec4<f32> {
     let facing = smoothstep(vec3<f32>(FACING.x), vec3<f32>(FACING.y), abs(facet));
     var w = pow(abs(smooth_n), vec3<f32>(4.0)) * facing + pow(abs(facet), vec3<f32>(8.0)) * 0.01;
     w /= w.x + w.y + w.z;
-    let v = vary_of(in.vary, in.theme);
+    // How much of it is floor and ceiling, its looks blending into theirs.
+    let f = faced(min(smooth_n.y, facet.y + 0.15));
+    let v = vary_faced(in.vary, in.theme, f);
     let on_rock = stone_shade(in.looks.x, in.at, w, dx, dy, ft, v.sizes.z);
     let on_floor = stone_shade(in.looks.y, in.at, w, dx, dy, ft, v.sizes.z);
+    var on_ceiling = on_rock;
+    if f.y > 0.0 && in.looks.z != in.looks.x {
+        on_ceiling = stone_shade(in.looks.z, in.at, w, dx, dy, ft, v.sizes.z);
+    }
     if in.ground > 0.5 {
         // Along the ground in a mouth: drawn as the ground, lit by the day.
         let ground = select(in.color, pow(over.rgb, vec3<f32>(2.2)), decal);
@@ -355,9 +398,9 @@ fn rock_shaded(in: CaveOut, over: vec4<f32>, glow: vec4<f32>) -> vec4<f32> {
     // By a mouth's lip, the rock takes on the ground's colour, and its grain fades.
     let to_ground = clamp(in.day * (0.5 - lip_noise(in.at)), 0.0, 1.0);
     // Where floor meets wall, the higher of the two's textures shows first.
-    let level = smoothstep(FLOOR_FROM.x, FLOOR_FROM.y, min(smooth_n.y, facet.y + 0.15));
+    let level = f.x;
     let floored = smoothstep(0.25, 0.75, level + (on_floor.y - on_rock.y) * level * (1.0 - level) * 2.0);
-    let texture = mix(mix(on_rock.x, on_floor.x, floored), 1.0, to_ground);
+    let texture = mix(mix(mix(on_rock.x, on_ceiling.x, f.y), on_floor.x, floored), 1.0, to_ground);
     var rock = varied(in.color, v, in.at, smooth_n);
     var vein = vec2<f32>(0.0);
     if v.veins.w > 0.0 {
@@ -405,8 +448,8 @@ struct DecalOut {
     @location(6) ground_color: vec3<f32>,
     @location(7) lamp: vec3<f32>,
     @location(8) from_camera: vec3<f32>,
-    @location(9) @interpolate(flat) looks: vec2<f32>,
-    @location(10) @interpolate(flat) vary: f32,
+    @location(9) @interpolate(flat) looks: vec3<f32>,
+    @location(10) @interpolate(flat) vary: vec3<f32>,
     // Where it is on its picture, its picture's layer and its glow's share; and its glow's colour.
     @location(11) picture: vec4<f32>,
     @location(12) @interpolate(flat) glow: vec4<f32>,

@@ -32,6 +32,13 @@ pub struct CaveTheme {
     /// How its rock varies, and how its stone's drawn.
     #[serde(flatten)]
     pub variation: Variation,
+    /// What's set apart on its floors, its walls and its ceilings, over what it says for all.
+    #[serde(default)]
+    pub floors: Option<Facing>,
+    #[serde(default)]
+    pub walls: Option<Facing>,
+    #[serde(default)]
+    pub ceilings: Option<Facing>,
     /// What an editor's fill places over its networks' floors, ledges, walls and ceilings.
     #[serde(default)]
     pub scatters: Vec<CaveScatter>,
@@ -120,6 +127,44 @@ pub struct CaveWhere {
     pub cliff_foot: Option<Bands>,
 }
 
+/// Which way rock faces: up, as a floor; to a side, as a wall; or down, as a ceiling.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Face {
+    Floor,
+    Wall,
+    Ceiling,
+}
+
+impl Face {
+    /// Each, in the order a cave's mesh and shader keep them: walls, floors, ceilings.
+    pub const ALL: [Face; 3] = [Face::Wall, Face::Floor, Face::Ceiling];
+}
+
+/// What a theme sets apart on one facing: its colour, sRGB, its stone's grain, its ground texture
+/// by name, and any of how its rock varies, each over the theme's own where it's given.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Facing {
+    #[serde(default)]
+    pub color: Option<[u8; 3]>,
+    #[serde(default)]
+    pub grain: Option<String>,
+    #[serde(default)]
+    pub texture: Option<String>,
+    #[serde(flatten)]
+    pub variation: Variation,
+}
+
+/// How a theme draws one facing of its rock: its colour, sRGB, its grain's number among `GRAINS`,
+/// its ground textures by name, the best first, and how it varies.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Faced {
+    pub color: [u8; 3],
+    pub grain: usize,
+    pub textures: [Option<String>; 2],
+    pub variation: Variation,
+}
+
 /// The surfaces a cave scatter can go on.
 pub const SURFACES: [&str; 4] = ["floor", "ledge", "wall", "ceiling"];
 
@@ -149,6 +194,24 @@ pub struct Variation {
     /// where it says none.
     #[serde(default)]
     pub sheen: Option<f64>,
+}
+
+impl Variation {
+    /// Itself, with each part `over` gives in place of its own.
+    pub fn under(&self, over: &Variation) -> Variation {
+        fn pick<T: Clone>(over: &Option<T>, own: &Option<T>) -> Option<T> {
+            over.clone().or_else(|| own.clone())
+        }
+        Variation {
+            strata: pick(&over.strata, &self.strata),
+            streaks: pick(&over.streaks, &self.streaks),
+            patches: pick(&over.patches, &self.patches),
+            veins: pick(&over.veins, &self.veins),
+            contrast: pick(&over.contrast, &self.contrast),
+            wear: pick(&over.wear, &self.wear),
+            sheen: pick(&over.sheen, &self.sheen),
+        }
+    }
 }
 
 /// Strata: bands `every` feet apart on average, `strength` of the way to their colour, sRGB.
@@ -255,6 +318,9 @@ impl CaveTheme {
             floor_texture: None,
             atmosphere: None,
             variation: Variation::default(),
+            floors: None,
+            walls: None,
+            ceilings: None,
             scatters: Vec::new(),
             clutter: Vec::new(),
         }
@@ -262,7 +328,41 @@ impl CaveTheme {
 
     /// Its grain's number among `GRAINS`, the first for one that isn't.
     pub fn grain_number(&self) -> usize {
-        GRAINS.iter().position(|g| *g == self.grain).unwrap_or(0)
+        grain_number(&self.grain)
+    }
+
+    /// What it sets apart on `face`, if anything.
+    pub fn facing(&self, face: Face) -> Option<&Facing> {
+        match face {
+            Face::Floor => self.floors.as_ref(),
+            Face::Wall => self.walls.as_ref(),
+            Face::Ceiling => self.ceilings.as_ref(),
+        }
+    }
+
+    /// How it draws `face` of its rock: what it sets apart there, over what it says for all, its
+    /// floors in its floor colour and texture and the rest in its rock's.
+    pub fn faced(&self, face: Face) -> Faced {
+        let apart = self.facing(face);
+        let grain = apart
+            .and_then(|f| f.grain.as_deref())
+            .map_or(self.grain_number(), grain_number);
+        let floor = face == Face::Floor;
+        let (own_color, own_texture) = if floor {
+            (self.floor, &self.floor_texture)
+        } else {
+            (self.rock, &self.rock_texture)
+        };
+        let by_grain = GRAIN_TEXTURES[grain][usize::from(floor)];
+        let named = apart
+            .and_then(|f| f.texture.clone())
+            .or_else(|| own_texture.clone());
+        Faced {
+            color: apart.and_then(|f| f.color).unwrap_or(own_color),
+            grain,
+            textures: [named, Some(by_grain.to_string())],
+            variation: apart.map_or_else(|| self.variation.clone(), |f| self.variation.under(&f.variation)),
+        }
     }
 
     /// The ground textures on its rock and on its floors, the best first: those it names, then its
@@ -274,6 +374,11 @@ impl CaveTheme {
             [self.floor_texture.as_deref(), floor],
         ]
     }
+}
+
+/// Grain `name`'s number among `GRAINS`, the first for one that isn't.
+fn grain_number(name: &str) -> usize {
+    GRAINS.iter().position(|g| *g == name).unwrap_or(0)
 }
 
 /// Cave theme `name` in `set`, as package `own` names it, a bare id being its own. None for one
@@ -338,6 +443,41 @@ mod tests {
             ice.textures(),
             [[Some("ice"), Some("slab")], [None, Some("stony")]]
         );
+    }
+
+    #[test]
+    fn a_theme_sets_apart_what_it_says_on_its_floors_walls_and_ceilings() {
+        let read = |json: &str| serde_json::from_str::<CaveTheme>(json).unwrap();
+        let lava = read(
+            r#"{"rock":[1,2,3],"floor":[4,5,6],"grain":"jagged","floorTexture":"cracked",
+            "veins":{"color":[120,30,10],"glow":{"color":[255,110,30]}},"strata":{"color":[9,9,9]},
+            "floors":{"veins":{"color":[60,20,10],"width":0.01},"wear":1},
+            "ceilings":{"color":[20,20,20],"grain":"smooth","texture":"ice","strata":{"color":[7,7,7]}}}"#,
+        );
+        let floor = lava.faced(Face::Floor);
+        assert_eq!((floor.color, floor.grain), ([4, 5, 6], 0));
+        assert_eq!(floor.textures, [Some("cracked".into()), Some("stony".into())]);
+        let veins = floor.variation.veins.as_ref().unwrap();
+        assert_eq!(
+            (veins.color, veins.width, veins.glow.clone()),
+            ([60, 20, 10], 0.01, None)
+        );
+        assert_eq!(floor.variation.wear, Some(1.0));
+        assert_eq!(
+            floor.variation.strata, lava.variation.strata,
+            "kept where it says nothing"
+        );
+
+        let wall = lava.faced(Face::Wall);
+        assert_eq!((wall.color, wall.grain), ([1, 2, 3], 0));
+        assert_eq!(wall.textures, [None, Some("slab".into())]);
+        assert_eq!(wall.variation, lava.variation);
+
+        let ceiling = lava.faced(Face::Ceiling);
+        assert_eq!((ceiling.color, ceiling.grain), ([20, 20, 20], 1));
+        assert_eq!(ceiling.textures, [Some("ice".into()), Some("layered".into())]);
+        assert_eq!(ceiling.variation.strata.unwrap().color, [7, 7, 7]);
+        assert_eq!(ceiling.variation.veins, lava.variation.veins);
     }
 
     #[test]

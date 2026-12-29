@@ -881,8 +881,8 @@ impl crate::ground::TileSource for FarCave {
             color: [0.6; 3],
             ground: 0.0,
             ground_color: [0.3; 3],
-            looks: [-1.0; 2],
-            vary: -1.0,
+            looks: [-1.0; 3],
+            vary: [-1.0; 3],
         };
         Some(corners.into_iter().map(vertex).collect())
     }
@@ -926,8 +926,8 @@ impl crate::ground::TileSource for DecalCave {
                 normal: n.to_array(),
                 color: [0.55; 3],
                 ground_color: [0.3; 3],
-                looks: [-1.0; 2],
-                vary: -1.0,
+                looks: [-1.0; 3],
+                vary: [-1.0; 3],
                 ..Default::default()
             }
         };
@@ -4309,6 +4309,53 @@ impl crate::ground::TileSource for VariedWall {
         for v in &mut mesh {
             v.at = [v.at[0], FAR[1] + (v.at[2] - FAR[2] + 40.0) / 2.0, FAR[2]];
             v.normal = [0.0, 0.0, -1.0];
+            v.vary = [vary; 3];
+        }
+        Some(mesh)
+    }
+    fn cave_air(&self, x: f64, z: f64) -> Vec<[f64; 2]> {
+        FarCave.cave_air(x, z)
+    }
+    fn near_caves(&self, x: f64, z: f64) -> bool {
+        FarCave.near_caves(x, z)
+    }
+}
+
+/// `FarCave` drawn in a theme whose floors alone are blotted red, as its floor or, standing up, as
+/// a wall facing south like `VariedWall`'s.
+struct FacedCave {
+    wall: bool,
+}
+
+impl crate::ground::TileSource for FacedCave {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        FarCave.tile(tx, tz)
+    }
+    fn caves(&self) -> Vec<crate::ground::tiles::CaveNetwork> {
+        FarCave.caves()
+    }
+    fn cave_mesh(&self, slug: &str) -> Option<Vec<crate::ground::caves::CaveVertex>> {
+        use wanderdelve_ground::cave_themes::{Facing, Patches, Variation};
+        let mut theme = CaveTheme::plain(false);
+        let patches = Some(Patches {
+            color: [220, 30, 20],
+            size: 6.0,
+            share: 0.9,
+        });
+        theme.floors = Some(Facing {
+            variation: Variation {
+                patches,
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        let vary = crate::ground::caves::variation_ids(&theme);
+        let mut mesh = FarCave.cave_mesh(slug)?;
+        for v in &mut mesh {
+            if self.wall {
+                v.at = [v.at[0], FAR[1] + (v.at[2] - FAR[2] + 40.0) / 2.0, FAR[2]];
+                v.normal = [0.0, 0.0, -1.0];
+            }
             v.vary = vary;
         }
         Some(mesh)
@@ -4319,6 +4366,42 @@ impl crate::ground::TileSource for VariedWall {
     fn near_caves(&self, x: f64, z: f64) -> bool {
         FarCave.near_caves(x, z)
     }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_cave_theme_draws_its_floors_as_it_sets_them_apart_from_its_walls() {
+    let gpu = Gpu::headless().unwrap();
+    let redness = |wall: bool, camera: Camera, name: &str| {
+        let mut renderer = Renderer::new(&gpu);
+        renderer.ground = Some(std::sync::Arc::new(FacedCave { wall }));
+        let image = shot(&gpu, &mut renderer, &camera, name);
+        let pixels = (40..140).flat_map(|y| (60..260).map(move |x| (x, y)));
+        let red: f64 = pixels
+            .map(|(x, y)| {
+                let p = image.get_pixel(x, y).0;
+                f64::from(p[0]) - f64::from(p[1])
+            })
+            .sum();
+        red / 20000.0
+    };
+    let floor = Camera {
+        at: Vec3::from(FAR) + Vec3::new(0.0, 12.0, 0.0),
+        heading: 0.0,
+        tilt: -89.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    let wall = Camera {
+        at: Vec3::from(FAR) + Vec3::new(0.0, 20.0, -30.0),
+        heading: 0.0,
+        tilt: 0.0,
+        fov: 70.0,
+        aspect: 320.0 / 180.0,
+    };
+    let on_floor = redness(false, floor, "cave-faced-floor");
+    let on_wall = redness(true, wall, "cave-faced-wall");
+    assert!(on_floor > on_wall + 20.0, "floor {on_floor}, wall {on_wall}");
 }
 
 #[test]
