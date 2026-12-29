@@ -72,7 +72,7 @@ pub const FLESH: [&str; 20] = [
     "chitin", "wrapped", "spirit", "shadow", "bark", "fungal", "molten", "drowned", "bog",
 ];
 /// Hands, a crab's pincers, claws, a frog's webbed hands or a troll's great ones.
-pub const HANDS: [&str; 5] = ["hands", "pincers", "claws", "webbed", "great"];
+pub const HANDS: [&str; 6] = ["hands", "pincers", "claws", "webbed", "great", "bare"];
 /// The orcs' trappings, which the look's `trappings` lists beside TRAPPINGS.
 pub const ORC_TRAPPINGS: [&str; 28] = [
     "bare",

@@ -29,10 +29,7 @@ pub fn built_apart(look: &Look) -> bool {
 
 /// Whether a look's hands are its own bare skin rather than wrapped, when it wears no gloves.
 pub(super) fn bare_handed(look: &Look) -> bool {
-    ["webbed", "great"].contains(&look.hands.as_str())
-        || !look.trappings.is_empty()
-        || look.young
-        || super::scaled::is_scaled(look)
+    ["webbed", "great", "bare"].contains(&look.hands.as_str()) || look.young || super::scaled::is_scaled(look)
 }
 
 /// How long a person's bones are against a man's.

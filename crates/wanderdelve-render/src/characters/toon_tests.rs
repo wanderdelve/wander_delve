@@ -1319,3 +1319,18 @@ fn a_taur_stands_on_a_beasts_four_legs() {
     // A drake's tail lies out along the ground, past a horse's.
     assert!(behind(&mesh(json!({"lower": "drake"}))) < behind(&mesh(json!({"lower": "horse"}))));
 }
+
+#[test]
+fn bare_hands_are_a_looks_own_and_trappings_alone_leave_them_wrapped() {
+    let hands = |v: serde_json::Value| -> Vec<f32> {
+        let (mesh, regions) = person_regions(&look(v));
+        (0..regions.len())
+            .filter(|&c| REGIONS[regions[c] as usize] == "hands")
+            .flat_map(|c| mesh.colors[c * 3..c * 3 + 3].to_vec())
+            .collect()
+    };
+    let plain = hands(json!({"body": "humanoid"}));
+    assert!(!plain.is_empty());
+    assert_eq!(hands(json!({"body": "humanoid", "trappings": ["cowl"]})), plain);
+    assert_ne!(hands(json!({"body": "humanoid", "hands": "bare"})), plain);
+}
