@@ -4,13 +4,14 @@
 //! Programming Gems 2, 2001). Their corners are the rock's, blended, so they're lit as the rock
 //! under them is.
 //!
-//! The pictures are the structure marks' (structures/mark_pixels.rs), one layer each.
+//! The pictures are the structure marks' (structures/mark_pixels.rs), painted at `DECAL_PX` across,
+//! one layer each.
 
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
 use crate::ground::caves::CaveVertex;
-use crate::structures::mark_pixels::{MarkSpec, mark_pixels};
+use crate::structures::mark_pixels::{MarkSpec, mark_pixels_across};
 pub use wanderdelve_source::caves::DECAL_MARKS;
 
 /// How many pixels a decal's picture is on a side.
@@ -66,26 +67,77 @@ pub fn decal_pictures() -> Vec<u8> {
     out
 }
 
-/// Mark `kind`'s picture on `surface`, the n-th mark: as structure marks paint it there, or where
-/// they paint none of it there, as they paint it on walls, or failing that floors.
+/// Which surfaces' look of mark `kind` a decal on `surface` takes, first to last that paints it:
+/// its own, then the other level one, then walls. Damp is a seep stain everywhere, not a wall's
+/// waterline, which only fits a wall's foot.
+fn looks_from(surface: &str, kind: &str) -> [&'static str; 3] {
+    match (surface, kind) {
+        (_, "damp") => ["ceilings", "floors", "walls"],
+        ("floors", _) => ["floors", "ceilings", "walls"],
+        ("ceilings", _) => ["ceilings", "floors", "walls"],
+        _ => ["walls", "ceilings", "floors"],
+    }
+}
+
+/// Mark `kind`'s picture on `surface`, the n-th mark, as structure marks paint it (`looks_from`).
+/// One that fills its square to the edges, as moss does, is given a ragged round edge, so it lies
+/// as a patch and not a tile.
 fn picture(surface: &str, kind: &str, n: usize) -> Vec<u8> {
     let painted = |on: &str| {
-        let pixels = mark_pixels(&spec(kind, on, n), on);
+        let pixels = mark_pixels_across(&spec(kind, on, n), on, DECAL_PX as usize);
         (pixels.rgba.chunks(4).any(|p| p[3] > 0)).then_some(pixels)
     };
-    let pixels = painted(surface)
-        .or_else(|| painted("walls"))
-        .or_else(|| painted("floors"))
-        .unwrap_or_else(|| mark_pixels(&spec(kind, surface, n), surface));
-    let picture = image::RgbaImage::from_raw(pixels.w as u32, pixels.h as u32, pixels.rgba)
-        .expect("a mark's pixels are its size");
-    image::imageops::resize(
-        &picture,
-        DECAL_PX,
-        DECAL_PX,
-        image::imageops::FilterType::Triangle,
-    )
-    .into_raw()
+    let [a, b, c] = looks_from(surface, kind);
+    let mut pixels = painted(a)
+        .or_else(|| painted(b))
+        .or_else(|| painted(c))
+        .unwrap_or_else(|| mark_pixels_across(&spec(kind, surface, n), surface, DECAL_PX as usize));
+    if fills_edges(&pixels.rgba) {
+        ragged(&mut pixels.rgba, n);
+    }
+    debug_assert_eq!((pixels.w, pixels.h), (DECAL_PX as usize, DECAL_PX as usize));
+    pixels.rgba
+}
+
+/// How far in from a picture's edge counts as its edge, a share of its side.
+const RIM: f32 = 0.08;
+
+/// Whether a picture's rim is mostly painted.
+fn fills_edges(rgba: &[u8]) -> bool {
+    let px = DECAL_PX as usize;
+    let rim = (px as f32 * RIM) as usize;
+    let (mut on, mut all) = (0, 0);
+    for y in 0..px {
+        for x in 0..px {
+            if x.min(y).min(px - 1 - x).min(px - 1 - y) < rim {
+                all += 1;
+                on += usize::from(rgba[(y * px + x) * 4 + 3] > 20);
+            }
+        }
+    }
+    on * 3 > all
+}
+
+/// Fades a picture out past a ragged circle, its wobble its own for the n-th mark.
+fn ragged(rgba: &mut [u8], n: usize) {
+    let px = DECAL_PX as usize;
+    let phase = n as f32 * 1.7;
+    for y in 0..px {
+        for x in 0..px {
+            let (u, v) = (
+                (x as f32 + 0.5) / px as f32 - 0.5,
+                (y as f32 + 0.5) / px as f32 - 0.5,
+            );
+            let (r, a) = (u.hypot(v), v.atan2(u));
+            let edge = 0.38
+                + 0.05 * (3.0 * a + phase).sin()
+                + 0.03 * (5.0 * a + phase * 2.3).sin()
+                + 0.015 * (11.0 * a + phase * 0.7).sin();
+            let keep = 1.0 - ((r - edge + 0.06) / 0.08).clamp(0.0, 1.0);
+            let i = (y * px + x) * 4 + 3;
+            rgba[i] = (rgba[i] as f32 * keep * keep * (3.0 - 2.0 * keep)) as u8;
+        }
+    }
 }
 
 /// A mark 6 ft square, the n-th, as structure marks are asked for.

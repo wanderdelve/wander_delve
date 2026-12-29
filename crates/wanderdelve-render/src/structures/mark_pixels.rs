@@ -107,8 +107,14 @@ fn js_number(v: f64) -> String {
 /// A mark's pixels, `surface` "walls", "floors" or "ceilings", whose kinds each have their own
 /// look. A kind with no look on its surface is left clear.
 pub fn mark_pixels(mark: &MarkSpec, surface: &str) -> Pixels {
-    let ratio = mark.width / mark.height;
     let big = MARK_MAX_PX.min(8f64.max(round(mark.width.max(mark.height) * MARK_PX_PER_FT)));
+    mark_pixels_across(mark, surface, big as usize)
+}
+
+/// A mark's pixels as `mark_pixels` draws them, `big` pixels on its longer side.
+pub fn mark_pixels_across(mark: &MarkSpec, surface: &str, big: usize) -> Pixels {
+    let ratio = mark.width / mark.height;
+    let big = big as f64;
     let (w, h) = if ratio >= 1.0 {
         (big, 4f64.max(round(big / ratio)))
     } else {
@@ -948,13 +954,31 @@ fn seams(c: &mut Canvas) {
         0,
     )];
     while let Some((mut x, mut y, mut angle, mut width, mut left, depth)) = grow.pop() {
+        let mut grown = 0.0;
         while left > 0.0 && width > 0.8 {
             angle += c.between(-0.45, 0.45);
             let (nx, ny) = (x + angle.cos() * step, y + angle.sin() * step);
-            strokes.push((x, y, nx, ny, width));
+            // The first swells from a point, as it narrows to one at its end.
+            let swell = if depth == 0 {
+                (grown / (step * 5.0) + 0.15).min(1.0)
+            } else {
+                1.0
+            };
+            grown += step;
+            strokes.push((x, y, nx, ny, width * swell));
             (x, y) = (nx, ny);
             left -= step;
             width *= 0.97;
+            // Near the edge it turns back in and narrows to a point, its crust and all, so none
+            // is cut off there.
+            let edge = x.min(y).min(c.fw - x).min(c.fh - y);
+            if edge < width * 4.0 + step * 2.0 {
+                let inward = (c.fh / 2.0 - y).atan2(c.fw / 2.0 - x);
+                let turn = (inward - angle + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU)
+                    - std::f64::consts::PI;
+                angle += turn * 0.35;
+                width *= 0.7;
+            }
             if depth < 2 && c.random() < 0.1 {
                 let sign = if c.random() < 0.5 { -1.0 } else { 1.0 };
                 grow.push((

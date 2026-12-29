@@ -949,20 +949,20 @@ impl crate::ground::TileSource for DecalCave {
     fn cave_decals(&self, _slug: &str) -> Vec<crate::ground::cave_decals::Decal> {
         let lava = Some([1.0, 0.25, 0.04, 0.9]);
         let runes = Some([0.35, 0.15, 1.0, 0.8]);
-        let decal = |x: f32, z: f32, size: f32, look: usize, glow| crate::ground::cave_decals::Decal {
+        let decal = |x: f32, z: f32, size: f32, mark: usize, glow| crate::ground::cave_decals::Decal {
             at: [FAR[0] + x, FAR[1] + rolling(x, z), FAR[2] + z],
             facing: [0.0, -1.0, 0.0],
             up: [0.3, 0.0, -1.0],
             size: [size, size],
             depth: 3.0,
-            look,
+            look: crate::ground::cave_decals::decal_layer(0, mark),
             glow,
         };
         vec![
             decal(-4.0, 6.0, 8.0, 0, lava),
-            decal(4.0, 10.0, 6.0, 2, runes),
-            decal(-1.0, 16.0, 7.0, 4, lava),
-            decal(7.0, 3.0, 5.0, 5, None),
+            decal(4.0, 10.0, 6.0, 1, runes),
+            decal(-1.0, 16.0, 7.0, 3, lava),
+            decal(7.0, 3.0, 5.0, 4, None),
         ]
     }
     fn cave_air(&self, x: f64, z: f64) -> Vec<[f64; 2]> {
