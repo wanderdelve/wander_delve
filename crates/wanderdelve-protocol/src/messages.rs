@@ -777,6 +777,9 @@ pub struct EffectAreaFromServer {
     /// how wide a cone opens, in degrees
     #[serde(default, skip_serializing_if = "is_default")]
     pub cone: f64,
+    /// seconds till it lands, shown faintly as a warning till then; lasts counts from now, so takes these in
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub warning: f64,
     /// the colour it's drawn in, #rrggbb, or the standard one for harm or help where it's left out
     #[serde(default, skip_serializing_if = "is_default")]
     pub color: String,

@@ -189,3 +189,40 @@ fn an_area_can_say_its_colour_and_look() {
         "not a colour, the standard one"
     );
 }
+
+#[test]
+fn an_area_warns_faintly_and_flat_with_sweeps_before_it_lands() {
+    let mut areas = GroundAreas::default();
+    let ServerMessage::EffectArea(mut m) = area(1, true) else {
+        unreachable!()
+    };
+    m.warning = 3.0;
+    areas.hear(&ServerMessage::EffectArea(m), 0.0);
+    let early = areas.shapes([0.0; 3], 0.5, &nobody, &flat);
+    assert_eq!(early.len(), 1, "flat, no copies or curtain");
+    assert!(early[0].look.color[3] < 0.1, "and faint");
+    let count = |shapes: &[wanderdelve_render::shapes::Shape]| match &shapes[1].geometry {
+        Geometry::Mesh(m) => m.triangles.len(),
+        _ => 0,
+    };
+    // 2 s left at 1 s: sweeping out over 0.2 s.
+    let starting = areas.shapes([0.0; 3], 1.05, &nobody, &flat);
+    let further = areas.shapes([0.0; 3], 1.15, &nobody, &flat);
+    assert_eq!(
+        (starting.len(), further.len()),
+        (2, 2),
+        "a brighter copy sweeping"
+    );
+    assert!(count(&further) > count(&starting), "out from the middle");
+    assert_eq!(
+        areas.shapes([0.0; 3], 1.5, &nobody, &flat).len(),
+        1,
+        "between sweeps"
+    );
+    assert_eq!(areas.shapes([0.0; 3], 3.1, &nobody, &flat).len(), 5, "landed");
+    assert!(!areas.shapes([0.0; 3], 9.5, &nobody, &flat).is_empty());
+    assert!(
+        areas.shapes([0.0; 3], 10.5, &nobody, &flat).is_empty(),
+        "its lasts take in its warning"
+    );
+}

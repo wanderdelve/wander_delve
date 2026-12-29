@@ -413,6 +413,8 @@ pub struct Effect {
     /// effectArea: its shape, circle, line, sphere, tube or cone; a circle, or a line with line,
     /// where it's left out.
     pub form: String,
+    /// effectArea: how many seconds it's shown as a warning before it lands, doing nothing.
+    pub warning: f64,
     /// effectArea: the colour it's drawn in, `#rrggbb`, and its look, flames, mist, sparks or
     /// ripples, in place of the standard ones for harm or help.
     pub area_color: String,

@@ -1412,6 +1412,11 @@
           "minimum": 0,
           "description": "those besides the main target take this share of the amount"
         },
+        "warning": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "effectArea: seconds it's shown faintly as a warning before it lands, doing nothing till then; it lasts its lasts after that"
+        },
         "areaColor": {
           "type": "string",
           "pattern": "^#[0-9a-fA-F]{6}$",

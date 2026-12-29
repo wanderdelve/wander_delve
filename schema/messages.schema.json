@@ -2008,6 +2008,10 @@
           "type": "number",
           "description": "how wide a cone opens, in degrees"
         },
+        "warning": {
+          "type": "number",
+          "description": "seconds till it lands, shown faintly as a warning till then; lasts counts from now, so takes these in"
+        },
         "color": {
           "type": "string",
           "description": "the colour it's drawn in, #rrggbb, or the standard one for harm or help where it's left out"

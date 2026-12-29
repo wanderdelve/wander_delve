@@ -68,6 +68,8 @@ pub struct EffectArea {
     /// The colour and look it's drawn in, where it says.
     pub color: String,
     pub look: String,
+    /// When it lands, doing nothing till then.
+    pub lands: Time,
     /// Zero for an aura, which lasts as long as its status.
     pub until: Time,
     pub next: Time,
@@ -294,7 +296,9 @@ impl<S: CombatState> Combat<S> {
         z.cone = e.cone;
         z.width = e.width;
         z.dir = line_way(yaw, spot, e, at);
-        z.until = now.add(seconds(e.lasts));
+        z.lands = now.add(seconds(e.warning));
+        z.until = z.lands.add(seconds(e.lasts));
+        z.next = z.lands.add(seconds(e.every));
         z.center = Center::Fixed {
             at,
             continent: continent.clone(),
@@ -361,6 +365,7 @@ impl<S: CombatState> Combat<S> {
             harmful: false,
             color: String::new(),
             look: String::new(),
+            lands: Time::ZERO,
             until: Time::ZERO,
             next: self.now().add(seconds(every)),
             inside: BTreeMap::new(),
@@ -442,6 +447,11 @@ impl<S: CombatState> Combat<S> {
             width: z.width,
             dir: z.dir,
             lasts: secs(z.until.sub(now)),
+            warning: if now.before(z.lands) {
+                secs(z.lands.sub(now))
+            } else {
+                0.0
+            },
             follows: z.follows,
             harmful: z.harmful,
             form: form_name(z.form).to_string(),
@@ -531,7 +541,9 @@ impl<S: CombatState> Combat<S> {
                 self.end_effect_area(key);
                 continue;
             }
-            self.touch_effect_area(key, now);
+            if !now.before(z.lands) {
+                self.touch_effect_area(key, now);
+            }
         }
         let mut auras = Vec::new();
         for v in self.unit_ids() {

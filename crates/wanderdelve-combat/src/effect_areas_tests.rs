@@ -308,3 +308,26 @@ fn an_effect_area_tells_its_colour_look_and_form() {
     );
     assert_eq!(got[0]["form"], "sphere");
 }
+
+#[test]
+fn an_effect_area_with_a_warning_does_nothing_till_it_lands() {
+    let (mut f, p) = effect_area_fight(
+        json!({"radius": 10, "lasts": 2, "warning": 1.5, "every": 0.5, "status": "inside", "effect": ouch_every(5.0)}),
+    );
+    let was = f.damage(-1);
+    f.heard(p, &[]);
+    f.use_(p, "lay");
+    f.pass(0.05);
+    let got = f.heard(p, &["effectArea"]);
+    assert!((got[0]["warning"].as_f64().unwrap() - 1.5).abs() < 0.1, "{got:?}");
+    assert!(
+        (got[0]["lasts"].as_f64().unwrap() - 3.5).abs() < 0.1,
+        "its warning and its lasting"
+    );
+    f.pass(1.3);
+    assert_eq!(f.damage(-1), was, "nothing while it warns");
+    assert!(!f.holds(-1, "inside", p));
+    f.pass(0.8);
+    assert!(f.damage(-1) > was, "it landed");
+    assert!(f.holds(-1, "inside", p));
+}

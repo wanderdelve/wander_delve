@@ -25,6 +25,12 @@ const LIFTS_FT: [f32; 4] = [0.0, 0.33, 0.66, 1.0];
 const OPACITIES: [f32; 4] = [0.32, 0.2, 0.12, 0.06];
 const CURTAIN_OPACITY: f32 = 0.6;
 
+/// How opaque an area's drawn while it warns, flat, and its sweeps: at how many seconds left each
+/// sweeps out, for how long, and how opaque.
+const WARNING_OPACITY: f32 = 0.08;
+const SWEEPS: [(f64, f64); 3] = [(2.0, 0.2), (1.0, 0.1), (0.5, 0.05)];
+const SWEEP_OPACITY: f32 = 0.3;
+
 /// The colours of an area that harms and of one that helps, sRGB, and the colour their brightest
 /// parts go toward.
 const HARMFUL: [f32; 3] = [0.9, 0.14, 0.06];
@@ -124,10 +130,72 @@ impl GroundAreas {
             let Some(Built { floor, curtain, .. }) = &s.built else {
                 continue;
             };
-            out.extend(looks(a, floor, curtain, now as f32));
+            let left = s.heard + a.warning - now;
+            if left > 0.0 {
+                out.extend(warning(a, center, floor, left, now as f32));
+            } else {
+                out.extend(looks(a, floor, curtain, now as f32));
+            }
         }
         out
     }
+}
+
+/// The shapes an area that's still to land is drawn as, `left` seconds before it does: its sheet
+/// flat and faint, and a brighter copy sweeping out from its middle, or from its axis for a line
+/// or tube, at each of SWEEPS.
+fn warning(
+    a: &EffectAreaFromServer,
+    center: [f64; 3],
+    floor: &Arc<Mesh>,
+    left: f64,
+    seconds: f32,
+) -> Vec<Shape> {
+    let mut out = looks(a, floor, &Arc::new(Mesh::default()), seconds);
+    out.truncate(1);
+    let Some(faint) = out.first_mut() else {
+        return out;
+    };
+    faint.look.color[3] = WARNING_OPACITY;
+    let Some(t) = SWEEPS
+        .iter()
+        .find(|(at, long)| left <= *at && left > at - long)
+        .map(|(at, long)| (at - left) / long)
+    else {
+        return out;
+    };
+    let cover = cover_of(a, center);
+    let axis = matches!(cover.form, Form::Line | Form::Tube);
+    let reach = if axis { cover.width / 2.0 } else { cover.radius };
+    // How far out a point is: from the axis, or from the middle.
+    let gap = |p: [f32; 3]| {
+        let (dx, dz) = (f64::from(p[0]) - center[0], f64::from(p[2]) - center[2]);
+        if axis {
+            (dx * cover.dir[1] - dz * cover.dir[0]).abs()
+        } else {
+            dx.hypot(dz)
+        }
+    };
+    let within = reach * t;
+    let mut swept = Mesh {
+        corners: floor.corners.clone(),
+        triangles: Vec::new(),
+    };
+    for tri in floor.triangles.chunks(3) {
+        if tri
+            .iter()
+            .all(|&i| gap(floor.corners[i as usize].place) <= within)
+        {
+            swept.triangles.extend_from_slice(tri);
+        }
+    }
+    if !swept.triangles.is_empty() {
+        let mut sweep = out[0].clone();
+        sweep.geometry = Geometry::Mesh(Arc::new(swept));
+        sweep.look.color[3] = SWEEP_OPACITY;
+        out.push(sweep);
+    }
+    out
 }
 
 /// What an area covers with its middle at `center`.
