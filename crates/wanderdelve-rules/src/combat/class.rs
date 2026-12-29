@@ -413,6 +413,14 @@ pub struct Effect {
     /// effectArea: its shape, circle, line, sphere, tube or cone; a circle, or a line with line,
     /// where it's left out.
     pub form: String,
+    /// effectArea: its size at first and at the end, as shares of its radius and width, growing or
+    /// shrinking evenly between.
+    pub grows: Option<[f64; 2]>,
+    /// effectArea: where it goes from where it lands, each point so many feet along the way it
+    /// faces and across to its right, at `speed`.
+    pub path: Vec<[f64; 2]>,
+    /// effectArea: it goes after its target at `speed`, so it can be outrun.
+    pub chases: bool,
     /// effectArea: how many seconds it's shown as a warning before it lands, doing nothing.
     pub warning: f64,
     /// effectArea: the colour it's drawn in, `#rrggbb`, and its look, flames, mist, sparks or

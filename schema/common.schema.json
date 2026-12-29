@@ -1412,6 +1412,33 @@
           "minimum": 0,
           "description": "those besides the main target take this share of the amount"
         },
+        "grows": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "effectArea: its size when it lands and when it ends, as shares of its radius and width, changing evenly between"
+        },
+        "path": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 1,
+          "description": "effectArea: where it goes once it lands, at speed: each point so many ft along the way it faces and so many across to its right, from where it landed"
+        },
+        "chases": {
+          "type": "boolean",
+          "description": "effectArea: once it lands it goes after the ability's target at speed ft a second, so it can be outrun"
+        },
         "warning": {
           "type": "number",
           "exclusiveMinimum": 0,

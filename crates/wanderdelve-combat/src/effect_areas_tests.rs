@@ -331,3 +331,58 @@ fn an_effect_area_with_a_warning_does_nothing_till_it_lands() {
     assert!(f.damage(-1) > was, "it landed");
     assert!(f.holds(-1, "inside", p));
 }
+
+/// Where the fight's one effect area is now, and its radius.
+fn the_area(f: &Fight) -> ([f64; 3], f64) {
+    let z = f.cm.areas.values().next().expect("an effect area");
+    let crate::effect_areas::Center::Fixed { at, .. } = z.center else {
+        panic!("it isn't on the ground")
+    };
+    (at, z.radius)
+}
+
+#[test]
+fn an_effect_area_goes_along_its_path_and_grows() {
+    let (mut f, p) = effect_area_fight(
+        json!({"radius": 4, "lasts": 4, "path": [[10, 0], [10, 10]], "speed": 5, "grows": [0.5, 2]}),
+    );
+    let (start, _) = {
+        f.use_(p, "lay");
+        f.pass(0.05);
+        the_area(&f)
+    };
+    let yaw = f.cm.get(p).unwrap().body.yaw;
+    let (dir, right) = ([yaw.sin(), yaw.cos()], [-yaw.cos(), yaw.sin()]);
+    f.pass(1.0);
+    let (at, radius) = the_area(&f);
+    let along = (at[0] - start[0]) * dir[0] + (at[2] - start[2]) * dir[1];
+    assert!((along - 5.0).abs() < 0.6, "{along} ft along in 1 s");
+    assert!(radius > 2.0 && radius < 4.0, "growing from 2: {radius}");
+    f.pass(2.0);
+    let (at, radius) = the_area(&f);
+    let across = (at[0] - start[0]) * right[0] + (at[2] - start[2]) * right[1];
+    assert!((across - 5.0).abs() < 0.6, "round the corner, {across} ft across");
+    assert!(radius > 5.0, "{radius}");
+    let told = f.heard(p, &["effectArea"]);
+    assert!(told.len() >= 8, "told of a few times a second: {}", told.len());
+}
+
+#[test]
+fn an_effect_area_can_chase_its_target_and_be_outrun() {
+    let e = json!({"type": "effectArea", "affects": "enemies", "radius": 3, "lasts": 6, "chases": true, "speed": 4});
+    let (mut f, p) = Fight::fighting_as(frost_with(
+        json!([]),
+        json!([{"id": "lay", "name": "Lay", "target": "enemy", "range": 40, "gcd": 0, "effects": [e]}]),
+    ));
+    let at = f.cm.get(p).unwrap().body.at;
+    f.cm.get_mut(-1).unwrap().body.at = [at[0] + 20.0, at[1], at[2]];
+    f.use_on(p, "lay", -1);
+    f.pass(1.05);
+    let (was, _) = the_area(&f);
+    f.pass(1.0);
+    let (now, _) = the_area(&f);
+    assert!(
+        (now[0] - was[0] - 4.0).abs() < 0.6,
+        "4 ft nearer: {was:?} to {now:?}"
+    );
+}

@@ -17,6 +17,9 @@ use crate::time::{Time, seconds, secs};
 use crate::unit::StatusKey;
 use wanderdelve_nav::cover::{Cover, Form, covers};
 
+/// How often those near hear where an effect area that moves or changes size is, in seconds.
+pub const TELL_EVERY: f64 = 0.25;
+
 /// How far from you an effect area `around` `random` can land.
 pub const RANDOM_EFFECT_AREA_FT: f64 = 20.0;
 
@@ -70,6 +73,16 @@ pub struct EffectArea {
     pub look: String,
     /// When it lands, doing nothing till then.
     pub lands: Time,
+    /// Its size at first and at the end, as shares; its radius and width at full size.
+    pub grows: Option<[f64; 2]>,
+    pub full: [f64; 2],
+    /// Where it goes once it lands, in order, and how fast; or whom it chases.
+    pub path: Vec<[f64; 2]>,
+    pub speed: f64,
+    pub chases: i64,
+    /// When it was last moved, and last told of as it moves or changes size.
+    pub stepped: Time,
+    pub told: Time,
     /// Zero for an aura, which lasts as long as its status.
     pub until: Time,
     pub next: Time,
@@ -296,7 +309,28 @@ impl<S: CombatState> Combat<S> {
         z.cone = e.cone;
         z.width = e.width;
         z.dir = line_way(yaw, spot, e, at);
+        z.full = [e.radius, e.width];
+        z.grows = e.grows;
+        if let Some([from, _]) = e.grows {
+            (z.radius, z.width) = (e.radius * from, e.width * from);
+        }
+        z.speed = e.speed;
+        if e.chases && target != 0 && target != u {
+            z.chases = target;
+        }
+        // The path's points on the ground, turned the way it faces from where it lands.
+        z.path = e
+            .path
+            .iter()
+            .map(|[along, across]| {
+                [
+                    at[0] + z.dir[0] * along - z.dir[1] * across,
+                    at[2] + z.dir[1] * along + z.dir[0] * across,
+                ]
+            })
+            .collect();
         z.lands = now.add(seconds(e.warning));
+        z.told = now;
         z.until = z.lands.add(seconds(e.lasts));
         z.next = z.lands.add(seconds(e.every));
         z.center = Center::Fixed {
@@ -366,6 +400,13 @@ impl<S: CombatState> Combat<S> {
             color: String::new(),
             look: String::new(),
             lands: Time::ZERO,
+            grows: None,
+            full: [radius, 0.0],
+            path: Vec::new(),
+            speed: 0.0,
+            chases: 0,
+            stepped: Time::ZERO,
+            told: Time::ZERO,
             until: Time::ZERO,
             next: self.now().add(seconds(every)),
             inside: BTreeMap::new(),
@@ -542,6 +583,7 @@ impl<S: CombatState> Combat<S> {
                 continue;
             }
             if !now.before(z.lands) {
+                self.move_effect_area(key, now);
                 self.touch_effect_area(key, now);
             }
         }
@@ -609,6 +651,84 @@ impl<S: CombatState> Combat<S> {
     pub(crate) fn end_effect_areas(&mut self, held: &crate::unit::Held) {
         for z in held.effect_areas.values() {
             self.end_effect_area(*z);
+        }
+    }
+
+    /// Moves an effect area along its path or after whom it chases, and grows or shrinks it, as
+    /// far as it's due by now, telling those on its continent a few times a second while it does.
+    fn move_effect_area(&mut self, key: u64, now: Time) {
+        let Some(z) = self.areas.get(&key) else {
+            return;
+        };
+        let moves = z.chases != 0 || !z.path.is_empty();
+        if !moves && z.grows.is_none() {
+            return;
+        }
+        let Center::Fixed { at, continent } = z.center.clone() else {
+            return;
+        };
+        let mut to = at;
+        let mut path = z.path.clone();
+        let mut left = z.speed * secs(now.sub(z.stepped.max(z.lands)));
+        let goal = match z.chases {
+            0 => None,
+            id => self
+                .unit(id, "")
+                .filter(|v| v.body.continent == continent)
+                .map(|v| v.body.at),
+        };
+        if let Some(g) = goal {
+            path = vec![[g[0], g[2]]];
+        }
+        while left > 0.0 && !path.is_empty() {
+            let [x, zz] = path[0];
+            let gap = (x - to[0]).hypot(zz - to[2]);
+            if gap <= left {
+                (to[0], to[2]) = (x, zz);
+                left -= gap;
+                if goal.is_none() {
+                    path.remove(0);
+                } else {
+                    break;
+                }
+            } else {
+                to[0] += (x - to[0]) / gap * left;
+                to[2] += (zz - to[2]) / gap * left;
+                left = 0.0;
+            }
+        }
+        if moves
+            && let Some(g) = self.state.ground(&continent)
+            && let Ok(Some(s)) = g.at(to[0], to[2])
+        {
+            to[1] = wanderdelve_nav::standing_on(&*g, &s, to[1]);
+        }
+        let size = z.grows.map(|[from, end]| {
+            let long = secs(z.until.sub(z.lands)).max(1e-9);
+            let t = (secs(now.sub(z.lands)) / long).clamp(0.0, 1.0);
+            from + (end - from) * t
+        });
+        let tell = secs(now.sub(z.told)) >= TELL_EVERY;
+        let Some(z) = self.areas.get_mut(&key) else {
+            return;
+        };
+        z.center = Center::Fixed {
+            at: to,
+            continent: continent.clone(),
+        };
+        if goal.is_none() {
+            z.path = path;
+        }
+        z.stepped = now;
+        if let Some(share) = size {
+            z.radius = z.full[0] * share;
+            z.width = z.full[1] * share;
+        }
+        if tell {
+            z.told = now;
+            let m = self.effect_area_message(&self.areas[&key], now);
+            self.state
+                .tell_continent(&continent, &ServerMessage::EffectArea(m));
         }
     }
 
