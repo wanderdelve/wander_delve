@@ -410,6 +410,9 @@ pub struct Effect {
     pub limit: i64,
     pub overlaps: bool,
     pub follows_target: bool,
+    /// effectArea: its shape, circle, line, sphere, tube or cone; a circle, or a line with line,
+    /// where it's left out.
+    pub form: String,
     /// effectArea: whether it harms those it affects, in place of what its effects say.
     pub harmful: Option<bool>,
     pub line: bool,

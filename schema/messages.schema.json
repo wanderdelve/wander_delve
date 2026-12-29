@@ -1994,6 +1994,19 @@
         "harmful": {
           "type": "boolean",
           "description": "it harms those it affects, so they keep out of it"
+        },
+        "form": {
+          "type": "string",
+          "enum": ["circle", "line", "sphere", "tube", "cone"],
+          "description": "its shape: a circle where it's left out, or a line with line"
+        },
+        "height": {
+          "type": "number",
+          "description": "how far a circle, line or cone reaches up and down from at, 10 ft where it's 0"
+        },
+        "cone": {
+          "type": "number",
+          "description": "how wide a cone opens, in degrees"
         }
       },
       "required": [

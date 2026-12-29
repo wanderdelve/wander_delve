@@ -768,6 +768,15 @@ pub struct EffectAreaFromServer {
     /// it harms those it affects, so they keep out of it
     #[serde(default, skip_serializing_if = "is_default")]
     pub harmful: bool,
+    /// its shape: a circle where it's left out, or a line with line
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub form: String,
+    /// how far a circle, line or cone reaches up and down from at, 10 ft where it's 0
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub height: f64,
+    /// how wide a cone opens, in degrees
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub cone: f64,
 }
 
 /// `server.effectAreaGone`: An effect area ended

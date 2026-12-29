@@ -269,3 +269,26 @@ fn an_effect_area_is_harmful_where_it_hurts_unless_it_says() {
         "said so"
     );
 }
+
+#[test]
+fn an_effect_area_covers_only_what_its_form_reaches() {
+    let hits = |e: Value, up: f64, across: f64| {
+        let (mut f, p) = effect_area_fight(e);
+        f.cm.get_mut(-1).unwrap().body.at[1] += up;
+        f.cm.get_mut(-1).unwrap().body.at[0] += across;
+        let was = f.damage(-1);
+        f.use_(p, "lay");
+        f.pass(1.1);
+        f.damage(-1) > was
+    };
+    let area = |form: &str, height: f64| json!({"radius": 10, "width": 4, "lasts": 3, "every": 1, "form": form, "height": height, "effect": ouch_every(5.0)});
+    assert!(hits(area("circle", 0.0), 8.0, 0.0), "a circle reaches 10 ft up");
+    assert!(!hits(area("circle", 0.0), 12.0, 0.0), "but not the floor over it");
+    assert!(!hits(area("circle", 2.0), 4.0, 0.0), "nor past its height");
+    assert!(hits(area("sphere", 0.0), 6.0, 6.0), "a sphere round its middle");
+    assert!(!hits(area("sphere", 0.0), 9.5, 9.5), "but not past its round");
+    assert!(
+        !hits(area("tube", 0.0), 3.0, 0.0),
+        "a tube's only its width thick"
+    );
+}

@@ -15,6 +15,7 @@ use crate::facts::reach_of;
 use crate::state::CombatState;
 use crate::time::{Time, seconds, secs};
 use crate::unit::StatusKey;
+use wanderdelve_nav::cover::{Cover, Form, covers};
 
 /// How far from you an effect area `around` `random` can land.
 pub const RANDOM_EFFECT_AREA_FT: f64 = 20.0;
@@ -52,6 +53,10 @@ pub struct EffectArea {
     pub width: f64,
     /// Which way a line runs.
     pub dir: [f64; 2],
+    /// Its shape, for one on the ground, how far up and down it reaches, and a cone's opening.
+    pub form: Form,
+    pub height: f64,
+    pub cone: f64,
     pub max: i64,
     pub status: String,
     pub every: f64,
@@ -93,6 +98,9 @@ pub struct EffectShape {
     pub holding: Vec<String>,
     /// Only mobs attacking this unit, if it's not 0.
     pub attacking: i64,
+    /// For an effect area on the ground, what it covers: those standing on it are inside, seen
+    /// from its middle or not.
+    pub cover: Option<Cover>,
 }
 
 /// A unit an effect area reaches, and how far it is from the effect area's middle.
@@ -110,6 +118,21 @@ fn effects_in(e: &Effect) -> Vec<Effect> {
     }
     out.extend(e.effects.iter().cloned());
     out
+}
+
+impl EffectArea {
+    /// What it covers with its middle at `center`.
+    pub fn cover(&self, center: [f64; 3]) -> Cover {
+        Cover {
+            form: self.form,
+            center,
+            radius: self.radius,
+            width: self.width,
+            dir: self.dir,
+            height: self.height,
+            cone: self.cone,
+        }
+    }
 }
 
 impl EffectShape {
@@ -258,6 +281,12 @@ impl<S: CombatState> Combat<S> {
         z.overlaps = e.overlaps;
         z.harmful = e.harmful.unwrap_or_else(|| self.harms(u, &z));
         z.line = e.line;
+        z.form = match e.form.as_str() {
+            "" if e.line => Form::Line,
+            name => Form::named(name),
+        };
+        z.height = e.height;
+        z.cone = e.cone;
         z.width = e.width;
         z.dir = line_way(yaw, spot, e, at);
         z.until = now.add(seconds(e.lasts));
@@ -315,6 +344,9 @@ impl<S: CombatState> Combat<S> {
             line: false,
             width: 0.0,
             dir: [0.0; 2],
+            form: Form::Circle,
+            height: 0.0,
+            cone: 0.0,
             max: most,
             status: status.to_string(),
             every,
@@ -405,6 +437,9 @@ impl<S: CombatState> Combat<S> {
             lasts: secs(z.until.sub(now)),
             follows: z.follows,
             harmful: z.harmful,
+            form: form_name(z.form).to_string(),
+            height: z.height,
+            cone: z.cone,
         }
     }
 
@@ -567,7 +602,9 @@ impl<S: CombatState> Combat<S> {
             return;
         }
         let foe = self.units.get(&z.from.id).is_some_and(|u| u.foe());
+        let cover = (z.id != 0).then(|| z.cover(center));
         let found = self.in_effect_area(&EffectShape {
+            cover,
             center,
             continent,
             from: z.from.id,
@@ -682,6 +719,7 @@ impl<S: CombatState> Combat<S> {
     /// Who of a side is in an area, nearest first, up to its most.
     pub(crate) fn in_effect_area(&self, a: &EffectShape) -> Vec<i64> {
         let mut found = Vec::new();
+        let ground = a.cover.and_then(|_| self.state.ground(&a.continent));
         for v in self.unit_ids() {
             let Some(u) = self.units.get(&v) else {
                 continue;
@@ -699,8 +737,14 @@ impl<S: CombatState> Combat<S> {
             {
                 continue;
             }
-            let (gap, mut ok) = a.reaches(u.body.at, reach_of(Some(u)));
-            if ok && a.holding.is_empty() {
+            let (gap, mut ok) = match &a.cover {
+                Some(c) => (
+                    distance(a.center, u.body.at),
+                    covers(c, ground.as_deref(), u.body.at, reach_of(Some(u))),
+                ),
+                None => a.reaches(u.body.at, reach_of(Some(u))),
+            };
+            if ok && a.holding.is_empty() && a.cover.is_none() {
                 ok = self.sees(&a.continent, a.center, u.body.at);
             }
             if ok {
@@ -741,6 +785,17 @@ impl<S: CombatState> Combat<S> {
 }
 
 /// The way a line runs from where it starts.
+/// What a form's called in messages.
+fn form_name(form: Form) -> &'static str {
+    match form {
+        Form::Circle => "circle",
+        Form::Line => "line",
+        Form::Sphere => "sphere",
+        Form::Tube => "tube",
+        Form::Cone => "cone",
+    }
+}
+
 pub(crate) fn line_way(yaw: f64, spot: Option<[f64; 3]>, e: &Effect, from: [f64; 3]) -> [f64; 2] {
     if e.along == "ground"
         && let Some(spot) = spot

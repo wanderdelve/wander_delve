@@ -9,6 +9,9 @@
 //! strideGround and keptGround wrap its Ground.
 
 mod clearing;
+pub mod cover;
+#[cfg(test)]
+mod cover_tests;
 mod ground;
 mod heap;
 mod moves;
