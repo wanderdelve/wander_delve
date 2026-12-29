@@ -191,6 +191,8 @@ pub struct FrameView {
     pub resource: Option<(f32, Color32)>,
     /// The stars after its name, for a rare, elite or boss mob.
     pub marks: Vec<Mark>,
+    /// The mark your party's put over it, if any, as a badge on its corner.
+    pub target_mark: Option<String>,
 }
 
 /// A star after a mob's name and level, for how it ranks.
@@ -273,6 +275,7 @@ pub fn frame_view(scene: &Scene, book: &Book, unit: &Character, your_level: i64)
         under: String::new(),
         resource: None,
         marks: marks_of(unit),
+        target_mark: scene.marks.get(&unit.id).cloned(),
     }
 }
 
@@ -404,6 +407,7 @@ const RESOURCE_GAP: f32 = 2.0;
 pub fn draw_frame(painter: &Painter, at: Pos2, view: &FrameView, look: &FrameLook) -> (Rect, Vec<Rect>) {
     let rect = Rect::from_min_size(at, vec2(look.width, frame_height(view, look)));
     look.back(painter, rect, |c| c);
+    crate::target_marks::badge(painter, rect, view.target_mark.as_ref());
     let inner = rect.shrink(look.pad);
     let name = look.text(
         painter,
@@ -975,6 +979,7 @@ pub fn frames(
             at = pos2(column_x, column_top);
         }
         let rect = draw_party(painter, at, &shown, look);
+        crate::target_marks::badge(painter, rect, scene.marks.get(&member.id));
         out.targets.push((rect, member.id));
         at.y = rect.bottom() + if look.boxed { 4.0 } else { 8.0 };
         lowest = lowest.max(at.y);
@@ -1548,8 +1553,13 @@ pub fn plates(
             Color32::WHITE
         };
         name_over(painter, name_at, &c.name, size, color, alpha);
-        if shows_seer_mark(c, you) {
+        let seer = shows_seer_mark(c, you);
+        if seer {
             seer_mark(painter, name_at - vec2(0.0, size * 2.0), size);
+        }
+        if let Some(mark) = scene.marks.get(&c.id) {
+            let at = crate::target_marks::over_name(name_at, size, seer);
+            crate::target_marks::paint(painter, at, size * 1.1, mark);
         }
     }
 }

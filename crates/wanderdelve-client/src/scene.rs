@@ -54,6 +54,8 @@ pub struct Scene {
     /// Your party, while you're in one, and how each of its members last was, by id.
     pub party: Option<PartyFromServer>,
     pub party_status: BTreeMap<i64, PartyStatusFromServer>,
+    /// The marks over targets your party sees, or you alone, by target.
+    pub marks: BTreeMap<i64, String>,
     /// The statuses you picked for the spots round each party grid cell.
     pub grid_spots: Vec<wanderdelve_protocol::messages::GridSpot>,
     /// The summons that obey you, the first on the pet frame and bar.
@@ -356,6 +358,9 @@ impl Scene {
                 self.party_status
                     .retain(|id, _| m.members.iter().any(|p| p.id == *id));
                 self.party = (!m.members.is_empty()).then(|| m.clone());
+            }
+            ServerMessage::Marks(m) => {
+                self.marks = m.marks.iter().map(|k| (k.target, k.mark.clone())).collect();
             }
             ServerMessage::PartyStatus(m) => {
                 self.party_status.insert(m.id, m.clone());

@@ -136,6 +136,7 @@ pub mod talents_view;
 #[cfg(test)]
 mod talents_view_tests;
 pub mod talk;
+pub mod target_marks;
 pub mod target_ring;
 #[cfg(test)]
 mod target_ring_tests;
