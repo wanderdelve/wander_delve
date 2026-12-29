@@ -76,6 +76,22 @@ impl GroundTextures {
         Ok(GroundTextures { textures, veins })
     }
 
+    /// Each look's glow seen from afar, by its id, where its veins are too fine to draw: their
+    /// glow's colour, linear, and how much of the look shines, their glow's share of what they
+    /// cover, the cracks round blocks taking about 4 times their width, and the fine ones between
+    /// and the warmth round them a little more. All 0 for a look whose veins don't glow.
+    pub fn far_glows(&self) -> Vec<[f32; 4]> {
+        (0..LOOKS.names.len())
+            .map(|id| {
+                let veins = self.veins.get(id).and_then(Option::as_ref);
+                let [_, sizes, glow] = crate::ground::caves::vein_rows(veins);
+                let [_, width, fine, share] = sizes;
+                let much = share * (4.0 * width + 0.05 * fine + 0.03).min(0.6);
+                [glow[0], glow[1], glow[2], much]
+            })
+            .collect()
+    }
+
     /// Whether it has any texture or veins at all.
     pub fn any(&self) -> bool {
         self.textures.iter().any(Option::is_some) || self.veins.iter().any(Option::is_some)

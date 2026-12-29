@@ -150,6 +150,12 @@ fn ready(cache: &mut Cache<'_>, tile: (i64, i64)) -> Option<Ready> {
     let near = |di: i64, dj: i64| around[((dj + 1) * 3 + di + 1) as usize].as_deref();
     let paint = drawn.paint.as_ref().expect("the cache paints every tile");
     let mut cells = colors::painted(paint);
+    let glows = cache
+        .source
+        .ground_textures()
+        .map(|t| t.far_glows())
+        .unwrap_or_default();
+    let shine = colors::shining(paint, &glows, &mut cells);
     if let Some(ways) = &drawn.ways {
         ways::colour(ways, &mut cells);
     }
@@ -169,7 +175,11 @@ fn ready(cache: &mut Cache<'_>, tile: (i64, i64)) -> Option<Ready> {
     }
     Some(Ready {
         bounds: Bounds::of(&drawn.heights),
-        rgba: cells.iter().flat_map(|&[r, g, b]| [r, g, b, 255]).collect(),
+        rgba: cells
+            .iter()
+            .zip(&shine)
+            .flat_map(|(&[r, g, b], &a)| [r, g, b, a])
+            .collect(),
         heights,
         maps,
         cliffs,

@@ -1,6 +1,7 @@
 //! A tile's cells' colours from afar, as the old client draws ground that shows no textures
 //! (`client/src/v2/paintColors.js`): each chunk's looks' colours stacked by the cell's weights, its
-//! blend map's or its corners', a patchy look by its share, mixed as light is.
+//! blend map's or its corners', a patchy look by its share, mixed as light is. And what of each
+//! cell shines from afar, its looks' glow stacked the same way.
 
 use std::sync::LazyLock;
 
@@ -45,6 +46,56 @@ pub fn painted(paint: &Paint) -> Vec<[u8; 3]> {
 
 /// As `painted`, over `under`, the colours the cells of chunks no one painted keep.
 pub fn painted_over(paint: &Paint, mut out: Vec<[u8; 3]>) -> Vec<[u8; 3]> {
+    stacked(
+        paint,
+        |look| LOOKS.rgb(look).map(|v| LINEAR[usize::from(v)]),
+        |cell, mixed| {
+            out[cell] = mixed.map(to_byte);
+        },
+    );
+    out
+}
+
+/// What of a painted tile's cells shines from afar, `glows` giving each look's glow by its id, its
+/// colour, linear, and how much: each cell's colour in `cells` warmed toward its glow, and how much
+/// of each shines, 0 to 255, in row order.
+pub fn shining(paint: &Paint, glows: &[[f32; 4]], cells: &mut [[u8; 3]]) -> Vec<u8> {
+    let mut out = vec![0u8; TILE_CELLS * TILE_CELLS];
+    if glows.iter().all(|g| g[3] <= 0.0) {
+        return out;
+    }
+    let glow_of = |look: u16| {
+        let [r, g, b, much] = glows.get(usize::from(look)).copied().unwrap_or_default();
+        // Weighed by how much, so a look that doesn't shine doesn't grey another's glow.
+        [r * much, g * much, b * much, much]
+    };
+    stacked4(paint, glow_of, |cell, [r, g, b, much]| {
+        if much <= 0.0 {
+            return;
+        }
+        let glow = [r, g, b].map(|c| c / much);
+        let own = cells[cell].map(|v| LINEAR[usize::from(v)]);
+        cells[cell] = [0, 1, 2].map(|m| to_byte(own[m] + (glow[m] - own[m]) * much));
+        out[cell] = (much * 255.0).round().clamp(0.0, 255.0) as u8;
+    });
+    out
+}
+
+/// Each painted cell's looks' values by `of`, three of them, stacked by the cell's weights, handed
+/// to `then` with the cell's place.
+fn stacked(paint: &Paint, of: impl Fn(u16) -> [f32; 3], mut then: impl FnMut(usize, [f32; 3])) {
+    stacked4(
+        paint,
+        |look| {
+            let [a, b, c] = of(look);
+            [a, b, c, 0.0]
+        },
+        |cell, [a, b, c, _]| then(cell, [a, b, c]),
+    );
+}
+
+/// As `stacked`, four values a look.
+fn stacked4(paint: &Paint, of: impl Fn(u16) -> [f32; 4], mut then: impl FnMut(usize, [f32; 4])) {
     for (c, chunk) in paint.chunks.iter().enumerate() {
         if chunk.looks.is_empty() {
             continue;
@@ -53,8 +104,7 @@ pub fn painted_over(paint: &Paint, mut out: Vec<[u8; 3]>) -> Vec<[u8; 3]> {
         for j in 0..CHUNK_CELLS {
             for i in 0..CHUNK_CELLS {
                 let cell = (cj + j) * TILE_CELLS + ci + i;
-                let base = LOOKS.rgb(chunk.looks[0]);
-                let mut mixed = base.map(|v| LINEAR[usize::from(v)]);
+                let mut mixed = of(chunk.looks[0]);
                 let map = paint.maps.get(&cell);
                 for layer in 1..chunk.looks.len() {
                     let mut t = match map {
@@ -76,17 +126,16 @@ pub fn painted_over(paint: &Paint, mut out: Vec<[u8; 3]>) -> Vec<[u8; 3]> {
                     if patches > 0 {
                         t *= f32::from(patches) / f32::from(PATCH_STEPS);
                     }
-                    let rgb = LOOKS.rgb(chunk.looks[layer]);
-                    for m in 0..3 {
-                        mixed[m] += (LINEAR[usize::from(rgb[m])] - mixed[m]) * t;
+                    let over = of(chunk.looks[layer]);
+                    for m in 0..4 {
+                        mixed[m] += (over[m] - mixed[m]) * t;
                     }
                 }
-                out[cell] = mixed.map(to_byte);
+                then(cell, mixed);
             }
         }
     }
     debug_assert_eq!(POINTS, CHUNK_CELLS + 1);
-    out
 }
 
 /// An unpainted tile's cells' colours: each its biome's look for flat ground. Plates from before

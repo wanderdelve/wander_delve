@@ -711,6 +711,35 @@ fn a_looks_glowing_veins_shine_through_the_ground_near_and_baked() {
             .count();
         assert!(lit > 0, "veins glow at every distance");
     }
+    // Past where detail's drawn, the ground keeps their glow, warmer than plain grass there.
+    let horizon = |ground: std::sync::Arc<dyn crate::ground::TileSource + Send + Sync>, name: &str| {
+        let mut low_detail = Renderer::drawing(&gpu, crate::settings::Settings::LOW);
+        low_detail.ground = Some(ground);
+        // From 250 ft up, rows 100 to 110 are 650 to 900 ft off, past Low's detail.
+        let view = Camera {
+            at: Vec3::new(100.0, 250.0, 100.0),
+            tilt: -15.0,
+            ..camera
+        };
+        let image = shot(&gpu, &mut low_detail, &view, name);
+        let sum = (100..110)
+            .flat_map(|y| (0..320).map(move |x| (x, y)))
+            .fold([0u32; 3], |s, (x, y)| {
+                let p = image.get_pixel(x, y).0;
+                [
+                    s[0] + u32::from(p[0]),
+                    s[1] + u32::from(p[1]),
+                    s[2] + u32::from(p[2]),
+                ]
+            });
+        sum.map(|c| c / (320 * 10))
+    };
+    let plain = horizon(std::sync::Arc::new(Lawn), "lawn-horizon");
+    let warm = horizon(std::sync::Arc::new(SeamedLawn), "seamed-lawn-horizon");
+    assert!(
+        warm[0] > plain[0] + 8,
+        "warm far off, through the fog: {warm:?} for plain {plain:?}"
+    );
     assert!(glowing(&from_above) > 0);
 }
 

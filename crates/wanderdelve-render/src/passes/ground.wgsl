@@ -757,12 +757,14 @@ fn fs(in: Out) -> @location(0) vec4<f32> {
     let near = face.w;
     let at = Laid(sideways(normal), dx, dy);
     let far = to_linear(textureLoad(colors, cell_at(in.local), in.layer, 0).rgb);
-    var albedo = far;
-    var shines = 0.0;
+    // Its cell's colour from afar, warmed by what of it shines, and in alpha how much.
+    let afar = vec4<f32>(far, textureLoad(colors, cell_at(in.local), in.layer, 0).a);
+    var albedo = afar.rgb;
+    var shines = afar.w;
     if near > 0.0 {
         let detail = detailed(far, p, in.local, in.layer, at);
-        albedo = mix(far, detail.rgb, near);
-        shines = detail.w * near;
+        albedo = mix(afar.rgb, detail.rgb, near);
+        shines = mix(afar.w, detail.w, near);
     }
     var placed = vec3<f32>(0.0);
     if !left_out_shading(32u) {
@@ -919,12 +921,15 @@ fn fs_baked(in: Out) -> @location(0) vec4<f32> {
     let face = facing(in, dx, dy);
     let normal = face.xyz;
     let far = to_linear(textureLoad(colors, cell_at(in.local), in.layer, 0).rgb);
-    var albedo = far;
-    var shines = 0.0;
+    let afar = vec4<f32>(far, textureLoad(colors, cell_at(in.local), in.layer, 0).a);
+    var albedo = afar.rgb;
+    var shines = afar.w;
     if face.w > 0.0 && baked.on.x > 0.5 {
-        let detail = baked_color(far, p.xz, dx.xz, dy.xz);
-        albedo = mix(far, detail.rgb, face.w);
-        shines = detail.w * face.w;
+        let detail = baked_color(afar.rgb, p.xz, dx.xz, dy.xz);
+        // Where nothing's baked yet, it's the far colour, shining as that does.
+        let unbaked = select(0.0, afar.w, all(detail.rgb == afar.rgb));
+        albedo = mix(afar.rgb, detail.rgb, face.w);
+        shines = mix(afar.w, max(detail.w, unbaked), face.w);
     }
     var placed = vec3<f32>(0.0);
     if baked.on.y > 0.5 {
