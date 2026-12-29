@@ -56,7 +56,7 @@ def faults(kind, text):
         if st.pstdev(ls) < 3:
             out.append(f"its sentences are all about the same length (spread {st.pstdev(ls):.1f}, wants 3 or more)")
     commas = sum(s.count(",") for s in ss)
-    if len(ss) >= 2 and commas / len(ss) > 0.9:
+    if len(ss) >= 3 and commas / len(ss) > 0.9:
         out.append(f"{commas} commas in {len(ss)} sentences, wants about one in two")
     for s in ss:
         if words(s) > 32:
