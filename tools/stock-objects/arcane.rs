@@ -25,6 +25,10 @@ const WITCHFIRE: Paint = Paint::Shining("#40e0a0", 85);
 const EMERALD: Paint = Paint::Fixed("#3ab880");
 const RUBY: Paint = Paint::Fixed("#c83a50");
 const SAPPHIRE: Paint = Paint::Fixed("#4a70d8");
+/// A grasping ward's sickly green.
+const WARD: Paint = Paint::Shining("#7cf09a", 75);
+/// A grasping ward's paler knuckles and nails.
+const WARD_PALE: Paint = Paint::Shining("#d4ffd8", 80);
 /// The dark under a grate or in a pit.
 const DARK: Paint = Paint::Fixed("#1e1a16");
 /// Old blood, and the rust on a torturer's iron.
@@ -44,6 +48,7 @@ pub fn build() -> Vec<Made> {
         floor_cage().see_through(),
         floor_manacles().walk_through().see_through(),
         golden_idol().walk_through().see_through(),
+        grasping_ward().see_through(),
         guillotine(),
         hanging_cage().see_through(),
         iron_maiden(),
@@ -157,6 +162,181 @@ pub fn build() -> Vec<Made> {
         all.push(m.first(&[Paint::Gold, Paint::Bronze, RUBY]).see_through());
     }
     all
+}
+
+/// A ward of ghostly green arms across a doorway 8 ft wide and 10 ft high, its jambs at x = -4
+/// and 4. They reach from both jambs, too long and jointed twice, cross each other and grip the
+/// far jamb with six-fingered hands. One splits at its elbow into two forearms, and a small hand
+/// sprouts from another's wrist.
+fn grasping_ward() -> Made {
+    let mut arms = Vec::new();
+    let mut pale = Vec::new();
+    // [side the arm reaches from, its shoulder's height, its hand's height, how far it bows out]
+    let reaches: [[f64; 4]; 6] = [
+        [-1., 1.6, 7.6, 0.5],
+        [-1., 4.8, 2.4, -0.4],
+        [-1., 8.4, 4.6, 0.3],
+        [1., 1.2, 5.4, -0.5],
+        [1., 5.6, 8.8, 0.4],
+        [1., 8.0, 1.4, -0.3],
+    ];
+    for (i, &[side, from_y, to_y, bow]) in reaches.iter().enumerate() {
+        let k = i as f64;
+        let x0 = 4.0 * side;
+        let x1 = -3.7 * side;
+        let at = |f: f64, kink: f64| -> [f64; 3] {
+            [
+                x0 + (x1 - x0) * f,
+                from_y + (to_y - from_y) * f + kink,
+                (f * PI).sin() * bow,
+            ]
+        };
+        // Two elbows, each bent the wrong way a little.
+        let e1 = at(0.36, 0.35 * wob(k));
+        let e2 = at(0.68, -0.35 * wob(k + 7.));
+        let wrist = at(0.88, 0.);
+        let shoulder = at(-0.04, 0.);
+        let swell = |a: [f64; 3], b: [f64; 3], r: f64| {
+            [(a[0] + b[0]) / 2., (a[1] + b[1]) / 2., (a[2] + b[2]) / 2., r]
+        };
+        arms.push(tube(vec![
+            [shoulder[0], shoulder[1], shoulder[2], 0.3],
+            swell(shoulder, e1, 0.36),
+            [e1[0], e1[1], e1[2], 0.2],
+            swell(e1, e2, 0.27),
+            [e2[0], e2[1], e2[2], 0.19],
+            swell(e2, wrist, 0.22),
+            [wrist[0], wrist[1], wrist[2], 0.13],
+        ]));
+        pale.push(knob(e1, 0.24));
+        pale.push(knob(e2, 0.21));
+        hand(
+            &mut arms,
+            &mut pale,
+            wrist,
+            [x1, wrist[1], wrist[2]],
+            -side,
+            1.7,
+            k,
+        );
+        if i == 1 {
+            // A second forearm out of the first elbow, gripping lower down.
+            let low = [x1, (to_y - 1.6).max(0.6), -bow];
+            let mid = [(e1[0] + low[0]) / 2., (e1[1] + low[1]) / 2. - 0.3, -bow * 0.6];
+            arms.push(tube(vec![
+                [e1[0], e1[1], e1[2], 0.17],
+                [mid[0], mid[1], mid[2], 0.14],
+                [low[0] + 0.3 * side, low[1], low[2], 0.11],
+            ]));
+            hand(
+                &mut arms,
+                &mut pale,
+                [low[0] + 0.3 * side, low[1], low[2]],
+                low,
+                -side,
+                1.5,
+                k + 30.,
+            );
+        }
+        if i == 4 {
+            // A small hand budding from the wrist, clutching at nothing.
+            let bud = [wrist[0] + 0.15 * side, wrist[1] + 0.5, wrist[2] + 0.3];
+            arms.push(tube(vec![
+                [wrist[0], wrist[1], wrist[2], 0.09],
+                [bud[0], bud[1], bud[2], 0.07],
+            ]));
+            hand(
+                &mut arms,
+                &mut pale,
+                bud,
+                [bud[0] - 0.5 * side, bud[1] + 0.3, bud[2] + 0.2],
+                -side,
+                0.8,
+                k + 60.,
+            );
+        }
+    }
+    let pieces = vec![
+        tubes(&arms, WARD, Section::POLE),
+        tubes(&pale, WARD_PALE, Section::POLE),
+    ];
+    made("grasping ward", pieces)
+        .first(&[WARD, WARD_PALE])
+        .tagged(&["ward", "demon", "doorway"])
+}
+
+/// A hand at `wrist` reaching toward `to` along x (`dir` -1 or 1), `size` times a big one: a
+/// broad palm and six long fingers curling round the jamb, pale at their tips, and a thumb.
+fn hand(
+    arms: &mut Vec<Tube>,
+    nails: &mut Vec<Tube>,
+    wrist: [f64; 3],
+    to: [f64; 3],
+    dir: f64,
+    size: f64,
+    k: f64,
+) {
+    let palm = [
+        wrist[0] + dir * 0.35 * size,
+        (wrist[1] + to[1]) / 2.,
+        (wrist[2] + to[2]) / 2.,
+    ];
+    arms.push(tube(vec![
+        [wrist[0], wrist[1], wrist[2], 0.09 * size],
+        [palm[0], palm[1], palm[2], 0.15 * size],
+    ]));
+    for f in 0..6 {
+        let spread = (f as f64 - 2.5) * 0.085 * size;
+        let long = (0.75 + 0.15 * wob(k + f as f64)) * size;
+        let y = palm[1] + spread;
+        arms.push(tube(vec![
+            [palm[0], y, palm[2], 0.05 * size],
+            [
+                palm[0] + dir * long * 0.5,
+                y + spread * 0.3,
+                palm[2] + 0.05,
+                0.042 * size,
+            ],
+            [
+                palm[0] + dir * long * 0.8,
+                y + spread * 0.4,
+                palm[2] - 0.2 * size,
+                0.036 * size,
+            ],
+            [
+                palm[0] + dir * long * 0.75,
+                y + spread * 0.4,
+                palm[2] - 0.42 * size,
+                0.03 * size,
+            ],
+        ]));
+        nails.push(knob(
+            [
+                palm[0] + dir * long * 0.75,
+                y + spread * 0.4,
+                palm[2] - 0.42 * size,
+            ],
+            0.035 * size,
+        ));
+    }
+    arms.push(tube(vec![
+        [palm[0], palm[1], palm[2], 0.055 * size],
+        [
+            palm[0] + dir * 0.3 * size,
+            palm[1] - 0.15 * size,
+            palm[2] + 0.3 * size,
+            0.04 * size,
+        ],
+    ]));
+}
+
+/// A short bump at `at`, `r` round: a knuckle, a knobbled elbow or a nail.
+fn knob([x, y, z]: [f64; 3], r: f64) -> Tube {
+    tube(vec![
+        [x - r * 0.6, y, z, r * 0.6],
+        [x, y, z, r],
+        [x + r * 0.6, y, z, r * 0.6],
+    ])
 }
 
 /// A ring lying flat, `r` round and `t` thick.

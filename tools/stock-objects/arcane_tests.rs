@@ -2,7 +2,7 @@ use super::arcane::build;
 use std::collections::BTreeMap;
 
 /// Every object in the collection, and its old height.
-const OLD: [(&str, f64); 67] = [
+const OLD: [(&str, f64); 68] = [
     ("alembic rig", 3.56),
     ("arcane shards 1", 1.95),
     ("arcane shards 2", 2.06),
@@ -27,6 +27,7 @@ const OLD: [(&str, f64); 67] = [
     ("gem piles 3", 0.75),
     ("gem piles 4", 0.71),
     ("golden idol", 2.15),
+    ("grasping ward", 9.0),
     ("guillotine", 12.0),
     ("hanging cage", 12.0),
     ("iron maiden", 7.5),
