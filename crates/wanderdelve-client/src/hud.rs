@@ -799,17 +799,23 @@ pub fn party_view(member: &PartyMember, status: Option<&PartyStatusFromServer>, 
     }
 }
 
-/// Draws a party frame with its top left at `at`, and gives the rect it covers.
-fn draw_party(painter: &Painter, at: Pos2, view: &PartyView, look: &FrameLook) -> Rect {
-    let pad = if look.boxed { vec2(6.0, 4.0) } else { Vec2::ZERO };
+/// How tall `view`'s party frame is.
+fn party_height(view: &PartyView, look: &FrameLook) -> f32 {
+    let pad_y = if look.boxed { 4.0 } else { 0.0 };
     let name_px = if look.boxed { 12.0 } else { 10.0 };
-    let h = pad.y * 2.0
+    pad_y * 2.0
         + name_px
         + 6.0
         + look.party_health_h
         + if view.resource.is_some() { 6.0 } else { 0.0 }
-        + if view.place.is_empty() { 0.0 } else { 14.0 };
-    let rect = Rect::from_min_size(at, vec2(look.party_width, h));
+        + if view.place.is_empty() { 0.0 } else { 14.0 }
+}
+
+/// Draws a party frame with its top left at `at`, and gives the rect it covers.
+fn draw_party(painter: &Painter, at: Pos2, view: &PartyView, look: &FrameLook) -> Rect {
+    let pad = if look.boxed { vec2(6.0, 4.0) } else { Vec2::ZERO };
+    let name_px = if look.boxed { 12.0 } else { 10.0 };
+    let rect = Rect::from_min_size(at, vec2(look.party_width, party_height(view, look)));
     let faded = !view.state.is_empty();
     let fade = |c: Color32| if faded { c.gamma_multiply(0.55) } else { c };
     look.back(painter, rect, fade);
@@ -952,6 +958,10 @@ pub fn frames(
         out.targets.push((rect, pet.id));
         at.y = rect.bottom() + if look.boxed { 4.0 } else { 8.0 };
     }
+    // A party too big for one column of frames goes on in another beside it.
+    let column_top = at.y;
+    let mut column_x = at.x;
+    let mut lowest = at.y;
     for member in scene
         .party
         .iter()
@@ -959,15 +969,17 @@ pub fn frames(
         .filter(|m| m.id != you.id && !interface.hide_party_frames)
     {
         let near = scene.near.contains_key(&member.id);
-        let rect = draw_party(
-            painter,
-            at,
-            &party_view(member, scene.party_status.get(&member.id), near),
-            look,
-        );
+        let shown = party_view(member, scene.party_status.get(&member.id), near);
+        if at.y > column_top && at.y + party_height(&shown, look) > view.bottom() {
+            column_x += look.party_width + GAP;
+            at = pos2(column_x, column_top);
+        }
+        let rect = draw_party(painter, at, &shown, look);
         out.targets.push((rect, member.id));
         at.y = rect.bottom() + if look.boxed { 4.0 } else { 8.0 };
+        lowest = lowest.max(at.y);
     }
+    at = pos2(left, lowest);
     if interface.grid_frames {
         let cells = crate::grid::cells(scene, book, looks);
         // Room for the ring round a cell you flick, and what it'd cast.

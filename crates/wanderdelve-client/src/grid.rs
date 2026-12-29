@@ -20,6 +20,8 @@ pub const RANGE_FT: f64 = 40.0;
 pub const CELL_W: f32 = 64.0;
 pub const CELL_H: f32 = 44.0;
 const CELL_GAP: f32 = 3.0;
+/// How many cells go in a row of the grid, or a column, before the next starts beside it.
+pub const GROUP: usize = 5;
 const NO_CLASS: Color32 = Color32::from_rgb(0x8a, 0x8a, 0x8a);
 const CELL_BACK: Color32 = Color32::from_rgba_premultiplied(17, 14, 19, 217);
 
@@ -229,14 +231,14 @@ pub fn cells(scene: &Scene, book: &Book, looks: &Looks) -> Vec<CellView> {
 /// Draws the cells from `at`, in a row or down a column, and gives where each is with its
 /// member's id, for a click to target them.
 pub fn draw(painter: &Painter, at: Pos2, cells: &[CellView], vertical: bool) -> Vec<(Rect, i64)> {
-    let step = if vertical {
-        vec2(0.0, CELL_H + CELL_GAP)
-    } else {
-        vec2(CELL_W + CELL_GAP, 0.0)
-    };
+    let across = vec2(CELL_W + CELL_GAP, 0.0);
+    let down = vec2(0.0, CELL_H + CELL_GAP);
+    // A group of GROUP to a row, or to a column when it's vertical, and the next group beside.
+    let (along, next) = if vertical { (down, across) } else { (across, down) };
     let mut out = Vec::new();
     for (k, c) in cells.iter().enumerate() {
-        let rect = Rect::from_min_size(at + step * k as f32, vec2(CELL_W, CELL_H));
+        let spot = at + along * (k % GROUP) as f32 + next * (k / GROUP) as f32;
+        let rect = Rect::from_min_size(spot, vec2(CELL_W, CELL_H));
         draw_cell(painter, rect, c);
         out.push((rect, c.id));
     }

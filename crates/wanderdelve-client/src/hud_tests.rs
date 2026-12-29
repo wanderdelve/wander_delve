@@ -677,3 +677,59 @@ fn picture_of_frames_stars() {
         .save(crate::testing::pictures_dir().join("frame-stars.png"))
         .unwrap();
 }
+
+#[test]
+fn a_party_too_big_for_the_screen_s_height_goes_on_in_another_column() {
+    use wanderdelve_protocol::messages::{PartyFromServer, PartyMember};
+    let mut scene = Scene::default();
+    scene.hear(&ServerMessage::Welcome(WelcomeFromServer {
+        you: Character {
+            id: 1,
+            name: "Ada".into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    }));
+    let members: Vec<PartyMember> = (1..=20)
+        .map(|id| PartyMember {
+            id,
+            name: format!("M{id}"),
+            online: true,
+        })
+        .collect();
+    scene.hear(&ServerMessage::Party(PartyFromServer {
+        leader: 1,
+        members,
+        ..Default::default()
+    }));
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 400.0));
+    let ctx = egui::Context::default();
+    let mut shown = None;
+    let mut out = ctx.run_ui(Default::default(), |ui| {
+        let painter = egui::Painter::new(ui.ctx().clone(), egui::LayerId::background(), screen);
+        let interface = crate::options::Interface::default();
+        let looks = crate::looks::Looks::default();
+        shown = Some(crate::hud::frames(
+            &painter,
+            screen,
+            &scene,
+            &book(),
+            &looks,
+            &interface,
+        ));
+    });
+    out.textures_delta.clear();
+    let frames: Vec<egui::Rect> = shown
+        .unwrap()
+        .targets
+        .iter()
+        .filter(|(_, id)| (2..=20).contains(id))
+        .map(|(r, _)| *r)
+        .collect();
+    assert_eq!(frames.len(), 19);
+    for r in &frames {
+        assert!(r.bottom() <= screen.bottom(), "{r:?} runs off the screen");
+    }
+    let columns: std::collections::BTreeSet<i64> = frames.iter().map(|r| r.left() as i64).collect();
+    assert!(columns.len() > 1, "all in one column: {columns:?}");
+}

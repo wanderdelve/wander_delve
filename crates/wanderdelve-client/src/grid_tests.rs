@@ -161,3 +161,29 @@ fn the_grid_has_a_cell_for_each_member_you_included_once_youre_grouped() {
         (1.0, false, Border::Attacked)
     );
 }
+
+#[test]
+fn a_big_party_s_grid_goes_five_to_a_row_or_a_column() {
+    use crate::grid::{CELL_H, CELL_W, CellView, GROUP, draw};
+    let cells: Vec<CellView> = (1..=7)
+        .map(|id| CellView {
+            id,
+            ..Default::default()
+        })
+        .collect();
+    let ctx = egui::Context::default();
+    let mut out = ctx.run_ui(Default::default(), |ui| {
+        let painter = ui.painter();
+        let at = egui::Pos2::ZERO;
+        let flat = draw(painter, at, &cells, false);
+        assert_eq!(flat.len(), 7);
+        assert_eq!(flat[GROUP - 1].0.top(), 0.0, "the first five in a row");
+        assert_eq!(flat[GROUP].0.left(), 0.0, "the sixth starts the next row");
+        assert!(flat[GROUP].0.top() >= CELL_H);
+        let tall = draw(painter, at, &cells, true);
+        assert_eq!(tall[GROUP - 1].0.left(), 0.0, "the first five in a column");
+        assert_eq!(tall[GROUP].0.top(), 0.0, "the sixth starts the next column");
+        assert!(tall[GROUP].0.left() >= CELL_W);
+    });
+    out.textures_delta.clear();
+}
