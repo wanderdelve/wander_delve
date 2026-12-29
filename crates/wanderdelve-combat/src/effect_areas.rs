@@ -73,6 +73,8 @@ pub struct EffectArea {
     pub look: String,
     /// When it lands, doing nothing till then.
     pub lands: Time,
+    /// Mobs it harms keep out of it.
+    pub mobs_avoid: bool,
     /// Its size at first and at the end, as shares; its radius and width at full size.
     pub grows: Option<[f64; 2]>,
     pub full: [f64; 2],
@@ -309,6 +311,7 @@ impl<S: CombatState> Combat<S> {
         z.cone = e.cone;
         z.width = e.width;
         z.dir = line_way(yaw, spot, e, at);
+        z.mobs_avoid = e.mobs_avoid;
         z.full = [e.radius, e.width];
         z.grows = e.grows;
         if let Some([from, _]) = e.grows {
@@ -400,6 +403,7 @@ impl<S: CombatState> Combat<S> {
             color: String::new(),
             look: String::new(),
             lands: Time::ZERO,
+            mobs_avoid: false,
             grows: None,
             full: [radius, 0.0],
             path: Vec::new(),
@@ -730,6 +734,59 @@ impl<S: CombatState> Combat<S> {
             self.state
                 .tell_continent(&continent, &ServerMessage::EffectArea(m));
         }
+    }
+
+    /// Where mob `m`, going from `from` toward `step`, goes instead to keep out of the areas on the
+    /// ground it avoids: nowhere new where `step` is in one it's out of, or straight out of one
+    /// it's in, as far as `step` would have taken it. None where it goes on as it was.
+    pub(crate) fn keeping_out(&self, m: i64, from: [f64; 3], step: [f64; 3]) -> Option<[f64; 3]> {
+        let u = self.units.get(&m)?;
+        let body = reach_of(Some(u));
+        let continent = &u.body.continent;
+        let ground = self.state.ground(continent);
+        let g = ground.as_deref();
+        let now = self.now();
+        let mut avoided = self
+            .ground_areas
+            .iter()
+            .filter_map(|k| self.areas.get(k))
+            .filter(|z| {
+                z.mobs_avoid
+                    && z.harmful
+                    && !now.before(z.lands)
+                    && {
+                        let (_, on, ok) = self.center_of(&z.center);
+                        ok && on == *continent
+                    }
+                    && {
+                        let foe = self.units.get(&z.from.id).is_some_and(|f| f.foe());
+                        self.on_side(
+                            &EffectShape {
+                                affects: z.affects.clone(),
+                                from: z.from.id,
+                                foe,
+                                ..EffectShape::default()
+                            },
+                            m,
+                        )
+                    }
+            });
+        avoided.find_map(|z| {
+            let (center, _, _) = self.center_of(&z.center);
+            let cover = z.cover(center);
+            if covers(&cover, g, from, body) {
+                // Straight out, away from its middle or across its axis.
+                let (mut dx, mut dz) = (from[0] - center[0], from[2] - center[2]);
+                if matches!(z.form, Form::Line | Form::Tube) {
+                    let across = dx * z.dir[1] - dz * z.dir[0];
+                    (dx, dz) = (z.dir[1] * across.signum(), -z.dir[0] * across.signum());
+                }
+                let n = dx.hypot(dz).max(1e-9);
+                let far = wanderdelve_nav::horizontal(from, step).max(0.1);
+                return Some([from[0] + dx / n * far, step[1], from[2] + dz / n * far]);
+            }
+            covers(&cover, g, step, body).then_some(from)
+        })
     }
 
     /// Works out who's inside an effect area and does what's due to them.

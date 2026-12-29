@@ -386,3 +386,36 @@ fn an_effect_area_can_chase_its_target_and_be_outrun() {
         "4 ft nearer: {was:?} to {now:?}"
     );
 }
+
+#[test]
+fn mobs_keep_out_of_an_area_they_avoid_and_walk_out_of_it() {
+    let lay = |avoid: bool| {
+        let (mut f, p) = effect_area_fight(
+            json!({"radius": 6, "lasts": 30, "mobsAvoid": avoid, "every": 1, "effect": ouch_every(1.0)}),
+        );
+        f.use_(p, "lay");
+        f.pass(0.05);
+        let (middle, _) = the_area(&f);
+        (f, middle)
+    };
+    let gap = |f: &Fight, m: i64, middle: [f64; 3]| (f.at(m)[0] - middle[0]).hypot(f.at(m)[2] - middle[2]);
+    let (mut f, middle) = lay(true);
+    f.walker(-2, [middle[0] + 15.0, middle[1], middle[2]]);
+    f.walk_for(-2, middle, 10.0, 0.0, "run", 60);
+    let kept = gap(&f, -2, middle);
+    assert!(
+        kept > 6.0 && kept < 12.0,
+        "it waits at the edge, its body out of it, {kept} ft out"
+    );
+    f.walker(-3, [middle[0] + 2.0, middle[1], middle[2]]);
+    f.walk_for(-3, middle, 10.0, 0.0, "run", 20);
+    assert!(
+        gap(&f, -3, middle) > 6.0,
+        "it walked out: {} ft",
+        gap(&f, -3, middle)
+    );
+    let (mut f, middle) = lay(false);
+    f.walker(-2, [middle[0] + 15.0, middle[1], middle[2]]);
+    f.walk_for(-2, middle, 10.0, 0.0, "run", 60);
+    assert!(gap(&f, -2, middle) < 1.0, "it pays one it doesn't avoid no heed");
+}

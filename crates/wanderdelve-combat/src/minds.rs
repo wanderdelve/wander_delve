@@ -796,6 +796,14 @@ impl<S: CombatState> Combat<S> {
         } else {
             step[1] = next[1]; // the height it's going to, which says whether it strides a dip or goes down in (midStride)
         }
+        // Kept out of an area it avoids, it waits at its edge, not stuck, for the way to clear.
+        if let Some(out) = self.keeping_out(m, from, step) {
+            if out == from {
+                self.say(m, from, yaw_was, still(), now);
+                return false;
+            }
+            step = out;
+        }
         let end = stop_at(g, from, step);
         let mut yaw = (next[0] - from[0]).atan2(next[2] - from[2]);
         if gap < 0.01 {

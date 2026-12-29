@@ -1435,6 +1435,10 @@
           "minItems": 1,
           "description": "effectArea: where it goes once it lands, at speed: each point so many ft along the way it faces and so many across to its right, from where it landed"
         },
+        "mobsAvoid": {
+          "type": "boolean",
+          "description": "effectArea: mobs it harms keep out of it and walk out of it, where they'd otherwise pay it no heed"
+        },
         "chases": {
           "type": "boolean",
           "description": "effectArea: once it lands it goes after the ability's target at speed ft a second, so it can be outrun"

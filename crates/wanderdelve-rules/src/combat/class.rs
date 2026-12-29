@@ -419,6 +419,8 @@ pub struct Effect {
     /// effectArea: where it goes from where it lands, each point so many feet along the way it
     /// faces and across to its right, at `speed`.
     pub path: Vec<[f64; 2]>,
+    /// effectArea: mobs it harms keep out of it, and walk out of it.
+    pub mobs_avoid: bool,
     /// effectArea: it goes after its target at `speed`, so it can be outrun.
     pub chases: bool,
     /// effectArea: how many seconds it's shown as a warning before it lands, doing nothing.
