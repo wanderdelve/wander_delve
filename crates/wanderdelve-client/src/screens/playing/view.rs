@@ -462,6 +462,18 @@ impl Session {
         let bobber = self.crafts.fishing.as_ref().and_then(|f| Some((f.at?, f.bite)));
         let bobber =
             bobber.map(|(at, bite)| crate::bobber::shapes(at, bite, walking.walker.at, self.scene.now()));
+        let timed = wanderdelve_render::timing::part("effect areas");
+        let areas = {
+            let scene = &self.scene;
+            let unit_at = |id: i64| scene.unit(id).map(|c| c.at);
+            let surfaces = |x: f64, z: f64| match wanderdelve_nav::NavGround::at(&**ground, x, z) {
+                Ok(Some(s)) => wanderdelve_nav::cover::surfaces(&s),
+                _ => Vec::new(),
+            };
+            self.ground_areas
+                .shapes(walking.walker.at, scene.now(), &unit_at, &surfaces)
+        };
+        drop(timed);
         let timed = wanderdelve_render::timing::part("the target ring");
         let ring = crate::target_ring::target_ring(&self.scene, &walking.footing());
         drop(timed);
@@ -471,6 +483,7 @@ impl Session {
             .chain(shimmer)
             .chain(bobber.into_iter().flatten())
             .chain(ring)
+            .chain(areas)
             .chain(crate::portals::shapes(&walking.portals))
             .chain(crate::linkstones::shapes(&walking.linkstones, self.scene.now()))
             .chain(ground.boundary().and_then(|b| {

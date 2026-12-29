@@ -191,6 +191,7 @@ pub(super) struct Session {
     /// The placed objects you can use and read.
     pub(super) objects: crate::objects::Objects,
     pub(super) secrets: crate::secrets::Secrets,
+    pub(super) ground_areas: crate::ground_areas::GroundAreas,
     /// Your Library, the player you inspected, and their windows.
     pub(super) library: crate::library::Library,
     pub(super) library_windows: crate::library_view::LibraryWindows,
@@ -303,6 +304,7 @@ impl Session {
             records: crate::records::Records::default(),
             objects: crate::objects::Objects::default(),
             secrets: crate::secrets::Secrets::default(),
+            ground_areas: crate::ground_areas::GroundAreas::default(),
             library: crate::library::Library::default(),
             library_windows: crate::library_view::LibraryWindows::default(),
             travel: crate::travel::Travel::default(),
@@ -365,6 +367,7 @@ impl Session {
         self.copies_window.hear(message, self.scene.now());
         self.objects.hear(message);
         self.secrets.hear(message);
+        self.ground_areas.hear(message, self.scene.now());
         self.library.hear(message);
         self.travel.hear(message);
         self.menu.hear(message, self.scene.now());

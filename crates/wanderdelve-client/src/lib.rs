@@ -7,6 +7,9 @@ pub mod ability_stage;
 mod ability_stage_tests;
 pub mod ahead;
 pub mod app;
+pub mod area_sheet;
+#[cfg(test)]
+mod area_sheet_tests;
 pub mod arrange;
 pub mod atmosphere_places;
 #[cfg(test)]
@@ -44,6 +47,9 @@ pub mod grid;
 pub mod grid_spots;
 pub mod grid_spots_view;
 pub mod ground_ahead;
+pub mod ground_areas;
+#[cfg(test)]
+mod ground_areas_tests;
 pub mod hud;
 pub mod icons;
 pub mod import;
