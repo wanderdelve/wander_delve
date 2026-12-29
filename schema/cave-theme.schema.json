@@ -102,6 +102,11 @@
       "description": "what an editor's fill places over its networks, in order, the first placed first so the later fill round it; ordinary objects an author can move or delete",
       "items": {"$ref": "#/$defs/scatter"}
     },
+    "decals": {
+      "type": "array",
+      "description": "the decals an editor's fill lays over its networks' rock, as its scatters place objects; each lies on the rock, following its shape, none overlapping another, and an author can move or delete them",
+      "items": {"$ref": "#/$defs/decals"}
+    },
     "clutter": {
       "type": "array",
       "description": "the walk-through things drawn on its networks' floors, never stored, worked out as the ground's clutter is; nothing grows steeper than 50 degrees",
@@ -136,6 +141,47 @@
     }
   },
   "$defs": {
+    "where": {
+      "type": "object",
+      "description": "the surfaces it goes on, and conditions, each a list of bands in feet: none outside them all",
+      "additionalProperties": false,
+      "properties": {
+        "surface": {
+          "type": "array",
+          "items": {"enum": ["floor", "ledge", "wall", "ceiling"]},
+          "description": "floors, ledges (floors no wider than 12 ft beside a drop), walls or ceilings; floors alone if left out"
+        },
+        "headroom": {"$ref": "#/$defs/bands", "description": "from the floor to the ceiling over it"},
+        "width": {"$ref": "#/$defs/bands", "description": "across the passage, the narrowest way, wall to wall or to a drop"},
+        "wall": {"$ref": "#/$defs/bands", "description": "along the floor to the nearest wall"},
+        "mouth": {"$ref": "#/$defs/bands", "description": "along the floor to the nearest air open to the sky"},
+        "cliffTop": {"$ref": "#/$defs/bands", "description": "along the floor to the nearest edge with a drop of 8 ft or more"},
+        "cliffFoot": {"$ref": "#/$defs/bands", "description": "along the floor to the nearest rise of 8 ft or more"}
+      }
+    },
+    "decals": {
+      "type": "object",
+      "description": "decals laid at random over a network's surfaces, one to each spacing x spacing feet of them on average, where its bands say, as a scatter's objects are",
+      "required": ["marks", "spacing"],
+      "additionalProperties": false,
+      "properties": {
+        "marks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"enum": ["seams", "runes", "fungus", "embers", "cracks", "soot", "damp", "moss"]},
+          "description": "the marks each is one of, picked at random"
+        },
+        "spacing": {"type": "number", "exclusiveMinimum": 0, "description": "feet: a decal to each spacing x spacing square of surface on average, at full density"},
+        "size": {
+          "type": "array",
+          "prefixItems": [{"type": "number", "exclusiveMinimum": 0, "maximum": 64}, {"type": "number", "exclusiveMinimum": 0, "maximum": 64}],
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "the feet across each is rolled between; 4 to 8 if left out"
+        },
+        "where": {"$ref": "#/$defs/where"}
+      }
+    },
     "scatter": {
       "type": "object",
       "description": "objects placed at random over a network's surfaces, an object to each spacing x spacing feet of them on average, none overlapping another's footprint; each stands on the baked shell, hangs from its ceiling, or faces out from its wall",
@@ -156,24 +202,7 @@
           "maxItems": 2,
           "description": "the factors each object's size is rolled between; 0.85 to 1.15 if left out"
         },
-        "where": {
-          "type": "object",
-          "description": "the surfaces it goes on, and conditions, each a list of bands in feet: none outside them all",
-          "additionalProperties": false,
-          "properties": {
-            "surface": {
-              "type": "array",
-              "items": {"enum": ["floor", "ledge", "wall", "ceiling"]},
-              "description": "floors, ledges (floors no wider than 12 ft beside a drop), walls or ceilings; floors alone if left out"
-            },
-            "headroom": {"$ref": "#/$defs/bands", "description": "from the floor to the ceiling over it"},
-            "width": {"$ref": "#/$defs/bands", "description": "across the passage, the narrowest way, wall to wall or to a drop"},
-            "wall": {"$ref": "#/$defs/bands", "description": "along the floor to the nearest wall"},
-            "mouth": {"$ref": "#/$defs/bands", "description": "along the floor to the nearest air open to the sky"},
-            "cliffTop": {"$ref": "#/$defs/bands", "description": "along the floor to the nearest edge with a drop of 8 ft or more"},
-            "cliffFoot": {"$ref": "#/$defs/bands", "description": "along the floor to the nearest rise of 8 ft or more"}
-          }
-        }
+        "where": {"$ref": "#/$defs/where"}
       }
     },
     "bands": {

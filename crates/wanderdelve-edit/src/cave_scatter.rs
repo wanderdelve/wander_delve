@@ -20,6 +20,10 @@
 //! - cliffTop: along the floor to the nearest edge with a drop of `CLIFF_FT` or more past it;
 //! - cliffFoot: along the floor to the nearest rise of `CLIFF_FT` or more.
 //!
+//! A theme's decals are planned the same way, each mark a kind and its size a scale, apart from
+//! its objects: a decal lies flat on the rock where an object would stand, hang or face out, and
+//! decals keep clear of each other, not of objects.
+//!
 //! A ledge is a narrow floor beside a drop: no wider than `LEDGE_FT`, with a cliff's top within its
 //! width. A scatter on floors leaves ledges out, and one on ledges goes only there. Where nothing's
 //! in reach, it's `FAR_FT` away.
@@ -32,7 +36,11 @@ use wanderdelve_ground::{
     baking::{AirSpan, Network},
     cave_themes::{Bands, CaveScatter, CaveWhere},
 };
-use wanderdelve_source::{caves::Cave, edit::Stroke, placements::Placement};
+use wanderdelve_source::{
+    caves::{Cave, DECAL_MARKS, Decal},
+    edit::Stroke,
+    placements::Placement,
+};
 
 use crate::{
     Editing,
@@ -631,6 +639,7 @@ impl Editing {
             seed,
         };
         let planned = plan(&fill, &places, &bake);
+        let (decals_now, decals_gone) = laid(&theme.decals, &cave, &places, &bake, seed);
         let mut objects_now = kept;
         for p in &planned {
             let at = [
@@ -655,7 +664,7 @@ impl Editing {
                 Some(Cave {
                     voxels: cave.voxels,
                     objects: objects_now,
-                    decals: cave.decals,
+                    decals: decals_now.clone(),
                 }),
             )
             .map_err(|e| e.to_string())?;
@@ -670,6 +679,79 @@ impl Editing {
             "ledges": by(Surface::Ledge),
             "walls": by(Surface::Wall),
             "ceilings": by(Surface::Ceiling),
+            "decalsCleared": decals_gone,
+            "decals": decals_now.iter().filter(|d| !d.by_hand).count(),
         }))
+    }
+}
+
+/// How far apart a decal of a size keeps from others, middle to middle, as a reach: decals fade at
+/// their edges, so they can overlap a little.
+fn decal_reach(size: f64) -> f64 {
+    size * 0.4
+}
+
+/// `cave`'s decals after a fill lays `rules`' from `seed`: those laid by hand, then the fill's, and
+/// how many of the fill's from before went.
+fn laid(
+    rules: &[wanderdelve_ground::cave_themes::CaveDecals],
+    cave: &Cave,
+    places: &Places,
+    bake: &CaveBake,
+    seed: i32,
+) -> (Vec<Decal>, usize) {
+    let origin = cave.voxels.origin.map(f64::from);
+    let (mut out, gone): (Vec<Decal>, Vec<Decal>) = cave.decals.iter().cloned().partition(|d| d.by_hand);
+    let scatters: Vec<CaveScatter> = rules.iter().map(|r| r.as_scatter()).collect();
+    let marks = |m: &str| match DECAL_MARKS.contains(&m) {
+        true => vec![m.to_string()],
+        false => Vec::new(),
+    };
+    let reach = |_: &str, size: f64| decal_reach(size);
+    let fill = Fill {
+        scatters: &scatters,
+        kinds: &marks,
+        reach: &reach,
+        standing: out
+            .iter()
+            .map(|d| {
+                let at = std::array::from_fn(|i| d.at[i] + origin[i]);
+                (at, decal_reach(d.size[0].max(d.size[1])))
+            })
+            .collect(),
+        seed: seed.wrapping_add(0x05ee_ddec),
+    };
+    let mut n = 0;
+    for p in plan(&fill, places, bake) {
+        let id = loop {
+            n += 1;
+            let id = format!("d{n}");
+            if !out.iter().any(|d| d.id == id) {
+                break id;
+            }
+        };
+        out.push(decal_of(id, &p, origin));
+    }
+    (out, gone.len())
+}
+
+/// A planned decal as it's kept: lying on the floor or ledge it's on, its picture's top `turn`
+/// round from +z, up into the ceiling the same, or into the wall it's on, upright; from `origin`.
+fn decal_of(id: String, p: &Planned, origin: [f64; 3]) -> Decal {
+    let t = p.turn.to_radians();
+    let (facing, up) = match p.surface {
+        Surface::Floor | Surface::Ledge => ([0.0, -1.0, 0.0], [t.sin(), 0.0, t.cos()]),
+        Surface::Ceiling => ([0.0, 1.0, 0.0], [t.sin(), 0.0, t.cos()]),
+        // A wall's turn faces back into the air, +x turned by it: (cos, -sin).
+        Surface::Wall => ([-t.cos(), 0.0, t.sin()], [0.0, 1.0, 0.0]),
+    };
+    Decal {
+        id,
+        mark: p.kind.clone(),
+        at: std::array::from_fn(|i| p.at[i] - origin[i]),
+        facing,
+        up,
+        size: [p.scale, p.scale],
+        by_hand: false,
     }
 }

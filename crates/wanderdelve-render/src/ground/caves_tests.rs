@@ -120,6 +120,7 @@ fn a_plain_networks_grain_is_mined_where_its_hewn_else_jagged() {
 fn a_themes_colours_and_grain_are_its_own() {
     let (p, i) = floor_and_wall(10.0, -40.0);
     let theme = CaveTheme {
+        decals: Vec::new(),
         rock: [255, 0, 0],
         floor: [0, 0, 255],
         grain: "carved".into(),

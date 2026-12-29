@@ -371,8 +371,13 @@ impl EditScreen {
                 let op = json!({"op": "caveScatter", "net": net, "seed": self.caves.scatter_seed});
                 if let Some(done) = self.do_cave(&op) {
                     self.caves.say(format!(
-                        "Scattered {}: {} on floors, {} on ledges, {} on walls and {} on ceilings.",
-                        done["placed"], done["floors"], done["ledges"], done["walls"], done["ceilings"]
+                        "Scattered {}: {} on floors, {} on ledges, {} on walls and {} on ceilings, and laid {} decals.",
+                        done["placed"],
+                        done["floors"],
+                        done["ledges"],
+                        done["walls"],
+                        done["ceilings"],
+                        done["decals"]
                     ));
                 }
             }

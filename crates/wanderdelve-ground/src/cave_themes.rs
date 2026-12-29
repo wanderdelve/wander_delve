@@ -35,6 +35,9 @@ pub struct CaveTheme {
     /// What an editor's fill places over its networks' floors, ledges, walls and ceilings.
     #[serde(default)]
     pub scatters: Vec<CaveScatter>,
+    /// The decals an editor's fill lays over its networks' rock.
+    #[serde(default)]
+    pub decals: Vec<CaveDecals>,
     /// The walk-through things drawn on its networks' floors, never stored.
     #[serde(default)]
     pub clutter: Vec<CaveClutter>,
@@ -66,6 +69,34 @@ pub struct CaveScatter {
     pub scale: Option<[f64; 2]>,
     #[serde(default, rename = "where")]
     pub conditions: CaveWhere,
+}
+
+/// Decals a cave theme lays when its networks are filled: each one of `marks`, one to each
+/// `spacing` × `spacing` feet of the surfaces it goes on, on average, `size` feet across, where its
+/// bands say, as a scatter's objects are placed.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CaveDecals {
+    pub marks: Vec<String>,
+    pub spacing: f64,
+    pub size: Option<[f64; 2]>,
+    #[serde(default, rename = "where")]
+    pub conditions: CaveWhere,
+}
+
+/// The feet across a theme's decals are rolled between where it says nothing.
+pub const DECAL_SIZE: [f64; 2] = [4.0, 8.0];
+
+impl CaveDecals {
+    /// Itself as a scatter whose objects are its marks, its scale its size, for the fill to plan.
+    pub fn as_scatter(&self) -> CaveScatter {
+        CaveScatter {
+            objects: self.marks.clone(),
+            spacing: self.spacing,
+            scale: Some(self.size.unwrap_or(DECAL_SIZE)),
+            conditions: self.conditions.clone(),
+        }
+    }
 }
 
 /// Where in a cave a scatter goes: on which surfaces, and within which bands, each feet.
@@ -216,6 +247,7 @@ impl CaveTheme {
     /// mined where it's hewn, else jagged.
     pub fn plain(hewn: bool) -> CaveTheme {
         CaveTheme {
+            decals: Vec::new(),
             rock: [110, 110, 110],
             floor: [140, 140, 140],
             grain: if hewn { "mined" } else { "jagged" }.into(),

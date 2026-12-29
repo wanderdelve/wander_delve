@@ -91,6 +91,7 @@ impl Style {
         };
         let [rock_texture, floor_texture] = textures.map(|t| Some(t.to_string()));
         CaveTheme {
+            decals: Vec::new(),
             rock,
             floor,
             grain: grain.into(),

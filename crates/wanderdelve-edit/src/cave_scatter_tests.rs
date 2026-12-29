@@ -9,8 +9,8 @@ use crate::growing_tests::objects;
 use crate::surface_tests::package;
 
 /// Gives package "bio" a pebble, a wall fungus and a drip, and a grotto cave theme scattering
-/// them on floors, walls and ceilings.
-fn grotto(installed: &std::path::Path, scatters: Value) {
+/// them on floors, walls and ceilings, with `decals` laid on its rock.
+fn grotto(installed: &std::path::Path, scatters: Value, decals: Value) {
     let root = installed.join("bio/assets/objects");
     for (id, collection) in [("pebble", "cave"), ("shelf-fungus", "cave"), ("drip", "cave")] {
         let meta = json!({"name": id, "file": format!("{id}.object.json"), "collection": collection});
@@ -23,7 +23,7 @@ fn grotto(installed: &std::path::Path, scatters: Value) {
     let meta = json!({"name": "Grotto", "file": "grotto.cave-theme.json"});
     std::fs::write(themes.join("grotto.json"), meta.to_string()).unwrap();
     let def = json!({"rock": [90, 90, 90], "floor": [120, 110, 100], "grain": "smooth",
-        "scatters": scatters, "clutter": [{"kind": "bio:pebble", "per": 1}]});
+        "scatters": scatters, "decals": decals, "clutter": [{"kind": "bio:pebble", "per": 1}]});
     std::fs::write(themes.join("grotto.cave-theme.json"), def.to_string()).unwrap();
 }
 
@@ -37,9 +37,14 @@ fn three_ways() -> Value {
 
 /// A block of ground 50 ft up, a passage dug into it from its west face, drawn in the grotto.
 pub(crate) fn dug(scatters: Value) -> (tempfile::TempDir, Editing) {
+    dug_with(scatters, json!([]))
+}
+
+/// `dug`, its theme laying `decals` too.
+fn dug_with(scatters: Value, decals: Value) -> (tempfile::TempDir, Editing) {
     let (dir, installed) = package();
     objects(&installed);
-    grotto(&installed, scatters);
+    grotto(&installed, scatters, decals);
     let mut e = Editing::open(&dir.path().join("hills"), None).unwrap();
     e.read_biomes(&[installed]).unwrap();
     for x in 101..=135 {
@@ -275,7 +280,7 @@ fn a_spawn_area_in_a_cave_stands_its_mobs_on_the_caves_floors() {
 fn theming_a_cave_with_clutter_draws_the_clutter_again_wherever_its_box_reaches() {
     let (dir, installed) = package();
     objects(&installed);
-    grotto(&installed, json!([]));
+    grotto(&installed, json!([]), json!([]));
     let mut e = Editing::open(&dir.path().join("hills"), None).unwrap();
     e.read_biomes(&[installed]).unwrap();
     for x in 101..=135 {
@@ -297,4 +302,83 @@ fn theming_a_cave_with_clutter_draws_the_clutter_again_wherever_its_box_reaches(
     assert!(clutter.contains(&(2, 1)), "the passage's far end: {clutter:?}");
     let ground = e.terrain.take_changed_for(Draws::Ground);
     assert!(!ground.contains(&(2, 1)), "its ground is as it was: {ground:?}");
+}
+
+fn decals_in(e: &Editing) -> Vec<wanderdelve_source::caves::Decal> {
+    e.package.lands["main"].caves.get("den").unwrap().decals.clone()
+}
+
+#[test]
+fn a_caves_theme_lays_decals_on_its_rock_as_it_scatters_and_keeps_those_laid_by_hand() {
+    let decals = json!([
+        {"marks": ["seams", "embers"], "spacing": 10, "size": [3, 5]},
+        {"marks": ["fungus"], "spacing": 8, "where": {"surface": ["wall", "ceiling"]}},
+        {"marks": ["graffiti"], "spacing": 4}
+    ]);
+    let (_dir, mut e) = dug_with(three_ways(), decals);
+    let done = dig(&mut e, json!({"op":"caveScatter","net":"den","seed":3}));
+    let laid = decals_in(&e);
+    assert_eq!(done["decals"], json!(laid.len()));
+    assert!(laid.len() > 6, "{done}");
+    let ground = e.cave_ground().unwrap();
+    let bake = ground.cave_bake_of("den").unwrap().unwrap();
+    let origin = e.package.lands["main"]
+        .caves
+        .get("den")
+        .unwrap()
+        .voxels
+        .origin
+        .map(f64::from);
+    let (mut floors, mut walls, mut ceilings) = (0, 0, 0);
+    for d in &laid {
+        let [x, y, z] = std::array::from_fn(|i| d.at[i] + origin[i]);
+        match d.mark.as_str() {
+            "seams" | "embers" => {
+                assert_eq!(d.facing, [0.0, -1.0, 0.0], "{d:?}");
+                assert!((3.0..=5.0).contains(&d.size[0]));
+                let faces = bake.crossings(x, z);
+                assert!(
+                    faces.iter().any(|c| c.up > 0.0 && (c.height - y).abs() < 0.3),
+                    "on the floor"
+                );
+                floors += 1;
+            }
+            "fungus" if d.facing[1] > 0.5 => ceilings += 1,
+            "fungus" => {
+                // Facing into the rock: a step back along it from the decal is in the air.
+                let back = [x - d.facing[0], y, z - d.facing[2]];
+                assert!(
+                    bake.clear([x - d.facing[0] * 0.3, y, z - d.facing[2] * 0.3], back),
+                    "{d:?}"
+                );
+                walls += 1;
+            }
+            other => panic!("{other} isn't one the theme lays"),
+        }
+        assert!(!d.by_hand);
+    }
+    assert!(
+        floors > 2 && walls > 2 && ceilings > 2,
+        "{floors} {walls} {ceilings}"
+    );
+    // Again from the same seed, the same; one kept by hand stays.
+    dig(&mut e, json!({"op":"caveScatter","net":"den","seed":3}));
+    assert_eq!(decals_in(&e), laid);
+    let land = e.package.lands.get_mut("main").unwrap();
+    let mut cave = land.caves.get("den").unwrap().clone();
+    cave.decals.truncate(1);
+    cave.decals[0].by_hand = true;
+    let kept = cave.decals[0].clone();
+    land.caves.insert("den", cave).unwrap();
+    let done = dig(&mut e, json!({"op":"caveScatter","net":"den","seed":3}));
+    assert_eq!(done["decalsCleared"], 0);
+    let now = decals_in(&e);
+    assert!(now.contains(&kept));
+    assert_eq!(
+        now.iter().filter(|d| d.id == kept.id).count(),
+        1,
+        "ids stay their own"
+    );
+    e.undo();
+    assert_eq!(decals_in(&e).len(), 1);
 }
