@@ -19,6 +19,8 @@ pub struct MassChange {
     pub kind: Option<MassType>,
     pub space: Option<String>,
     pub structure: Option<String>,
+    /// The cavern kit's shape a cave mass drafts as; empty picks one for its size.
+    pub cavern: Option<String>,
     /// The middle of its floor: [x, z] on the ground there, or [x, y, z], which lifts a surface
     /// mass to y.
     pub at: Option<Vec<f64>>,
@@ -106,6 +108,7 @@ impl Editing {
             kind,
             space: None,
             structure: None,
+            cavern: None,
             shape: Shape::Box,
             at: [0.0; 3],
             lifted: false,
@@ -153,6 +156,15 @@ impl Editing {
         }
         if let Some(structure) = &change.structure {
             m.structure = given(structure);
+        }
+        if let Some(cavern) = &change.cavern {
+            m.cavern = given(cavern);
+            if let Some(c) = &m.cavern
+                && !crate::cave_caverns::KINDS.iter().any(|k| k.name == c)
+            {
+                let all: Vec<&str> = crate::cave_caverns::KINDS.iter().map(|k| k.name).collect();
+                return Err(format!("there's no cavern shape {c}: they're {}", all.join(", ")));
+            }
         }
         if let Some(at) = &change.at {
             let (x, y, z) = match at[..] {

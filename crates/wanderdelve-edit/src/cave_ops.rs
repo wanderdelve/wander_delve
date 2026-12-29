@@ -398,7 +398,7 @@ pub(crate) fn near_by(air: &Cuts, cuts: &Cuts) -> bool {
 }
 
 /// What `pieces` fill or open.
-fn cuts(t: &Terrain, pieces: &[Piece], filled: bool) -> Cuts {
+pub(crate) fn cuts(t: &Terrain, pieces: &[Piece], filled: bool) -> Cuts {
     let mut out = Cuts::new();
     for piece in pieces {
         for (key, a) in piece.cuts(|x, z| t.height_at(x, z), filled) {
@@ -424,7 +424,7 @@ fn cut(land: &Land, net: &str, cuts: Cuts, filled: bool) -> Result<Cuts, String>
     }
     Ok(cols)
 }
-fn slug(net: &str) -> Result<(), String> {
+pub(crate) fn slug(net: &str) -> Result<(), String> {
     let part = |s: &str| !s.is_empty() && s.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit());
     if net.split('-').all(part) {
         Ok(())
@@ -508,7 +508,7 @@ fn without_tube(land: &Land, t: &Terrain, id: &str, net: &str) -> Result<Option<
 }
 
 /// The cave operations, by the names `delvedit run` gives them.
-pub const OPS: [&str; 21] = [
+pub const OPS: [&str; 22] = [
     "caveEntrance",
     "caveSet",
     "caveRemove",
@@ -526,6 +526,7 @@ pub const OPS: [&str; 21] = [
     "caveDress",
     "caveScatter",
     "caveSink",
+    "caveDraft",
     "caveNetworks",
     "caveJoin",
     "caveJoinSet",
@@ -612,6 +613,9 @@ impl Editing {
         if op["op"] == "caveSink" {
             return self.sink_structure(op);
         }
+        if op["op"] == "caveDraft" {
+            return self.draft_caves(op);
+        }
         self.dig(|dig, t| dig.run(t, op))
     }
 
@@ -635,7 +639,7 @@ impl Editing {
 
 /// Works out what `asked` carves in `t`, once it's called, on whatever thread; an error where `asked`
 /// is wrong.
-fn plan<T: Deref<Target = Terrain>>(
+pub(crate) fn plan<T: Deref<Target = Terrain>>(
     land: &Land,
     t: T,
     asked: &Description,
@@ -1135,7 +1139,7 @@ impl Dig<'_> {
     }
 
     /// Carves what's `made` of a description for network `net`.
-    fn lay_rough(&mut self, t: &Terrain, net: &str, made: Rough) -> Result<Value, String> {
+    pub(crate) fn lay_rough(&mut self, t: &Terrain, net: &str, made: Rough) -> Result<Value, String> {
         let mut warnings = vec![];
         for Planned { passage: p, .. } in &made.passages {
             let (from, to) = (&p.from, &p.to);

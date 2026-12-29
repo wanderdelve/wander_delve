@@ -855,6 +855,7 @@ impl EditScreen {
                 kind: m.kind,
                 space: None,
                 structure: None,
+                cavern: None,
                 shape: m.shape,
                 at: change.at.as_ref().map_or([0.0; 3], |a| [a[0], 0.0, a[1]]),
                 lifted: false,

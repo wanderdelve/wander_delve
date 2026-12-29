@@ -11,6 +11,7 @@ fn mass(shape: Shape, turn: f64) -> Mass {
         kind: Default::default(),
         space: Some("great-hall".into()),
         structure: None,
+        cavern: None,
         shape,
         at: [10.0, 4.0, 20.0],
         lifted: false,

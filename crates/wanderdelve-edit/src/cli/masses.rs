@@ -148,6 +148,10 @@ pub struct MassSettings {
     /// usual one.
     #[arg(long)]
     structure: Option<String>,
+    /// The cavern kit's shape a cave mass drafts as, such as dome or hall; empty picks one for its
+    /// size.
+    #[arg(long)]
+    cavern: Option<String>,
     /// The middle of its floor, in feet: X,Z on the ground there, or X,Y,Z. A surface mass given a
     /// Y is lifted to it, which says the ground is to come up there; X,Z puts it back on the ground.
     #[arg(long, value_parser = at, allow_hyphen_values = true)]
@@ -181,6 +185,7 @@ impl MassSettings {
             kind: self.kind,
             space: self.space,
             structure: self.structure,
+            cavern: self.cavern,
             at: self.at.map(|a| a.0),
             size: self.size,
             radius: self.radius,

@@ -551,7 +551,7 @@ pub(crate) fn asked(op: &Value) -> Result<(Start, Way, Make), String> {
 
 impl Dig<'_> {
     /// Keeps `join`, and clears the rock at its ends.
-    fn keep_join(&mut self, t: &Terrain, join: &Join) -> Result<(), String> {
+    pub(crate) fn keep_join(&mut self, t: &Terrain, join: &Join) -> Result<(), String> {
         for (net, cols) in fits(self.land, t, join)? {
             if cols != air_of(self.land, &net) {
                 self.air(&net, cols)?;
@@ -716,7 +716,7 @@ impl Dig<'_> {
     }
 }
 
-fn next_id(land: &Land) -> String {
+pub(crate) fn next_id(land: &Land) -> String {
     let free = |id: &String| land.records.get(KIND, id).is_none();
     (1..).map(|n| format!("j{n}")).find(free).expect("a free id")
 }
