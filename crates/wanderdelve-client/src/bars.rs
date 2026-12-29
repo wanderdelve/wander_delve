@@ -87,6 +87,31 @@ pub fn phone_bars_for(saved: Option<&Vec<Vec<String>>>, known: &[&str]) -> Vec<V
     bars
 }
 
+/// Puts in place of each of `class`'s abilities on `bars` that you no longer know the one you
+/// know that replaces it, as a specialization's Fireball does Bolt. A slot with nothing known in
+/// its place, or holding something else, stays as it is.
+pub fn swap_replaced(bars: &mut [Vec<String>], class: &Class, known: &[&str]) {
+    let known_in_place = |id: &str| {
+        let mut id = id.to_string();
+        // A replacement can itself be replaced; each step goes to one known or further on.
+        for _ in 0..class.abilities.len() {
+            if known.contains(&id.as_str()) {
+                return Some(id);
+            }
+            id = class.abilities.iter().find(|o| o.replaces == id)?.id.clone();
+        }
+        None
+    };
+    for slot in bars.iter_mut().flatten() {
+        if slot.is_empty() || known.contains(&slot.as_str()) || class.ability(slot).is_none() {
+            continue;
+        }
+        if let Some(id) = known_in_place(slot) {
+            *slot = id;
+        }
+    }
+}
+
 /// The Attack slot's id: auto-attack your target, or stop. Everyone has it, first.
 pub const ATTACK: &str = "attack";
 

@@ -2,7 +2,9 @@ use std::collections::BTreeSet;
 
 use wanderdelve_rules::combat::{Ability, Build, Class};
 
-use crate::bars::{PHONE_BARS, bars_for, cooldown_text, default_bars, known, later, phone_bars_for, to_go};
+use crate::bars::{
+    PHONE_BARS, bars_for, cooldown_text, default_bars, known, later, phone_bars_for, swap_replaced, to_go,
+};
 use crate::keys::{BAR_COUNT, BAR_SLOTS};
 
 fn ability(id: &str, level: i64, by_quest: bool) -> Ability {
@@ -105,4 +107,40 @@ fn a_phone_starts_with_what_you_know_on_its_registers_and_system_actions_on_thei
     saved[6] = vec!["".to_string(), "".to_string(), "sys:chat".to_string()];
     let bars = phone_bars_for(Some(&saved), &known);
     assert_eq!((bars[0][0].as_str(), bars[6][2].as_str()), ("", "sys:chat"));
+}
+
+#[test]
+fn an_ability_you_have_outgrown_gives_its_slot_to_the_one_in_its_place() {
+    let replacing = |id: &str, replaces: &str| Ability {
+        replaces: replaces.into(),
+        ..ability(id, 1, false)
+    };
+    let class = Class {
+        abilities: vec![
+            ability("bolt", 1, false),
+            ability("snap", 1, false),
+            ability("slow", 1, false),
+            replacing("fireball", "bolt"),
+            replacing("blast", "snap"),
+            replacing("big-blast", "blast"),
+        ],
+        ..Default::default()
+    };
+    let known = ["attack", "fireball", "big-blast", "slow"];
+    let mut bars = vec![vec![
+        "bolt".to_string(),
+        "snap".into(),
+        "slow".into(),
+        "attack".into(),
+        "item:potion".into(),
+        String::new(),
+    ]];
+    swap_replaced(&mut bars, &class, &known);
+    assert_eq!(
+        bars[0],
+        ["fireball", "big-blast", "slow", "attack", "item:potion", ""]
+    );
+    let mut lost = vec![vec!["fireball".to_string()]];
+    swap_replaced(&mut lost, &class, &["attack"]);
+    assert_eq!(lost[0], ["fireball"], "nothing known in its place, so it stays");
 }

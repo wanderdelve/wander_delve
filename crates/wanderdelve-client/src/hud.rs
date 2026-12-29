@@ -1105,12 +1105,25 @@ pub fn with_items(views: &mut [SlotView], inventory: &crate::items::Inventory) {
 
 /// Your bars as they are: as you've set them, or else what you know.
 pub fn your_bars(scene: &Scene, book: &Book) -> Vec<Vec<String>> {
-    crate::bars::bars_for(scene.bars.as_ref(), &your_known(scene, book))
+    let known = your_known(scene, book);
+    let mut bars = crate::bars::bars_for(scene.bars.as_ref(), &known);
+    swap_replaced(scene, book, &mut bars, &known);
+    bars
 }
 
 /// Your phone's bars as they are: as it's set them, or else what you know.
 pub fn your_phone_bars(scene: &Scene, book: &Book) -> Vec<Vec<String>> {
-    crate::bars::phone_bars_for(scene.phone_bars.as_ref(), &your_known(scene, book))
+    let known = your_known(scene, book);
+    let mut bars = crate::bars::phone_bars_for(scene.phone_bars.as_ref(), &known);
+    swap_replaced(scene, book, &mut bars, &known);
+    bars
+}
+
+/// Your bars with each ability you've outgrown swapped for the one you know in its place.
+fn swap_replaced(scene: &Scene, book: &Book, bars: &mut [Vec<String>], known: &[&str]) {
+    if let Some(class) = scene.you.as_ref().and_then(|you| book.class(&you.class)) {
+        crate::bars::swap_replaced(bars, class, known);
+    }
 }
 
 /// What you know, Attack first, as the bars start filled with.
