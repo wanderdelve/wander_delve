@@ -187,6 +187,22 @@ pub struct Stage {
     holding: Vec<(u64, f64)>,
     /// What everyone's bodies are doing, by unit.
     acting: HashMap<i64, Acting>,
+    /// The class each unit used each ability from, as they last did, to find an effect area's look.
+    classes: HashMap<(i64, String), String>,
+    /// The effect areas whose `area` visuals have been started, by id, and those to start once
+    /// they land.
+    areas_seen: std::collections::HashSet<i64>,
+    landing: Vec<Landing>,
+}
+
+/// An effect area's `area` visuals, to play over it from when it lands, for as long as it lasts.
+struct Landing {
+    lands: f64,
+    from: i64,
+    follows: i64,
+    at: Vec3,
+    lasts: f64,
+    visuals: Vec<Visual>,
 }
 
 impl Default for Stage {
@@ -204,6 +220,9 @@ impl Default for Stage {
             hushed: Vec::new(),
             holding: Vec::new(),
             acting: HashMap::new(),
+            classes: HashMap::new(),
+            areas_seen: Default::default(),
+            landing: Vec::new(),
         }
     }
 }
@@ -233,6 +252,7 @@ impl Stage {
     /// Starts playing what's seen as someone uses an ability, now, as the server says they did:
     /// with the cast time and channel it says.
     pub fn used(&mut self, m: &UsedFromServer, looks: &Looks, scene: &Scene) {
+        self.classes.insert((m.id, m.ability.clone()), m.class.clone());
         let Some(look) = looks.ability(&m.class, &m.ability) else {
             return;
         };
@@ -273,6 +293,83 @@ impl Stage {
         };
         look.sounds = crate::sound_conditions::sounds_heard(&look.sounds, &facts);
         self.run(m.id, target, m.spot.map(vec), &look, scene, false);
+    }
+
+    /// Readies an effect area's ability's `area` visuals, as the server tells of it, to play over
+    /// it from when it lands for as long as it lasts: once, however often it's told of.
+    pub fn area(
+        &mut self,
+        m: &wanderdelve_protocol::messages::EffectAreaFromServer,
+        looks: &Looks,
+        now: f64,
+    ) {
+        if !self.areas_seen.insert(m.id) {
+            return;
+        }
+        let class = self
+            .classes
+            .get(&(m.from, m.ability.clone()))
+            .cloned()
+            .unwrap_or_default();
+        let Some(look) = looks.ability(&class, &m.ability) else {
+            return;
+        };
+        let visuals: Vec<Visual> = look
+            .visuals
+            .iter()
+            .filter(|v| v.when == "area")
+            .cloned()
+            .collect();
+        if visuals.is_empty() {
+            return;
+        }
+        self.landing.push(Landing {
+            lands: now + m.warning,
+            from: m.from,
+            follows: m.follows,
+            at: vec(m.at),
+            lasts: (m.lasts - m.warning).max(0.0),
+            visuals,
+        });
+    }
+
+    /// Starts the `area` visuals of the effect areas landed by now.
+    fn land_areas(&mut self, scene: &Scene) {
+        let now = scene.now();
+        let (due, waiting): (Vec<Landing>, Vec<Landing>) =
+            self.landing.drain(..).partition(|l| l.lands <= now);
+        self.landing = waiting;
+        for l in due {
+            for visual in l.visuals {
+                let colors = match visual.colors.as_slice() {
+                    [main, trim] => [crate::looks::color(main), crate::looks::color(trim)],
+                    _ => [Color32::WHITE; 2],
+                };
+                let by = Fired {
+                    caster: l.from,
+                    target: (l.follows != 0).then_some(l.follows),
+                    spot: Some(l.at),
+                    began: now,
+                    at: now,
+                    id: 0,
+                    cast_ends: now,
+                    plain: false,
+                };
+                let on = if l.follows != 0 { On::Target } else { On::Ground };
+                let scale = visual.scale.unwrap_or(1.0);
+                self.fire(
+                    scene,
+                    by,
+                    Event::Visual {
+                        on,
+                        colors,
+                        scale,
+                        duration: Some(l.lasts),
+                        visual,
+                    },
+                );
+            }
+        }
     }
 
     /// Starts playing a plain swing, one that isn't an ability, as the server says someone swung
@@ -403,6 +500,7 @@ impl Stage {
 
     /// Plays on to `scene`'s now: fires what's due, and lets go what's due of each emitter.
     pub fn frame(&mut self, scene: &Scene) {
+        self.land_areas(scene);
         let now = scene.now();
         let mut particles = self.particles.lock().expect("particles");
         particles.time = now as f32;

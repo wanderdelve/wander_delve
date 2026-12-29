@@ -54,7 +54,9 @@ fn looks() -> Looks {
                 {"effect": "glow", "when": "cast", "duration": "cast"}
              ]},
             {"id": "jab", "target": "enemy", "range": "melee", "animation": "bigAttack", "clipSpeed": 1.5},
-            {"id": "tap", "target": "enemy", "range": "melee"}
+            {"id": "tap", "target": "enemy", "range": "melee"},
+            {"id": "pyre", "target": "self", "range": 0,
+             "visuals": [{"effect": "embers", "when": "area", "on": "ground"}]}
         ]
     })])
 }
@@ -533,4 +535,37 @@ fn a_swing_starts_over_each_time_and_waits_for_an_abilitys_to_land() {
     assert_eq!(doing(&mut stage, &mut scene, 0.6).unwrap().0, "attack");
     // Long over, it's forgotten.
     assert_eq!(doing(&mut stage, &mut scene, 30.0), None);
+}
+
+#[test]
+fn an_effect_areas_area_visuals_play_over_it_once_it_lands() {
+    let mut scene = scene();
+    let mut stage = Stage::default();
+    stage.used(&used("pyre", 0.0), &looks(), &scene);
+    let area = wanderdelve_protocol::messages::EffectAreaFromServer {
+        id: 7,
+        from: 1,
+        ability: "pyre".into(),
+        at: [10.0, 0.0, 4.0],
+        radius: 6.0,
+        lasts: 6.0,
+        warning: 1.0,
+        ..Default::default()
+    };
+    stage.area(&area, &looks(), scene.now());
+    stage.area(&area, &looks(), scene.now()); // told of again as it moves
+    stage.frame(&scene);
+    assert!(born(&stage, 0.0).is_empty(), "nothing while it warns");
+    scene.advance(1.2);
+    stage.frame(&scene);
+    scene.advance(2.0);
+    stage.frame(&scene);
+    let started = born(&stage, 0.0);
+    assert!(!started.is_empty(), "embers once it's landed");
+    assert!(
+        started
+            .iter()
+            .all(|p| (p.x - 10.0).abs() < 8.0 && (p.z - 4.0).abs() < 8.0),
+        "over it: {started:?}"
+    );
 }

@@ -1625,8 +1625,10 @@
             "launch",
             "flight",
             "impact",
-            "channel"
-          ]
+            "channel",
+            "area"
+          ],
+          "description": "when it plays: area plays over the ability's effect area from when it lands for as long as it lasts, following it as it moves with someone"
         },
         "on": {
           "enum": [

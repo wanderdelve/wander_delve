@@ -214,7 +214,7 @@ pub fn timeline(a: &AbilityLook, distance: f64) -> Timeline {
         match when {
             "cast" => vec![0.0],
             "launch" => vec![launch],
-            "flight" => vec![],
+            "flight" | "area" => vec![],
             "channel" => tick_times(),
             _ if channel.is_some() => tick_times(),
             _ => vec![impact],

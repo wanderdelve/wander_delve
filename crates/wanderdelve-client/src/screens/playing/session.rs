@@ -386,6 +386,7 @@ impl Session {
         }
         match message {
             ServerMessage::Used(m) => self.stage.used(m, &self.looks, &self.scene),
+            ServerMessage::EffectArea(m) => self.stage.area(m, &self.looks, self.scene.now()),
             ServerMessage::Stopped(m) => self.stage.stopped(m.id, self.scene.now()),
             ServerMessage::PushedBack(m) => self.stage.pushed(m.id, m.seconds, self.scene.now()),
             ServerMessage::Swung(m) => self.stage.swung(m.id, m.target, &self.scene, &self.sounds.swing),
