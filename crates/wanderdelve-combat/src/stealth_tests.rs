@@ -220,6 +220,28 @@ fn a_stealth_seer_notices_a_stealthed_player_as_if_they_werent() {
     );
 }
 
+/// A mob placed to see through stealth does, though its creature doesn't; one placed plainly
+/// doesn't.
+#[test]
+fn a_placement_makes_its_mob_a_stealth_seer() {
+    let seer = |sees_stealth: bool| {
+        let mut f = Fight::new();
+        let placed = wanderdelve_world::Placed {
+            sees_stealth,
+            ..placing("p1", "gobl0001", [100.0, 50.0, 110.0], 3)
+        };
+        f.cm.add_placed(
+            -2,
+            &placed,
+            Arc::new(goblin("gobl0001", "Goblin", "hostile")),
+            None,
+        );
+        crate::stealth::sees_stealth(f.cm.get(-2).unwrap())
+    };
+    assert!(seer(true), "placed to see through stealth, it doesn't");
+    assert!(!seer(false), "placed plainly, it sees through stealth");
+}
+
 /// A player whose statuses take a share off being noticed is noticed only nearer.
 #[test]
 fn being_noticed_from_less_far() {

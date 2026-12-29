@@ -7,7 +7,7 @@ use wanderdelve_source::FORMAT;
 
 /// The package format and the protocol version as this test last saw them. Either moving fails it
 /// till it's set again, so a format bump can't ride on a protocol bump made for the messages.
-const FORMAT_PROTOCOL: (&str, u32) = ("2.4", 32);
+const FORMAT_PROTOCOL: (&str, u32) = ("2.5", 32);
 
 #[test]
 fn the_protocol_moves_with_the_package_format() {

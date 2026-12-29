@@ -154,6 +154,14 @@ impl Unit {
             .unwrap_or(false)
     }
 
+    /// Whether it sees through stealth, by its placement or else `kind`.
+    pub fn sees_stealth(&self, kind: &UnitKind) -> bool {
+        self.settings
+            .get("seesStealth")
+            .and_then(Value::as_bool)
+            .unwrap_or(kind.sees_stealth)
+    }
+
     /// Its rest area's corners, an innkeeper's, or none.
     pub fn rest(&self) -> Vec<[f64; 2]> {
         self.settings

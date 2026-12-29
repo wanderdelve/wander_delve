@@ -327,6 +327,10 @@
             "type": "boolean",
             "description": "a creature meant to be fought alone, not in a pull, as a field elite or a dungeon's miniboss: twice the health and damage of others of its classification, and half again as big; never a boss"
           },
+          "seesStealth": {
+            "type": "boolean",
+            "description": "a creature that sees through stealth, whether its creature does or not: it notices a stealthed player as if they weren't, and shows a mark over it while you're stealthed"
+          },
           "scalesToGroup": {
             "type": "boolean",
             "description": "whether it grows for a bigger group that fights it, its zone's when left out"

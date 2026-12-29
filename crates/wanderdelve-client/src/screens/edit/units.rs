@@ -582,6 +582,7 @@ impl EditScreen {
             &[
                 ("scalesToGroup", "Scales to its group"),
                 ("soloPull", "Solo pull"),
+                ("seesStealth", "Sees through stealth"),
             ]
         };
         let boss = kind.as_ref().is_some_and(|k| u.classification(k) == "boss");

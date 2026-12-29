@@ -108,7 +108,7 @@ impl Editing {
                 y: u.at.1,
                 yaw: u.yaw.to_radians(),
                 aggro: kind.aggro,
-                seer: kind.sees_stealth,
+                seer: u.sees_stealth(&kind),
             });
         }
         out

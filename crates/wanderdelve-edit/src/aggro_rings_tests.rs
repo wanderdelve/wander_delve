@@ -75,6 +75,26 @@ fn every_mob_that_comes_for_players_has_rings_and_a_seer_says_so() {
     assert_eq!(got, vec![(100.0, AGGRO_FT, false), (300.0, 50.0, true)]);
 }
 
+/// A wolf placed to see through stealth rings blue, though wolves don't.
+#[test]
+fn a_placement_that_sees_through_stealth_rings_as_a_seer() {
+    let mut package = hills();
+    package
+        .records
+        .insert("creatures", "wolf", fields(json!({"id": "wolf", "name": "Wolf"})))
+        .unwrap();
+    let (_dir, mut editing) = opened(package, flat(2));
+    let wolf = Who::Creature("wolf".into());
+    editing.place_unit(&wolf, &[100.0, 200.0], 0.0).unwrap();
+    let seer = editing.place_unit(&wolf, &[300.0, 200.0], 0.0).unwrap();
+    let set = json!({"seesStealth": true});
+    editing
+        .change_units(std::slice::from_ref(&seer.id), set.as_object().unwrap())
+        .unwrap();
+    let got: Vec<(f64, bool)> = editing.aggro_rings().iter().map(|r| (r.at[0], r.seer)).collect();
+    assert_eq!(got, vec![(100.0, false), (300.0, true)]);
+}
+
 #[test]
 fn a_map_washes_aggro_light_red_and_a_seers_blue() {
     let area = Area {

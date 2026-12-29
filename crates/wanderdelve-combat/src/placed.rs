@@ -295,7 +295,7 @@ pub const SOLO_PULL_SIZE: f64 = 1.5;
 
 /// A placed mob's creature as its placement has it: its placement's classification in place of
 /// its own, unless that's "", and as a solo pull, SOLO_PULL_SHARE its health and damage and
-/// SOLO_PULL_SIZE its size, but never a boss.
+/// SOLO_PULL_SIZE its size, but never a boss, and seeing through stealth if its placement does.
 pub fn as_placed(c: Arc<Creature>, p: &Placed) -> Arc<Creature> {
     let classification = if p.classification.is_empty() {
         &c.classification
@@ -303,11 +303,13 @@ pub fn as_placed(c: Arc<Creature>, p: &Placed) -> Arc<Creature> {
         &p.classification
     };
     let solo = p.solo_pull && classification != "boss";
-    if *classification == c.classification && !solo {
+    let seer = p.sees_stealth && !c.sees_stealth;
+    if *classification == c.classification && !solo && !seer {
         return c;
     }
     let mut own = (*c).clone();
     own.classification = classification.clone();
+    own.sees_stealth |= p.sees_stealth;
     if solo {
         own.health = share_of(own.health) * SOLO_PULL_SHARE;
         own.damage = share_of(own.damage) * SOLO_PULL_SHARE;
