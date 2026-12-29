@@ -2,11 +2,17 @@
 //! in, where the copy has room. It comes in beside the leader, and goes when the leader leaves
 //! the copy, the hireling leaves the party, or the party ends. A body is a character as a
 //! player's is, at its leader's level and wearing on-level uncommon gear, with no connection or
-//! save of its own: the game reads what it's sent.
+//! save of its own. A bot plays it inside the game (`wanderdelve_bots`), hearing what the game
+//! sends it and sending what it does, as a player's client would. For now it follows its leader.
+
+use std::sync::Arc;
 
 use serde_json::Value;
 use tokio::sync::mpsc as tmpsc;
+use wanderdelve_bots::{Conn, Follow, Runner, Strategy};
 use wanderdelve_combat::typical::{Typical, typical_gear};
+use wanderdelve_nav::NavGround;
+use wanderdelve_protocol::messages::ClientMessage;
 use wanderdelve_protocol::messages::{ServerMessage, VanishFromServer};
 use wanderdelve_protocol::rails::{Character, Position};
 use wanderdelve_rules::combat::Build;
@@ -18,15 +24,54 @@ use super::{Game, Out, SEND_QUEUE};
 pub const COMES_IN_WITHIN_FT: f64 = 8.0;
 /// The quality of the gear hirelings wear.
 pub const HIRELING_GEAR: &str = "uncommon";
+/// How near its leader a hireling following them stops, in feet.
+pub const FOLLOWS_WITHIN_FT: f64 = 10.0;
+/// How far off a hireling still sees its leader to follow them, in feet.
+const FOLLOWS_FROM_FT: f64 = 5000.0;
 
-/// A hireling's body: what the game sends it.
+/// A hireling's body: its session in the game, what the game sends it, the bot that plays it,
+/// and the leader it follows, by id.
 pub(crate) struct Body {
+    pub session: u64,
     pub rx: tmpsc::Receiver<Out>,
+    pub runner: Runner,
+    pub leader: i64,
+}
+
+/// A body's connection to the game: what's been sent it, and what it sends, kept for the game
+/// to take in once it's done.
+struct Linked<'a> {
+    rx: &'a mut tmpsc::Receiver<Out>,
+    sent: Vec<ClientMessage>,
+}
+
+impl Conn for Linked<'_> {
+    fn read(&mut self) -> Vec<ServerMessage> {
+        let mut got = Vec::new();
+        while let Ok(o) = self.rx.try_recv() {
+            if let Out::Text(t) = o
+                && let Ok(m) = serde_json::from_str(&t)
+            {
+                got.push(m);
+            }
+        }
+        got
+    }
+
+    fn send(&mut self, m: ClientMessage) {
+        self.sent.push(m);
+    }
+
+    fn closed(&self) -> Option<String> {
+        None
+    }
+
+    fn close(&mut self) {}
 }
 
 impl Game {
     /// Gives hirelings bodies in the copies their leaders are in, and takes away those whose
-    /// leader has left, as the game ticks. Reads what's been sent each body.
+    /// leader has left, then has each body's bot play a step, as the game ticks.
     pub(super) fn place_hirelings(&mut self) {
         let mut wanted = Vec::new();
         for pt in self.combat.state.parties.list.values() {
@@ -55,12 +100,43 @@ impl Game {
             self.remove_body(id);
         }
         for (h, leader, continent, at) in wanted {
-            if !self.bodies.contains_key(&h.id) && self.no_room(&continent, h.id).is_none() {
-                self.make_body(&h, leader, &continent, at);
+            let follows = self.bodies.get(&h.id).map(|b| b.leader);
+            match follows {
+                Some(was) if was != leader => {
+                    let name = self.player(leader).map(|p| p.name.clone()).unwrap_or_default();
+                    if let Some(body) = self.bodies.get_mut(&h.id) {
+                        body.leader = leader;
+                        body.runner.strategy = follow(name);
+                    }
+                }
+                Some(_) => {}
+                None if self.no_room(&continent, h.id).is_none() => {
+                    self.make_body(&h, leader, &continent, at);
+                }
+                None => {}
             }
         }
-        for body in self.bodies.values_mut() {
-            while body.rx.try_recv().is_ok() {}
+        self.play_hirelings();
+    }
+
+    /// Has each body's bot hear what it's been sent and play a step, and takes in what it does.
+    pub(super) fn play_hirelings(&mut self) {
+        let now = self.seconds();
+        let ids: Vec<i64> = self.bodies.keys().copied().collect();
+        for id in ids {
+            let Some(mut body) = self.bodies.remove(&id) else {
+                continue;
+            };
+            let mut conn = Linked {
+                rx: &mut body.rx,
+                sent: Vec::new(),
+            };
+            body.runner.step(&mut conn, now);
+            let (sent, session) = (conn.sent, body.session);
+            self.bodies.insert(id, body);
+            for m in sent {
+                self.message(id, session, m);
+            }
         }
     }
 
@@ -97,9 +173,24 @@ impl Game {
             self.sim_gear.insert(h.id, gear);
         }
         let (out, rx) = tmpsc::channel(SEND_QUEUE * 64);
+        let leader_name = self.player(leader).map(|p| p.name.clone()).unwrap_or_default();
+        let mut runner = Runner::new(follow(leader_name));
+        let ground: Option<Arc<dyn NavGround>> = self
+            .grounds()
+            .get(continent)
+            .map(|g| g.clone() as Arc<dyn NavGround>);
+        runner.ground = Box::new(move |_| ground.clone());
+        let classes = self.world.classes.clone();
+        runner.class = Box::new(move |id| classes.iter().find(|c| c.id == id).cloned());
         match self.enter(c, out) {
-            Ok(_) => {
-                self.bodies.insert(h.id, Body { rx });
+            Ok(session) => {
+                let body = Body {
+                    session,
+                    rx,
+                    runner,
+                    leader,
+                };
+                self.bodies.insert(h.id, body);
             }
             Err(why) => {
                 self.sim_gear.remove(&h.id);
@@ -122,4 +213,13 @@ impl Game {
         }
         self.combat.remove(id);
     }
+}
+
+/// A bot that follows the character called `leader`.
+fn follow(leader: String) -> Box<dyn Strategy> {
+    Box::new(Follow {
+        target: leader,
+        notice: FOLLOWS_FROM_FT,
+        stop: FOLLOWS_WITHIN_FT,
+    })
 }

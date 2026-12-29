@@ -381,8 +381,11 @@ impl Game {
     }
 
     /// Notes the zone a player's in, and tells it when that's changed. One entering outside every
-    /// zone hears nothing.
+    /// zone hears nothing, and so does a hireling's body, which isn't a player online.
     pub(super) fn check_zone(&mut self, id: i64) {
+        if super::hiring::is_hireling(id) {
+            return;
+        }
         let Some((continent, at)) = self.player(id).map(|p| (p.continent.clone(), p.at)) else {
             return;
         };

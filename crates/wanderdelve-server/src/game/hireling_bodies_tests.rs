@@ -12,6 +12,11 @@ use super::tests::{Conn, FROST, put_records};
 /// The cellar, with room for `players`, its frost casters with a tank and a damage
 /// specialization.
 fn cellar_for(players: i64) -> Cellar {
+    cellar_timed(players, None)
+}
+
+/// The cellar as `cellar_for` has it, on the clock `clock`.
+fn cellar_timed(players: i64, clock: Option<super::Clock>) -> Cellar {
     let frost = FROST.replacen(
         r#""primaryStats": ["intellect"],"#,
         r#""primaryStats": ["intellect"], "specializations": [
@@ -19,7 +24,7 @@ fn cellar_for(players: i64) -> Cellar {
             {"id": "rime", "name": "Rime", "role": "damage"}],"#,
         1,
     );
-    cellar_changed(None, |p| {
+    cellar_changed(clock, |p| {
         testing::cellar_settings(p).insert("players".into(), players.into());
         put_records(p, &[("classes", "frst0001", &frost)]);
     })
@@ -137,4 +142,80 @@ fn a_leader_who_leaves_the_game_mid_dungeon_brings_their_hirelings_back_with_the
 fn hirelings_ids_are_clear_of_characters_and_mobs() {
     assert!(super::is_hireling(super::hiring::HIRELING_IDS + 1));
     assert!(!super::is_hireling(7) && !super::is_hireling(-7));
+}
+
+/// How far apart two characters are across the ground, in feet.
+fn apart(game: &Game, a: i64, b: i64) -> f64 {
+    let (a, b) = (game.player(a).unwrap().at, game.player(b).unwrap().at);
+    ((a[0] - b[0]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
+}
+
+#[test]
+fn a_hireling_follows_its_leader_round_the_dungeon() {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    let millis = std::sync::Arc::new(AtomicU64::new(1_800_000_000_000));
+    let read = millis.clone();
+    let clock: super::Clock = std::sync::Arc::new(move || {
+        std::time::UNIX_EPOCH + std::time::Duration::from_millis(read.load(Ordering::Relaxed))
+    });
+    let mut cellar = cellar_timed(3, Some(clock));
+    let game = &mut cellar.game;
+    let _ada = play(game, 1, "Ada");
+    let h = hire(game, 1, 4, "Wren Marsh");
+    go_in(game, 1).unwrap();
+    game.tick();
+    let key = place(game, 1);
+    game.put(1, &key, [112.0, 10.0, 106.0], 0.0);
+    game.settle();
+    assert!(apart(game, 1, h) > 15.0, "Ada's walked off");
+    for _ in 0..100 {
+        millis.fetch_add(100, Ordering::Relaxed);
+        game.tick();
+    }
+    let gap = apart(game, 1, h);
+    assert!(
+        gap <= super::hireling_bodies::FOLLOWS_WITHIN_FT + 3.0,
+        "{gap} ft behind"
+    );
+}
+
+#[test]
+#[ignore = "measures what hirelings' bots cost the game's tick, printing it"]
+fn measure_what_hirelings_cost() {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    let millis = std::sync::Arc::new(AtomicU64::new(1_800_000_000_000));
+    let read = millis.clone();
+    let clock: super::Clock = std::sync::Arc::new(move || {
+        std::time::UNIX_EPOCH + std::time::Duration::from_millis(read.load(Ordering::Relaxed))
+    });
+    let mut cellar = cellar_timed(5, Some(clock));
+    let game = &mut cellar.game;
+    let _ada = play(game, 1, "Ada");
+    for (i, name) in ["Bram", "Wren", "Tam", "Ivo"].iter().enumerate() {
+        hire(game, 1, i * 2, name);
+    }
+    go_in(game, 1).unwrap();
+    game.tick();
+    let key = place(game, 1);
+    let spots = [[112.0, 10.0, 106.0], [124.0, 10.0, 126.0]];
+    let time = |game: &mut Game, f: fn(&mut Game)| {
+        let start = std::time::Instant::now();
+        f(game);
+        start.elapsed()
+    };
+    let (mut bots, mut ticks) = (std::time::Duration::ZERO, std::time::Duration::ZERO);
+    for n in 0..600 {
+        if n % 100 == 0 {
+            game.put(1, &key, spots[n / 100 % 2], 0.0);
+        }
+        millis.fetch_add(100, Ordering::Relaxed);
+        // Their bots play first, so the tick's own turn finds nothing due.
+        bots += time(game, Game::play_hirelings);
+        ticks += time(game, Game::tick);
+    }
+    println!(
+        "4 hirelings over 600 ticks: {:?} a tick for their bots, and {:?} for the rest of the game",
+        ticks / 600,
+        bots / 600
+    );
 }
