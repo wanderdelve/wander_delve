@@ -363,7 +363,7 @@ pub enum UnitCommand {
         /// Creatures alone.
         #[arg(long)]
         creatures: bool,
-        /// vendor, trainer, innkeeper, mail, "gives quests" or "takes quests".
+        /// vendor, trainer, innkeeper, mail, tavern, "gives quests" or "takes quests".
         #[arg(long)]
         role: Option<String>,
         /// Those in this dungeon group, by id.

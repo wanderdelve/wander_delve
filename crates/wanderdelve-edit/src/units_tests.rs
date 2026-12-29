@@ -364,7 +364,8 @@ fn the_list_shows_what_each_unit_does_and_filters() {
     let keeper = editing
         .place_unit(&Who::Npc("townsman".into()), &[200.0, 100.0], 0.0)
         .unwrap();
-    let settings = fields(json!({"name": "Mara", "vendor": {"sells": []}, "innkeeper": true}));
+    let settings =
+        fields(json!({"name": "Mara", "vendor": {"sells": []}, "innkeeper": true, "hirelings": true}));
     editing
         .change_units(std::slice::from_ref(&keeper.id), &settings)
         .unwrap();
@@ -383,7 +384,7 @@ fn the_list_shows_what_each_unit_does_and_filters() {
         all.iter().map(|e| e.label.as_str()).collect::<Vec<_>>(),
         ["Mara", "Wolf"]
     );
-    assert_eq!(all[0].roles, ["vendor", "innkeeper", "gives quests"]);
+    assert_eq!(all[0].roles, ["vendor", "innkeeper", "tavern", "gives quests"]);
     let npcs = editing.unit_list(&UnitFilter {
         npc: Some(true),
         ..UnitFilter::default()

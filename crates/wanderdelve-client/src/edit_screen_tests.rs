@@ -2725,6 +2725,7 @@ fn mobs_and_npcs_are_placed_set_patrolled_listed_and_taken_away() {
     hold(&mut harness, m + egui::vec2(80.0, -60.0));
     retype(&mut harness, "Name", "Tam");
     click(&mut harness, "Innkeeper");
+    click(&mut harness, "Tavern, with hirelings");
     click(&mut harness, "Dialogue");
     click(&mut harness, "greet: Room's two silver.");
     click(&mut harness, "Looks");
@@ -2732,6 +2733,7 @@ fn mobs_and_npcs_are_placed_set_patrolled_listed_and_taken_away() {
     let spawns = records_saved(&mut harness, &dir, "spawns");
     let tam = spawns.iter().find(|s| s["npc"] == "townsman").unwrap();
     assert_eq!((&tam["name"], &tam["innkeeper"]), (&json!("Tam"), &json!(true)));
+    assert_eq!(tam["hirelings"], json!(true));
     assert_eq!(
         (&tam["dialogue"], &tam["lean"]),
         (&json!("greet"), &json!("feminine"))
@@ -2758,7 +2760,7 @@ fn mobs_and_npcs_are_placed_set_patrolled_listed_and_taken_away() {
     click(&mut harness, "List…");
     type_into(&mut harness, "Filter", "ta");
     assert!(harness.query_by_label_contains("Wolf").is_none(), "filtered out");
-    click(&mut harness, "Tam · 1 · vendor, innkeeper");
+    click(&mut harness, "Tam · 1 · vendor, innkeeper, tavern");
     wait_for(&mut harness, "NPC Townsman");
     harness.key_press(egui::Key::Delete);
     testing::settle(&mut harness);

@@ -357,6 +357,33 @@ fn an_innkeepers_own_rest_area_comes_before_a_regions_area() {
 }
 
 #[test]
+fn a_tavern_has_hirelings_made_for_it_or_written_by_hand() {
+    let w = two_lands()
+        .record("npcs", "inn00001", r#"{"id":"inn00001","name":"Innkeeper"}"#)
+        .land(
+            "main",
+            "spawns",
+            r#"[{"id":"p1","npc":"inn00001","at":[0,0,0],"hirelings":true},
+                {"id":"p2","npc":"inn00001","at":[0,0,0],"hirelings":false},
+                {"id":"p3","npc":"inn00001","at":[0,0,0]},
+                {"id":"p4","npc":"inn00001","at":[0,0,0],"hirelings":[
+                    {"class":"stock-gameplay:warrior","specialization":"protection","name":"Bram Hale",
+                     "look":{"hair":"short"}}]}]"#,
+        )
+        .open();
+    let by = |id: &str| w.placed.iter().find(|p| p.id == id).unwrap().hirelings.clone();
+    assert_eq!(by("p1"), Some(vec![]));
+    assert_eq!(by("p2"), None);
+    assert_eq!(by("p3"), None);
+    let roster = by("p4").unwrap();
+    assert_eq!(roster[0].class, "stock-gameplay:warrior");
+    assert_eq!(roster[0].specialization, "protection");
+    assert_eq!(roster[0].name, "Bram Hale");
+    assert_eq!(roster[0].origin, "");
+    assert_eq!(roster[0].look["hair"], "short");
+}
+
+#[test]
 fn a_placed_mob_refills_when_its_spawn_area_does() {
     let w = two_lands()
         .record("creatures", "gobl0001", r#"{"id":"gobl0001","name":"Goblin"}"#)

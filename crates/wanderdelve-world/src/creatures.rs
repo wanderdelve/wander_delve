@@ -371,6 +371,37 @@ impl Leash {
     }
 }
 
+/// A hireling written by hand in a Tavern's roster: its class and specialization, and whatever
+/// else it says, the rest made for it.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct Hireling {
+    pub class: String,
+    pub specialization: String,
+    /// Its whole name, or "" for one made from its origin's names.
+    pub name: String,
+    /// Its origin, or "" for one picked.
+    pub origin: String,
+    /// Look settings over the one made for it.
+    pub look: serde_json::Map<String, serde_json::Value>,
+}
+
+/// A placed NPC's `hirelings`: true for a Tavern whose roster is all made, a list for one with
+/// hirelings written by hand, and false or nothing for an NPC that isn't one.
+fn tavern<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Vec<Hireling>>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Tavern {
+        Flag(bool),
+        Roster(Vec<Hireling>),
+    }
+    Ok(match Option::<Tavern>::deserialize(d)? {
+        Some(Tavern::Flag(true)) => Some(Vec::new()),
+        Some(Tavern::Roster(list)) => Some(list),
+        Some(Tavern::Flag(false)) | None => None,
+    })
+}
+
 /// A mob or NPC placed by hand on a continent, from its spawns.json.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -392,6 +423,10 @@ pub struct Placed {
     pub mail: bool,
     /// Characters can make it their home.
     pub innkeeper: bool,
+    /// It's a Tavern, offering hirelings: those written by hand, the rest made for it. None for
+    /// an NPC that isn't one.
+    #[serde(deserialize_with = "tavern")]
+    pub hirelings: Option<Vec<Hireling>>,
     /// An innkeeper's rest area as an area of the continent's regions.json, read when it has no
     /// `rest` of its own.
     pub rest_area: String,

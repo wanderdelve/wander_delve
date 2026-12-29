@@ -2129,6 +2129,11 @@
         "faction": {
           "refers": "faction"
         },
+        "hirelings": {
+          "items": {
+            "ref": "spawns.schema.json#/$defs/hireling"
+          }
+        },
         "npc": {
           "refers": "npc"
         },
@@ -2162,6 +2167,23 @@
         "items": {
           "ref": "factions.schema.json#/$defs/standingChange"
         }
+      },
+      "spawns.schema.json#/$defs/hireling": {
+        "props": {
+          "class": {
+            "refers": "class"
+          },
+          "origin": {
+            "refers": "origin"
+          },
+          "specialization": {
+            "refers": "specialization"
+          }
+        },
+        "needs": [
+          "class",
+          "specialization"
+        ]
       }
     }
   },

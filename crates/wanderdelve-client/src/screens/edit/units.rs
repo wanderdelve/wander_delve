@@ -575,9 +575,16 @@ impl EditScreen {
                 }
             }
         });
-        let flag = |u: &Unit, key: &str| u.settings.get(key).and_then(Value::as_bool).unwrap_or(false);
+        let flag = |u: &Unit, key: &str| match key {
+            "hirelings" => wanderdelve_edit::units::is_tavern(&u.settings),
+            _ => u.settings.get(key).and_then(Value::as_bool).unwrap_or(false),
+        };
         let flags: &[(&str, &str)] = if u.is_npc() {
-            &[("innkeeper", "Innkeeper"), ("mail", "Handles mail")]
+            &[
+                ("innkeeper", "Innkeeper"),
+                ("mail", "Handles mail"),
+                ("hirelings", "Tavern, with hirelings"),
+            ]
         } else {
             &[
                 ("scalesToGroup", "Scales to its group"),

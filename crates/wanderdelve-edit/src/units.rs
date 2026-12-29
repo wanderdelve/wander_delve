@@ -25,7 +25,7 @@ pub const KIND: &str = "spawns";
 /// Seconds a mob placed takes to come back after it dies, unless it says.
 pub const DEFAULT_RESPAWN: f64 = 300.0;
 /// What only an NPC has, which a placed creature can't. Either can have its own name.
-pub const NPC_OWN: [&str; 10] = [
+pub const NPC_OWN: [&str; 11] = [
     "title",
     "lean",
     "dialogue",
@@ -33,6 +33,7 @@ pub const NPC_OWN: [&str; 10] = [
     "trains",
     "mail",
     "innkeeper",
+    "hirelings",
     "restArea",
     "rest",
     "lore",
@@ -274,6 +275,15 @@ pub struct UnitProblem {
     /// kind, levels, npc-only, buried, landed, wet, steep, outside, zone-low, zone-high, patrol.
     pub code: &'static str,
     pub say: String,
+}
+
+/// Whether a placed NPC with settings `settings` is a Tavern: its `hirelings` is true or a list.
+pub fn is_tavern(settings: &Map<String, Value>) -> bool {
+    match settings.get("hirelings") {
+        Some(Value::Bool(on)) => *on,
+        Some(Value::Array(_)) => true,
+        _ => false,
+    }
 }
 
 fn problem(code: &'static str, say: impl Into<String>) -> UnitProblem {
@@ -863,6 +873,9 @@ impl Editing {
                 if u.settings.get(key).and_then(Value::as_bool).unwrap_or(false) {
                     roles.push(role.to_string());
                 }
+            }
+            if is_tavern(&u.settings) {
+                roles.push("tavern".into());
             }
             if quests.iter().any(|q| names(q, "giver").as_deref() == Some(&u.id)) {
                 roles.push("gives quests".into());

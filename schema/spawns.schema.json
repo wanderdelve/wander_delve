@@ -165,6 +165,16 @@
             "type": "boolean",
             "description": "a placed NPC that can be made a character's home, with a dialogue choice that does home; Homeward takes the character back to it"
           },
+          "hirelings": {
+            "description": "a placed NPC that's a Tavern, offering a roster of hirelings: true for a roster the game makes, or the entries written by hand, the rest made for it. A roster has 2 tanks, 2 healers and 4 damage dealers, with the World's specializations of each role; an entry past its role's places is left out",
+            "oneOf": [
+              { "type": "boolean" },
+              {
+                "type": "array",
+                "items": { "$ref": "#/$defs/hireling" }
+              }
+            ]
+          },
           "restArea": {
             "$ref": "common.schema.json#/$defs/id",
             "description": "an innkeeper's rest area, in the continent's regions.json, where characters are resting; rest, when it has one, comes first"
@@ -422,6 +432,40 @@
     "notes": {
       "type": "string",
       "description": "free-form notes on intent and backstory; the game never reads them"
+    }
+  },
+  "$defs": {
+    "hireling": {
+      "type": "object",
+      "description": "a hireling written by hand in a Tavern's roster: its class and specialization, and what else it says, the rest made for it",
+      "required": ["class", "specialization"],
+      "additionalProperties": false,
+      "properties": {
+        "class": {
+          "x-refers": "class",
+          "$ref": "common.schema.json#/$defs/classId"
+        },
+        "specialization": {
+          "x-refers": "specialization",
+          "type": "string",
+          "description": "one of its class's specializations, which says its role"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "its whole name; left out, it's made from its origin's names"
+        },
+        "origin": {
+          "x-refers": "origin",
+          "type": "string",
+          "minLength": 1,
+          "description": "one the World offers that can be its class; left out, one is picked"
+        },
+        "look": {
+          "type": "object",
+          "description": "look settings over the one made for it, as a character's look has them"
+        }
+      }
     }
   }
 }
