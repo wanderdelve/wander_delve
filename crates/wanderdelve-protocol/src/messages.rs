@@ -1164,6 +1164,24 @@ pub struct SecretFoundFromServer {
     pub id: String,
 }
 
+/// `targetMark`: A mark over a target, which the whole party sees: 1 to 9, the kill order; attack, the
+/// leader's order to attack it; or skull, cross, star, ring, moon or flame, for players to talk with
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct TargetMark {
+    #[serde(default)]
+    pub mark: String,
+    #[serde(default)]
+    pub target: i64,
+}
+
+/// `server.marks`: The marks over targets your party sees, or you see alone, whole: as you enter or join or
+/// leave a party, and whenever one's set or cleared, or its target dies or goes
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct MarksFromServer {
+    #[serde(default)]
+    pub marks: Vec<TargetMark>,
+}
+
 /// `server.copies`: Your copies of dungeons, yours or your party's, as you asked or as one's reset, as play's
 /// Dungeons window shows them
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -2774,6 +2792,17 @@ pub struct ResetCopyFromClient {
     pub dungeon: String,
 }
 
+/// `client.mark`: You put mark `mark` over `target`, moving it off any other target, and replacing the mark
+/// it had. An empty mark clears the target's mark, and an empty mark on target 0 clears them all. Only the
+/// party's leader can set attack. The server answers your party with `marks`
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct MarkFromClient {
+    #[serde(default)]
+    pub target: i64,
+    #[serde(default)]
+    pub mark: String,
+}
+
 /// `client.foundSecrets`: You ask for the secrets you've found, as play's Secrets found window shows them.
 /// The server answers with `foundSecrets`
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -3594,6 +3623,8 @@ pub enum ServerMessage {
     FoundSecrets(FoundSecretsFromServer),
     #[serde(rename = "copies")]
     Copies(CopiesFromServer),
+    #[serde(rename = "marks")]
+    Marks(MarksFromServer),
     #[serde(rename = "ignores")]
     Ignores(IgnoresFromServer),
     #[serde(rename = "allies")]
@@ -3804,6 +3835,8 @@ pub enum ClientMessage {
     Copies(CopiesFromClient),
     #[serde(rename = "resetCopy")]
     ResetCopy(ResetCopyFromClient),
+    #[serde(rename = "mark")]
+    Mark(MarkFromClient),
     #[serde(rename = "train")]
     Train(TrainFromClient),
     #[serde(rename = "unlearn")]

@@ -68,6 +68,9 @@ mod mail;
 pub(crate) use mail::LIFETIME as LETTER_LIFETIME;
 #[cfg(test)]
 mod mail_tests;
+mod marks;
+#[cfg(test)]
+mod marks_tests;
 pub mod meter;
 mod mobs;
 mod parties;
@@ -312,6 +315,8 @@ pub struct Game {
     social: social::Social,
     /// The World's dungeons and the copies there are of them.
     copies: copies::Copies,
+    /// The marks over targets each party, or player alone, sees.
+    marks: marks::Marks,
 }
 
 impl Game {
@@ -333,6 +338,7 @@ impl Game {
         let pause = pausing::Pause::default();
         let mut game = Game {
             copies: copies::Copies::of(&world),
+            marks: marks::Marks::default(),
             world,
             combat,
             next_session: 0,
@@ -460,6 +466,7 @@ impl Game {
         self.settle();
         self.look_ahead(now);
         self.tell_parties();
+        self.tell_marks();
         self.check_mail(now);
         self.catch_up_achievements();
         self.show_resting(time);
@@ -1017,6 +1024,7 @@ impl Game {
             ClientMessage::FoundSecrets(_) => self.send_found_secrets(id),
             ClientMessage::Copies(_) => self.send_copies(id),
             ClientMessage::ResetCopy(m) => self.reset_copy(id, &m.dungeon),
+            ClientMessage::Mark(m) => self.mark(id, m.target, &m.mark),
             ClientMessage::UseObject(m) => {
                 self.combat.use_object(id, &m.key);
             }

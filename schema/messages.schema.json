@@ -404,6 +404,9 @@
           "$ref": "#/$defs/client.resetCopy"
         },
         {
+          "$ref": "#/$defs/client.mark"
+        },
+        {
           "$ref": "#/$defs/client.train"
         },
         {
@@ -625,6 +628,9 @@
         },
         {
           "$ref": "#/$defs/server.copies"
+        },
+        {
+          "$ref": "#/$defs/server.marks"
         },
         {
           "$ref": "#/$defs/server.ignores"
@@ -2828,6 +2834,61 @@
       ],
       "type": "object",
       "x-go": "secretFoundMessage"
+    },
+    "targetMark": {
+      "additionalProperties": false,
+      "description": "A mark over a target, which the whole party sees: 1 to 9, the kill order; attack, the leader's order to attack it; or skull, cross, star, ring, moon or flame, for players to talk with",
+      "properties": {
+        "mark": {
+          "enum": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "attack",
+            "skull",
+            "cross",
+            "star",
+            "ring",
+            "moon",
+            "flame"
+          ],
+          "type": "string"
+        },
+        "target": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "mark",
+        "target"
+      ],
+      "type": "object"
+    },
+    "server.marks": {
+      "additionalProperties": false,
+      "description": "The marks over targets your party sees, or you see alone, whole: as you enter or join or leave a party, and whenever one's set or cleared, or its target dies or goes",
+      "properties": {
+        "type": {
+          "const": "marks"
+        },
+        "marks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/targetMark"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "marks"
+      ],
+      "type": "object"
     },
     "server.copies": {
       "additionalProperties": false,
@@ -6215,6 +6276,27 @@
       "required": [
         "type",
         "dungeon"
+      ],
+      "type": "object"
+    },
+    "client.mark": {
+      "additionalProperties": false,
+      "description": "You put mark `mark` over `target`, moving it off any other target, and replacing the mark it had. An empty mark clears the target's mark, and an empty mark on target 0 clears them all. Only the party's leader can set attack. The server answers your party with `marks`",
+      "properties": {
+        "type": {
+          "const": "mark"
+        },
+        "target": {
+          "type": "integer"
+        },
+        "mark": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "target",
+        "mark"
       ],
       "type": "object"
     },
