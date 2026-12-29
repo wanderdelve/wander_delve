@@ -360,7 +360,7 @@ pub(super) fn lava_light(glow: &Mouth) -> Source {
         radius: glow.radius,
         strength: LAVA_LIGHT_STRENGTH,
         color: LAVA_LIGHT_COLOR.into(),
-        motion: Motion::Steady,
+        motion: Motion::Shift,
         night: false,
         variant: 0,
     }

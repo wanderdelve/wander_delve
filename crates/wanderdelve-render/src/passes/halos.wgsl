@@ -43,7 +43,7 @@ fn vs(@builtin(vertex_index) index: u32, h: HaloIn) -> HaloOut {
     let place = h.at.xyz + (look.right.xyz * corner.x + look.up.xyz * corner.y) * half;
     out.clip = frame.view_projection * vec4<f32>(place, 1.0);
     out.uv = corner * 0.5 + 0.5;
-    out.color = light_entry(u32(h.light.x + 0.5), lights.focus.w) * h.light.z * h.light.y;
+    out.color = light_entry(u32(h.light.x + 0.5), lights.focus.w, h.at.xyz) * h.light.z * h.light.y;
     return out;
 }
 

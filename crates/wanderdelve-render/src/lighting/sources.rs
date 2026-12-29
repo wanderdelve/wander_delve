@@ -17,6 +17,8 @@ pub enum Motion {
     Flicker,
     /// A slow swell.
     Pulse,
+    /// Brighter and dimmer patches rolling slowly over what it lights, as lava's glow does.
+    Shift,
     /// With the day, as the sky's light spilling into a structure's darker spaces does: full by
     /// day, out at night, and never dimmed by the day as other lights are.
     Day,
@@ -28,6 +30,7 @@ impl Motion {
             Motion::Steady => "steady",
             Motion::Flicker => "flicker",
             Motion::Pulse => "pulse",
+            Motion::Shift => "shift",
             Motion::Day => "day",
         }
     }

@@ -269,6 +269,32 @@ fn the_palette_flickers_pulses_and_waits_for_night_as_the_old_clients() {
 }
 
 #[test]
+fn a_shifting_light_holds_steady_and_tells_the_shaders_to_roll_its_patches() {
+    use super::palette::{Entry, value};
+    use super::sources::Motion;
+    let entry = |motion| Entry {
+        index: 1,
+        color: [1.0, 0.5, 0.1],
+        motion,
+        night: false,
+        variant: 0,
+    };
+    let steady = value(&entry(Motion::Steady), 1234.0, 0.3, true, 1.0);
+    let shift = value(&entry(Motion::Shift), 1234.0, 0.3, true, 1.0);
+    assert_eq!(shift[..3], steady[..3], "the same light, steady over time");
+    assert_eq!(
+        (steady[3], shift[3]),
+        (1.0, 3.0),
+        "dimmed by the day, and shifting"
+    );
+    let night = Entry {
+        night: true,
+        ..entry(Motion::Shift)
+    };
+    assert_eq!(value(&night, 0.0, 1.0, true, 1.0)[3], 2.0);
+}
+
+#[test]
 fn like_lights_share_a_palette_entry_and_each_setting_keeps_its_own() {
     use super::palette::Palette;
     use super::sources::{Motion, Source};
@@ -1439,11 +1465,11 @@ fn a_caves_lava_lights_the_air_over_it_and_the_rock_round_it() {
     let lava = &shown.caves[1];
     assert_eq!(lava.strength, 1.0);
     assert!(!lava.field.reaches_open, "the room is sealed");
-    let steady = shown
+    let shifting = shown
         .entries
         .iter()
-        .filter(|e| e.motion == super::sources::Motion::Steady);
-    let reddest = steady.map(|e| e.color[0] - e.color[2]).fold(f64::MIN, f64::max);
+        .filter(|e| e.motion == super::sources::Motion::Shift);
+    let reddest = shifting.map(|e| e.color[0] - e.color[2]).fold(f64::MIN, f64::max);
     assert!(
         reddest > 0.5,
         "its entry is {LAVA_LIGHT_COLOR}: {:?}",

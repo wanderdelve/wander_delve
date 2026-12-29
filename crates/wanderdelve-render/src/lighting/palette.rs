@@ -93,7 +93,7 @@ pub fn value(e: &Entry, now_ms: f64, dark: f64, on: bool, strength: f64) -> [f32
             amount *= 1.0 + (play(p, offset, now_ms) - 1.0) * FLICKER_DEPTH;
         }
         Motion::Pulse => amount *= 0.8 + 0.2 * (now_ms / 1000.0 / PULSE_S * std::f64::consts::TAU).sin(),
-        Motion::Steady | Motion::Day => {}
+        Motion::Steady | Motion::Day | Motion::Shift => {}
     }
     let shown = if day {
         amount
@@ -103,6 +103,9 @@ pub fn value(e: &Entry, now_ms: f64, dark: f64, on: bool, strength: f64) -> [f32
         0.0
     };
     let [r, g, b] = e.color.map(|c| (c * shown) as f32);
-    // The day dims all but night lights and its own.
-    [r, g, b, if e.night || day { 0.0 } else { 1.0 }]
+    // The day dims all but night lights and its own; and 2 more says it shifts, its patches
+    // rolled in the shaders (frame.wgsl's light_entry).
+    let dims = if e.night || day { 0.0 } else { 1.0 };
+    let shifts = if e.motion == Motion::Shift { 2.0 } else { 0.0 };
+    [r, g, b, dims + shifts]
 }

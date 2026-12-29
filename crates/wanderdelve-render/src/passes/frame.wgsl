@@ -63,9 +63,22 @@ const LIGHT_FADE_TO_FT: f32 = 800.0;
 // How far past its own place a face's key is looked for (lighting/atlas.rs's PROBES).
 const FACE_PROBES: u32 = 32u;
 
-fn light_entry(k: u32, dim: f32) -> vec3<f32> {
+// How far a shifting light (lighting/sources.rs's Shift) swells and sinks, and how fast its
+// patches roll, ft/s.
+const SHIFT_DEPTH: f32 = 0.3;
+const SHIFT_FT: f32 = 2.5;
+
+// Palette entry k's light at `at`, by the day's dimming `dim`: its w 1 for one the day dims, and 2
+// more for one that shifts, rolling brighter and dimmer patches over what it lights.
+fn light_entry(k: u32, dim: f32, at: vec3<f32>) -> vec3<f32> {
     let p = palette[k];
-    return p.rgb * mix(1.0, dim, p.w);
+    let shifts = step(1.5, p.w);
+    let dims = p.w - 2.0 * shifts;
+    let t = frame.drift.z * SHIFT_FT;
+    let rolls = sin(dot(at.xz, vec2<f32>(0.083, 0.047)) + t * 0.071)
+        + sin(dot(at.xz, vec2<f32>(-0.038, 0.091)) - t * 0.053)
+        + sin(at.y * 0.11 + dot(at.xz, vec2<f32>(0.02, -0.03)) + t * 0.041);
+    return p.rgb * mix(1.0, dim, dims) * (1.0 + shifts * SHIFT_DEPTH * rolls / 3.0);
 }
 
 // The light at `at` from its eight channels' amounts, by its area's channels and the palette,
@@ -81,9 +94,10 @@ fn placed_light(a: vec4<f32>, b: vec4<f32>, at: vec3<f32>, dim: f32) -> vec3<f32
     }
     let ka = textureLoad(light_grid, area, 0, 0);
     let kb = textureLoad(light_grid, area, 1, 0);
-    let sum = a.x * light_entry(ka.x, dim) + a.y * light_entry(ka.y, dim) + a.z * light_entry(ka.z, dim)
-        + a.w * light_entry(ka.w, dim) + b.x * light_entry(kb.x, dim) + b.y * light_entry(kb.y, dim)
-        + b.z * light_entry(kb.z, dim) + b.w * light_entry(kb.w, dim);
+    let sum = a.x * light_entry(ka.x, dim, at) + a.y * light_entry(ka.y, dim, at)
+        + a.z * light_entry(ka.z, dim, at) + a.w * light_entry(ka.w, dim, at)
+        + b.x * light_entry(kb.x, dim, at) + b.y * light_entry(kb.y, dim, at)
+        + b.z * light_entry(kb.z, dim, at) + b.w * light_entry(kb.w, dim, at);
     let near = 1.0 - smoothstep(LIGHT_FADE_FROM_FT, LIGHT_FADE_TO_FT, distance(at, lights.focus.xyz));
     return near * STORED_SCALE * sum;
 }
