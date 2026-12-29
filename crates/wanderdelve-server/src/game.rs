@@ -66,6 +66,9 @@ mod leaving;
 mod leaving_tests;
 mod mail;
 pub(crate) use mail::LIFETIME as LETTER_LIFETIME;
+mod hiring;
+#[cfg(test)]
+mod hiring_tests;
 #[cfg(test)]
 mod mail_tests;
 mod marks;
@@ -469,6 +472,7 @@ impl Game {
         self.settle();
         self.look_ahead(now);
         self.tell_parties();
+        self.tell_hirelings();
         self.tell_marks();
         self.check_mail(now);
         self.catch_up_achievements();
@@ -1038,6 +1042,12 @@ impl Game {
             ClientMessage::CloseMail(_) => self.close_mail(id),
             ClientMessage::Talk(m) => self.combat.talk(id, m.id),
             ClientMessage::TalkDo(m) => self.combat.talk_do(id, m.id, &m.r#do),
+            ClientMessage::Hire(m) => self.hire(id, m.npc, m.place),
+            ClientMessage::Dismiss(m) => {
+                if let Err(why) = self.dismiss(id, m.id) {
+                    self.answer(id, "error", &why);
+                }
+            }
             ClientMessage::Buy(m) => self.combat.buy(id, m.id, &m.slot, m.count),
             ClientMessage::Sell(m) => self.combat.sell(id, m.id, &m.slot),
             ClientMessage::Repair(m) => self.combat.repair(id, m.id, &m.slot),

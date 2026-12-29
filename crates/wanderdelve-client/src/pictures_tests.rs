@@ -376,6 +376,7 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
         id,
         name: name.into(),
         online,
+        ..PartyMember::default()
     };
     scene.hear(&ServerMessage::Party(PartyFromServer {
         leader: 1,

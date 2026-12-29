@@ -1,0 +1,185 @@
+//! Hiring: a party's leader hires hirelings from a Tavern's roster (`taverns`) and dismisses them.
+//! A player in no party who hires starts one, led by them. Any number of parties can hire the
+//! same hireling, each its own copy with an id of its own. A hireling takes its leader's level,
+//! shows in the party's frames as a member, and has no body outside dungeons.
+
+use wanderdelve_protocol::messages::{PartyStatusFromServer, ServerMessage};
+use wanderdelve_world::creatures::Placed;
+use wanderdelve_world::hirelings::{self, Entry};
+
+use super::Game;
+use super::parties::{GROUP_LOOT, Party, START_THRESHOLD};
+
+/// Where hirelings' ids start, clear of characters' and of mobs', which are below 0.
+pub const HIRELING_IDS: i64 = 1 << 40;
+
+/// A hireling in a party: its id there, the Tavern it came from by its key
+/// (`hirelings::tavern_key`), and who it is, as that Tavern's roster had it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Hired {
+    pub id: i64,
+    pub tavern: String,
+    pub entry: Entry,
+}
+
+impl Game {
+    /// Hires, for player `id`, the hireling at place `place` of the roster of Tavern `npc`, which
+    /// has to be near it (hire).
+    pub(super) fn hire(&mut self, id: i64, npc: i64, place: i64) {
+        let placed = self
+            .combat
+            .get(npc)
+            .and_then(|u| u.mob.as_ref())
+            .map(|d| d.placing.clone())
+            .filter(|p| p.hirelings.is_some());
+        let Some(placed) = placed else {
+            return self.answer(id, "error", "They have no one for hire.");
+        };
+        if !self.combat.can_deal_with(id, npc) {
+            return self.answer(id, "error", "You're too far away to hire from them.");
+        }
+        if let Err(why) = self.hire_from(id, &placed, place) {
+            self.answer(id, "error", &why);
+        }
+    }
+
+    /// Hires, for player `id`, the hireling at place `place` of Tavern `placed`'s roster, into
+    /// the party it leads or a new one.
+    pub(super) fn hire_from(&mut self, id: i64, placed: &Placed, place: i64) -> Result<(), String> {
+        if self.party(id).is_some_and(|pt| pt.leader != id) {
+            return Err("Only your party's leader can hire.".into());
+        }
+        let tavern = hirelings::tavern_key(placed);
+        let roster = self.roster_of(placed);
+        let Some(entry) = roster.into_iter().find(|e| e.place as i64 == place) else {
+            return Err("They have no one like that for hire.".into());
+        };
+        if let Some(pt) = self.party(id)
+            && pt
+                .hirelings
+                .iter()
+                .any(|h| h.tavern == tavern && h.entry.place == entry.place)
+        {
+            return Err(format!("{} is in your party already.", entry.name));
+        }
+        let n = match self.party_number(id) {
+            Some(n) => n,
+            None => self.start_party(id),
+        };
+        let parties = &mut self.combat.state.parties;
+        parties.last_hireling = parties.last_hireling.max(HIRELING_IDS) + 1;
+        let hid = parties.last_hireling;
+        let name = entry.name.clone();
+        let pt = parties.list.get_mut(&n).expect("the party");
+        pt.hirelings.push(Hired {
+            id: hid,
+            tavern,
+            entry,
+        });
+        let pt = pt.clone();
+        for o in self.online(&pt) {
+            self.answer(o, "status", &format!("{name} joins the party."));
+        }
+        self.parties_changed(n);
+        self.tell_party(n);
+        Ok(())
+    }
+
+    /// Starts a party led by player `id`, alone in it, and gives its number.
+    fn start_party(&mut self, id: i64) -> i64 {
+        let name = self
+            .social
+            .people
+            .get(&id)
+            .map(|p| p.name.clone())
+            .unwrap_or_default();
+        let parties = &mut self.combat.state.parties;
+        parties.next += 1;
+        let n = parties.next;
+        parties.list.insert(
+            n,
+            Party {
+                leader: id,
+                members: vec![(id, name)],
+                loot_rule: GROUP_LOOT.into(),
+                threshold: START_THRESHOLD.into(),
+                ..Party::default()
+            },
+        );
+        parties.of.insert(id, n);
+        self.copies.pass_to_party(id, n);
+        n
+    }
+
+    /// Dismisses hireling `hireling` from the party player `id` leads (dismiss).
+    pub(super) fn dismiss(&mut self, id: i64, hireling: i64) -> Result<(), String> {
+        let Some(n) = self.party_number(id) else {
+            return Err("You aren't in a party.".into());
+        };
+        let pt = self.combat.state.parties.list.get_mut(&n).expect("the party");
+        if pt.leader != id {
+            return Err("Only your party's leader can dismiss a hireling.".into());
+        }
+        let Some(i) = pt.hirelings.iter().position(|h| h.id == hireling) else {
+            return Err("They aren't in your party.".into());
+        };
+        let gone = pt.hirelings.remove(i);
+        let pt = pt.clone();
+        for o in self.online(&pt) {
+            self.answer(o, "status", &format!("{} is dismissed.", gone.entry.name));
+        }
+        self.combat.state.parties.looks.remove(&hireling);
+        self.settle_party(n);
+        Ok(())
+    }
+
+    /// Sends each hireling's party frame to its party, when it's changed or the party has, as
+    /// the game ticks.
+    pub(super) fn tell_hirelings(&mut self) {
+        let now = self.seconds();
+        let parties: Vec<Party> = self
+            .combat
+            .state
+            .parties
+            .list
+            .values()
+            .filter(|pt| !pt.hirelings.is_empty())
+            .cloned()
+            .collect();
+        for pt in parties {
+            let online = self.online(&pt);
+            for h in &pt.hirelings {
+                let m = self.hireling_status(&pt, h);
+                let line = serde_json::to_string(&m).unwrap_or_default();
+                let looks = &mut self.combat.state.parties.looks;
+                let (sent, at, was) = looks.get(&h.id).cloned().unwrap_or_default();
+                let fresh = pt.version != was;
+                if !fresh && (now - at < super::parties::PARTY_STATUS_EVERY || line == sent) {
+                    continue;
+                }
+                looks.insert(h.id, (line, now, pt.version));
+                for o in &online {
+                    self.send(*o, &m);
+                }
+            }
+        }
+    }
+
+    /// What a hireling's party frame shows of it: its class, and its leader's level.
+    fn hireling_status(&self, pt: &Party, h: &Hired) -> ServerMessage {
+        let level = self
+            .combat
+            .get(pt.leader)
+            .and_then(|u| u.fighter.as_ref())
+            .map(|f| f.level)
+            .or_else(|| self.player(pt.leader).map(|p| p.level))
+            .unwrap_or(1);
+        ServerMessage::PartyStatus(PartyStatusFromServer {
+            id: h.id,
+            level,
+            class: h.entry.class.clone(),
+            layer: 1,
+            ..PartyStatusFromServer::default()
+        })
+    }
+}

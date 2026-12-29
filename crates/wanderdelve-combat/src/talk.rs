@@ -310,6 +310,12 @@ impl<S: CombatState> Combat<S> {
         self.say(npc, at, if face.is_nan() { PI } else { face }, still(), now);
     }
 
+    /// Whether a player is near enough an NPC to deal with it, and both can: what keeps a talk
+    /// going.
+    pub fn can_deal_with(&self, id: i64, npc: i64) -> bool {
+        self.present(id) && self.mob(npc, "").is_some() && !self.talk_over(id, npc)
+    }
+
     /// Whether a player's talk with an NPC can't go on: it walked off or died, or the NPC died
     /// or took to fighting.
     pub(crate) fn talk_over(&self, id: i64, npc: i64) -> bool {

@@ -1,9 +1,10 @@
 //! Parties (game/party.go, partystatus.go): characters who play together, as many as join. One
-//! leads: they invite, kick and pass the lead on. Someone not in a party who invites another
-//! starts one, led by them, when the other accepts. An invite lasts INVITE_FOR seconds. Members
-//! stay in it while they're away, shown as offline, and the lead passes to the next member online
-//! when the leader goes. A party with one member left, or with no one online, ends. Parties last
-//! as long as the server runs.
+//! leads: they invite, kick and pass the lead on, and hire and dismiss hirelings (`hiring`).
+//! Someone not in a party who invites another starts one, led by them, when the other accepts.
+//! An invite lasts INVITE_FOR seconds. Members stay in it while they're away, shown as offline,
+//! and the lead passes to the next member online when the leader goes. A party with no one
+//! online ends, and so does one down to one member with no hirelings, or to no members at all.
+//! Parties last as long as the server runs.
 //!
 //! Each member's party frame (its health, main resource, level and whereabouts) goes to the rest
 //! of its party as it comes online or joins, then at most every PARTY_STATUS_EVERY while it
@@ -38,14 +39,16 @@ pub fn loot_rule_words(rule: &str, threshold: &str) -> String {
 }
 pub const START_THRESHOLD: &str = "uncommon";
 
-/// One party: its members in the order they joined, by id with their names, and its leader. Its
-/// version goes up with each change to who's in it, who's online or who leads. It shares loot by
+/// One party: its members in the order they joined, by id with their names, its hirelings, and
+/// its leader. Its version goes up with each change to who's in it, who's online or who leads. It shares loot by
 /// its rule, rolling at and over its threshold under group loot, and under round-robin,
 /// next_loot looted last.
 #[derive(Debug, Clone, Default)]
 pub struct Party {
     pub leader: i64,
     pub members: Vec<(i64, String)>,
+    /// Its hirelings, in the order they were hired, which its leader manages.
+    pub hirelings: Vec<super::hiring::Hired>,
     pub version: u64,
     pub loot_rule: String,
     pub threshold: String,
@@ -69,11 +72,13 @@ pub struct Parties {
     pub of: BTreeMap<i64, i64>,
     pub invites: BTreeMap<i64, Invite>,
     pub next: i64,
+    /// The last hireling id given out, counting up from `hiring::HIRELING_IDS`.
+    pub last_hireling: i64,
     pub looks: BTreeMap<i64, (String, f64, u64)>,
 }
 
 impl Game {
-    fn party_number(&self, id: i64) -> Option<i64> {
+    pub(super) fn party_number(&self, id: i64) -> Option<i64> {
         self.combat.state.parties.of.get(&id).copied()
     }
 
@@ -86,7 +91,7 @@ impl Game {
         self.party(id).is_some()
     }
 
-    fn online(&self, pt: &Party) -> Vec<i64> {
+    pub(super) fn online(&self, pt: &Party) -> Vec<i64> {
         pt.members
             .iter()
             .map(|m| m.0)
@@ -103,7 +108,7 @@ impl Game {
     }
 
     /// Tells each member online the party as it is now.
-    fn tell_party(&mut self, n: i64) {
+    pub(super) fn tell_party(&mut self, n: i64) {
         let Some(pt) = self.combat.state.parties.list.get(&n).cloned() else {
             return;
         };
@@ -116,7 +121,14 @@ impl Game {
                     id: *id,
                     name: name.clone(),
                     online: self.social.players.contains_key(id),
+                    hireling: false,
                 })
+                .chain(pt.hirelings.iter().map(|h| PartyMember {
+                    id: h.id,
+                    name: h.entry.name.clone(),
+                    online: true,
+                    hireling: true,
+                }))
                 .collect(),
             loot: pt.loot_rule.clone(),
             threshold: pt.threshold.clone(),
@@ -126,12 +138,12 @@ impl Game {
         }
     }
 
-    fn no_party(&mut self, id: i64) {
+    pub(super) fn no_party(&mut self, id: i64) {
         self.send(id, &ServerMessage::Party(PartyFromServer::default()));
     }
 
     /// Notes that a party's members, who's online or its leader have changed.
-    fn parties_changed(&mut self, n: i64) {
+    pub(super) fn parties_changed(&mut self, n: i64) {
         if let Some(pt) = self.combat.state.parties.list.get_mut(&n) {
             pt.version += 1;
         }
@@ -404,18 +416,19 @@ impl Game {
         self.settle_party(n);
     }
 
-    /// Ends a party that's down to one member or has none online, and otherwise makes sure it's
-    /// led by someone online, then tells its members.
-    fn settle_party(&mut self, n: i64) {
+    /// Ends a party that has no one online, or is down to one member and no hirelings, and
+    /// otherwise makes sure it's led by someone online, then tells its members.
+    pub(super) fn settle_party(&mut self, n: i64) {
         let Some(pt) = self.combat.state.parties.list.get(&n).cloned() else {
             return;
         };
         let online = self.online(&pt);
-        if pt.members.len() <= 1 || online.is_empty() {
+        let alone = pt.members.len() == 1 && pt.hirelings.is_empty();
+        if pt.members.is_empty() || alone || online.is_empty() {
             for (id, _) in &pt.members {
                 self.combat.state.parties.of.remove(id);
                 if online.contains(id) {
-                    if pt.members.len() == 1 {
+                    if alone {
                         self.answer(*id, "status", "Your party has broken up.");
                     }
                     self.no_party(*id);

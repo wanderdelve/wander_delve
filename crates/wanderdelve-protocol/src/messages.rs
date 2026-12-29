@@ -2073,6 +2073,24 @@ pub struct TalkDoFromClient {
     pub ask: i64,
 }
 
+/// `client.hire`: You hire the hireling in place `place` of the roster of Tavern `npc`, near you, into the
+/// party you lead, or into one you start with it. Any number of parties can hire the same hireling, each its
+/// own copy
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct HireFromClient {
+    #[serde(default)]
+    pub npc: i64,
+    #[serde(default)]
+    pub place: i64,
+}
+
+/// `client.dismiss`: You dismiss hireling `id` from the party you lead
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct DismissFromClient {
+    #[serde(default)]
+    pub id: i64,
+}
+
 /// `server.dialogue`: The placed object `object` you're dealing with shows you its quests, with `npc` 0. Play
 /// walks an NPC's talk itself, from its `talk`, so `text` and `choices` are empty
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -3133,6 +3151,10 @@ pub struct PartyMember {
     /// whether they're playing now; members stay in the party while they're away
     #[serde(default)]
     pub online: bool,
+    /// a hireling, which follows its party's leader and has a body only inside dungeons; the leader can
+    /// dismiss it
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub hireling: bool,
 }
 
 /// `server.party`: Your party: on entering, and whenever who's in it, who's online or who leads changes. No
@@ -3826,6 +3848,10 @@ pub enum ClientMessage {
     Talk(TalkFromClient),
     #[serde(rename = "talkDo")]
     TalkDo(TalkDoFromClient),
+    #[serde(rename = "hire")]
+    Hire(HireFromClient),
+    #[serde(rename = "dismiss")]
+    Dismiss(DismissFromClient),
     #[serde(rename = "buy")]
     Buy(BuyFromClient),
     #[serde(rename = "repair")]

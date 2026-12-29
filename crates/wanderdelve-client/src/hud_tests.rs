@@ -148,6 +148,7 @@ fn a_party_frame_shows_a_members_health_resource_and_where_they_are() {
         id: 2,
         name: "Bob".into(),
         online: true,
+        ..PartyMember::default()
     };
     let status = PartyStatusFromServer {
         id: 2,
@@ -695,6 +696,7 @@ fn a_party_too_big_for_the_screen_s_height_goes_on_in_another_column() {
             id,
             name: format!("M{id}"),
             online: true,
+            ..PartyMember::default()
         })
         .collect();
     scene.hear(&ServerMessage::Party(PartyFromServer {

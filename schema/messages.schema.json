@@ -341,6 +341,12 @@
           "$ref": "#/$defs/client.talkDo"
         },
         {
+          "$ref": "#/$defs/client.hire"
+        },
+        {
+          "$ref": "#/$defs/client.dismiss"
+        },
+        {
           "$ref": "#/$defs/client.buy"
         },
         {
@@ -4807,6 +4813,44 @@
       ],
       "type": "object"
     },
+    "client.hire": {
+      "additionalProperties": false,
+      "description": "You hire the hireling in place `place` of the roster of Tavern `npc`, near you, into the party you lead, or into one you start with it. Any number of parties can hire the same hireling, each its own copy",
+      "properties": {
+        "type": {
+          "const": "hire"
+        },
+        "npc": {
+          "type": "integer"
+        },
+        "place": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "npc",
+        "place"
+      ],
+      "type": "object"
+    },
+    "client.dismiss": {
+      "additionalProperties": false,
+      "description": "You dismiss hireling `id` from the party you lead",
+      "properties": {
+        "type": {
+          "const": "dismiss"
+        },
+        "id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ],
+      "type": "object"
+    },
     "server.dialogue": {
       "additionalProperties": false,
       "description": "The placed object `object` you're dealing with shows you its quests, with `npc` 0. Play walks an NPC's talk itself, from its `talk`, so `text` and `choices` are empty",
@@ -7039,6 +7083,10 @@
         "online": {
           "type": "boolean",
           "description": "whether they're playing now; members stay in the party while they're away"
+        },
+        "hireling": {
+          "type": "boolean",
+          "description": "a hireling, which follows its party's leader and has a body only inside dungeons; the leader can dismiss it"
         }
       },
       "required": [

@@ -56,18 +56,8 @@ impl Game {
     /// Shows player `id` the roster of Tavern `placed`, unit `npc` called `name`, making what it
     /// hasn't yet and keeping what it made.
     pub(super) fn show_tavern(&mut self, id: i64, npc: i64, name: &str, placed: &Placed) {
-        let key = hirelings::tavern_key(placed);
         let world = self.combat.state.world.clone();
-        let t = &self.combat.state.taverns;
-        let had = t.kept.get(&key);
-        let roster = hirelings::roster(&world, placed, had.map_or(&[][..], Vec::as_slice), t.seed);
-        let made: Vec<Entry> = roster.iter().filter(|e| !e.by_hand).cloned().collect();
-        if had != Some(&made) {
-            if let Some(saver) = self.saver() {
-                saver.save_roster(key.clone(), made.iter().map(kept_of).collect());
-            }
-            self.combat.state.taverns.kept.insert(key, made);
-        }
+        let roster = self.roster_of(placed);
         let shown = roster
             .iter()
             .map(|e| {
@@ -96,6 +86,25 @@ impl Game {
             hirelings: shown,
         };
         self.send(id, &ServerMessage::Tavern(m));
+    }
+}
+
+impl Game {
+    /// Tavern `placed`'s roster, making what it hasn't yet and keeping what it made.
+    pub(super) fn roster_of(&mut self, placed: &Placed) -> Vec<Entry> {
+        let key = hirelings::tavern_key(placed);
+        let world = self.combat.state.world.clone();
+        let t = &self.combat.state.taverns;
+        let had = t.kept.get(&key);
+        let roster = hirelings::roster(&world, placed, had.map_or(&[][..], Vec::as_slice), t.seed);
+        let made: Vec<Entry> = roster.iter().filter(|e| !e.by_hand).cloned().collect();
+        if had != Some(&made) {
+            if let Some(saver) = self.saver() {
+                saver.save_roster(key.clone(), made.iter().map(kept_of).collect());
+            }
+            self.combat.state.taverns.kept.insert(key, made);
+        }
+        roster
     }
 }
 

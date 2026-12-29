@@ -257,6 +257,7 @@ fn the_map_marks_your_party_your_body_and_the_quest_givers_near_you() {
         id,
         name: name.into(),
         online: true,
+        ..PartyMember::default()
     };
     scene.party = Some(PartyFromServer {
         members: vec![member(2, "Ada"), member(9, "Far")],

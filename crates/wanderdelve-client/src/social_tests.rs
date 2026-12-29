@@ -20,6 +20,7 @@ fn party() -> PartyFromServer {
         id,
         name: name.into(),
         online,
+        ..PartyMember::default()
     };
     PartyFromServer {
         leader: 1,

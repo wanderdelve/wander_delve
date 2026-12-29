@@ -186,6 +186,7 @@ fn your_party_and_how_its_members_are_keep_up_with_the_server() {
         id,
         name: name.into(),
         online: true,
+        ..PartyMember::default()
     };
     let mut scene = welcomed();
     scene.hear(&ServerMessage::Party(PartyFromServer {

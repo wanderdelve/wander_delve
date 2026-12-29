@@ -16,6 +16,7 @@ fn member(id: i64, name: &str, online: bool) -> PartyMember {
         id,
         name: name.into(),
         online,
+        ..PartyMember::default()
     }
 }
 
