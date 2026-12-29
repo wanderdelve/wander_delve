@@ -411,7 +411,7 @@ impl Taken {
 fn shell_at(bake: &CaveBake, x: f64, z: f64, near: f64, up: bool) -> Option<f64> {
     bake.crossings(x, z)
         .into_iter()
-        .filter(|c| (c.up > 0.0) == up && (!up || c.slope <= WALK_DEG))
+        .filter(|c| (c.up > 0.0) == up && (!up || c.slope <= WALK_DEG.to_radians().tan()))
         .map(|c| c.height)
         .filter(|h| (h - near).abs() <= NEAR_FT)
         .min_by(|a, b| (a - near).abs().total_cmp(&(b - near).abs()))

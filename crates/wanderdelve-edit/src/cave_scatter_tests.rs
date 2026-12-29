@@ -257,8 +257,10 @@ fn a_spawn_area_in_a_cave_stands_its_mobs_on_the_caves_floors() {
         let y = m.at.1.expect("it stands at a height");
         let floors = bake.floors_at(m.at.0, m.at.2);
         assert!(
-            floors.iter().any(|c| (c.height - y).abs() < 0.5),
-            "{:?} on none of {:?}",
+            floors
+                .iter()
+                .any(|c| (c.height - y).abs() < 0.5 && c.slope <= 50f64.to_radians().tan()),
+            "{:?} on no walkable one of {:?}",
             m.at,
             floors.iter().map(|c| c.height).collect::<Vec<_>>()
         );

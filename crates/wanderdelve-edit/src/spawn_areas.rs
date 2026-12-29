@@ -102,7 +102,7 @@ fn cave_floor(bake: &wanderdelve_ground::CaveBake, x: f64, z: f64, lives: Lives)
     let floors: Vec<f64> = bake
         .floors_at(x, z)
         .into_iter()
-        .filter(|c| c.slope <= WALK_DEG)
+        .filter(|c| c.slope <= WALK_DEG.to_radians().tan())
         .map(|c| c.height)
         .collect();
     if floors.is_empty() {
