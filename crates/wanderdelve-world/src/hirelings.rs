@@ -101,7 +101,7 @@ fn role_of(world: &World, class: &str, spec: &str) -> Option<&'static str> {
 
 /// Whether hireling `e`, kept from before, is one World `world` can still have in its place: its
 /// specialization there with its place's role, and its origin offered and allowed its class.
-fn fits(world: &World, e: &Entry) -> bool {
+pub fn fits(world: &World, e: &Entry) -> bool {
     role_of(world, &e.class, &e.specialization) == Some(e.role())
         && origins_for(world, &e.class).contains(&e.origin.as_str())
 }

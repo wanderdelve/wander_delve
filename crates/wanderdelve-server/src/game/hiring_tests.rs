@@ -163,3 +163,77 @@ fn a_party_of_one_player_ends_when_its_last_hireling_goes_or_it_does() {
     game.command(1, "/leave");
     assert!(game.combat.state.parties.list.is_empty());
 }
+
+#[test]
+fn hirelings_are_kept_with_their_leader_and_come_back_with_them() {
+    let (mut game, _a, _b) = two();
+    game.hire_from(1, &tavern(), 0).unwrap();
+    game.hire_from(1, &tavern(), 4).unwrap();
+    let had: Vec<String> = game
+        .party(1)
+        .unwrap()
+        .hirelings
+        .iter()
+        .map(|h| h.entry.name.clone())
+        .collect();
+    assert_eq!(game.combat.state.taverns.hired[&1].len(), 2);
+
+    game.remove(1);
+    assert!(
+        game.combat.state.parties.list.is_empty(),
+        "no player's left in it"
+    );
+    assert_eq!(game.combat.state.taverns.hired[&1].len(), 2, "still kept");
+
+    let (_, mut a) = enter(&mut game, character(1, "Ada"));
+    let pt = game.party(1).expect("back in a party").clone();
+    assert_eq!(pt.leader, 1);
+    let back: Vec<String> = pt.hirelings.iter().map(|h| h.entry.name.clone()).collect();
+    assert_eq!(back, had);
+    let mut names = vec![("Ada".to_string(), false)];
+    names.extend(had.iter().map(|n| (n.clone(), true)));
+    assert_eq!(members(&a.heard()), names);
+}
+
+#[test]
+fn a_new_leader_takes_the_hirelings_over() {
+    let (mut game, _a, _b) = two();
+    game.command(1, "/invite Bob");
+    game.command(2, "/accept");
+    game.hire_from(1, &tavern(), 0).unwrap();
+    game.command(1, "/promote Bob");
+    let hired = &game.combat.state.taverns.hired;
+    assert!(!hired.contains_key(&1));
+    assert_eq!(hired[&2].len(), 1);
+
+    // The leader going passes them on too.
+    game.remove(2);
+    assert_eq!(game.party(1).unwrap().leader, 1);
+    assert_eq!(game.combat.state.taverns.hired[&1].len(), 1);
+    assert!(!game.combat.state.taverns.hired.contains_key(&2));
+}
+
+#[test]
+fn hirelings_go_with_a_party_its_last_player_leaves() {
+    let (mut game, _a, _b) = two();
+    game.hire_from(1, &tavern(), 0).unwrap();
+    game.command(1, "/leave");
+    assert!(game.combat.state.taverns.hired.is_empty());
+    game.hire_from(1, &tavern(), 0).unwrap();
+    let h = game.party(1).unwrap().hirelings[0].id;
+    game.dismiss(1, h).unwrap();
+    assert!(game.combat.state.taverns.hired.is_empty());
+}
+
+#[test]
+fn a_hireling_the_world_can_no_longer_have_doesnt_come_back() {
+    let (mut game, _a, _b) = two();
+    game.hire_from(1, &tavern(), 0).unwrap();
+    game.remove(1);
+    for (_, e) in game.combat.state.taverns.hired.get_mut(&1).unwrap() {
+        e.specialization = "gone".into();
+    }
+    let (_, _a) = enter(&mut game, character(1, "Ada"));
+    assert!(game.party(1).is_none());
+    assert!(game.combat.state.taverns.hired.is_empty());
+}

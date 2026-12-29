@@ -49,6 +49,8 @@ pub struct Party {
     pub members: Vec<(i64, String)>,
     /// Its hirelings, in the order they were hired, which its leader manages.
     pub hirelings: Vec<super::hiring::Hired>,
+    /// Who its hirelings were last kept with, by id, or 0 for no one.
+    pub manager: i64,
     pub version: u64,
     pub loot_rule: String,
     pub threshold: String,
@@ -354,6 +356,7 @@ impl Game {
         for o in self.online(&pt) {
             self.answer(o, "status", &format!("{} leads the party now.", m.1));
         }
+        self.keep_hired(n);
         self.parties_changed(n);
         self.tell_party(n);
         Ok(())
@@ -425,6 +428,11 @@ impl Game {
         let online = self.online(&pt);
         let alone = pt.members.len() == 1 && pt.hirelings.is_empty();
         if pt.members.is_empty() || alone || online.is_empty() {
+            // Hirelings go with a party its players leave, but are kept with their manager
+            // through one whose players have all gone, to come back with them.
+            if pt.members.is_empty() || !online.is_empty() {
+                self.write_hired(pt.manager, Vec::new());
+            }
             for (id, _) in &pt.members {
                 self.combat.state.parties.of.remove(id);
                 if online.contains(id) {
@@ -455,14 +463,17 @@ impl Game {
                 self.answer(*o, "status", &format!("{name} leads the party now."));
             }
         }
+        self.keep_hired(n);
         self.parties_changed(n);
         self.tell_party(n);
     }
 
-    /// Tells a player who's just entered, and its party, who's in it now.
+    /// Tells a player who's just entered, and its party, who's in it now, bringing back the
+    /// hirelings it manages in a party of its own where it's in none.
     pub(super) fn party_enter(&mut self, id: i64) {
-        if let Some(n) = self.party_number(id) {
-            self.settle_party(n);
+        match self.party_number(id) {
+            Some(n) => self.settle_party(n),
+            None => self.bring_back_hired(id),
         }
     }
 

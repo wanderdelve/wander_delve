@@ -1,5 +1,6 @@
 //! What a Game keeps of its Taverns: each one's roster of hirelings the game made, a row per
-//! hireling by the Tavern and its place, and the Game's seed, which they're made from.
+//! hireling by the Tavern and its place, and the Game's seed, which they're made from. And the
+//! hirelings each character manages, a row per hireling, to come back with it.
 
 use rusqlite::{OptionalExtension, params};
 use serde_json::{Map, Value};
@@ -21,7 +22,70 @@ pub struct KeptHireling {
     pub look: Map<String, Value>,
 }
 
+/// A hireling a character manages: the Tavern it came from, by its key, and who it is there.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct KeptHired {
+    pub tavern: String,
+    pub hireling: KeptHireling,
+}
+
 impl Saves {
+    /// The hirelings each character manages, in the order they were hired, by character.
+    pub fn hired(&self) -> Result<std::collections::BTreeMap<i64, Vec<KeptHired>>> {
+        let mut q = self.conn.prepare(
+            "SELECT character_id, tavern, place, name, origin, class, specialization, look FROM hired
+             ORDER BY character_id, slot",
+        )?;
+        let rows = q.query_map([], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                KeptHired {
+                    tavern: r.get(1)?,
+                    hireling: KeptHireling {
+                        place: r.get(2)?,
+                        name: r.get(3)?,
+                        origin: r.get(4)?,
+                        class: r.get(5)?,
+                        specialization: r.get(6)?,
+                        look: serde_json::from_str(&r.get::<_, String>(7)?).unwrap_or_default(),
+                    },
+                },
+            ))
+        })?;
+        let mut out = std::collections::BTreeMap::<i64, Vec<KeptHired>>::new();
+        for row in rows {
+            let (id, h) = row?;
+            out.entry(id).or_default().push(h);
+        }
+        Ok(out)
+    }
+
+    /// Keeps `hired` as the hirelings character `id` manages, in place of what it had.
+    pub fn set_hired(&self, id: i64, hired: &[KeptHired]) -> Result<()> {
+        let tx = self.conn.unchecked_transaction()?;
+        tx.execute("DELETE FROM hired WHERE character_id = ?1", [id])?;
+        for (slot, h) in hired.iter().enumerate() {
+            let k = &h.hireling;
+            tx.execute(
+                "INSERT INTO hired (character_id, slot, tavern, place, name, origin, class, specialization, look)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                params![
+                    id,
+                    slot as i64,
+                    h.tavern,
+                    k.place,
+                    k.name,
+                    k.origin,
+                    k.class,
+                    k.specialization,
+                    serde_json::to_string(&k.look)?
+                ],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     /// The Game's seed, made and kept the first time it's asked for.
     pub fn seed(&self) -> Result<u64> {
         if let Some(seed) = self.setting(SEED)?.and_then(|s| s.parse().ok()) {
@@ -151,7 +215,7 @@ fn fresh_seed() -> u64 {
 mod tests {
     use serde_json::json;
 
-    use super::KeptHireling;
+    use super::{KeptHired, KeptHireling};
     use crate::Saves;
 
     fn hireling(place: i64, name: &str) -> KeptHireling {
@@ -201,5 +265,25 @@ mod tests {
         assert_eq!(saves.rosters().unwrap().keys().collect::<Vec<_>>(), ["main/p2"]);
         assert_eq!(saves.roster("main/p1").unwrap(), None);
         assert!(saves.roster("main/p2").unwrap().is_some());
+    }
+
+    #[test]
+    fn the_hirelings_a_character_manages_are_kept_in_the_order_hired() {
+        let saves = Saves::in_memory().unwrap();
+        saves
+            .conn
+            .execute("INSERT INTO characters (id, name) VALUES (7, 'Ada')", [])
+            .unwrap();
+        assert!(saves.hired().unwrap().is_empty());
+        let hired = |place, name: &str| KeptHired {
+            tavern: "main/inn".into(),
+            hireling: hireling(place, name),
+        };
+        saves.set_hired(7, &[hired(4, "Bea"), hired(0, "Cal")]).unwrap();
+        assert_eq!(saves.hired().unwrap()[&7], [hired(4, "Bea"), hired(0, "Cal")]);
+        saves.set_hired(7, &[hired(2, "Dov")]).unwrap();
+        assert_eq!(saves.hired().unwrap()[&7], [hired(2, "Dov")]);
+        saves.set_hired(7, &[]).unwrap();
+        assert!(saves.hired().unwrap().is_empty());
     }
 }

@@ -55,6 +55,7 @@ enum Ask {
     SaveLetters(Vec<KeptLetter>, Option<(i64, Box<Gear>)>),
     DropLetter(i64),
     SaveRoster(String, Vec<wanderdelve_saves::KeptHireling>),
+    SaveHired(i64, Vec<wanderdelve_saves::KeptHired>),
     SaveDiscovered(i64, String),
     SaveRead(i64, ReadText),
     SaveFound(i64, FoundSecret),
@@ -196,6 +197,11 @@ impl Saver {
     /// Keeps a Tavern's roster, in place of what it had.
     pub fn save_roster(&self, tavern: String, hirelings: Vec<wanderdelve_saves::KeptHireling>) {
         let _ = self.tx.send(Ask::SaveRoster(tavern, hirelings));
+    }
+
+    /// Keeps the hirelings a character manages, in place of what it had.
+    pub fn save_hired(&self, id: i64, hired: Vec<wanderdelve_saves::KeptHired>) {
+        let _ = self.tx.send(Ask::SaveHired(id, hired));
     }
 
     /// Keeps the way a character most recently came into a dungeon.
@@ -484,6 +490,11 @@ fn run(mut saves: Saves, rx: mpsc::Receiver<Ask>) {
             Ask::SaveRoster(tavern, hirelings) => {
                 if let Err(e) = saves.set_roster(&tavern, &hirelings) {
                     tracing::error!(tavern, err = %e, "couldn't save a Tavern's roster");
+                }
+            }
+            Ask::SaveHired(id, hired) => {
+                if let Err(e) = saves.set_hired(id, &hired) {
+                    tracing::error!(id, err = %e, "couldn't save a character's hirelings");
                 }
             }
             Ask::Flush(reply) => {

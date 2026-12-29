@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use wanderdelve_protocol::messages::{ServerMessage, TavernFromServer, TavernHireling};
-use wanderdelve_saves::KeptHireling;
+use wanderdelve_saves::{KeptHired, KeptHireling};
 use wanderdelve_world::creatures::Placed;
 use wanderdelve_world::hirelings::{self, Entry};
 
@@ -19,6 +19,9 @@ pub(crate) struct Taverns {
     pub(crate) kept: BTreeMap<String, Vec<Entry>>,
     /// Who asked which NPC who's for hire, for the game to see to.
     pub(crate) asking: Vec<(i64, i64)>,
+    /// The hirelings each character manages, as the save file keeps them, by character: each by
+    /// the Tavern it came from and who it is.
+    pub(crate) hired: BTreeMap<i64, Vec<(String, Entry)>>,
 }
 
 impl Game {
@@ -29,6 +32,22 @@ impl Game {
         t.kept = kept
             .into_iter()
             .map(|(key, list)| (key, list.into_iter().map(entry_of).collect()))
+            .collect();
+        self
+    }
+
+    /// Takes in the hirelings each character manages, as the save file keeps them.
+    pub fn with_hired(mut self, hired: BTreeMap<i64, Vec<KeptHired>>) -> Game {
+        self.combat.state.taverns.hired = hired
+            .into_iter()
+            .map(|(id, list)| {
+                (
+                    id,
+                    list.into_iter()
+                        .map(|h| (h.tavern, entry_of(h.hireling)))
+                        .collect(),
+                )
+            })
             .collect();
         self
     }
@@ -120,7 +139,7 @@ fn entry_of(k: KeptHireling) -> Entry {
     }
 }
 
-fn kept_of(e: &Entry) -> KeptHireling {
+pub(super) fn kept_of(e: &Entry) -> KeptHireling {
     KeptHireling {
         place: e.place as i64,
         name: e.name.clone(),

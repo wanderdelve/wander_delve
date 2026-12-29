@@ -87,6 +87,13 @@ fn every_fixture_opens_in_this_version_with_what_it_had() {
             assert_eq!(roster[0].name, "Bram Hale", "{version}");
             assert_eq!(saves.seed().unwrap(), 42, "{version}");
         }
+        if version >= 26 {
+            assert_eq!(
+                saves.hired().unwrap()[&7][0].hireling.name,
+                "Wren Marsh",
+                "{version}"
+            );
+        }
     }
 }
 
@@ -121,6 +128,22 @@ fn make_this_version_s_fixture() {
                 class: "knight".into(),
                 specialization: "guard".into(),
                 look: json!({"hair": "dark"}).as_object().unwrap().clone(),
+            }],
+        )
+        .unwrap();
+    saves
+        .set_hired(
+            7,
+            &[crate::KeptHired {
+                tavern: "main/inn".into(),
+                hireling: crate::KeptHireling {
+                    place: 4,
+                    name: "Wren Marsh".into(),
+                    origin: "human".into(),
+                    class: "knight".into(),
+                    specialization: "blade".into(),
+                    look: json!({"hair": "red"}).as_object().unwrap().clone(),
+                },
             }],
         )
         .unwrap();

@@ -2,8 +2,13 @@
 //! A player in no party who hires starts one, led by them. Any number of parties can hire the
 //! same hireling, each its own copy with an id of its own. A hireling takes its leader's level,
 //! shows in the party's frames as a member, and has no body outside dungeons.
+//!
+//! The leader manages the hirelings, and the save file keeps them with it. A new leader takes
+//! them over. When a party's players have all gone, its hirelings stay kept with the last
+//! leader, and come back with them, in a party of their own.
 
 use wanderdelve_protocol::messages::{PartyStatusFromServer, ServerMessage};
+use wanderdelve_saves::KeptHired;
 use wanderdelve_world::creatures::Placed;
 use wanderdelve_world::hirelings::{self, Entry};
 
@@ -66,11 +71,9 @@ impl Game {
             Some(n) => n,
             None => self.start_party(id),
         };
-        let parties = &mut self.combat.state.parties;
-        parties.last_hireling = parties.last_hireling.max(HIRELING_IDS) + 1;
-        let hid = parties.last_hireling;
+        let hid = self.next_hireling_id();
         let name = entry.name.clone();
-        let pt = parties.list.get_mut(&n).expect("the party");
+        let pt = self.combat.state.parties.list.get_mut(&n).expect("the party");
         pt.hirelings.push(Hired {
             id: hid,
             tavern,
@@ -80,9 +83,88 @@ impl Game {
         for o in self.online(&pt) {
             self.answer(o, "status", &format!("{name} joins the party."));
         }
+        self.keep_hired(n);
         self.parties_changed(n);
         self.tell_party(n);
         Ok(())
+    }
+
+    fn next_hireling_id(&mut self) -> i64 {
+        let parties = &mut self.combat.state.parties;
+        parties.last_hireling = parties.last_hireling.max(HIRELING_IDS) + 1;
+        parties.last_hireling
+    }
+
+    /// Keeps party `n`'s hirelings with its leader, taking them from who had them before.
+    pub(super) fn keep_hired(&mut self, n: i64) {
+        let Some(pt) = self.combat.state.parties.list.get(&n).cloned() else {
+            return;
+        };
+        if pt.manager != pt.leader {
+            self.write_hired(pt.manager, Vec::new());
+        }
+        let list = pt
+            .hirelings
+            .iter()
+            .map(|h| (h.tavern.clone(), h.entry.clone()))
+            .collect();
+        self.write_hired(pt.leader, list);
+        if let Some(pt) = self.combat.state.parties.list.get_mut(&n) {
+            pt.manager = pt.leader;
+        }
+    }
+
+    /// Keeps `list` as the hirelings character `id` manages, where that's a change.
+    pub(super) fn write_hired(&mut self, id: i64, list: Vec<(String, Entry)>) {
+        let hired = &mut self.combat.state.taverns.hired;
+        if id == 0 || hired.get(&id).map_or(list.is_empty(), |had| *had == list) {
+            return;
+        }
+        if list.is_empty() {
+            hired.remove(&id);
+        } else {
+            hired.insert(id, list.clone());
+        }
+        if let Some(saver) = self.saver() {
+            let kept = list
+                .iter()
+                .map(|(tavern, e)| KeptHired {
+                    tavern: tavern.clone(),
+                    hireling: super::taverns::kept_of(e),
+                })
+                .collect();
+            saver.save_hired(id, kept);
+        }
+    }
+
+    /// Brings back the hirelings player `id`, just come in and in no party, manages, in a party
+    /// it leads, leaving out any the World can no longer have.
+    pub(super) fn bring_back_hired(&mut self, id: i64) {
+        let Some(had) = self.combat.state.taverns.hired.get(&id).cloned() else {
+            return;
+        };
+        let world = self.combat.state.world.clone();
+        let back: Vec<(String, Entry)> = had
+            .into_iter()
+            .filter(|(_, e)| hirelings::fits(&world, e))
+            .collect();
+        if back.is_empty() {
+            self.write_hired(id, Vec::new());
+            return;
+        }
+        let n = self.start_party(id);
+        for (tavern, entry) in back {
+            let hid = self.next_hireling_id();
+            let pt = self.combat.state.parties.list.get_mut(&n).expect("the party");
+            pt.hirelings.push(Hired {
+                id: hid,
+                tavern,
+                entry,
+            });
+        }
+        self.keep_hired(n);
+        self.parties_changed(n);
+        self.tell_party(n);
     }
 
     /// Starts a party led by player `id`, alone in it, and gives its number.

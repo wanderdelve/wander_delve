@@ -128,6 +128,10 @@ impl AppState {
             tracing::warn!("couldn't read the Taverns' rosters: {e}");
             Default::default()
         });
+        let hired = saves.hired().unwrap_or_else(|e| {
+            tracing::warn!("couldn't read the hirelings characters manage: {e}");
+            Default::default()
+        });
         let seed = saves.seed().unwrap_or_else(|e| {
             tracing::warn!("couldn't keep the Game's seed, so its Taverns' rosters are made from none: {e}");
             0
@@ -139,6 +143,7 @@ impl AppState {
             .with_achievements(achievements)
             .with_ways_in(ways_in, return_stones)
             .with_taverns(seed, rosters)
+            .with_hired(hired)
             .with_logging(logging)
             .with_derived(derived)
             .with_warming()

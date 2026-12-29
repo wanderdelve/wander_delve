@@ -18,7 +18,7 @@ mod package_ids;
 mod records;
 mod reports;
 pub use hidden::{Hidden, HiddenThing, Rematched};
-pub use hirelings::KeptHireling;
+pub use hirelings::{KeptHired, KeptHireling};
 mod social;
 mod spots;
 
@@ -456,6 +456,21 @@ const MIGRATIONS: &[&str] = &[
         specialization TEXT NOT NULL,
         look TEXT NOT NULL DEFAULT '{}',
         PRIMARY KEY (tavern, place)
+    ) STRICT;",
+    // The hirelings each character manages as its party's leader, kept to come back with it, in
+    // the order they were hired: each by the Tavern it came from and its place there, and who
+    // it is.
+    "CREATE TABLE IF NOT EXISTS hired (
+        character_id INTEGER NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+        slot INTEGER NOT NULL,
+        tavern TEXT NOT NULL,
+        place INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        origin TEXT NOT NULL,
+        class TEXT NOT NULL,
+        specialization TEXT NOT NULL,
+        look TEXT NOT NULL DEFAULT '{}',
+        PRIMARY KEY (character_id, slot)
     ) STRICT;",
 ];
 
