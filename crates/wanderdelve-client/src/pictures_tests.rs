@@ -1601,3 +1601,52 @@ fn pictures_of_the_windows_on_a_phone() {
         windows.show(ctx, &mut quests, 3);
     });
 }
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
+fn pictures_of_a_phone_s_picked_bag_item() {
+    use crate::items_view::{ItemsWindows, Open, Wearer};
+    use wanderdelve_protocol::messages::{InventoryFromServer, ServerMessage, ShownItem};
+    let mut inv = crate::items::Inventory::default();
+    let item = |at: &str, name: &str| ShownItem {
+        at: at.into(),
+        name: name.into(),
+        count: 1,
+        ..Default::default()
+    };
+    let mut items: Vec<ShownItem> = (0..12).map(|k| item(&format!("bag:{k}"), "Rock")).collect();
+    items.push(ShownItem {
+        r#use: "minor-healing".into(),
+        count: 4,
+        sell_price: 5,
+        ..item("bag:13", "Minor Healing Potion")
+    });
+    inv.hear(&ServerMessage::Inventory(InventoryFromServer {
+        items,
+        gold: 120,
+    }));
+    let mut windows = ItemsWindows::default();
+    windows.bags_open = true;
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(851.0, 393.0))
+        .wgpu()
+        .build_ui(move |ui| {
+            crate::theme::install(ui.ctx());
+            crate::phone_windows::set(ui.ctx(), true);
+            let rect = ui.max_rect();
+            ui.painter()
+                .rect_filled(rect, 0.0, egui::Color32::from_rgb(70, 90, 70));
+            let open = Open {
+                shop: Some(5),
+                mail: false,
+            };
+            windows.show(ui.ctx(), &inv, &Wearer::default(), 0, open);
+        });
+    harness.run_steps(5);
+    harness.get_by_label("Minor Healing Potion").click();
+    harness.run_steps(30);
+    let image = harness.render().expect("the GPU draws the window");
+    image
+        .save(crate::testing::pictures_dir().join("phone-picked-bag-item.png"))
+        .unwrap();
+}

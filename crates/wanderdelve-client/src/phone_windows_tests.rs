@@ -191,8 +191,15 @@ fn in_a_phones_bags_a_hold_only_reads_and_move_to_takes_the_next_place_tapped() 
     touch(&mut harness, TouchPhase::End, at);
     assert!(harness.state().1.is_empty(), "a hold doesn't sell it");
 
+    let ring = harness.get_by_label("Copper Ring").rect();
     harness.get_by_label("Copper Ring").click();
     harness.run_steps(40);
+    // What you can do with it sits against the window's side, out of the bags' scrolling.
+    let sell = harness.get_by_label_contains("Sell for").rect();
+    assert!(
+        sell.right() <= ring.left(),
+        "{sell:?} isn't beside the bags at {ring:?}"
+    );
     harness.get_by_label("Move to…").click();
     harness.run_steps(3);
     assert!(harness.query_by_label("Tap where it goes.").is_some());

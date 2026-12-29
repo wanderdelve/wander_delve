@@ -3,8 +3,9 @@
 //! then each bag's. Drag an item onto another place to move it there. A right-click wears it or
 //! takes it off, or sells it while a shop's open. Picking one with a click shows what you can do
 //! with it at the Bags window's foot: wear or take it off, use it, split a stack, sell it, or
-//! destroy it. On a phone a finger scrolls the bags in place of dragging, so a picked item has a
-//! button to move it to the next place you tap. The server checks every move and sends what's where after.
+//! destroy it. On a phone those sit against the Bags window's side, where scrolling can't hide
+//! them, and as a finger scrolls the bags in place of dragging, a picked item has a button to
+//! move it to the next place you tap. The server checks every move and sends what's where after.
 
 use egui::{Color32, RichText, Sense, Stroke, Vec2};
 use wanderdelve_protocol::messages::{
@@ -15,6 +16,9 @@ use wanderdelve_protocol::messages::{
 use crate::items::{self, Inventory, Look};
 use crate::phone_windows::{self, OnPhone, Side};
 use crate::theme;
+
+/// How wide a phone's panel of what you can do with the item picked is, beside the bags.
+const ACTIONS_W: f32 = 140.0;
 
 /// How big a slot is, in points.
 pub const SLOT: f32 = 44.0;
@@ -82,12 +86,30 @@ impl ItemsWindows {
         }
         if self.bags_open {
             let mut shown = true;
-            egui::Window::new("Bags")
+            let bags = egui::Window::new("Bags")
                 .open(&mut shown)
                 .resizable(false)
                 .on_phone(ctx, Side::Right)
                 .show(ctx, |ui| self.bags(ui, inv, wearer, target, open, &mut send));
             self.bags_open = shown;
+            // On a phone what you can do with the item picked sits against the window's side,
+            // where the bags scrolling can't take it out of view.
+            if let Some(bags) = bags.filter(|_| shown && phone_windows::on(ctx))
+                && let Some(place) = self.picked.clone()
+                && let Some(item) = inv.at(&place)
+            {
+                egui::Window::new("Picked item")
+                    .title_bar(false)
+                    .resizable(false)
+                    .order(egui::Order::Foreground)
+                    .pivot(egui::Align2::RIGHT_TOP)
+                    .fixed_pos(bags.response.rect.left_top() - egui::vec2(4.0, 0.0))
+                    .show(ctx, |ui| {
+                        ui.set_max_width(ACTIONS_W);
+                        self.picked_actions(ui, inv, &place, item, target, open, &mut send);
+                    });
+                self.just_picked = false;
+            }
         }
         send
     }
@@ -166,6 +188,7 @@ impl ItemsWindows {
         });
         if let Some(place) = self.picked.clone()
             && let Some(item) = inv.at(&place)
+            && !phone_windows::on(ui.ctx())
         {
             ui.separator();
             let shown = ui.scope(|ui| self.picked_actions(ui, inv, &place, item, target, open, send));
