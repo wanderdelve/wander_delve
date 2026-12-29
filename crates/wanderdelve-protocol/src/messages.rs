@@ -777,6 +777,12 @@ pub struct EffectAreaFromServer {
     /// how wide a cone opens, in degrees
     #[serde(default, skip_serializing_if = "is_default")]
     pub cone: f64,
+    /// the colour it's drawn in, #rrggbb, or the standard one for harm or help where it's left out
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub color: String,
+    /// how it's drawn: flames, mist, sparks or ripples, or the standard one where it's left out
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub look: String,
 }
 
 /// `server.effectAreaGone`: An effect area ended

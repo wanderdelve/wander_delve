@@ -413,6 +413,10 @@ pub struct Effect {
     /// effectArea: its shape, circle, line, sphere, tube or cone; a circle, or a line with line,
     /// where it's left out.
     pub form: String,
+    /// effectArea: the colour it's drawn in, `#rrggbb`, and its look, flames, mist, sparks or
+    /// ripples, in place of the standard ones for harm or help.
+    pub area_color: String,
+    pub area_look: String,
     /// effectArea: whether it harms those it affects, in place of what its effects say.
     pub harmful: Option<bool>,
     pub line: bool,

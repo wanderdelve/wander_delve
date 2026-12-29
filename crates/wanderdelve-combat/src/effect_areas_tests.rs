@@ -292,3 +292,19 @@ fn an_effect_area_covers_only_what_its_form_reaches() {
         "a tube's only its width thick"
     );
 }
+
+#[test]
+fn an_effect_area_tells_its_colour_look_and_form() {
+    let (mut f, p) = effect_area_fight(
+        json!({"radius": 10, "lasts": 3, "form": "sphere", "areaColor": "#3366ff", "areaLook": "sparks"}),
+    );
+    f.heard(p, &[]);
+    f.use_(p, "lay");
+    f.pass(0.05);
+    let got = f.heard(p, &["effectArea"]);
+    assert_eq!(
+        (got[0]["color"].as_str(), got[0]["look"].as_str()),
+        (Some("#3366ff"), Some("sparks"))
+    );
+    assert_eq!(got[0]["form"], "sphere");
+}

@@ -65,6 +65,9 @@ pub struct EffectArea {
     pub overlaps: bool,
     /// It harms those it affects: drawn as a place to keep out of.
     pub harmful: bool,
+    /// The colour and look it's drawn in, where it says.
+    pub color: String,
+    pub look: String,
     /// Zero for an aura, which lasts as long as its status.
     pub until: Time,
     pub next: Time,
@@ -286,6 +289,8 @@ impl<S: CombatState> Combat<S> {
             name => Form::named(name),
         };
         z.height = e.height;
+        z.color = e.area_color.clone();
+        z.look = e.area_look.clone();
         z.cone = e.cone;
         z.width = e.width;
         z.dir = line_way(yaw, spot, e, at);
@@ -354,6 +359,8 @@ impl<S: CombatState> Combat<S> {
             on_enter,
             overlaps: false,
             harmful: false,
+            color: String::new(),
+            look: String::new(),
             until: Time::ZERO,
             next: self.now().add(seconds(every)),
             inside: BTreeMap::new(),
@@ -440,6 +447,8 @@ impl<S: CombatState> Combat<S> {
             form: form_name(z.form).to_string(),
             height: z.height,
             cone: z.cone,
+            color: z.color.clone(),
+            look: z.look.clone(),
         }
     }
 

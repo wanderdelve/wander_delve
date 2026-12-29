@@ -2007,6 +2007,14 @@
         "cone": {
           "type": "number",
           "description": "how wide a cone opens, in degrees"
+        },
+        "color": {
+          "type": "string",
+          "description": "the colour it's drawn in, #rrggbb, or the standard one for harm or help where it's left out"
+        },
+        "look": {
+          "type": "string",
+          "description": "how it's drawn: flames, mist, sparks or ripples, or the standard one where it's left out"
         }
       },
       "required": [

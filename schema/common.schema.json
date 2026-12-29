@@ -1412,6 +1412,15 @@
           "minimum": 0,
           "description": "those besides the main target take this share of the amount"
         },
+        "areaColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "effectArea: the colour it's drawn in, red for one that harms and teal for one that helps by default"
+        },
+        "areaLook": {
+          "enum": ["flames", "mist", "sparks", "ripples"],
+          "description": "effectArea: how it's drawn, flames for one that harms and mist for one that helps by default"
+        },
         "form": {
           "enum": ["circle", "line", "sphere", "tube", "cone"],
           "description": "effectArea: its shape. A circle stands upright round where it lands and a line runs radius ft from there, each reaching height ft up and down, 10 by default; a sphere is radius round it; a tube lies radius ft long and width thick; a cone opens cone degrees. It covers every surface facing up inside it, and those standing on one are in it"

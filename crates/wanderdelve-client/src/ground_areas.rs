@@ -124,7 +124,7 @@ impl GroundAreas {
             let Some(Built { floor, curtain, .. }) = &s.built else {
                 continue;
             };
-            out.extend(looks(a.harmful, floor, curtain, now as f32));
+            out.extend(looks(a, floor, curtain, now as f32));
         }
         out
     }
@@ -147,16 +147,43 @@ pub fn cover_of(a: &EffectAreaFromServer, center: [f64; 3]) -> Cover {
     }
 }
 
+/// The colour an area's drawn in, sRGB, and the colour its brightest parts go toward: its own, or
+/// the standard one for harm or help.
+pub fn colors(a: &EffectAreaFromServer) -> ([f32; 3], [f32; 3]) {
+    let own = a.color.strip_prefix('#').filter(|h| h.len() == 6).and_then(|h| {
+        let channel = |i: usize| {
+            u8::from_str_radix(&h[i..i + 2], 16)
+                .ok()
+                .map(|c| f32::from(c) / 255.0)
+        };
+        Some([channel(0)?, channel(2)?, channel(4)?])
+    });
+    match own {
+        // Its brightest parts toward white.
+        Some(c) => (c, c.map(|v| v + (1.0 - v) * 0.6)),
+        None if a.harmful => (HARMFUL, HARMFUL_HOT),
+        None => (HELPFUL, HELPFUL_HOT),
+    }
+}
+
+/// The repeating texture an area's look is drawn with.
+pub fn texture(a: &EffectAreaFromServer) -> &'static str {
+    match a.look.as_str() {
+        "flames" => "energy",
+        "mist" => "swirl",
+        "sparks" => "motes",
+        "ripples" => "ripple",
+        _ if a.harmful => "energy",
+        _ => "swirl",
+    }
+}
+
 /// The shapes a sheet's drawn as: the sheet and its lifted copies, and its curtain.
-fn looks(harmful: bool, floor: &Arc<Mesh>, curtain: &Arc<Mesh>, seconds: f32) -> Vec<Shape> {
-    let (color, hot) = if harmful {
-        (HARMFUL, HARMFUL_HOT)
-    } else {
-        (HELPFUL, HELPFUL_HOT)
-    };
+fn looks(a: &EffectAreaFromServer, floor: &Arc<Mesh>, curtain: &Arc<Mesh>, seconds: f32) -> Vec<Shape> {
+    let (color, hot) = colors(a);
     let [r, g, b] = color;
     let [hr, hg, hb] = hot;
-    let layer = repeating_layer(if harmful { "energy" } else { "swirl" }) as f32;
+    let layer = repeating_layer(texture(a)) as f32;
     let mut out: Vec<Shape> = LIFTS_FT
         .iter()
         .zip(OPACITIES)

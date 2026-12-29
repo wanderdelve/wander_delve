@@ -165,3 +165,27 @@ fn pictures_of_areas_on_the_ground() {
     let file = crate::testing::pictures_dir().join("ground-areas.png");
     picture.read(&gpu).save(file).unwrap();
 }
+
+#[test]
+fn an_area_can_say_its_colour_and_look() {
+    use crate::ground_areas::{colors, texture};
+    let mut a = EffectAreaFromServer {
+        harmful: true,
+        ..Default::default()
+    };
+    assert_eq!(texture(&a), "energy", "harm's flames");
+    a.harmful = false;
+    assert_eq!(texture(&a), "swirl", "help's mist");
+    a.look = "ripples".into();
+    assert_eq!(texture(&a), "ripple");
+    a.color = "#3366ff".into();
+    let (c, hot) = colors(&a);
+    assert!((c[0] - 0.2).abs() < 0.01 && (c[2] - 1.0).abs() < 0.01, "{c:?}");
+    assert!(hot[0] > c[0], "brighter toward white");
+    a.color = "blue".into();
+    assert_eq!(
+        colors(&a).0,
+        colors(&EffectAreaFromServer::default()).0,
+        "not a colour, the standard one"
+    );
+}
