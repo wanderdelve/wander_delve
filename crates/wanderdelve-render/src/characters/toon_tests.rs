@@ -1334,3 +1334,26 @@ fn bare_hands_are_a_looks_own_and_trappings_alone_leave_them_wrapped() {
     assert_eq!(hands(json!({"body": "humanoid", "trappings": ["cowl"]})), plain);
     assert_ne!(hands(json!({"body": "humanoid", "hands": "bare"})), plain);
 }
+
+#[test]
+fn what_a_trapping_puts_on_and_the_eyes_are_parts_of_their_own() {
+    let parts = |v: serde_json::Value| -> std::collections::BTreeSet<String> {
+        let mesh = person_mesh(&look(v));
+        mesh.parts
+            .iter()
+            .map(|&p| mesh.part_names[p as usize].clone())
+            .collect()
+    };
+    let plain = parts(json!({"body": "humanoid"}));
+    assert!(plain.contains("eyes"), "{plain:?}");
+    let worn = parts(json!({"body": "humanoid", "trappings": ["cowl", "ritual-knife", "face-seams"]}));
+    for t in ["cowl", "ritual-knife", "face-seams"] {
+        assert!(worn.contains(t), "{t} in {worn:?}");
+    }
+    // Nothing else changes which parts there are.
+    let rest: std::collections::BTreeSet<String> = worn
+        .into_iter()
+        .filter(|p| !["cowl", "ritual-knife", "face-seams"].contains(&p.as_str()))
+        .collect();
+    assert_eq!(rest, plain);
+}

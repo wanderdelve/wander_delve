@@ -480,6 +480,8 @@ struct Build {
     wear_list: Vec<Wear>,
     /// Each corner's flow (`BodyMesh::flows`), kept only once a flowing face is made.
     flows: Vec<[f32; 6]>,
+    /// The parts it has besides PARTS, such as each trapping's own, in the order they came.
+    own_parts: Vec<String>,
 }
 
 /// How a piece of armor is worn: fine, tattered (faded, patched, holed, its hems torn) or savage
@@ -516,12 +518,30 @@ impl Style {
 }
 
 impl Build {
-    /// How the next faces are worn.
+    /// How the next faces are worn. A part of its own is worn as the body is.
     fn style(&self) -> Style {
         if self.plain {
             return Style::Fine;
         }
-        self.styles.get(self.part as usize).copied().unwrap_or_default()
+        let part = if usize::from(self.part) < PARTS.len() {
+            self.part
+        } else {
+            BODY_PART
+        };
+        self.styles.get(part as usize).copied().unwrap_or_default()
+    }
+
+    /// The part named `name`, one of its own besides PARTS: what a trapping puts on is a part of
+    /// its own, so a model shows it as an option without changing the parts under it.
+    fn own(&mut self, name: &str) -> u16 {
+        let at = match self.own_parts.iter().position(|n| n == name) {
+            Some(i) => i,
+            None => {
+                self.own_parts.push(name.to_string());
+                self.own_parts.len() - 1
+            }
+        };
+        (PARTS.len() + at) as u16
     }
 
     fn tri(&mut self, p: [Vec3; 3], c: [f32; 3], b: [Skin; 3]) {
@@ -789,7 +809,7 @@ fn shade(c: [f32; 3], f: f32) -> [f32; 3] {
 /// The parts a body's corners belong to, by their places: its own, its hair, its armor by slot,
 /// its beard, and each thing it can have on besides, so a model of it can put any of them on
 /// together.
-const PARTS: [&str; 26] = [
+const PARTS: [&str; 27] = [
     "body",
     "hair",
     "armor:head",
@@ -816,6 +836,7 @@ const PARTS: [&str; 26] = [
     "head",
     "mouth",
     "muzzle",
+    "eyes",
 ];
 /// The regions a body is built in: what it always has, then a region for each armor slot. A
 /// region's shape comes from its own slot's piece alone, whatever the others wear: chest, hands,
@@ -850,6 +871,8 @@ const CROWN_PART: u16 = 22;
 const HEAD_PART: u16 = 23;
 const MOUTH_PART: u16 = 24;
 const MUZZLE_PART: u16 = 25;
+/// The eyes, apart from the head so what changes them changes only the eyes.
+const EYES_PART: u16 = 26;
 
 /// Armor's types, as a body builds them.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -1117,7 +1140,7 @@ pub fn person_regions(look: &Look) -> (BodyMesh, Vec<u8>) {
         flows: Vec::new(),
         tinted: Vec::new(),
         parts: b.parts,
-        part_names: PARTS.map(String::from).to_vec(),
+        part_names: PARTS.iter().map(|p| p.to_string()).chain(b.own_parts).collect(),
         paints,
         paint_list,
         paint_notes: Vec::new(),
@@ -2161,6 +2184,7 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
         };
     for s in [-1.0f32, 1.0] {
         let iris = if s > 0.0 { c.other_eye } else { eyes };
+        b.part = EYES_PART;
         let (ex, ey) = if lizard.is_some() {
             (s * h * 0.3, h * 0.12)
         } else {
@@ -2505,11 +2529,18 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
         }
         b.glowing = false;
     };
-    let marked = |t: &str| look.trappings.iter().any(|w| w == t);
-    if marked("brow-eye") {
+    // Each mark of what was given up is a part of its own.
+    let marked = |b: &mut Build, t: &str| {
+        let has = look.trappings.iter().any(|w| w == t);
+        if has {
+            b.part = b.own(t);
+        }
+        has
+    };
+    if marked(b, "brow-eye") {
         wrong_eye(b, 0.0, h * 0.2, h * 0.07);
     }
-    if marked("face-eyes") {
+    if marked(b, "face-eyes") {
         for (a, y, r) in [
             (0.0f32, 0.24f32, 0.06f32),
             (-0.24, -0.1, 0.045),
@@ -2519,7 +2550,7 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
             wrong_eye(b, a * h, y * h, r * h);
         }
     }
-    if marked("face-cracks") {
+    if marked(b, "face-cracks") {
         // The skin split, dark red light in the cracks.
         for (a, z) in [
             ((0.05f32, 0.42f32), (0.12, 0.1)),
@@ -2538,7 +2569,7 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
             );
         }
     }
-    if marked("face-seams") {
+    if marked(b, "face-seams") {
         // Sewn back together from pieces, seams stitched across in dark red thread.
         for (a, z) in [
             ((-0.36f32, 0.12f32), (0.36, 0.16)),
@@ -2569,7 +2600,7 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
             }
         }
     }
-    if marked("carved-eye") {
+    if marked(b, "carved-eye") {
         // An open eye cut into the brow, glowing in the cuts.
         let (cy, r) = (h * 0.27, h * 0.12);
         for e in [1.0f32, -1.0] {

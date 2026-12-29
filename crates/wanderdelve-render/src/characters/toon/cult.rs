@@ -17,7 +17,7 @@ use glam::Vec3;
 
 use super::super::look::Look;
 use super::troll::Troll;
-use super::{BODY, BODY_PART, Build, Colors, HEAD_PART, Joints, Shape, Skin, bone, chain, cone, one, shade};
+use super::{BODY, BODY_PART, Build, Colors, Joints, Shape, Skin, bone, chain, cone, one, shade};
 
 const X: Vec3 = Vec3::X;
 const UP: Vec3 = Vec3::Y;
@@ -428,7 +428,14 @@ fn scar(b: &mut Build, (a, z): (Vec3, Vec3), out: Vec3, r: f32, color: [f32; 3],
 }
 
 impl Cult<'_> {
+    /// Puts on trapping `name`, in a part of its own.
     fn wear(&self, b: &mut Build, name: &str) {
+        b.part = b.own(name);
+        self.put_on(b, name);
+        b.part = BODY_PART;
+    }
+
+    fn put_on(&self, b: &mut Build, name: &str) {
         match name {
             "slit-mask" => self.mask(b, BLACK, false),
             "eye-mask" => self.eye_mask(b),
@@ -479,7 +486,6 @@ impl Cult<'_> {
     fn mask(&self, b: &mut Build, color: [f32; 3], cracked: bool) {
         let (hc, h) = (self.t.hc, self.t.h);
         let head = bone("head");
-        b.part = HEAD_PART;
         b.egg(
             hc + FWD * (h * 0.14) - UP * (h * 0.02),
             Vec3::new(h * 0.45, h * 0.53, h * 0.4),
@@ -522,14 +528,12 @@ impl Cult<'_> {
                 );
             }
         }
-        b.part = BODY_PART;
     }
 
     /// A smooth white mask painted as a single great staring eye, no slits.
     fn eye_mask(&self, b: &mut Build) {
         let (hc, h) = (self.t.hc, self.t.h);
         let head = bone("head");
-        b.part = HEAD_PART;
         b.egg(
             hc + FWD * (h * 0.14) - UP * (h * 0.02),
             Vec3::new(h * 0.45, h * 0.53, h * 0.4),
@@ -547,7 +551,6 @@ impl Cult<'_> {
             h * 0.32,
             head,
         );
-        b.part = BODY_PART;
     }
 
     /// A black mask covered in staring eyes, all glowing.
@@ -555,7 +558,6 @@ impl Cult<'_> {
         let h = self.t.h;
         self.mask(b, BLACK, false);
         let head = bone("head");
-        b.part = HEAD_PART;
         for (x, y, r) in [
             (0.0f32, 0.26f32, 0.1f32),
             (-0.22, 0.2, 0.07),
@@ -568,7 +570,6 @@ impl Cult<'_> {
         ] {
             staring_eye(b, self.face(x * h, y * h) + FWD * (h * 0.04), FWD, r * h, head);
         }
-        b.part = BODY_PART;
     }
 
     /// A pale mask split with cracks, dark red light pouring from them and the slits.
@@ -576,7 +577,6 @@ impl Cult<'_> {
         self.mask(b, MASK, true);
         let h = self.t.h;
         let head = bone("head");
-        b.part = HEAD_PART;
         b.glowing = true;
         for s in [1.0f32, -1.0] {
             let at = self.face(s * h * 0.16, h * 0.03) + FWD * (h * 0.04);
@@ -592,7 +592,6 @@ impl Cult<'_> {
             );
         }
         b.glowing = false;
-        b.part = BODY_PART;
     }
 
     /// A deep cowl of worn cloth over the head and spilling onto the shoulders, its edge folded
@@ -600,7 +599,6 @@ impl Cult<'_> {
     fn cowl(&self, b: &mut Build) {
         let (j, u, hc, h) = (self.t.j, self.t.u, self.t.hc, self.t.h);
         let head = bone("head");
-        b.part = HEAD_PART;
         let hood = Vec3::new(h * 0.64, h * 0.68, h * 0.6);
         let at = hc - FWD * (h * 0.32) + UP * (h * 0.08);
         b.egg(at, hood, X, UP, 0.15, CLOTH, head, 14);
@@ -642,7 +640,6 @@ impl Cult<'_> {
                 14,
             );
         }
-        b.part = BODY_PART;
         // Its hem torn to strips over the chest, back and shoulders.
         let s3 = bone("spine_03");
         tatters(
@@ -741,7 +738,6 @@ impl Cult<'_> {
         self.cowl(b);
         let (hc, h) = (self.t.hc, self.t.h);
         let head = bone("head");
-        b.part = HEAD_PART;
         let base = hc + UP * (h * 0.5) - FWD * (h * 0.15);
         cone(
             b,
@@ -765,7 +761,6 @@ impl Cult<'_> {
             CRIMSON,
             head,
         );
-        b.part = BODY_PART;
     }
 
     /// Scars cut all over what skin shows: the face, the forearms, the hands and the chest, some
@@ -826,7 +821,6 @@ impl Cult<'_> {
         }
         // Over the face.
         let head = bone("head");
-        b.part = HEAD_PART;
         for (a, z, glow) in [
             ((0.2f32, 0.3f32), (0.3, -0.15), true),
             ((-0.1, 0.38), (-0.3, 0.1), false),
@@ -843,7 +837,6 @@ impl Cult<'_> {
                 head,
             );
         }
-        b.part = BODY_PART;
     }
 
     /// An open staring eye stitched on the chest in dull dark red thread, its pupil glowing.
