@@ -10,7 +10,7 @@ A zone goes through 17 steps in four parts. Plan in rough strokes first, and pla
 | Part | Steps |
 |---|---|
 | [Land](land.md) | 1 outline, 2 parts and hub spots, 3 ground and water, 4 biomes, 5 hubs and roads |
-| [Story](story.md) | 6 themes and forces, 7 quest lines, 8 levels and route, 9 planned quests and people, 10 camps and locations |
+| [Story](story.md) | 6 themes and forces, 7 chains at each force, 8 levels and route, 9 planned quests and people, 10 camps and locations |
 | [Build](build.md) | 11 hubs, 12 quests, 13 dialogue |
 | [Fill](fill.md) | 14 camps, 15 rare, landmarks and secrets, 16 wildlife, 17 gathering and trainers |
 
@@ -34,9 +34,9 @@ They make the creative calls. You ask, suggest, draft, check, and write what the
 
 You decide everything, between two conversations.
 
-1. **The interview.** Ask one at a time, and "you pick" is a fine answer: where the zone goes and its size, its levels, what's past each edge and where the roads come in, what it was before and what's going on now, the 3 to 5 forces at work, and its main quest lines if they have them. Read the lore and the neighbours first, so you can say what's already known.
+1. **The interview.** Ask one at a time, and "you pick" is a fine answer: where the zone goes and its size, its levels, what's past each edge and where the roads come in, what it was before and what's going on now, the 3 to 5 forces at work, and any chains they already have in mind. Read the lore and the neighbours first, so you can say what's already known.
 2. **Steps 1 to 10.**
-3. **The planning review.** Send the plan map, and walk through the parts, hubs, levels, route, quest lines and camps. List the choices you weren't sure of, and the spots you couldn't fix. Change what they ask before going on.
+3. **The planning review.** Send the plan map, and walk through the parts, hubs, levels, route, forces, chains and camps. List the choices you weren't sure of, and the spots you couldn't fix. Change what they ask before going on.
 4. **Steps 11 to 17**, then check it over.
 5. **The walkthrough list.** End with what the author should look at: choices to review, odd spots, secrets, and dialogue to read by NPC.
 
