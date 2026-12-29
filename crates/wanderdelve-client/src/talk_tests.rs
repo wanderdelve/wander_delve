@@ -158,13 +158,25 @@ fn choices_go_on_restore_open_shops_and_end() {
 #[test]
 fn with_no_dialogue_it_says_something_and_offers_what_it_does() {
     let quests = on(&[], &[]);
-    let npc = captain("", &[("vendor", "Browse goods"), ("home", "Make this your home")]);
+    let npc = captain(
+        "",
+        &[
+            ("vendor", "Browse goods"),
+            ("home", "Make this your home"),
+            ("hirelings", "Who's looking for work?"),
+        ],
+    );
     let (mut t, send) = Talking::start(&npc, &dialogues(), &quests, |n| n - 1).unwrap();
     assert_eq!(send, vec![talk(7)]);
     assert_eq!(t.text(), "Yes?");
     let choices = t.choices(&quests);
     assert_eq!(choices[1].act, Act::Offer("home".into()));
     assert_eq!(t.choose(&choices[1].act), (vec![talk_do("home")], true));
+    assert_eq!(
+        t.choose(&choices[2].act),
+        (vec![talk_do("hirelings")], true),
+        "a Tavern's roster ends the talk"
+    );
 }
 
 #[test]

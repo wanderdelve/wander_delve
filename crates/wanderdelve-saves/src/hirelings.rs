@@ -70,6 +70,21 @@ impl Saves {
         Ok(Some(out))
     }
 
+    /// Every Tavern's roster as it was kept, by the Tavern.
+    pub fn rosters(&self) -> Result<std::collections::BTreeMap<String, Vec<KeptHireling>>> {
+        let taverns: Vec<String> = {
+            let mut q = self.conn.prepare("SELECT tavern FROM rosters ORDER BY tavern")?;
+            q.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
+        };
+        let mut out = std::collections::BTreeMap::new();
+        for t in taverns {
+            if let Some(roster) = self.roster(&t)? {
+                out.insert(t, roster);
+            }
+        }
+        Ok(out)
+    }
+
     /// Keeps `hirelings` as Tavern `tavern`'s roster, in place of what it had.
     pub fn set_roster(&self, tavern: &str, hirelings: &[KeptHireling]) -> Result<()> {
         let tx = self.conn.unchecked_transaction()?;
@@ -181,7 +196,9 @@ mod tests {
         let saves = Saves::in_memory().unwrap();
         saves.set_roster("main/p1", &[hireling(0, "Ada")]).unwrap();
         saves.set_roster("main/p2", &[hireling(0, "Bea")]).unwrap();
+        assert_eq!(saves.rosters().unwrap().len(), 2);
         assert_eq!(saves.keep_rosters(&["main/p2".into()]).unwrap(), 1);
+        assert_eq!(saves.rosters().unwrap().keys().collect::<Vec<_>>(), ["main/p2"]);
         assert_eq!(saves.roster("main/p1").unwrap(), None);
         assert!(saves.roster("main/p2").unwrap().is_some());
     }

@@ -54,6 +54,7 @@ enum Ask {
     SaveSeen(i64, Seen),
     SaveLetters(Vec<KeptLetter>, Option<(i64, Box<Gear>)>),
     DropLetter(i64),
+    SaveRoster(String, Vec<wanderdelve_saves::KeptHireling>),
     SaveDiscovered(i64, String),
     SaveRead(i64, ReadText),
     SaveFound(i64, FoundSecret),
@@ -190,6 +191,11 @@ impl Saver {
 
     pub fn save_home(&self, id: i64, home: String) {
         let _ = self.tx.send(Ask::SaveHome(id, home));
+    }
+
+    /// Keeps a Tavern's roster, in place of what it had.
+    pub fn save_roster(&self, tavern: String, hirelings: Vec<wanderdelve_saves::KeptHireling>) {
+        let _ = self.tx.send(Ask::SaveRoster(tavern, hirelings));
     }
 
     /// Keeps the way a character most recently came into a dungeon.
@@ -475,6 +481,11 @@ fn run(mut saves: Saves, rx: mpsc::Receiver<Ask>) {
                 report(id, "grid spots", saves.set_grid_spots(id, &spots).map(|_| true))
             }
             Ask::DropLetter(id) => report(0, "a letter's going", saves.drop_letter(id).map(|_| true)),
+            Ask::SaveRoster(tavern, hirelings) => {
+                if let Err(e) = saves.set_roster(&tavern, &hirelings) {
+                    tracing::error!(tavern, err = %e, "couldn't save a Tavern's roster");
+                }
+            }
             Ask::Flush(reply) => {
                 let _ = reply.send(());
             }

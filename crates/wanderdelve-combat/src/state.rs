@@ -101,6 +101,8 @@ pub trait CombatState {
     fn mail_reward(&mut self, _id: i64, _mail: &wanderdelve_world::quests::RewardMail) {}
     /// A player asks an NPC that handles mail to open its mail.
     fn open_mail(&mut self, _id: i64, _npc: i64) {}
+    /// A player asks a Tavern who's for hire.
+    fn open_tavern(&mut self, _id: i64, _npc: i64) {}
     /// A player handed in a quest, for what counts them.
     fn quest_done(&mut self, _id: i64, _quest: &str) {}
 

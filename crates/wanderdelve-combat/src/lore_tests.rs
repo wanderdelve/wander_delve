@@ -430,6 +430,33 @@ fn an_npc_comes_with_what_play_needs_to_talk_to_it() {
 }
 
 #[test]
+fn a_tavern_offers_its_hirelings_and_shows_them_out_of_its_talk() {
+    let (mut f, p) = quester();
+    const INN: i64 = -40;
+    let mut inn = placing("inn", [400.0, 200.0]);
+    inn.hirelings = Some(Vec::new());
+    f.cm.add_placed(INN, &inn, npc("inn00001", "Innkeeper"), None);
+    let t = f.cm.talk_of(INN).unwrap();
+    let offers: Vec<(&str, &str)> = t
+        .offers
+        .iter()
+        .map(|o| (o.r#do.as_str(), o.text.as_str()))
+        .collect();
+    assert_eq!(offers, [("hirelings", "Who's looking for work?")]);
+    talk_to(&mut f, p, SHOP);
+    f.cm.talk_do(p, SHOP, "hirelings");
+    assert_eq!(
+        texts(&f.heard(p, &["log"]), "error"),
+        ["They have no one for hire."]
+    );
+    talk_to(&mut f, p, INN);
+    f.heard(p, &[]);
+    f.cm.talk_do(p, INN, "hirelings");
+    assert!(f.cm.lore(p).talk.is_none(), "its talk ends as the roster shows");
+    assert_eq!(f.heard(p, &["dialogueEnd"]).len(), 1);
+}
+
+#[test]
 fn buying_and_selling_at_a_vendor() {
     let (mut f, p) = quester();
     talk_to(&mut f, p, SHOP);

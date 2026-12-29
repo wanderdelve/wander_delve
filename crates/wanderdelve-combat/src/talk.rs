@@ -80,8 +80,8 @@ impl<S: CombatState> Combat<S> {
         Some(t)
     }
 
-    /// What an NPC with no dialogue of its own offers, in order: its shop, its mail, and a home,
-    /// for an innkeeper. Training comes with professions.
+    /// What an NPC with no dialogue of its own offers, in order: its shop, its mail, a home, for
+    /// an innkeeper, and its hirelings, for a Tavern. Training comes with professions.
     pub(crate) fn offers(&self, m: i64) -> Vec<String> {
         let Some(d) = self.mob_of(m) else {
             return Vec::new();
@@ -98,6 +98,9 @@ impl<S: CombatState> Combat<S> {
         }
         if d.placing.innkeeper && !d.placing.id.is_empty() {
             out.push("home".to_string());
+        }
+        if d.placing.hirelings.is_some() && !d.placing.id.is_empty() {
+            out.push("hirelings".to_string());
         }
         out
     }
@@ -221,7 +224,13 @@ impl<S: CombatState> Combat<S> {
             self.state.make_home(id, &placed);
             return;
         }
+        if what == "hirelings" && self.offers(npc).iter().any(|o| o == "hirelings") {
+            self.end_talk(id);
+            self.state.open_tavern(id, npc);
+            return;
+        }
         let why = match what {
+            "hirelings" => "They have no one for hire.",
             "vendor" => "They have nothing to sell.",
             "train" => "They have nothing to teach.",
             "mail" => "They don't handle mail.",
@@ -348,6 +357,7 @@ fn offer_text(offer: &str) -> &'static str {
     match offer {
         "mail" => "I'd like to check my mail.",
         "home" => "Make this place your home.",
+        "hirelings" => "Who's looking for work?",
         _ => "Show me what you have for sale.",
     }
 }

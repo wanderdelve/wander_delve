@@ -92,6 +92,9 @@ mod stones;
 pub use stones::LINKSTONE_REACH_FT;
 #[cfg(test)]
 mod stones_tests;
+mod taverns;
+#[cfg(test)]
+mod taverns_tests;
 mod texts;
 #[cfg(test)]
 mod texts_tests;
@@ -942,6 +945,7 @@ impl Game {
         }
         self.answer_message(id, message);
         self.open_asked_mail();
+        self.open_asked_taverns();
         self.read_asked_texts();
         self.settle();
         if ask > 0 {

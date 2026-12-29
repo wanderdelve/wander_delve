@@ -176,6 +176,7 @@ impl Session {
         for message in self.copies_window.show(ctx, self.scene.now()) {
             self.conn.send(message);
         }
+        self.tavern_window.show(ctx);
         for message in self.talents_window.show(ctx, &self.scene, &self.book) {
             self.conn.send(message);
         }
@@ -528,6 +529,7 @@ impl Session {
             self.record_windows.reputation_open.shut(close),
             self.record_windows.secrets_open.shut(close),
             self.copies_window.open.shut(close),
+            self.tavern_window.open.shut(close),
             self.talents_window.open.shut(close),
             self.library_windows.library_open.shut(close),
             self.items_windows.bags_open.shut(close),

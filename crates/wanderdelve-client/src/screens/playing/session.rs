@@ -225,6 +225,7 @@ pub(super) struct Session {
     pub(super) stingers: Vec<crate::music::Kind>,
     pub(super) record_windows: crate::records_view::RecordWindows,
     pub(super) copies_window: crate::copies_view::CopiesWindow,
+    pub(super) tavern_window: crate::tavern_view::TavernWindow,
     pub(super) talents_window: crate::talents_view::TalentsWindow,
 }
 
@@ -325,6 +326,7 @@ impl Session {
             stingers: Vec::new(),
             record_windows: crate::records_view::RecordWindows::default(),
             copies_window: crate::copies_view::CopiesWindow::default(),
+            tavern_window: crate::tavern_view::TavernWindow::default(),
             talents_window: crate::talents_view::TalentsWindow::default(),
             book,
             origins,
@@ -368,6 +370,7 @@ impl Session {
         self.maps.hear(message);
         self.records.hear(message, self.scene.now());
         self.copies_window.hear(message, self.scene.now());
+        self.tavern_window.hear(message);
         self.objects.hear(message);
         self.secrets.hear(message);
         self.ground_areas.hear(message, self.scene.now());

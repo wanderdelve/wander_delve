@@ -30,6 +30,7 @@ Messages the native client uses that the Go server doesn't have:
 - `move`'s `pace`, the share of the usual speed a slowed or hastened player or mob goes at, so others see it move and step at that speed. Go told no one else.
 - `copies` and `resetCopy`, your copies of dungeons with their timers, and resetting one for a fresh one next time. Go's copies weren't listed or reset on purpose.
 - `mark` and `marks`, putting marks over targets that a party sees: 1 to 9, the leader's attack order and symbols. Go had no marks.
+- `tavern`, a Tavern's roster of hirelings, and the `hirelings` talk choice that asks for it. Go had no hirelings.
 - `POST /reports`, an HTTP route for filing problem reports with a screenshot, which the save file keeps. The old client filed them through Rails.
 
 ## Ported differently

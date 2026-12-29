@@ -150,7 +150,7 @@ impl Talking {
         match act {
             Act::Offer(what) => {
                 let send = self.offer(what);
-                (send, matches!(what.as_str(), "mail" | "home"))
+                (send, matches!(what.as_str(), "mail" | "home" | "hirelings"))
             }
             Act::Line(c) => {
                 let mut send = Vec::new();
@@ -159,7 +159,7 @@ impl Talking {
                 }
                 if !c.r#do.is_empty() && c.r#do != "close" {
                     send.extend(self.offer(&c.r#do));
-                    return (send, matches!(c.r#do.as_str(), "mail" | "home"));
+                    return (send, matches!(c.r#do.as_str(), "mail" | "home" | "hirelings"));
                 }
                 if self.closes(act) {
                     send.push(leave());

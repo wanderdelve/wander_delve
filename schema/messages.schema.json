@@ -633,6 +633,9 @@
           "$ref": "#/$defs/server.marks"
         },
         {
+          "$ref": "#/$defs/server.tavern"
+        },
+        {
           "$ref": "#/$defs/server.ignores"
         },
         {
@@ -2890,6 +2893,73 @@
       ],
       "type": "object"
     },
+    "server.tavern": {
+      "additionalProperties": false,
+      "description": "A Tavern's roster, as you ask NPC `npc` who's for hire: its hirelings in order of place, 2 tanks, 2 healers and 4 damage dealers, leaving out a place the World has no one for",
+      "properties": {
+        "type": {
+          "const": "tavern"
+        },
+        "npc": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string",
+          "description": "the NPC's name"
+        },
+        "hirelings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tavernHireling"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "npc",
+        "name",
+        "hirelings"
+      ],
+      "type": "object"
+    },
+    "tavernHireling": {
+      "additionalProperties": false,
+      "description": "A hireling in a Tavern's roster: its place, its role, its name, and its origin, class and specialization by name",
+      "properties": {
+        "place": {
+          "type": "integer"
+        },
+        "role": {
+          "enum": [
+            "tank",
+            "healer",
+            "damage"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "origin": {
+          "type": "string"
+        },
+        "class": {
+          "type": "string"
+        },
+        "specialization": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "place",
+        "role",
+        "name",
+        "origin",
+        "class",
+        "specialization"
+      ],
+      "type": "object"
+    },
     "server.copies": {
       "additionalProperties": false,
       "description": "Your copies of dungeons, yours or your party's, as you asked or as one's reset, as play's Dungeons window shows them",
@@ -4705,7 +4775,7 @@
     },
     "client.talkDo": {
       "additionalProperties": false,
-      "description": "You ask NPC `id`, which you're talking to, to do what a choice of its talk does: open its shop (vendor) or its training (train), open your mail, make it your home, or restore you, which only an NPC whose dialogue has a choice that restores does",
+      "description": "You ask NPC `id`, which you're talking to, to do what a choice of its talk does: open its shop (vendor) or its training (train), open your mail, make it your home, show a Tavern's hirelings, or restore you, which only an NPC whose dialogue has a choice that restores does",
       "properties": {
         "type": {
           "const": "talkDo"
@@ -4719,6 +4789,7 @@
             "train",
             "mail",
             "home",
+            "hirelings",
             "restore"
           ],
           "type": "string"
@@ -5697,7 +5768,7 @@
           "items": {
             "$ref": "#/$defs/npcOffer"
           },
-          "description": "what it offers with no dialogue, as your choices: its shop, its training, your mail, making it your home"
+          "description": "what it offers with no dialogue, as your choices: its shop, its training, your mail, making it your home, a Tavern's hirelings"
         },
         "sells": {
           "type": "array",
@@ -5744,7 +5815,8 @@
             "vendor",
             "train",
             "mail",
-            "home"
+            "home",
+            "hirelings"
           ],
           "type": "string"
         },

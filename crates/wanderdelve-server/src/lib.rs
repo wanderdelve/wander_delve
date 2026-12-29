@@ -118,12 +118,27 @@ impl AppState {
             tracing::warn!("couldn't read characters' return stones: {e}");
             Vec::new()
         });
+        let taverns: Vec<String> = wanderdelve_world::hirelings::taverns(&world)
+            .into_keys()
+            .collect();
+        if let Err(e) = saves.keep_rosters(&taverns) {
+            tracing::warn!("couldn't drop the rosters of Taverns the World no longer has: {e}");
+        }
+        let rosters = saves.rosters().unwrap_or_else(|e| {
+            tracing::warn!("couldn't read the Taverns' rosters: {e}");
+            Default::default()
+        });
+        let seed = saves.seed().unwrap_or_else(|e| {
+            tracing::warn!("couldn't keep the Game's seed, so its Taverns' rosters are made from none: {e}");
+            0
+        });
         let saver = Saver::start(saves);
         let game = Game::new(world.clone(), Some(saver.clone()))
             .with_people(people)
             .with_letters(letters)
             .with_achievements(achievements)
             .with_ways_in(ways_in, return_stones)
+            .with_taverns(seed, rosters)
             .with_logging(logging)
             .with_derived(derived)
             .with_warming()

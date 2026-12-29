@@ -86,6 +86,8 @@ pub struct Layer {
     pub(crate) looted_in_copies: HashMap<String, HashMap<(i64, String), Time>>,
     /// Homes made and players sent home, for the game to see to.
     pub(crate) homes: Homes,
+    /// The Taverns' rosters, and who's asked one who's for hire.
+    pub(crate) taverns: super::taverns::Taverns,
     /// What it's told of units since the combat log last read it, when the log's on.
     pub(crate) logging: Option<Vec<Vec<u8>>>,
     /// The ground every continent has in place of its own, as a sim's arena, when there is one.
@@ -123,6 +125,7 @@ impl Layer {
             return_stones: Default::default(),
             looted_in_copies: HashMap::new(),
             homes: Homes::default(),
+            taverns: Default::default(),
             logging: None,
             arena: None,
             alone: false,
@@ -303,6 +306,10 @@ impl CombatState for Layer {
         } else {
             self.note_read_text(id, &super::texts::object_key(continent, object));
         }
+    }
+
+    fn open_tavern(&mut self, id: i64, npc: i64) {
+        self.taverns.asking.push((id, npc));
     }
 
     fn open_mail(&mut self, id: i64, npc: i64) {

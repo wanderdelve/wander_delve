@@ -1182,6 +1182,37 @@ pub struct MarksFromServer {
     pub marks: Vec<TargetMark>,
 }
 
+/// `server.tavern`: A Tavern's roster, as you ask NPC `npc` who's for hire: its hirelings in order of place,
+/// 2 tanks, 2 healers and 4 damage dealers, leaving out a place the World has no one for
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct TavernFromServer {
+    #[serde(default)]
+    pub npc: i64,
+    /// the NPC's name
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub hirelings: Vec<TavernHireling>,
+}
+
+/// `tavernHireling`: A hireling in a Tavern's roster: its place, its role, its name, and its origin, class
+/// and specialization by name
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct TavernHireling {
+    #[serde(default)]
+    pub place: i64,
+    #[serde(default)]
+    pub role: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub origin: String,
+    #[serde(default)]
+    pub class: String,
+    #[serde(default)]
+    pub specialization: String,
+}
+
 /// `server.copies`: Your copies of dungeons, yours or your party's, as you asked or as one's reset, as play's
 /// Dungeons window shows them
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -2027,8 +2058,8 @@ pub struct TalkFromClient {
 }
 
 /// `client.talkDo`: You ask NPC `id`, which you're talking to, to do what a choice of its talk does: open its
-/// shop (vendor) or its training (train), open your mail, make it your home, or restore you, which only an
-/// NPC whose dialogue has a choice that restores does
+/// shop (vendor) or its training (train), open your mail, make it your home, show a Tavern's hirelings, or
+/// restore you, which only an NPC whose dialogue has a choice that restores does
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct TalkDoFromClient {
     #[serde(default)]
@@ -2509,7 +2540,7 @@ pub struct NpcTalk {
     #[serde(default, skip_serializing_if = "is_default")]
     pub says: Vec<String>,
     /// what it offers with no dialogue, as your choices: its shop, its training, your mail, making it your
-    /// home
+    /// home, a Tavern's hirelings
     #[serde(default, skip_serializing_if = "is_default")]
     pub offers: Vec<NpcOffer>,
     /// a vendor's stock, by item id, in its shop's order
@@ -3625,6 +3656,8 @@ pub enum ServerMessage {
     Copies(CopiesFromServer),
     #[serde(rename = "marks")]
     Marks(MarksFromServer),
+    #[serde(rename = "tavern")]
+    Tavern(TavernFromServer),
     #[serde(rename = "ignores")]
     Ignores(IgnoresFromServer),
     #[serde(rename = "allies")]

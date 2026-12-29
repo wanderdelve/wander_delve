@@ -74,6 +74,7 @@ pub mod loot_view;
 pub mod mail;
 pub mod mail_view;
 pub mod plate_sight;
+pub mod tavern_view;
 pub use wanderdelve_server::manage;
 pub mod map;
 pub mod map_shapes;
@@ -318,6 +319,8 @@ pub(crate) mod synth_tests;
 mod talk_tests;
 #[cfg(test)]
 mod targeting_tests;
+#[cfg(test)]
+mod tavern_view_tests;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 #[cfg(test)]
