@@ -133,6 +133,9 @@ pub struct Recipe {
     /// How it shines, or None for an object that doesn't.
     #[serde(default)]
     pub light: Option<crate::lighting::sources::Light>,
+    /// How its glowing pieces light what's round them, where it has no light (`glow_light`).
+    #[serde(default)]
+    pub glow_light: wanderdelve_ground::cave_pools::PoolLight,
     /// False for one you see through, which casts no shade.
     #[serde(default)]
     pub blocks_sight: Option<bool>,
@@ -206,14 +209,16 @@ const GLOW_REACH: f64 = 3.0;
 const GLOW_REACH_FT: [f64; 2] = [10.0, 60.0];
 
 impl Recipe {
-    /// The light its glowing pieces cast, where it has no light of its own: pieces glowing
+    /// The light its glowing pieces cast, where it has no light of its own and its `glow_light`
+    /// doesn't switch it off: pieces glowing
     /// GLOW_CASTS or more, together GLOW_AREA_FT2 or more across their broadest sides, shining
     /// from their middle in their colours, by their area, as bright as they glow. Lava rolls
     /// (`shift`) and clouds, its flames, flicker. None where it has its own light, or too little
     /// glows.
     pub fn glow_light(&self) -> Option<crate::lighting::sources::Light> {
         use crate::lighting::sources::{Light, Motion};
-        if self.light.is_some() {
+        let setting = self.glow_light;
+        if self.light.is_some() || !setting.on {
             return None;
         }
         let (mut area, mut at, mut color, mut glow) = (0.0, [0.0; 3], [0.0; 3], 0.0);
@@ -251,7 +256,9 @@ impl Recipe {
             return None;
         }
         let [r, g, b] = color.map(|c| (c / area).round().clamp(0.0, 255.0) as u8);
-        let motion = if lava * 2.0 >= area {
+        let motion = if setting.steady {
+            Motion::Steady
+        } else if lava * 2.0 >= area {
             Motion::Shift
         } else if flames * 2.0 >= area {
             Motion::Flicker
@@ -262,8 +269,8 @@ impl Recipe {
             color: format!("#{r:02x}{g:02x}{b:02x}"),
             motion,
             night: false,
-            radius: (GLOW_REACH * area.sqrt()).clamp(GLOW_REACH_FT[0], GLOW_REACH_FT[1]),
-            strength: glow / area,
+            radius: (GLOW_REACH * area.sqrt()).clamp(GLOW_REACH_FT[0], GLOW_REACH_FT[1]) * setting.reach,
+            strength: glow / area * setting.strength,
             at: at.map(|v| v / area),
             also: Vec::new(),
         })

@@ -130,7 +130,7 @@ mod tests {
     /// The format `FORMAT_HASH` was taken in, and the hash of what defined it then.
     const FORMAT_HASH: (&str, &str) = (
         "2.13",
-        "62d139774d802a53ec537ef9fe4cd7e61e09d75d1b365b5e65025a58b8982de4",
+        "a2b97f3177d30af8d4101b335e60302748430595f9303112c4fef4dea0ea3209",
     );
 
     /// The schemas that aren't a package's: the messages client and server speak.

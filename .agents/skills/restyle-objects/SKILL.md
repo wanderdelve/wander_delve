@@ -106,6 +106,12 @@ colour is bright: a dark red that shines looks like one that's lit, which is why
 orange. Coals have to read as glowing at midday. Give glow only to what really shines: lamp glass,
 coals and embers, lava, molten metal, glowing fungi and slime, runes, magic crystals.
 
+An object with no `light` whose pieces glow 0.5 or more over 16 sq ft or more of their broadest
+sides lights what's round it in their colour, as far as their size reaches: a lava basin or a bed
+of glowing fungus lights its surroundings with no lamp. Lava rolls and flames flicker. Set
+`glowLight` to `{"on": false}` where it shouldn't, or scale its `reach` and `strength`. Give an
+object a `light` only where one point shines, as a lamp does.
+
 ## Small things
 
 A room's mood comes as much from hand-sized things as from its big pieces. A collection for a place

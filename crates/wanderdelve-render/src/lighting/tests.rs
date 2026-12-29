@@ -1584,6 +1584,20 @@ fn an_objects_broad_glowing_pieces_light_round_it_as_they_glow() {
             "surface": "lava"}]}"##,
     );
     assert_eq!(lava.glow_light().unwrap().motion, Motion::Shift);
+    // Its builder can switch it off, scale it or hold it steady.
+    let with = |setting: &str| {
+        parse(&format!(
+            r##"{{"palette": [{{"color": "#c03000"}}], "pieces": [{{"type": "flowingSurface", "size": [10, 0.2, 10],
+                "at": [0, 0, 0], "surface": "lava"}}], "glowLight": {setting}}}"##
+        ))
+        .glow_light()
+    };
+    assert!(with(r#"{"on": false}"#).is_none());
+    let held = with(r#"{"reach": 0.5, "strength": 2, "steady": true}"#).unwrap();
+    assert_eq!(
+        (held.radius, held.strength, held.motion),
+        (15.0, 2.0, Motion::Steady)
+    );
 }
 
 /// A lava basin, its glowing pieces its only light, at (100, 0, 100).

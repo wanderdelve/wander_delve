@@ -151,6 +151,31 @@
         }
       }
     },
+    "glowLight": {
+      "type": "object",
+      "properties": {
+        "on": {
+          "type": "boolean",
+          "description": "false for glowing pieces that light nothing round them"
+        },
+        "reach": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "how much farther than their size gives it reaches, 1 as it is"
+        },
+        "strength": {
+          "type": "number",
+          "minimum": 0,
+          "description": "how much brighter than their glow, 1 as it is"
+        },
+        "steady": {
+          "type": "boolean",
+          "description": "true to hold it steady, where it would roll or flicker"
+        }
+      },
+      "additionalProperties": false,
+      "description": "how its glowing pieces light what's round them, where it has no light of its own: pieces glowing 0.5 or more and together 16 sq ft or more across their broadest sides light in their colour, 3 times the root of that area, 10 to 60 ft. Lighting when left out"
+    },
     "blocksSight": {
       "const": false,
       "description": "false for an object you see through; it blocks line of sight when absent"
