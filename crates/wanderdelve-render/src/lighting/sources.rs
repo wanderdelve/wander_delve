@@ -129,12 +129,12 @@ const FIXTURES: [(&str, &str, Motion, f64, f64); 5] = [
     ("lamp", "#ffd9a0", Motion::Steady, 26.0, 1.0),
 ];
 
-/// A fixture's light: its kind's, with what its own `light` sets over it; None for a kind
-/// there's no such fixture of.
-pub fn fixture_light(fixture: &wanderdelve_ground::StructureLight) -> Option<Light> {
+/// A fixture's light: its kind's, in its theme's `fire` colour where it has one, with what its
+/// own `light` sets over that; None for a kind there's no such fixture of.
+pub fn fixture_light(fixture: &wanderdelve_ground::StructureLight, fire: Option<&str>) -> Option<Light> {
     let &(_, color, motion, radius, strength) = FIXTURES.iter().find(|f| f.0 == fixture.kind)?;
     let mut light = Light {
-        color: color.into(),
+        color: fire.unwrap_or(color).into(),
         motion,
         night: false,
         radius,
@@ -172,8 +172,18 @@ pub fn fixture_sources(
     let (s, c) = placement.turn.to_radians().sin_cos();
     let mut out = Vec::new();
     for floor in &structure.floors {
+        let theme = if floor.theme.is_empty() {
+            &structure.theme
+        } else {
+            &floor.theme
+        };
+        let inside = crate::structures::themes::theme_in(structure.looks, theme);
+        let rooms = crate::structures::walls::rooms_of(floor, structure.looks);
         for fixture in &floor.lights {
-            let Some(light) = fixture_light(fixture) else {
+            let fire = crate::structures::walls::theme_at(&rooms, inside, fixture.at)
+                .fire
+                .as_deref();
+            let Some(light) = fixture_light(fixture, fire) else {
                 continue;
             };
             let [x, y, z] = crate::structures::fixtures::fixture_point(fixture, floor);

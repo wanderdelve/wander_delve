@@ -169,6 +169,10 @@
           "type": "string",
           "description": "the style of its windows and slits, one of styles"
         },
+        "fire": {
+          "$ref": "common.schema.json#/$defs/color",
+          "description": "the colour its light fixtures burn and cast, such as pale blue for a haunted manor; ordinary flame where left out"
+        },
         "light": {
           "enum": [
             "sconce",

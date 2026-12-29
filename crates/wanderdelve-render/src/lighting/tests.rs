@@ -1314,3 +1314,52 @@ fn a_tilted_lamps_light_leans_with_it() {
         [100.0, 10.0, 98.0]
     ));
 }
+
+#[test]
+fn a_structures_fixtures_burn_its_themes_fire_colour_room_by_room_unless_they_set_their_own() {
+    use super::sources::fixture_sources;
+    let mut looks = wanderdelve_ground::StructureLooks::default();
+    let theme = |id: &str, fire: Option<&str>| {
+        let mut t = serde_json::json!({"id": id, "walls": {"outside": "plaster", "inside": "plaster"},
+            "floor": "floorboards", "roof": "slateTiles", "stairs": "woodgrain", "ramp": "stone",
+            "foundation": "stoneBlocks", "door": "plain", "window": "plain"});
+        if let Some(f) = fire {
+            t["fire"] = f.into();
+        }
+        t
+    };
+    looks
+        .themes
+        .insert("manor".into(), theme("manor", Some("#8fb8ff")));
+    looks
+        .themes
+        .insert("crypt".into(), theme("crypt", Some("#7fff6a")));
+    looks.themes.insert("hall".into(), theme("hall", None));
+    let mut structure: wanderdelve_ground::Structure = serde_json::from_value(serde_json::json!({
+        "theme": "manor",
+        "floors": [
+            {"id": "f", "y": 0, "height": 10,
+             "rooms": [{"outline": [[20, 0], [40, 0], [40, 20], [20, 20]], "theme": "crypt"}],
+             "lights": [
+                {"kind": "sconce", "at": [4, 4], "up": 6},
+                {"kind": "candle", "at": [30, 10], "up": 3},
+                {"kind": "lamp", "at": [5, 5], "up": 8, "light": {"color": "#ff0000"}}
+            ]},
+            {"id": "g", "y": 10, "height": 10, "theme": "hall",
+             "lights": [{"kind": "brazier", "at": [4, 4], "up": 0}]}
+        ]
+    }))
+    .unwrap();
+    structure.looks = Some(Box::leak(Box::new(looks)));
+    let placement: wanderdelve_ground::Placement =
+        serde_json::from_value(serde_json::json!({"id": "s1", "structure": "s", "at": [0, 0, 0]})).unwrap();
+    let colors: Vec<String> = fixture_sources(&placement, &structure, 1.0)
+        .into_iter()
+        .map(|s| s.color)
+        .collect();
+    assert_eq!(
+        colors,
+        ["#8fb8ff", "#7fff6a", "#ff0000", "#ff9a4a"],
+        "the manor's, the crypt room's, its own, and ordinary flame on a floor whose theme has none"
+    );
+}

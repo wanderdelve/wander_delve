@@ -38,6 +38,8 @@ pub struct Theme {
     pub door: String,
     pub window: String,
     pub scatter: Scatter,
+    /// The colour its light fixtures burn, "#rrggbb", or None for ordinary flame.
+    pub fire: Option<String>,
     /// The looks a World's theme came from, whose opening styles its openings wear.
     #[serde(skip)]
     pub looks: Option<&'static StructureLooks>,
