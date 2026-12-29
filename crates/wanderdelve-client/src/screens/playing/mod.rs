@@ -117,6 +117,13 @@ impl Screen for PlayingScreen {
         if let Some(nav) = self.advance(ui.ctx(), shared) {
             return nav;
         }
+        // A finger lifted while the ground loads lets go, or you'd run on after.
+        if let Stage::Playing(session) = &mut self.stage
+            && session.arriving.is_some()
+        {
+            let events = ui.input(|i| i.events.clone());
+            session.touch.hear_lifts(&events);
+        }
         match &self.stage {
             Stage::Waiting | Stage::Checking(_) | Stage::Starting(_) => self.loading_page(ui),
             Stage::Retrying { .. } => self.retrying_page(ui),

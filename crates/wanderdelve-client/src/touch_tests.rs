@@ -498,3 +498,27 @@ fn shift_keeps_clear_of_the_stick_with_the_menu_over_it_and_down_over_that() {
     assert!(layout.shift.y - 26.0 - (layout.menu.y + 17.0) >= 8.0);
     assert!(layout.menu.y - 17.0 - (layout.down.y + 26.0) >= 8.0);
 }
+
+#[test]
+fn a_stick_lifted_while_play_isnt_shown_stops_you_and_a_register_fires_nothing() {
+    let layout = Layout::on(SCREEN, 1.0);
+    let mut fingers = Touch::default();
+    let pushed = layout.stick + vec2(0.0, -60.0);
+    let register = layout.registers[1];
+    let moves = fed(
+        &mut fingers,
+        &[
+            touch(1, TouchPhase::Start, pushed),
+            touch(2, TouchPhase::Start, register),
+        ],
+    );
+    assert!(!moves.held.is_empty(), "the stick pushed up runs");
+    // A portal's load: the lifts come while the view isn't drawn to take them.
+    fingers.hear_lifts(&[
+        touch(1, TouchPhase::End, pushed),
+        touch(2, TouchPhase::End, register),
+    ]);
+    let moves = fed(&mut fingers, &[]);
+    assert!(moves.held.is_empty(), "still running after the stick was let go");
+    assert!(moves.fired.is_empty(), "a lift unseen fired its register");
+}

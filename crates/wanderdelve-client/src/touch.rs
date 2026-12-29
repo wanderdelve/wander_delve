@@ -532,6 +532,33 @@ impl Touch {
         }
     }
 
+    /// Forgets each finger lifted in a frame that doesn't show play, such as one loading where a
+    /// portal took you, so a stick let go of then stops you. What it was doing doesn't happen.
+    pub fn hear_lifts(&mut self, events: &[egui::Event]) {
+        for event in events {
+            match *event {
+                egui::Event::Touch {
+                    id,
+                    phase: egui::TouchPhase::End | egui::TouchPhase::Cancel,
+                    ..
+                } => {
+                    self.fingers.remove(&id.0);
+                }
+                egui::Event::PointerButton {
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    ..
+                } => {
+                    self.fingers.remove(&MOUSE);
+                }
+                _ => {}
+            }
+        }
+        if self.two().is_none() {
+            self.pair = None;
+        }
+    }
+
     /// Lets go of a cell being flicked, its finger having done something else by being held.
     pub fn let_go(&mut self) {
         for finger in self.fingers.values_mut() {
