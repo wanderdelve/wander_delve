@@ -5991,6 +5991,7 @@ dependencies = [
  "solidmesh-clipper",
  "tempfile",
  "wanderdelve-combat",
+ "wanderdelve-formats",
  "wanderdelve-ground",
  "wanderdelve-nav",
  "wanderdelve-render",

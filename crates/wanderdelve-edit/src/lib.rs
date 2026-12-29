@@ -69,6 +69,7 @@ pub mod cave_caverns;
 mod cave_dress;
 #[cfg(test)]
 mod cave_dress_tests;
+pub mod cave_floors;
 mod cave_ground;
 #[cfg(test)]
 mod cave_ground_tests;

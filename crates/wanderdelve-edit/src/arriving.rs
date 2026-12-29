@@ -97,8 +97,8 @@ fn haunts(ground: &Ground, u: &Unit, home: [f64; 3]) -> Vec<[f64; 3]> {
 }
 
 impl Editing {
-    /// The Land's ground as it's edited, what's placed on it unsaved too, as the game would walk
-    /// it, and its dungeon settings on an instanced Land.
+    /// The Land's ground as it's edited, what's placed on it and its caves unsaved too, as the game
+    /// would walk it, and its dungeon settings on an instanced Land.
     pub(crate) fn ground_as_edited(
         &self,
     ) -> Result<(Ground, Option<wanderdelve_world::dungeons::Dungeon>), String> {
@@ -107,7 +107,11 @@ impl Editing {
         let placed = self
             .terrain()
             .read_placed(wanderdelve_source::placements::Placements::clone);
-        Ok((Ground::of_placed(source, self.land(), placed), dungeon))
+        let caves = self.package.lands[&self.land].caves.clone();
+        Ok((
+            Ground::of_placed(source, self.land(), placed).with_caves(caves),
+            dungeon,
+        ))
     }
 
     /// The Land that's open as the game reads it: its records and the package's own as they stand,

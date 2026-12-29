@@ -19,6 +19,27 @@ const VOXEL_FT: i32 = 4;
 /// How near a cave's floor something stands on it, ft.
 const ON_FLOOR_FT: f64 = 3.0;
 
+/// Network `net` and those joined to it, and to those, in `land`.
+fn joined<'a>(
+    land: &'a wanderdelve_source::Land,
+    pieces: &'a [std::sync::Arc<wanderdelve_ground::joins::Piece>],
+    net: &'a str,
+) -> Vec<&'a str> {
+    let mut names = vec![net];
+    let mut next = 0;
+    while let Some(&here) = names.get(next) {
+        for piece in pieces.iter().filter(|p| p.join.nets().any(|n| n == here)) {
+            for other in piece.join.nets() {
+                if !names.contains(&other) && land.caves.get(other).is_some() {
+                    names.push(other);
+                }
+            }
+        }
+        next += 1;
+    }
+    names
+}
+
 /// Where a network's spots don't all reach each other, each at its floor's middle, [x, y, z] ft.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CaveWays {
@@ -129,19 +150,7 @@ impl Editing {
         let land = &self.package.lands[&self.land];
         land.caves.get(net)?;
         let pieces = cave_joins::pieces(land);
-        // The networks joined to it, and to those.
-        let mut names = vec![net];
-        let mut next = 0;
-        while let Some(&here) = names.get(next) {
-            for piece in pieces.iter().filter(|p| p.join.nets().any(|n| n == here)) {
-                for other in piece.join.nets() {
-                    if !names.contains(&other) && land.caves.get(other).is_some() {
-                        names.push(other);
-                    }
-                }
-            }
-            next += 1;
-        }
+        let names = joined(land, &pieces, net);
         let nets: Vec<Cuts> = names
             .iter()
             .filter_map(|n| land.caves.get(n))
@@ -166,14 +175,80 @@ impl Editing {
                 _ => {}
             }
         }
-        let middle = f64::from(VOXEL_FT) / 2.0;
-        Some(ways_through(&nets, &joins, &doors, |(x, z), air| {
-            air.open
-                || self
-                    .terrain
-                    .height_at(f64::from(x) + middle, f64::from(z) + middle)
-                    .is_some_and(|h| f64::from(air.lo) < h && h < f64::from(air.hi))
+        Some(ways_through(&nets, &joins, &doors, |column, air| {
+            self.opens(column, air)
         }))
+    }
+
+    /// Whether the ground opens into a column's air at (x, z): it's marked open, or the ground's
+    /// height there is within it.
+    fn opens(&self, (x, z): (i32, i32), air: &Air) -> bool {
+        let middle = f64::from(VOXEL_FT) / 2.0;
+        air.open
+            || self
+                .terrain
+                .height_at(f64::from(x) + middle, f64::from(z) + middle)
+                .is_some_and(|h| f64::from(air.lo) < h && h < f64::from(air.hi))
+    }
+
+    /// The places in each cave network you can get into but not walk out of, judged on the floors
+    /// the game bakes and walks (cave_floors), by network. Joined networks are flooded together,
+    /// and a join into a structure is a way out. None where the ground can't be read, as before the
+    /// packages are or while the Land's ground has changes unsaved, and a network too big to judge
+    /// so is left out.
+    pub(crate) fn cave_stuck_on_floors(&self) -> Option<HashMap<String, Vec<[f64; 3]>>> {
+        // The game's ground is the Land's as it's saved, so it's judged so only with none unsaved.
+        if self.terrain.read(wanderdelve_source::Ground::changed) {
+            return None;
+        }
+        let (ground, _) = self.ground_as_edited().ok()?;
+        let land = &self.package.lands[&self.land];
+        let pieces = cave_joins::pieces(land);
+        let mut out: HashMap<String, Vec<[f64; 3]>> = HashMap::new();
+        let mut done: Vec<&str> = Vec::new();
+        for net in land.caves.nets() {
+            if done.contains(&net) {
+                continue;
+            }
+            let names = joined(land, &pieces, net);
+            done.extend(&names);
+            let mut mouths = std::collections::HashSet::new();
+            for cave in names.iter().filter_map(|n| land.caves.get(n)) {
+                for (column, air) in unpack(&cave.voxels) {
+                    if air.iter().any(|a| self.opens(column, a)) {
+                        mouths.insert((i64::from(column.0), i64::from(column.1)));
+                    }
+                }
+            }
+            let mut outs = Vec::new();
+            for piece in &pieces {
+                let ends = &piece.join.ends;
+                for n in [0, 1] {
+                    let ours = matches!(&ends[n].into, Into::Net(of) if names.contains(&of.as_str()));
+                    let beyond = match &ends[1 - n].into {
+                        Into::Structure(_) => true,
+                        Into::Net(of) => land.caves.get(of).is_none(),
+                    };
+                    if ours && (beyond || piece.join.nets().count() == 1) {
+                        outs.push(front(&piece.join, n));
+                    }
+                }
+            }
+            let net_at = |p: [f64; 3]| ground.cave_net(p[0], p[1] + 1.0, p[2]).ok().flatten();
+            let inside = |p: [f64; 3]| net_at(p).is_some_and(|n| names.contains(&n.as_str()));
+            let Some(found) = crate::cave_floors::stuck(&ground, &mouths, &outs, inside) else {
+                continue;
+            };
+            for n in &names {
+                out.insert(n.to_string(), Vec::new());
+            }
+            for spot in found {
+                if let Some(n) = net_at(spot) {
+                    out.entry(n).or_default().push(spot);
+                }
+            }
+        }
+        Some(out)
     }
 
     /// Whether (x, y, z) is on a cave's floor, or near enough.

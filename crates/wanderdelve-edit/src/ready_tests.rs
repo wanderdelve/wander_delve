@@ -275,3 +275,40 @@ fn an_elite_off_a_dungeon_is_noted_till_its_a_solo_pull_and_a_boss_cant_be_one()
             .contains("is a boss, which can't be a solo pull")
     );
 }
+
+#[test]
+fn a_cave_is_judged_stuck_on_the_floors_the_game_bakes() {
+    let (_dir, mut e) = hill();
+    // A hill 150 ft high, for the cave to run well under, saved as the game walks only that.
+    for x in 101..=135 {
+        for z in 90..=125 {
+            e.set_height((x, z), 600);
+        }
+    }
+    e.save().unwrap();
+    e.read_biomes(&[
+        wanderdelve_source::testing::folder(),
+        wanderdelve_source::testing::stock_folder(),
+    ])
+    .unwrap();
+    dig(&mut e, entrance("den", "e1", 800.0));
+    dig(
+        &mut e,
+        json!({"op": "cavePassage", "from": "e1", "to": [920, 8, 800], "id": "p1"}),
+    );
+    assert_eq!(e.cave_stuck_on_floors().unwrap().get("den"), Some(&vec![]));
+    // A room off its end with its floor 16 ft down, sheer.
+    let pit = json!({"op": "caveBrush", "net": "den", "work": "carve", "shape": "box",
+        "at": [936, 5, 800], "size": [16, 26, 16]});
+    dig(&mut e, pit);
+    let floors = e.cave_stuck_on_floors().unwrap();
+    assert_eq!(floors["den"].len(), 1, "one place you drop in: {floors:?}");
+    let found = e.caves_not_ready();
+    let stuck = found.iter().find(|f| f.why == "stuck").expect("the pit's found");
+    assert_eq!(stuck.spots, floors["den"]);
+    assert_eq!(stuck.say, "1 spot you can get to but not back out of");
+
+    // With the ground changed and not saved, the floors aren't judged.
+    e.set_height((101, 90), 610);
+    assert_eq!(e.cave_stuck_on_floors(), None);
+}

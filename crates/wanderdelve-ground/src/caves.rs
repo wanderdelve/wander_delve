@@ -547,8 +547,11 @@ impl Ground {
     /// A package Land's cave networks, worked out once.
     pub(crate) fn land_caves(&self) -> Result<Arc<LandCaves>> {
         self.land_caves.get(&(), || {
-            let caves = wanderdelve_source::land::Land::read_caves(&self.at.folder, &self.at.key)
-                .map_err(|e| Error::from(e).context(format!("{}'s caves", self.continent)))?;
+            let caves = match &self.caves {
+                Some(caves) => caves.clone(),
+                None => wanderdelve_source::land::Land::read_caves(&self.at.folder, &self.at.key)
+                    .map_err(|e| Error::from(e).context(format!("{}'s caves", self.continent)))?,
+            };
             let looks: HashMap<String, (bool, Option<String>)> = self
                 .source()
                 .land_records(&self.continent, "cave-networks")

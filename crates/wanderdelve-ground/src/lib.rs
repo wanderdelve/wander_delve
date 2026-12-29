@@ -241,6 +241,9 @@ pub struct Ground {
     /// Floors to stand on that the Land doesn't keep, as slabs' records: a flow's masses' floors, in
     /// the masses tool's views (Ground::with_floors).
     floors: Vec<serde_json::Value>,
+    /// The Land's cave networks as an editor has them, in place of its saved ones
+    /// (Ground::with_caves).
+    caves: Option<wanderdelve_source::Caves>,
 }
 
 /// Where a Land's files are: the package that holds it, its folder, and the Land's key there.
@@ -291,6 +294,13 @@ impl Ground {
         self
     }
 
+    /// The same ground with the Land's cave networks as `caves` has them, not as they're saved: an
+    /// editor's, so its checks walk the caves it's changed.
+    pub fn with_caves(mut self, caves: wanderdelve_source::Caves) -> Ground {
+        self.caves = Some(caves);
+        self
+    }
+
     /// Land `continent` of a World package.
     pub fn of(source: Arc<Source>, continent: &str) -> Ground {
         let at = match source.land(continent) {
@@ -335,6 +345,7 @@ impl Ground {
             kept: Cache::default(),
             warmer: warm::Warmer::default(),
             floors: Vec::new(),
+            caves: None,
         }
     }
 

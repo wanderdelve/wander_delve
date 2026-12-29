@@ -351,10 +351,13 @@ impl Editing {
     /// The cave networks someone can be stuck in, or with parts nobody can get to.
     pub(crate) fn caves_not_ready(&self) -> Vec<Found> {
         let caves = &self.package.lands[&self.land].caves;
+        // Who's stuck goes by the floors the game walks, where the ground can be read.
+        let floors = self.cave_stuck_on_floors();
         let mut out = Vec::new();
         for net in caves.nets() {
             let Some(ways) = self.cave_ways(net) else { continue };
-            let wrong = [("stuck", &ways.stuck), ("unreached", &ways.unreached)];
+            let stuck = floors.as_ref().and_then(|f| f.get(net)).unwrap_or(&ways.stuck);
+            let wrong = [("stuck", stuck), ("unreached", &ways.unreached)];
             for (why, spots) in wrong.into_iter().filter(|(_, s)| !s.is_empty()) {
                 let count = match spots.len() {
                     1 => "1 spot".to_string(),
