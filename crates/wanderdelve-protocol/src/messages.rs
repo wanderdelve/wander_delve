@@ -765,6 +765,9 @@ pub struct EffectAreaFromServer {
     pub lasts: f64,
     #[serde(default, skip_serializing_if = "is_default")]
     pub follows: i64,
+    /// it harms those it affects, so they keep out of it
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub harmful: bool,
 }
 
 /// `server.effectAreaGone`: An effect area ended

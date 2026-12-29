@@ -58,6 +58,8 @@ pub struct EffectArea {
     pub effects: Vec<Effect>,
     pub on_enter: Option<Effect>,
     pub overlaps: bool,
+    /// It harms those it affects: drawn as a place to keep out of.
+    pub harmful: bool,
     /// Zero for an aura, which lasts as long as its status.
     pub until: Time,
     pub next: Time,
@@ -254,6 +256,7 @@ impl<S: CombatState> Combat<S> {
         self.effect_area_count += 1;
         z.id = self.effect_area_count;
         z.overlaps = e.overlaps;
+        z.harmful = e.harmful.unwrap_or_else(|| self.harms(u, &z));
         z.line = e.line;
         z.width = e.width;
         z.dir = line_way(yaw, spot, e, at);
@@ -318,6 +321,7 @@ impl<S: CombatState> Combat<S> {
             effects,
             on_enter,
             overlaps: false,
+            harmful: false,
             until: Time::ZERO,
             next: self.now().add(seconds(every)),
             inside: BTreeMap::new(),
@@ -400,7 +404,31 @@ impl<S: CombatState> Combat<S> {
             dir: z.dir,
             lasts: secs(z.until.sub(now)),
             follows: z.follows,
+            harmful: z.harmful,
         }
+    }
+
+    /// Whether an effect area of unit `u`'s harms those it affects: it deals damage, or puts on
+    /// or keeps a debuff.
+    fn harms(&self, u: i64, z: &EffectArea) -> bool {
+        let class = self.units.get(&u).and_then(|v| v.class());
+        let debuff = |id: &str| {
+            !id.is_empty()
+                && class
+                    .and_then(|c| c.status(id))
+                    .is_some_and(|s| s.kind == "debuff")
+        };
+        fn hurts(e: &Effect, debuff: &dyn Fn(&str) -> bool) -> bool {
+            e.r#type == "damage"
+                || (e.r#type == "status" && debuff(&e.status))
+                || e.effect.as_deref().is_some_and(|x| hurts(x, debuff))
+                || e.effects.iter().any(|x| hurts(x, debuff))
+        }
+        debuff(&z.status)
+            || z.effects
+                .iter()
+                .chain(z.on_enter.as_ref())
+                .any(|e| hurts(e, &debuff))
     }
 
     /// Takes an effect area away, letting go of those inside it, and takes it off the ground.

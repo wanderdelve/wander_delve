@@ -233,3 +233,39 @@ fn an_effect_area_reaches_any_part_of_a_body() {
         );
     }
 }
+
+#[test]
+fn an_effect_area_is_harmful_where_it_hurts_unless_it_says() {
+    let harmful = |e: Value| {
+        let (mut f, p) = effect_area_fight(e);
+        f.heard(p, &[]);
+        f.use_(p, "lay");
+        f.pass(0.05);
+        let got = f.heard(p, &["effectArea"]);
+        got[0]["harmful"] == true
+    };
+    assert!(
+        harmful(json!({"radius": 10, "lasts": 3, "every": 1, "effect": ouch_every(5.0)})),
+        "damage"
+    );
+    assert!(
+        harmful(json!({"radius": 10, "lasts": 3, "status": "inside"})),
+        "a debuff kept"
+    );
+    assert!(
+        !harmful(
+            json!({"radius": 10, "lasts": 3, "every": 1, "effect": {"type": "heal", "affects": "self", "amount": 5}})
+        ),
+        "a heal"
+    );
+    assert!(
+        !harmful(json!({"radius": 10, "lasts": 3, "harmful": false, "every": 1, "effect": ouch_every(5.0)})),
+        "said not"
+    );
+    assert!(
+        harmful(
+            json!({"radius": 10, "lasts": 3, "harmful": true, "every": 1, "effect": {"type": "heal", "affects": "self", "amount": 5}})
+        ),
+        "said so"
+    );
+}

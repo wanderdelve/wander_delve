@@ -410,6 +410,8 @@ pub struct Effect {
     pub limit: i64,
     pub overlaps: bool,
     pub follows_target: bool,
+    /// effectArea: whether it harms those it affects, in place of what its effects say.
+    pub harmful: Option<bool>,
     pub line: bool,
     pub width: f64,
     pub along: String,

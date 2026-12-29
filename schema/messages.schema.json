@@ -1990,6 +1990,10 @@
         },
         "follows": {
           "type": "integer"
+        },
+        "harmful": {
+          "type": "boolean",
+          "description": "it harms those it affects, so they keep out of it"
         }
       },
       "required": [

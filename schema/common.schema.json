@@ -1412,6 +1412,10 @@
           "minimum": 0,
           "description": "those besides the main target take this share of the amount"
         },
+        "harmful": {
+          "type": "boolean",
+          "description": "effectArea: whether it harms those it affects, drawn as a place to keep out of. Left out, it does where it deals damage or puts on or keeps a debuff"
+        },
         "followsTarget": {
           "type": "boolean",
           "description": "effectArea: it moves with its target"
