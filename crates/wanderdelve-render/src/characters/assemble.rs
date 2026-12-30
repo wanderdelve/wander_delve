@@ -154,6 +154,9 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
     let mut covered: Vec<String> = Vec::new();
     // The bones picked options cut away, such as a limb given up, with all below them.
     let mut cuts: Vec<String> = Vec::new();
+    // The parts picked options worn together leave whole where their own limb's cut, with
+    // the bones they'd be cut at.
+    let mut keeps: Vec<(String, Vec<String>)> = Vec::new();
     for o in x["options"].as_array().into_iter().flatten() {
         let (Some(key), Some(value)) = (o["key"].as_str(), o["value"].as_str()) else {
             continue;
@@ -191,6 +194,21 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
                 .filter_map(Value::as_str)
                 .map(str::to_string),
         );
+        let own: Vec<String> = o["cuts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(str::to_string)
+            .collect();
+        for k in o["keeps"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            keeps.push((k.to_string(), own.clone()));
+        }
         covered.extend(
             o["covers"]
                 .as_array()
@@ -323,12 +341,17 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
         let cut = if part.extras["uncut"] == true {
             Vec::new()
         } else {
-            let without: Vec<&str> = part.extras["without"]
+            let mut without: Vec<&str> = part.extras["without"]
                 .as_array()
                 .into_iter()
                 .flatten()
                 .filter_map(Value::as_str)
                 .collect();
+            for (k, bones) in &keeps {
+                if k == name {
+                    without.extend(bones.iter().map(String::as_str));
+                }
+            }
             let left: Vec<String> = cuts
                 .iter()
                 .filter(|c| !without.contains(&c.as_str()))
