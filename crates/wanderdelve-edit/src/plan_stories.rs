@@ -183,7 +183,7 @@ pub fn restyled(roof: &Value, style: &str) -> Value {
         r.remove("clip");
     }
     if !bends(style) {
-        for key in ["sag", "kick", "kickPitch"] {
+        for key in ["sag", "kick", "kickPitch", "upsweep", "upsweepReach"] {
             r.remove(key);
         }
     }

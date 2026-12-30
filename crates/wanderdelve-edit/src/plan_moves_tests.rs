@@ -303,11 +303,15 @@ fn roofs_fit_the_top_floor_and_keep_only_what_their_style_has() {
     let mut bent = r.clone();
     bent["sag"] = json!(1);
     bent["clip"] = json!(0.5);
+    bent["upsweep"] = json!(2);
     let hip = restyled(&bent, "hip");
-    assert!(hip.get("clip").is_none() && hip["sag"] == 1, "{hip}");
+    assert!(
+        hip.get("clip").is_none() && hip["sag"] == 1 && hip["upsweep"] == 2,
+        "{hip}"
+    );
     let balcony = restyled(&bent, "balcony");
     assert!(
-        balcony.get("sag").is_none() && balcony["edge"] == "rail",
+        balcony.get("sag").is_none() && balcony.get("upsweep").is_none() && balcony["edge"] == "rail",
         "{balcony}"
     );
     assert!(restyled(&balcony, "flat").get("edge").is_none());

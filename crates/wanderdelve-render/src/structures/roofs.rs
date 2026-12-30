@@ -18,6 +18,8 @@ const SEAM_FT: f64 = 0.05;
 const KICK_PITCH: f64 = 15.0;
 /// How far apart a lifted roof's face is cut, along its ridge and up its slope.
 const LIFT_CELL_FT: f64 = 4.0;
+/// How far apart an upswept roof's face is cut, so its corners curve.
+const UPSWEEP_CELL_FT: f64 = 2.0;
 
 fn dot2(a: [f64; 2], b: [f64; 2]) -> f64 {
     a[0] * b[0] + a[1] * b[1]
@@ -33,13 +35,18 @@ fn span(xs: impl Iterator<Item = f64>) -> (f64, f64) {
 /// ridge dips `sag` ft at its middle along the ridge, less toward the eaves, which stay. Over the
 /// `kick` ft of slope above its eaves, the slope eases to `kickPitch`°, so they turn up, or roll
 /// down where that's steeper than the roof, as thatch does. The kick reaches no further in than the
-/// overhang, so the roof still meets its walls' tops. Only drawn: walking keeps the planes.
+/// overhang, so the roof still meets its walls' tops. At each outside corner of its grown outline
+/// its eaves rise `upsweep` ft, easing back to none `reach` ft from the corner, the same on every
+/// face there, so its hips stay closed. Only drawn: walking keeps the planes.
 struct RoofLift {
     ridge: [f64; 2],
     along: (f64, f64),
     sag: f64,
     kick: f64,
     kick_rise: f64,
+    upsweep: f64,
+    reach: f64,
+    corners: Vec<[f64; 2]>,
     /// Each face's lowest and highest underside.
     spans: Vec<(f64, f64)>,
     eaves: f64,
@@ -48,7 +55,8 @@ struct RoofLift {
 impl RoofLift {
     fn of(roof: &StructureRoof, shape: &RoofShape) -> Option<RoofLift> {
         let kick = roof.kick.min(roof.overhang).max(0.0);
-        if roof.sag == 0.0 && kick == 0.0 {
+        let upsweep = roof.upsweep.max(0.0);
+        if roof.sag == 0.0 && kick == 0.0 && upsweep == 0.0 {
             return None;
         }
         let (sin, cos) = roof.ridge.to_radians().sin_cos();
@@ -64,6 +72,12 @@ impl RoofLift {
             sag: roof.sag,
             kick,
             kick_rise: roof.kick_pitch.unwrap_or(KICK_PITCH).to_radians().tan(),
+            upsweep,
+            reach: roof
+                .upsweep_reach
+                .filter(|&r| r > 0.0)
+                .unwrap_or((roof.overhang * 3.0).max(4.0)),
+            corners: outside_corners(&shape.out),
             eaves: spans.iter().map(|s| s.0).fold(f64::INFINITY, f64::min),
             spans,
         })
@@ -97,7 +111,22 @@ impl RoofLift {
             let t = (dot2(p, self.ridge) - t0) / (t1 - t0);
             rise -= self.sag * 4.0 * t * (1.0 - t) * ((h - low) / (high - low));
         }
-        rise
+        rise + self.swept(p)
+    }
+
+    /// How far the upsweep lifts the roof at `p`: most at a corner, easing to none `reach` ft off,
+    /// curving up as it nears.
+    fn swept(&self, p: [f64; 2]) -> f64 {
+        if self.upsweep <= 0.0 {
+            return 0.0;
+        }
+        self.corners
+            .iter()
+            .map(|c| {
+                let w = (1.0 - (p[0] - c[0]).hypot(p[1] - c[1]) / self.reach).max(0.0);
+                self.upsweep * w * w
+            })
+            .fold(0.0, f64::max)
     }
 
     /// How far the roof is lifted at `p` on its lowest face there, as an end wall under it meets it.
@@ -112,13 +141,18 @@ impl RoofLift {
     }
 
     /// Face `k`'s triangles, cut finely enough to follow the lift: a grid of cells LIFT_CELL_FT
-    /// across along the ridge and up the slope, with a cut along the kick's crease so it stays
+    /// across, across the slope and up it, with a cut along the kick's crease so it stays
     /// sharp. Lift is even along a cell's sides, so it bends only at their lines.
     fn cells(&self, k: usize, face: &RoofFace) -> Vec<[[f64; 2]; 3]> {
         let g = Self::slope(face);
-        let mut lines = vec![(self.ridge, vec![])];
-        if g > EPS {
+        let mut lines = vec![];
+        if g <= EPS {
+            lines.push((self.ridge, vec![]));
+            lines.push(([-self.ridge[1], self.ridge[0]], vec![]));
+        } else {
             let up = [face.plane[0] / g, face.plane[1] / g];
+            // Across its slope and up it: on a hip's end, its ridge runs up it.
+            lines.push(([-up[1], up[0]], vec![]));
             let low = span(face.points.iter().map(|&p| dot2(p, up))).0;
             lines.push((
                 up,
@@ -132,7 +166,12 @@ impl RoofLift {
         let mut pieces = vec![face.points.clone()];
         for (way, extra) in lines {
             let (d0, d1) = span(face.points.iter().map(|&p| dot2(p, way)));
-            let count = ((d1 - d0) / LIFT_CELL_FT).round().max(1.0) as usize;
+            let cell = if self.upsweep > 0.0 {
+                UPSWEEP_CELL_FT
+            } else {
+                LIFT_CELL_FT
+            };
+            let count = ((d1 - d0) / cell).round().max(1.0) as usize;
             let mut cuts: Vec<f64> = (1..count)
                 .map(|n| d0 + (d1 - d0) * n as f64 / count as f64)
                 .collect();
@@ -149,6 +188,30 @@ impl RoofLift {
             .flat_map(|piece| (1..piece.len() - 1).map(|n| [piece[0], piece[n], piece[n + 1]]))
             .collect()
     }
+}
+
+/// The corners of `ring` that point out of it, whichever way round it runs, turning by 3° or more.
+fn outside_corners(ring: &[[f64; 2]]) -> Vec<[f64; 2]> {
+    let n = ring.len();
+    if n < 3 {
+        return Vec::new();
+    }
+    let area: f64 = (0..n)
+        .map(|k| {
+            let (a, b) = (ring[k], ring[(k + 1) % n]);
+            a[0] * b[1] - b[0] * a[1]
+        })
+        .sum();
+    (0..n)
+        .filter(|&k| {
+            let (a, b, c) = (ring[(k + n - 1) % n], ring[k], ring[(k + 1) % n]);
+            let (u, v) = ([b[0] - a[0], b[1] - a[1]], [c[0] - b[0], c[1] - b[1]]);
+            let lengths = u[0].hypot(u[1]) * v[0].hypot(v[1]);
+            // A real turn, not a point along a straight edge.
+            lengths > EPS && (u[0] * v[1] - u[1] * v[0]) / lengths * area.signum() > 0.05
+        })
+        .map(|k| ring[k])
+        .collect()
 }
 
 /// A convex polygon cut at each of `cuts`, sorted, along `way`: the pieces between them.

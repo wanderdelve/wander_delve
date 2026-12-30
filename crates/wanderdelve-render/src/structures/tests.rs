@@ -1043,6 +1043,70 @@ fn a_kick_steeper_than_its_roof_rolls_its_eaves_down() {
 }
 
 #[test]
+fn an_upswept_roof_lifts_its_eaves_at_its_corners_and_keeps_the_rest() {
+    let plain = cottage_roof(|_| {});
+    let swept = cottage_roof(|r| r.upsweep = 3.0);
+    let up = |x: f64, z: f64| swept(x, z) - plain(x, z);
+    // The thatch's grown corners are 2 ft out past the walls; it eases over 6 ft from each.
+    assert!((up(-1.95, -1.95) - 3.0).abs() < 0.2, "{}", up(-1.95, -1.95));
+    assert!((up(33.95, 25.95) - 3.0).abs() < 0.2, "every corner");
+    assert!(up(1.0, -1.95) < up(-1.0, -1.95), "less away from it");
+    assert!(up(1.0, -1.95) > 0.5, "curving up toward it");
+    for (x, z) in [(16.0, -1.95), (16.0, 12.0), (8.0, 6.0)] {
+        assert!(up(x, z).abs() < 1e-6, "the middle of the eaves and the rest stay");
+    }
+    let near = cottage_roof(|r| {
+        r.upsweep = 3.0;
+        r.upsweep_reach = Some(2.0);
+    });
+    assert!(
+        (near(1.0, -1.95) - plain(1.0, -1.95)).abs() < 1e-6,
+        "a shorter reach"
+    );
+}
+
+#[test]
+fn an_upswept_square_hip_rises_only_at_its_corners() {
+    // A square hip's grown outline has points along its edges too, where its faces meet them.
+    let roof = |upsweep: f64| {
+        let mut plan = plan("cottage");
+        let r = &mut plan.roofs[0];
+        r.style = "hip".into();
+        r.outline = vec![
+            vec![-7.0, -19.0],
+            vec![7.0, -19.0],
+            vec![7.0, -5.0],
+            vec![-7.0, -5.0],
+        ];
+        r.overhang = 4.0;
+        r.upsweep = upsweep;
+        r.upsweep_reach = Some(8.0);
+        let faces = build(&plan);
+        move |x: f64, z: f64| heights_at(&faces, &json!("thatch"), x, z)[0]
+    };
+    let (plain, swept) = (roof(0.0), roof(4.0));
+    assert!(
+        (swept(-10.9, -12.0) - plain(-10.9, -12.0)).abs() < 1e-6,
+        "the middle of an eave"
+    );
+    assert!(swept(-10.9, -22.9) - plain(-10.9, -22.9) > 3.5, "a corner");
+}
+
+#[test]
+fn an_upswept_hip_stays_closed_along_its_hips() {
+    let mut plan = plan("cottage");
+    plan.roofs[0].style = "hip".into();
+    plan.roofs[0].upsweep = 3.0;
+    let faces = build(&plan);
+    // Just off the hip from the corner, the two faces there meet at the same height.
+    for d in [0.5, 1.5, 3.0] {
+        let hits = heights_at(&faces, &json!("thatch"), -2.0 + d, -2.0 + d);
+        assert!(hits.len() >= 2, "{hits:?}");
+        assert!((hits[0] - hits[1]).abs() < 0.05, "{d}: {hits:?}");
+    }
+}
+
+#[test]
 fn a_sagging_ridge_dips_at_its_middle_and_its_eaves_stay() {
     let plain = cottage_roof(|_| {});
     let sagged = cottage_roof(|r| r.sag = 2.0);

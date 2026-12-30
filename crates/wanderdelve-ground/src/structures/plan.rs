@@ -266,6 +266,12 @@ pub struct StructureRoof {
     /// Degrees its kicked eaves slope at: less than its pitch turns them up, more rolls them down.
     #[serde(rename = "kickPitch")]
     pub kick_pitch: Option<f64>,
+    /// Feet its eaves rise at each outside corner, easing back to none over `upsweep_reach` ft
+    /// from it, as drawn.
+    pub upsweep: f64,
+    /// Feet from each corner its upsweep eases over: three times its overhang, 4 at least, if none.
+    #[serde(rename = "upsweepReach")]
+    pub upsweep_reach: Option<f64>,
     pub thickness: Option<f64>,
     pub edge: String,
     /// What it wears in place of its theme's roof, as a slab's surface is written.

@@ -1128,6 +1128,16 @@
           "maximum": 75,
           "description": "degrees its kicked eaves slope at: less than its pitch turns them up, more rolls them down; 15 if none"
         },
+        "upsweep": {
+          "type": "number",
+          "minimum": 0,
+          "description": "feet a gable's or hip's eaves rise at each outside corner, easing back to none over upsweepReach, as drawn"
+        },
+        "upsweepReach": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "feet from each corner its upsweep eases over; three times its overhang, 4 at least, if none"
+        },
         "thickness": {
           "$ref": "#/$defs/thickness"
         },
