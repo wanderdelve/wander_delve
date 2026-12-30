@@ -13,6 +13,8 @@ mod harm;
 #[cfg(test)]
 mod harm_tests;
 mod hireling;
+#[cfg(test)]
+mod hireling_tests;
 mod log;
 mod roles;
 #[cfg(test)]
@@ -41,7 +43,7 @@ mod walk_tests;
 
 pub use controls::Controls;
 pub use fight::Fight;
-pub use hireling::Hireling;
+pub use hireling::{Hireling, Order};
 pub use log::Log;
 pub use runner::{ClassOf, Conn, GroundOf, Runner, TICK};
 pub use state::{Lasting, State, distance};
