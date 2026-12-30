@@ -55,15 +55,21 @@ impl Game {
     }
 
     /// Takes a player whose next step, to `to`, goes into a portal through it, or stops it there if it
-    /// can't go. False for a step into none.
+    /// can't go. False for a step into none. A hireling's body is stopped at every portal: it comes
+    /// and goes with its leader.
     pub(super) fn walk_through(&mut self, id: i64, to: [f64; 3]) -> bool {
         let Some((key, from)) = self.player(id).map(|p| (p.continent.clone(), p.at)) else {
             return false;
         };
+        let hireling = super::hiring::is_hireling(id);
         let Some(into) = self.portal_between(&key, from, to) else {
             let world = self.world.clone();
             let mut to_stones = world.stone_portals.iter().filter(|j| j.end.is_in(&key));
             if let Some(j) = to_stones.find(|j| j.end.end.touches(from, to)) {
+                if hireling {
+                    self.stop_at_portal(id);
+                    return true;
+                }
                 if let Err(why) = self.out_by_stone(id, j) {
                     self.stop_at_portal(id);
                     self.answer(id, "error", &why);
@@ -77,6 +83,10 @@ impl Game {
             }
             return false;
         };
+        if hireling {
+            self.stop_at_portal(id);
+            return true;
+        }
         let through = match &into.out {
             Some((land, end)) if self.world.has_continent(land) => {
                 self.come_out(id, land, end);

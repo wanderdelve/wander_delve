@@ -78,6 +78,8 @@ pub struct Fight {
     pub cc: bool,
     pub tanks: Vec<i64>,
     pub marked: Vec<i64>,
+    /// The only characters it may fight, by id, when it's told: none at all for an empty list.
+    pub only: Option<Vec<i64>>,
     /// Whether the bot's group is resting, so it won't pull without them, as the sim says.
     pub waiting: bool,
     /// How many fights it's fled, and the seconds it's spent resting.
@@ -164,6 +166,7 @@ impl Fight {
             cc: false,
             tanks: Vec::new(),
             marked: Vec::new(),
+            only: None,
             waiting: false,
             fled: 0,
             rested: 0.0,
@@ -432,6 +435,11 @@ impl Fight {
     /// or the one named.
     pub(super) fn fights(&self, o: &Character) -> bool {
         if o.dead || o.untargetable {
+            return false;
+        }
+        if let Some(only) = &self.only
+            && !only.contains(&o.id)
+        {
             return false;
         }
         if !self.target.is_empty() {

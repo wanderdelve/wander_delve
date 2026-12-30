@@ -9,6 +9,7 @@ mod controls_tests;
 mod fight;
 #[cfg(test)]
 mod fight_tests;
+mod hireling;
 mod log;
 mod roles;
 #[cfg(test)]
@@ -34,6 +35,7 @@ mod walk_tests;
 
 pub use controls::Controls;
 pub use fight::Fight;
+pub use hireling::Hireling;
 pub use log::Log;
 pub use runner::{ClassOf, Conn, GroundOf, Runner, TICK};
 pub use state::{Lasting, State, distance};

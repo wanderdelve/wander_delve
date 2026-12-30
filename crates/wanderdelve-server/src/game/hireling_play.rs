@@ -1,0 +1,107 @@
+//! How hirelings play inside a dungeon, by general rules and no scripting for particular
+//! dungeons or bosses. Each plays its specialization's lean rotation, by its role. None starts a
+//! fight: out of one, each follows its leader. Once anyone in the party is fighting, every
+//! hireling is. Its target is the leader's attack order, or else the lowest of the numbered
+//! marks; with neither, tanks and damage dealers fight nothing, and healers still heal.
+
+use std::sync::Arc;
+
+use serde_json::json;
+use wanderdelve_bots::{Fight, Hireling, Strategy};
+use wanderdelve_world::hirelings::Entry;
+
+use super::Game;
+use super::hireling_bodies::follow;
+use super::marks::ATTACK;
+
+/// The rotation a hireling plays.
+pub const HIRELING_ROTATION: &str = "lean";
+/// How far off a hireling notices what it's to fight, in feet.
+const NOTICE_FT: f64 = 120.0;
+
+impl Game {
+    /// The bot that plays hireling `e`, following the character called `leader`.
+    pub(super) fn hireling_strategy(&self, e: &Entry, leader: String) -> Box<dyn Strategy> {
+        let spec = self.world.class(&e.class).and_then(|c| {
+            c.specializations
+                .iter()
+                .find(|s| s.id == e.specialization)
+                .cloned()
+        });
+        let role = spec.as_ref().map(|s| s.role.clone()).unwrap_or_default();
+        let config = json!({"role": role, "notice_feet": NOTICE_FT});
+        let mut fight = Fight::new(config.as_object().expect("an object")).expect("a fight's config");
+        fight.rotation = spec
+            .as_ref()
+            .and_then(|s| s.rotation(HIRELING_ROTATION))
+            .map(|r| Arc::new(r.clone()));
+        Box::new(Hireling::new(fight, follow(leader)))
+    }
+
+    /// Tells each hireling's bot whom it follows, whether its party's fighting, what it's to
+    /// fight, and who its party's tanks are.
+    pub(super) fn direct_hirelings(&mut self) {
+        let now = self.time();
+        let parties: Vec<_> = self
+            .combat
+            .state
+            .parties
+            .list
+            .iter()
+            .filter(|(_, pt)| pt.hirelings.iter().any(|h| self.bodies.contains_key(&h.id)))
+            .map(|(n, pt)| (*n, pt.clone()))
+            .collect();
+        for (n, pt) in parties {
+            let everyone = pt
+                .members
+                .iter()
+                .map(|m| m.0)
+                .chain(pt.hirelings.iter().map(|h| h.id));
+            let engaged = everyone
+                .into_iter()
+                .any(|id| self.combat.get(id).is_some() && self.combat.in_combat(id, now));
+            let target = self.party_target(n);
+            let tanks: Vec<i64> = pt
+                .hirelings
+                .iter()
+                .filter(|h| self.bodies.contains_key(&h.id) && self.role_of(&h.entry) == "tank")
+                .map(|h| h.id)
+                .collect();
+            let leader = self.player(pt.leader).map(|p| p.name.clone()).unwrap_or_default();
+            for h in &pt.hirelings {
+                let Some(hireling) = self
+                    .bodies
+                    .get_mut(&h.id)
+                    .and_then(|b| b.runner.strategy.hireling())
+                else {
+                    continue;
+                };
+                hireling.engaged = engaged;
+                hireling.target = target;
+                hireling.follow.target = leader.clone();
+                hireling.fight.tanks = tanks.clone();
+            }
+        }
+    }
+
+    /// What party `n`'s hirelings are to fight: its leader's attack order, or else the lowest of
+    /// its numbered marks, on a mob.
+    fn party_target(&self, n: i64) -> Option<i64> {
+        let marks = self.party_marks(n);
+        let on_mob = |t: &i64| *t < 0;
+        marks.get(ATTACK).copied().filter(on_mob).or_else(|| {
+            (1..=9)
+                .filter_map(|k| marks.get(&k.to_string()).copied())
+                .find(on_mob)
+        })
+    }
+
+    /// The role of hireling `e`'s specialization: tank, healer or damage.
+    fn role_of(&self, e: &Entry) -> String {
+        self.world
+            .class(&e.class)
+            .and_then(|c| c.specializations.iter().find(|s| s.id == e.specialization))
+            .map(|s| s.role.clone())
+            .unwrap_or_default()
+    }
+}

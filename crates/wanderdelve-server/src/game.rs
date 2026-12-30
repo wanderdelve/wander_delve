@@ -68,7 +68,10 @@ mod mail;
 pub(crate) use mail::LIFETIME as LETTER_LIFETIME;
 mod hireling_bodies;
 #[cfg(test)]
-mod hireling_bodies_tests;
+pub(crate) mod hireling_bodies_tests;
+mod hireling_play;
+#[cfg(test)]
+mod hireling_play_tests;
 mod hiring;
 #[cfg(test)]
 mod hiring_tests;

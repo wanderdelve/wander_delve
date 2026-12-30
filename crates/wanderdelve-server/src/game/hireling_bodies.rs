@@ -3,13 +3,14 @@
 //! the copy, the hireling leaves the party, or the party ends. A body is a character as a
 //! player's is, at its leader's level and wearing on-level uncommon gear, with no connection or
 //! save of its own. A bot plays it inside the game (`wanderdelve_bots`), hearing what the game
-//! sends it and sending what it does, as a player's client would. For now it follows its leader.
+//! sends it and sending what it does, as a player's client would, as `hireling_play` directs it.
 
 use std::sync::Arc;
 
 use serde_json::Value;
 use tokio::sync::mpsc as tmpsc;
-use wanderdelve_bots::{Conn, Follow, Runner, Strategy};
+use wanderdelve_bots::{Conn, Follow, Runner};
+use wanderdelve_combat::CombatState;
 use wanderdelve_combat::typical::{Typical, typical_gear};
 use wanderdelve_nav::NavGround;
 use wanderdelve_protocol::messages::ClientMessage;
@@ -29,13 +30,12 @@ pub const FOLLOWS_WITHIN_FT: f64 = 10.0;
 /// How far off a hireling still sees its leader to follow them, in feet.
 const FOLLOWS_FROM_FT: f64 = 5000.0;
 
-/// A hireling's body: its session in the game, what the game sends it, the bot that plays it,
-/// and the leader it follows, by id.
+/// A hireling's body: its session in the game, what the game sends it, and the bot that plays
+/// it.
 pub(crate) struct Body {
     pub session: u64,
     pub rx: tmpsc::Receiver<Out>,
     pub runner: Runner,
-    pub leader: i64,
 }
 
 /// A body's connection to the game: what's been sent it, and what it sends, kept for the game
@@ -100,22 +100,11 @@ impl Game {
             self.remove_body(id);
         }
         for (h, leader, continent, at) in wanted {
-            let follows = self.bodies.get(&h.id).map(|b| b.leader);
-            match follows {
-                Some(was) if was != leader => {
-                    let name = self.player(leader).map(|p| p.name.clone()).unwrap_or_default();
-                    if let Some(body) = self.bodies.get_mut(&h.id) {
-                        body.leader = leader;
-                        body.runner.strategy = follow(name);
-                    }
-                }
-                Some(_) => {}
-                None if self.no_room(&continent, h.id).is_none() => {
-                    self.make_body(&h, leader, &continent, at);
-                }
-                None => {}
+            if !self.bodies.contains_key(&h.id) && self.no_room(&continent, h.id).is_none() {
+                self.make_body(&h, leader, &continent, at);
             }
         }
+        self.direct_hirelings();
         self.play_hirelings();
     }
 
@@ -144,7 +133,8 @@ impl Game {
     fn make_body(&mut self, h: &Hired, leader: i64, continent: &str, at: [f64; 3]) {
         let level = self.player(leader).map_or(1, |p| p.level.max(1));
         let e = &h.entry;
-        let spot = self.arriving(continent, at[0], at[2], COMES_IN_WITHIN_FT);
+        // Beside the leader, on the floor they stand on.
+        let spot = self.combat.state.arrival(continent, at, COMES_IN_WITHIN_FT);
         let c = Character {
             id: h.id,
             name: e.name.clone(),
@@ -174,7 +164,7 @@ impl Game {
         }
         let (out, rx) = tmpsc::channel(SEND_QUEUE * 64);
         let leader_name = self.player(leader).map(|p| p.name.clone()).unwrap_or_default();
-        let mut runner = Runner::new(follow(leader_name));
+        let mut runner = Runner::new(self.hireling_strategy(&h.entry, leader_name));
         let ground: Option<Arc<dyn NavGround>> = self
             .grounds()
             .get(continent)
@@ -184,12 +174,7 @@ impl Game {
         runner.class = Box::new(move |id| classes.iter().find(|c| c.id == id).cloned());
         match self.enter(c, out) {
             Ok(session) => {
-                let body = Body {
-                    session,
-                    rx,
-                    runner,
-                    leader,
-                };
+                let body = Body { session, rx, runner };
                 self.bodies.insert(h.id, body);
             }
             Err(why) => {
@@ -215,11 +200,11 @@ impl Game {
     }
 }
 
-/// A bot that follows the character called `leader`.
-fn follow(leader: String) -> Box<dyn Strategy> {
-    Box::new(Follow {
+/// A bot that follows the character called `leader`, as a hireling does between fights.
+pub(super) fn follow(leader: String) -> Follow {
+    Follow {
         target: leader,
         notice: FOLLOWS_FROM_FT,
         stop: FOLLOWS_WITHIN_FT,
-    })
+    }
 }

@@ -16,6 +16,11 @@ pub trait Strategy: Send {
     fn fight(&mut self) -> Option<&mut super::fight::Fight> {
         None
     }
+
+    /// The hireling strategy, when this is one, for the game to direct.
+    fn hireling(&mut self) -> Option<&mut super::hireling::Hireling> {
+        None
+    }
 }
 
 /// A strategy's config that doesn't make sense.

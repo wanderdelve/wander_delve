@@ -15,13 +15,16 @@ fn cellar_for(players: i64) -> Cellar {
     cellar_timed(players, None)
 }
 
-/// The cellar as `cellar_for` has it, on the clock `clock`.
-fn cellar_timed(players: i64, clock: Option<super::Clock>) -> Cellar {
+/// The cellar as `cellar_for` has it, on the clock `clock`. Each specialization's lean rotation
+/// jabs.
+pub(super) fn cellar_timed(players: i64, clock: Option<super::Clock>) -> Cellar {
     let frost = FROST.replacen(
         r#""primaryStats": ["intellect"],"#,
         r#""primaryStats": ["intellect"], "specializations": [
-            {"id": "ward", "name": "Ward", "role": "tank"},
-            {"id": "rime", "name": "Rime", "role": "damage"}],"#,
+            {"id": "ward", "name": "Ward", "role": "tank",
+             "rotations": [{"name": "lean", "for": "tanking", "lists": {"main": [{"use": "jab"}]}}]},
+            {"id": "rime", "name": "Rime", "role": "damage",
+             "rotations": [{"name": "lean", "lists": {"main": [{"use": "jab"}]}}]}],"#,
         1,
     );
     cellar_changed(clock, |p| {
@@ -31,7 +34,7 @@ fn cellar_timed(players: i64, clock: Option<super::Clock>) -> Cellar {
 }
 
 /// Has player `id` hire a frost caster called `name`, as a Tavern would give it.
-fn hire(game: &mut Game, id: i64, place: usize, name: &str) -> i64 {
+pub(super) fn hire(game: &mut Game, id: i64, place: usize, name: &str) -> i64 {
     let entry = Entry {
         place,
         name: name.into(),
@@ -163,9 +166,14 @@ fn a_hireling_follows_its_leader_round_the_dungeon() {
     let _ada = play(game, 1, "Ada");
     let h = hire(game, 1, 4, "Wren Marsh");
     go_in(game, 1).unwrap();
-    game.tick();
+    // Out on the copy's ground, out of the goblins' sight.
     let key = place(game, 1);
-    game.put(1, &key, [112.0, 10.0, 106.0], 0.0);
+    let far = game.standing(&key, 600.0, 600.0);
+    game.put(1, &key, far, 0.0);
+    game.settle();
+    game.tick();
+    let further = game.standing(&key, 640.0, 610.0);
+    game.put(1, &key, further, 0.0);
     game.settle();
     assert!(apart(game, 1, h) > 15.0, "Ada's walked off");
     for _ in 0..100 {
@@ -218,4 +226,20 @@ fn measure_what_hirelings_cost() {
         ticks / 600,
         bots / 600
     );
+}
+
+#[test]
+fn a_hireling_never_walks_out_through_a_portal() {
+    let mut cellar = cellar_for(3);
+    let game = &mut cellar.game;
+    let _ada = play(game, 1, "Ada");
+    let h = hire(game, 1, 4, "Wren Marsh");
+    go_in(game, 1).unwrap();
+    game.tick();
+    let key = place(game, 1);
+    // Just inside the way out, and a step across it.
+    game.put(h, &key, [116.0, 10.0, 128.0], 0.0);
+    game.settle();
+    assert!(game.walk_through(h, [116.0, 10.0, 134.0]), "it's stopped there");
+    assert_eq!(place(game, h), key);
 }

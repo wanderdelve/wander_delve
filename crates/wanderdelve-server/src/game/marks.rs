@@ -66,6 +66,11 @@ impl Game {
         Ok(())
     }
 
+    /// The marks party `n` shares, each with its target, by mark.
+    pub(super) fn party_marks(&self, n: i64) -> BTreeMap<String, i64> {
+        self.marks.sets.get(&n).cloned().unwrap_or_default()
+    }
+
     /// Whether `target` is there and alive, to be marked.
     fn markable(&self, target: i64) -> bool {
         let Some(u) = self.combat.get(target) else {
