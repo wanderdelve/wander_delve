@@ -278,7 +278,23 @@ fn a_models_paints_carry_the_marks_a_body_draws_and_the_area_it_goes_plain_in() 
 }
 
 #[test]
-fn a_person_put_back_together_from_their_model_is_the_person_built() {
+fn a_man_put_back_together_from_his_model_is_the_man_built() {
+    put_back_together("male");
+}
+
+#[test]
+fn an_androgynous_person_put_back_together_from_their_model_is_the_person_built() {
+    put_back_together("andro");
+}
+
+#[test]
+fn a_woman_put_back_together_from_her_model_is_the_woman_built() {
+    put_back_together("female");
+}
+
+/// A person of `body_type` put back together from their model, worn and plain, is the person
+/// built, part by part.
+fn put_back_together(body_type: &str) {
     let picked = [
         ("hair", "long"),
         ("ears", "pointed"),
@@ -301,65 +317,63 @@ fn a_person_put_back_together_from_their_model_is_the_person_built() {
         .filter(|c| picked.contains(&(c.key.as_str(), c.value.as_str())))
         .collect();
     let bodies = sample_bodies();
-    for body_type in ["male", "andro", "female"] {
-        let model = read(&write(&export_person(body_type, &some, None))).unwrap();
-        // Wear's picked by where a face is, so worn pieces come back as built where the model's
-        // corners are the builder's own: at its plain sliders.
-        for (sliders, worn) in [
-            (json!({}), true),
-            (json!({"build": 0.2, "legs": 0.9, "jaw": 0.0, "head": 0.7}), false),
-        ] {
-            let mut raw = json!({"body": "humanoid", "bodyType": body_type, "hair": "long", "ears": "pointed",
-                "nose": "broad", "jewelry": ["crown"], "expression": "smile", "lips": "full",
-                "colors": {"skin": "#c08060", "hair": "#402010", "primary": "#8080c0", "secondary": "#604020"},
-                "armor": {"chest": {"type": "plate", "colors": ["#808080", "#404040"]},
-                          "feet": {"type": "leather", "colors": ["#808080", "#404040"]},
-                          "legs": {"type": "cloth", "style": "tattered", "colors": ["#808080", "#404040"]},
-                          "hands": {"type": "chain", "style": "savage", "colors": ["#808080", "#404040"]}}});
-            // A coif, covering the hair and the crown.
-            if !worn {
-                for slot in ["legs", "hands"] {
-                    raw["armor"][slot]["style"] = json!("fine");
-                }
-                raw["armor"]["head"] = json!({"type": "chain", "colors": ["#808080", "#404040"]});
+    let model = read(&write(&export_person(body_type, &some, None))).unwrap();
+    // Wear's picked by where a face is, so worn pieces come back as built where the model's
+    // corners are the builder's own: at its plain sliders.
+    for (sliders, worn) in [
+        (json!({}), true),
+        (json!({"build": 0.2, "legs": 0.9, "jaw": 0.0, "head": 0.7}), false),
+    ] {
+        let mut raw = json!({"body": "humanoid", "bodyType": body_type, "hair": "long", "ears": "pointed",
+            "nose": "broad", "jewelry": ["crown"], "expression": "smile", "lips": "full",
+            "colors": {"skin": "#c08060", "hair": "#402010", "primary": "#8080c0", "secondary": "#604020"},
+            "armor": {"chest": {"type": "plate", "colors": ["#808080", "#404040"]},
+                      "feet": {"type": "leather", "colors": ["#808080", "#404040"]},
+                      "legs": {"type": "cloth", "style": "tattered", "colors": ["#808080", "#404040"]},
+                      "hands": {"type": "chain", "style": "savage", "colors": ["#808080", "#404040"]}}});
+        // A coif, covering the hair and the crown.
+        if !worn {
+            for slot in ["legs", "hands"] {
+                raw["armor"][slot]["style"] = json!("fine");
             }
-            for (k, v) in sliders.as_object().unwrap() {
-                raw[k] = v.clone();
+            raw["armor"]["head"] = json!({"type": "chain", "colors": ["#808080", "#404040"]});
+        }
+        for (k, v) in sliders.as_object().unwrap() {
+            raw[k] = v.clone();
+        }
+        let look = Look::from_value(&raw);
+        let got = super::assemble::put_together(&model, &look, &bodies);
+        let want = super::export::person_as(&raw, false, false);
+        // Each part's corners, where they are and their colors, by the part's name.
+        let by_part = |m: &super::body::BodyMesh| {
+            let mut out: BTreeMap<String, (Vec<f32>, Vec<f32>)> = BTreeMap::new();
+            for c in 0..m.parts.len() {
+                let e = out.entry(m.part_names[m.parts[c] as usize].clone()).or_default();
+                e.0.extend_from_slice(&m.positions[c * 3..c * 3 + 3]);
+                e.1.extend_from_slice(&m.colors[c * 3..c * 3 + 3]);
             }
-            let look = Look::from_value(&raw);
-            let got = super::assemble::put_together(&model, &look, &bodies);
-            let want = super::export::person_as(&raw, false, false);
-            // Each part's corners, where they are and their colors, by the part's name.
-            let by_part = |m: &super::body::BodyMesh| {
-                let mut out: BTreeMap<String, (Vec<f32>, Vec<f32>)> = BTreeMap::new();
-                for c in 0..m.parts.len() {
-                    let e = out.entry(m.part_names[m.parts[c] as usize].clone()).or_default();
-                    e.0.extend_from_slice(&m.positions[c * 3..c * 3 + 3]);
-                    e.1.extend_from_slice(&m.colors[c * 3..c * 3 + 3]);
-                }
-                out
-            };
-            let (got, want) = (by_part(&got), by_part(&want));
-            assert_eq!(
-                got.keys().collect::<Vec<_>>(),
-                want.keys().collect::<Vec<_>>(),
-                "{body_type} {sliders}"
+            out
+        };
+        let (got, want) = (by_part(&got), by_part(&want));
+        assert_eq!(
+            got.keys().collect::<Vec<_>>(),
+            want.keys().collect::<Vec<_>>(),
+            "{body_type} {sliders}"
+        );
+        for (name, (at, colors)) in &want {
+            let (got_at, got_colors) = &got[name];
+            assert_eq!(got_at.len(), at.len(), "{body_type} {sliders} {name}");
+            let off = crate::testing::off_by(got_at, at);
+            assert!(off < 0.05, "{body_type} {sliders} {name}: off by {off} ft");
+            let colored = got_colors
+                .iter()
+                .zip(colors)
+                .map(|(a, b)| (a - b).abs())
+                .fold(0.0, f32::max);
+            assert!(
+                colored < 1e-3,
+                "{body_type} {sliders} {name}: colored off by {colored}"
             );
-            for (name, (at, colors)) in &want {
-                let (got_at, got_colors) = &got[name];
-                assert_eq!(got_at.len(), at.len(), "{body_type} {sliders} {name}");
-                let off = crate::testing::off_by(got_at, at);
-                assert!(off < 0.05, "{body_type} {sliders} {name}: off by {off} ft");
-                let colored = got_colors
-                    .iter()
-                    .zip(colors)
-                    .map(|(a, b)| (a - b).abs())
-                    .fold(0.0, f32::max);
-                assert!(
-                    colored < 1e-3,
-                    "{body_type} {sliders} {name}: colored off by {colored}"
-                );
-            }
         }
     }
 }
@@ -515,6 +529,16 @@ fn cultists_put_together_from_a_model_of_their_trappings_are_shaped_and_painted_
         None,
     )))
     .unwrap();
+    // A robe hangs whole where a leg's gone, which the model says rather than holding the robe
+    // again for each that's worn with a stilt.
+    let options: Vec<&serde_json::Value> = model.extras["options"].as_array().unwrap().iter().collect();
+    let stilted = options
+        .iter()
+        .find(|o| o["value"] == "cloth+stilt-leg")
+        .expect("a robe worn with a stilt");
+    assert_eq!(stilted["keeps"], json!(["armor:chest"]));
+    assert_eq!(stilted["parts"], json!([]));
+    assert!(!options.iter().any(|o| o["value"] == "cloth+habit+stilt-leg"));
     let bodies = super::recipe_tests::sample_bodies();
     for (name, trappings) in CULT {
         for build in [0.5, 0.9] {
