@@ -7,6 +7,7 @@
 //! them over. When a party's players have all gone, its hirelings stay kept with the last
 //! leader, and come back with them, in a party of their own.
 
+use wanderdelve_bots::Order;
 use wanderdelve_protocol::messages::{PartyStatusFromServer, ServerMessage};
 use wanderdelve_saves::KeptHired;
 use wanderdelve_world::creatures::Placed;
@@ -34,6 +35,27 @@ pub struct Hired {
     pub entry: Entry,
     /// The symbol it keeps crowd-controlled, its own in its party.
     pub holds: String,
+    /// What its leader has it do (hireling_orders.rs).
+    pub order: Order,
+    /// The mob its leader told it to attack, or 0 for the party's target.
+    pub attack: i64,
+    /// Its body lay dead when its party was last told.
+    pub dead: bool,
+}
+
+impl Hired {
+    /// It, new to its party, keeping symbol `holds`.
+    fn new(id: i64, tavern: String, entry: Entry, holds: String) -> Hired {
+        Hired {
+            id,
+            tavern,
+            entry,
+            holds,
+            order: Order::Follow,
+            attack: 0,
+            dead: false,
+        }
+    }
 }
 
 impl Game {
@@ -100,12 +122,7 @@ impl Game {
         self.combat.state.parties.of.insert(hid, n);
         let pt = self.combat.state.parties.list.get_mut(&n).expect("the party");
         let holds = free_symbol(pt);
-        pt.hirelings.push(Hired {
-            id: hid,
-            tavern,
-            entry,
-            holds,
-        });
+        pt.hirelings.push(Hired::new(hid, tavern, entry, holds));
         let pt = pt.clone();
         for o in self.online(&pt) {
             self.answer(o, "status", &format!("{name} joins the party."));
@@ -185,12 +202,7 @@ impl Game {
             self.combat.state.parties.of.insert(hid, n);
             let pt = self.combat.state.parties.list.get_mut(&n).expect("the party");
             let holds = free_symbol(pt);
-            pt.hirelings.push(Hired {
-                id: hid,
-                tavern,
-                entry,
-                holds,
-            });
+            pt.hirelings.push(Hired::new(hid, tavern, entry, holds));
         }
         self.keep_hired(n);
         self.parties_changed(n);

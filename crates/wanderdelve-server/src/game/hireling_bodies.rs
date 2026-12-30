@@ -107,6 +107,7 @@ impl Game {
                 self.make_body(&h, leader, &continent, at);
             }
         }
+        self.keep_hireling_orders();
         self.direct_hirelings();
         self.play_hirelings();
     }

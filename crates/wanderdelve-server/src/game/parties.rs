@@ -11,6 +11,7 @@
 //! changes.
 
 use std::collections::BTreeMap;
+use wanderdelve_bots::Order;
 
 use wanderdelve_protocol::messages::{
     PartyFromServer, PartyInviteFromServer, PartyMember, PartyResource, PartyStatusFromServer, ServerMessage,
@@ -125,12 +126,27 @@ impl Game {
                     online: self.social.players.contains_key(id),
                     ..PartyMember::default()
                 })
-                .chain(pt.hirelings.iter().map(|h| PartyMember {
-                    id: h.id,
-                    name: h.entry.name.clone(),
-                    online: true,
-                    hireling: true,
-                    holds: h.holds.clone(),
+                .chain(pt.hirelings.iter().map(|h| {
+                    PartyMember {
+                        id: h.id,
+                        name: h.entry.name.clone(),
+                        online: true,
+                        hireling: true,
+                        holds: h.holds.clone(),
+                        order: match &h.order {
+                            Order::Follow => "",
+                            Order::Stop => "stop",
+                            Order::Spot(_) => "goThere",
+                            Order::Use { .. } => "use",
+                        }
+                        .into(),
+                        attacking: h.attack,
+                        revive_cost: if h.dead {
+                            self.hireling_revive_cost(h.id)
+                        } else {
+                            0
+                        },
+                    }
                 }))
                 .collect(),
             loot: pt.loot_rule.clone(),

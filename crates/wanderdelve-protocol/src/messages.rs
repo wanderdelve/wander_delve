@@ -2091,6 +2091,29 @@ pub struct DismissFromClient {
     pub id: i64,
 }
 
+/// `client.hireling`: You order hireling `id` in the party you lead. follow: it follows you again. stop: it
+/// stands where it is and fights nothing. goThere: it goes to `spot` and waits there, fighting from it. use:
+/// it goes to the object `key`, standing at `spot`, uses it once and waits by it. attack: it attacks mob
+/// `target`, whatever the marks say, or with target 0 goes back to the party's. cc: its symbol goes over mob
+/// `target`, which it keeps crowd-controlled. revive: dead in the dungeon you're in, it's brought back for
+/// coin
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct HirelingFromClient {
+    #[serde(default)]
+    pub id: i64,
+    #[serde(default)]
+    pub order: String,
+    /// where goThere sends it, or where the object use names stands
+    #[serde(default)]
+    pub spot: [f64; 3],
+    /// the object use has it use, as useObject names it
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub key: String,
+    /// the mob attack or cc picks
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub target: i64,
+}
+
 /// `server.dialogue`: The placed object `object` you're dealing with shows you its quests, with `npc` 0. Play
 /// walks an NPC's talk itself, from its `talk`, so `text` and `choices` are empty
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -3159,6 +3182,15 @@ pub struct PartyMember {
     /// party; "" for none
     #[serde(default, skip_serializing_if = "is_default")]
     pub holds: String,
+    /// for a hireling, what its leader has it do: stop, goThere or use; "" while it follows
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub order: String,
+    /// for a hireling, the mob its leader told it to attack, or 0 for the party's target
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub attacking: i64,
+    /// for a dead hireling, what reviving it costs in copper; 0 while it's alive
+    #[serde(default, rename = "reviveCost", skip_serializing_if = "is_default")]
+    pub revive_cost: i64,
 }
 
 /// `server.party`: Your party: on entering, and whenever who's in it, who's online or who leads changes. No
@@ -3856,6 +3888,8 @@ pub enum ClientMessage {
     Hire(HireFromClient),
     #[serde(rename = "dismiss")]
     Dismiss(DismissFromClient),
+    #[serde(rename = "hireling")]
+    Hireling(HirelingFromClient),
     #[serde(rename = "buy")]
     Buy(BuyFromClient),
     #[serde(rename = "repair")]

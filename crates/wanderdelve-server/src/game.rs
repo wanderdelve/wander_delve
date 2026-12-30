@@ -69,6 +69,9 @@ pub(crate) use mail::LIFETIME as LETTER_LIFETIME;
 mod hireling_bodies;
 #[cfg(test)]
 pub(crate) mod hireling_bodies_tests;
+mod hireling_orders;
+#[cfg(test)]
+mod hireling_orders_tests;
 mod hireling_play;
 #[cfg(test)]
 mod hireling_play_tests;
@@ -1059,6 +1062,11 @@ impl Game {
             ClientMessage::Hire(m) => self.hire(id, m.npc, m.place),
             ClientMessage::Dismiss(m) => {
                 if let Err(why) = self.dismiss(id, m.id) {
+                    self.answer(id, "error", &why);
+                }
+            }
+            ClientMessage::Hireling(m) => {
+                if let Err(why) = self.order_hireling(id, &m) {
                     self.answer(id, "error", &why);
                 }
             }

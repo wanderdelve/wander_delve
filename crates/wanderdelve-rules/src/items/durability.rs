@@ -69,17 +69,32 @@ fn repair_quality(quality: &str) -> Option<f64> {
     }
 }
 
+/// How much durability a death wears off a full set of common gear, in points.
+const DEATH_WEAR_POINTS: f64 = 60.0;
+
+/// What a point of durability costs to repair on common gear for `level`, in copper: on a curve
+/// through about 75 copper a point at level 70.
+fn repair_per_point(level: f64) -> f64 {
+    75.0 * gomath::pow(level / 70.0, 2.5)
+}
+
 /// What it costs, in copper, to mend the durability gear has lost: by the point, on a curve through
 /// about 75 copper a point on gear for level 70, times more for rare and epic.
 pub fn repair_cost(it: &Item, e: &Entry) -> i64 {
     if e.worn <= 0 || durability(it) == 0 {
         return 0;
     }
-    let mut per = 75.0 * gomath::pow(level_of(it.item_level.max(ITEM_LEVELS_PER_LEVEL)) / 70.0, 2.5);
+    let mut per = repair_per_point(level_of(it.item_level.max(ITEM_LEVELS_PER_LEVEL)));
     if let Some(q) = repair_quality(&it.quality) {
         per *= q;
     }
     ((per * e.worn as f64).ceil() as i64).max(1)
+}
+
+/// What reviving a hireling of `level` costs, in copper: what a death costs a player of its level
+/// in repairs.
+pub fn revive_cost(level: i64) -> i64 {
+    ((repair_per_point(level.max(1) as f64) * DEATH_WEAR_POINTS).ceil() as i64).max(1)
 }
 
 #[cfg(test)]
@@ -184,5 +199,17 @@ mod tests {
             },
         ];
         assert_eq!(sum(&gear).stats["stamina"], 5.0, "stamina with the legs broken");
+    }
+
+    #[test]
+    fn a_hireling_s_revive_costs_what_a_death_costs_in_repairs_at_its_level() {
+        let costs: Vec<i64> = [10, 20, 40, 70].map(revive_cost).to_vec();
+        assert_eq!(costs[3], 4500, "60 points at 75 copper");
+        assert!(
+            (30..=40).contains(&costs[0]) && (150..=250).contains(&costs[1]),
+            "{costs:?}"
+        );
+        assert!(costs.windows(2).all(|w| w[0] < w[1]), "{costs:?}");
+        assert_eq!(revive_cost(0), revive_cost(1));
     }
 }

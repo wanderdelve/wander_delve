@@ -1,0 +1,155 @@
+//! The leader's orders to a hireling, in the test cellar (`hireling_play_tests`): whom to attack,
+//! to stop, where to go, what to hold, and reviving it.
+
+use wanderdelve_bots::Order;
+use wanderdelve_combat::death::KeptDeath;
+use wanderdelve_protocol::messages::HirelingFromClient;
+
+use super::Game;
+use super::copies_tests::place;
+use super::hireling_play_tests::{hit, party, pull, run};
+use super::hiring::Hired;
+
+fn order(
+    game: &mut Game,
+    by: i64,
+    id: i64,
+    order: &str,
+    f: impl FnOnce(&mut HirelingFromClient),
+) -> Result<(), String> {
+    let mut m = HirelingFromClient {
+        id,
+        order: order.into(),
+        ..HirelingFromClient::default()
+    };
+    f(&mut m);
+    game.order_hireling(by, &m)
+}
+
+fn hired(game: &Game, id: i64) -> Hired {
+    game.party(1)
+        .unwrap()
+        .hirelings
+        .iter()
+        .find(|h| h.id == id)
+        .unwrap()
+        .clone()
+}
+
+/// What hireling `id`'s bot has as its order and whom it's to attack.
+fn bot(game: &mut Game, id: i64) -> (Order, Option<i64>) {
+    let h = game
+        .bodies
+        .get_mut(&id)
+        .and_then(|b| b.runner.strategy.hireling())
+        .unwrap();
+    (h.order.clone(), h.attack)
+}
+
+#[test]
+fn told_whom_to_attack_a_hireling_starts_the_fight_and_its_order_ends_with_its_target() {
+    let (mut cellar, clock, wren, goblins) = party();
+    let game = &mut cellar.game;
+    let key = place(game, 1);
+    game.put(wren, &key, [118.0, 10.0, 124.0], 0.0);
+    game.settle();
+    order(game, 1, wren, "attack", |m| m.target = goblins[0]).unwrap();
+    run(game, &clock, 5.0);
+    assert_eq!(bot(game, wren).1, Some(goblins[0]));
+    assert!(hit(game, goblins[0], wren), "it pulls");
+    game.combat.remove(goblins[0]);
+    run(game, &clock, 0.2);
+    assert_eq!(hired(game, wren).attack, 0, "its target is gone");
+    assert_eq!(bot(game, wren).1, None);
+}
+
+#[test]
+fn stopped_a_hireling_fights_nothing_till_it_follows_again() {
+    let (mut cellar, clock, wren, goblins) = party();
+    let game = &mut cellar.game;
+    game.mark(1, goblins[0], "attack");
+    order(game, 1, wren, "stop", |_| {}).unwrap();
+    pull(game);
+    run(game, &clock, 5.0);
+    assert!(
+        goblins.iter().all(|g| !hit(game, *g, wren)),
+        "it holds out of the fight"
+    );
+    assert_eq!(bot(game, wren).0, Order::Stop);
+    order(game, 1, wren, "follow", |_| {}).unwrap();
+    run(game, &clock, 5.0);
+    assert!(hit(game, goblins[0], wren), "let go, it fights");
+}
+
+#[test]
+fn sent_somewhere_or_to_use_something_its_bot_has_it_and_the_party_sees_which() {
+    let (mut cellar, clock, wren, _) = party();
+    let game = &mut cellar.game;
+    order(game, 1, wren, "goThere", |m| m.spot = [580.0, 10.0, 590.0]).unwrap();
+    run(game, &clock, 0.2);
+    assert_eq!(bot(game, wren).0, Order::Spot([580.0, 10.0, 590.0]));
+    assert_eq!(hired(game, wren).order, Order::Spot([580.0, 10.0, 590.0]));
+    order(game, 1, wren, "use", |m| {
+        m.key = "lever".into();
+        m.spot = [500.0, 10.0, 500.0];
+    })
+    .unwrap();
+    run(game, &clock, 0.2);
+    let used = Order::Use {
+        key: "lever".into(),
+        at: [500.0, 10.0, 500.0],
+    };
+    assert_eq!(bot(game, wren).0, used);
+    assert!(
+        order(game, 1, wren, "use", |m| m.spot = [1.0; 3]).is_err(),
+        "use what?"
+    );
+}
+
+#[test]
+fn cc_that_puts_the_hirelings_symbol_over_its_target() {
+    let (mut cellar, _clock, wren, goblins) = party();
+    let game = &mut cellar.game;
+    let holds = hired(game, wren).holds;
+    order(game, 1, wren, "cc", |m| m.target = goblins[2]).unwrap();
+    let n = game.party_number(1).unwrap();
+    assert_eq!(game.party_marks(n).get(&holds), Some(&goblins[2]));
+    assert!(
+        order(game, 1, wren, "cc", |m| m.target = 1).is_err(),
+        "only a mob"
+    );
+}
+
+#[test]
+fn only_the_leader_orders_and_only_their_own_hirelings() {
+    let (mut cellar, _clock, wren, _) = party();
+    let game = &mut cellar.game;
+    assert!(order(game, 2, wren, "stop", |_| {}).is_err());
+    assert!(order(game, 1, wren + 1, "stop", |_| {}).is_err());
+    assert!(order(game, 1, wren, "dance", |_| {}).is_err());
+}
+
+#[test]
+fn a_dead_hireling_is_revived_where_it_lies_for_what_a_death_costs_in_repairs() {
+    let (mut cellar, clock, wren, _) = party();
+    let game = &mut cellar.game;
+    assert!(order(game, 1, wren, "revive", |_| {}).is_err(), "it isn't dead");
+    let now = game.time();
+    let dead = KeptDeath {
+        state: "dead".into(),
+        died_at: now,
+        corpse: None,
+    };
+    game.combat.restore_death(wren, Some(&dead), now);
+    run(game, &clock, 0.2);
+    assert!(hired(game, wren).dead);
+    let cost = game.hireling_revive_cost(wren);
+    assert!(cost > 0);
+    assert!(order(game, 1, wren, "revive", |_| {}).is_err(), "Ada has no coin");
+    game.combat.add_gold(1, cost + 5);
+    order(game, 1, wren, "revive", |_| {}).unwrap();
+    assert!(!game.combat.fallen(wren));
+    assert_eq!(game.combat.bags(1).gold, 5);
+    run(game, &clock, 0.2);
+    assert!(!hired(game, wren).dead);
+}

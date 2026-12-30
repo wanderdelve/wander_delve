@@ -19,7 +19,7 @@ fn timed() -> (Cellar, Arc<AtomicU64>) {
 }
 
 /// Steps the game `secs` seconds on, a tenth at a time.
-fn run(game: &mut Game, clock: &AtomicU64, secs: f64) {
+pub(super) fn run(game: &mut Game, clock: &AtomicU64, secs: f64) {
     for _ in 0..(secs * 10.0) as usize {
         clock.fetch_add(100, Ordering::Relaxed);
         game.tick();
@@ -36,7 +36,7 @@ fn goblins(game: &Game, key: &str) -> Vec<i64> {
 
 /// Puts Ada among the goblins, so they come for her and the party's fighting, and her
 /// hirelings by the cellar's door.
-fn pull(game: &mut Game) {
+pub(super) fn pull(game: &mut Game) {
     let key = place(game, 1);
     game.put(1, &key, [140.0, 10.0, 116.0], 0.0);
     let hirelings: Vec<i64> = game.party(1).unwrap().hirelings.iter().map(|h| h.id).collect();
@@ -47,7 +47,7 @@ fn pull(game: &mut Game) {
 }
 
 /// Whether hireling `by` has hit goblin `id`, as the threat it has on it says.
-fn hit(game: &Game, id: i64, by: i64) -> bool {
+pub(super) fn hit(game: &Game, id: i64, by: i64) -> bool {
     let threat = game
         .combat
         .get(id)
@@ -58,7 +58,7 @@ fn hit(game: &Game, id: i64, by: i64) -> bool {
 
 /// Ada in the cellar's copy with a damage hireling, both far out on its ground, out of the
 /// goblins' sight.
-fn party() -> (Cellar, Arc<AtomicU64>, i64, Vec<i64>) {
+pub(super) fn party() -> (Cellar, Arc<AtomicU64>, i64, Vec<i64>) {
     let (mut cellar, clock) = timed();
     let game = &mut cellar.game;
     let ada = play(game, 1, "Ada");

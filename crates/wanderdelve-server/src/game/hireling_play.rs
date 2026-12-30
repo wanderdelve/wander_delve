@@ -93,6 +93,8 @@ impl Game {
                 };
                 hireling.engaged = engaged;
                 hireling.target = target;
+                hireling.order = h.order.clone();
+                hireling.attack = (h.attack != 0).then_some(h.attack);
                 hireling.follow.target = leader.clone();
                 (hireling.follow.behind, hireling.follow.side) = (slot.behind, slot.side);
                 hireling.fight.tanks = tanks.clone();

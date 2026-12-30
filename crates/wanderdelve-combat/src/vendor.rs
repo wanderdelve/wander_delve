@@ -182,6 +182,16 @@ impl<S: CombatState> Combat<S> {
         self.bags_changed(id);
     }
 
+    /// Takes `copper` from player `id`'s coin, if they have that much, and says whether it did.
+    pub fn pay(&mut self, id: i64, copper: i64) -> bool {
+        if self.bags(id).gold < copper {
+            return false;
+        }
+        self.loot.bags.entry(id).or_default().gold -= copper;
+        self.bags_changed(id);
+        true
+    }
+
     /// Sells the whole stack at a carried slot, or with "junk" every poor item carried (sell).
     pub fn sell(&mut self, id: i64, npc: i64, slot: &str) {
         if !self.present(id) || !self.shop(id, npc) {

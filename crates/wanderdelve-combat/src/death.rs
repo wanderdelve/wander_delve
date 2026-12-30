@@ -387,6 +387,19 @@ impl<S: CombatState> Combat<S> {
         self.answer(id, "status", "Your gear has lost a quarter of its durability.");
     }
 
+    /// Brings fallen player `id` back to life where it lies, whole, and says whether it did.
+    pub fn revive_where_lying(&mut self, id: i64) -> bool {
+        if !self.fallen(id) {
+            return false;
+        }
+        let Some((continent, at)) = self.lies_at(id) else {
+            return false;
+        };
+        let now = self.now();
+        self.resurrect(id, &continent, at, 1.0, false, now);
+        true
+    }
+
     /// Brings a dead player or ghost back to life at a place, with `share` of its health and of
     /// the resources that fill, and weak when it came back at a spirit healer from WEAK_FROM
     /// (Layer.resurrect).

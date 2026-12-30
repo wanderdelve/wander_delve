@@ -347,6 +347,9 @@
           "$ref": "#/$defs/client.dismiss"
         },
         {
+          "$ref": "#/$defs/client.hireling"
+        },
+        {
           "$ref": "#/$defs/client.buy"
         },
         {
@@ -4851,6 +4854,40 @@
       ],
       "type": "object"
     },
+    "client.hireling": {
+      "additionalProperties": false,
+      "description": "You order hireling `id` in the party you lead. follow: it follows you again. stop: it stands where it is and fights nothing. goThere: it goes to `spot` and waits there, fighting from it. use: it goes to the object `key`, standing at `spot`, uses it once and waits by it. attack: it attacks mob `target`, whatever the marks say, or with target 0 goes back to the party's. cc: its symbol goes over mob `target`, which it keeps crowd-controlled. revive: dead in the dungeon you're in, it's brought back for coin",
+      "properties": {
+        "type": {
+          "const": "hireling"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "order": {
+          "type": "string",
+          "enum": ["follow", "stop", "goThere", "use", "attack", "cc", "revive"]
+        },
+        "spot": {
+          "$ref": "#/$defs/point",
+          "description": "where goThere sends it, or where the object use names stands"
+        },
+        "key": {
+          "type": "string",
+          "description": "the object use has it use, as useObject names it"
+        },
+        "target": {
+          "type": "integer",
+          "description": "the mob attack or cc picks"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "order"
+      ],
+      "type": "object"
+    },
     "server.dialogue": {
       "additionalProperties": false,
       "description": "The placed object `object` you're dealing with shows you its quests, with `npc` 0. Play walks an NPC's talk itself, from its `talk`, so `text` and `choices` are empty",
@@ -7091,6 +7128,18 @@
         "holds": {
           "type": "string",
           "description": "for a hireling, the symbol mark it keeps crowd-controlled while its party fights, its own in the party; \"\" for none"
+        },
+        "order": {
+          "type": "string",
+          "description": "for a hireling, what its leader has it do: stop, goThere or use; \"\" while it follows"
+        },
+        "attacking": {
+          "type": "integer",
+          "description": "for a hireling, the mob its leader told it to attack, or 0 for the party's target"
+        },
+        "reviveCost": {
+          "type": "integer",
+          "description": "for a dead hireling, what reviving it costs in copper; 0 while it's alive"
         }
       },
       "required": [
