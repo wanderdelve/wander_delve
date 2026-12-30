@@ -564,3 +564,34 @@ fn a_cultist_is_put_together_from_the_model_only_where_it_offers_all_they_wear()
     assert_ne!(made[0].mesh.vertices, built[0].mesh.vertices);
     assert_eq!(made[0].mesh.vertices.len(), built[0].mesh.vertices.len());
 }
+
+#[test]
+fn a_body_naming_a_preset_is_its_models_preset_with_its_own_look_over_it() {
+    let bodies = crate::testing::creature_bodies();
+    let wolf = bodies.get("wolf").unwrap().clone();
+    let mut kit = Kit::default();
+    kit.models
+        .insert("wolf".into(), super::export::export("wolf", &bodies, &[], None));
+    let body = |v: Value| super::bodies::BodyDef::from_value(&v);
+    // A World's grey wolf: the stock wolf's preset, a little bigger built.
+    kit.bodies.insert(
+        "grey-wolf",
+        body(json!({"skeleton": "canine", "model": "wolf", "preset": "wolf", "look": {"build": 0.9}})),
+    );
+    kit.bodies.insert(
+        "lost",
+        body(json!({"skeleton": "canine", "model": "wolf", "preset": "nothing"})),
+    );
+    kit.lay_presets();
+    let grey = kit.bodies.get("grey-wolf").unwrap();
+    assert_eq!(grey.look["build"], json!(0.9));
+    for (k, v) in &wolf.look {
+        if k != "build" {
+            assert_eq!(&grey.look[k], v, "{k}");
+        }
+    }
+    assert_eq!(grey.colorations, wolf.colorations);
+    assert_eq!(grey.patterns, wolf.patterns);
+    // One whose preset isn't there is left as it is.
+    assert!(kit.bodies.get("lost").unwrap().look.is_empty());
+}

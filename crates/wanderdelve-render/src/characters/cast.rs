@@ -52,7 +52,27 @@ impl Kit {
                 }
             }
         }
+        kit.lay_presets();
         Ok(kit)
+    }
+}
+
+impl Kit {
+    /// Each body naming a preset over that preset of the model it names, so its look, colorations
+    /// and patterns are the preset's with its own over them. One whose model or preset the kit
+    /// hasn't got is left as it is, and said.
+    pub fn lay_presets(&mut self) {
+        let models = &self.models;
+        for (name, body) in self.bodies.iter_mut() {
+            let Some(preset) = body.preset.clone() else {
+                continue;
+            };
+            let model = body.model_of(name).to_string();
+            match models.get(&model).and_then(|m| super::bodies::preset(m, &preset)) {
+                Some(p) => *body = body.over(p),
+                None => tracing::warn!("body {name}: no model {model} with a preset {preset}"),
+            }
+        }
     }
 }
 

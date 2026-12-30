@@ -37,6 +37,14 @@
       "exclusiveMinimum": 0,
       "description": "How far the body reaches from its middle at its default size, in feet: the circle ranges are measured from and drawn under it as a target."
     },
+    "model": {
+      "type": "string",
+      "description": "The model the body is drawn from, by its id among the packages' models: a beast's own, or a person's (person-broad, person-even or person-curved) for a creature on a person's skeleton. Its own name's where it names none."
+    },
+    "preset": {
+      "type": "string",
+      "description": "The preset of its model its look, colorations, patterns and groups start from. Its own look goes over the preset's a setting at a time, and its own colorations, patterns or groups in place of the preset's."
+    },
     "shape": {
       "type": "object",
       "description": "The skeleton's builder's settings; each skeleton takes its own."

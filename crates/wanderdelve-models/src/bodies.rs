@@ -25,6 +25,10 @@ pub struct BodyDef {
     pub groups: Map<String, Value>,
     /// The shape its skeleton's frame builds it from (`frames`), for a creature.
     pub shape: Map<String, Value>,
+    /// The model it's drawn from, by its id, where it names one: its own name's otherwise.
+    pub model: Option<String>,
+    /// The preset of its model its look, colorations, patterns and groups start from, if any.
+    pub preset: Option<String>,
 }
 
 impl BodyDef {
@@ -60,11 +64,18 @@ impl BodyDef {
                 .unwrap_or_default(),
             groups: object("groups"),
             shape: object("shape"),
+            model: value.get("model").and_then(Value::as_str).map(str::to_string),
+            preset: value.get("preset").and_then(Value::as_str).map(str::to_string),
         }
     }
 }
 
 impl BodyDef {
+    /// The id of the model a body named `name` is drawn from: the one it names, or its own name.
+    pub fn model_of<'a>(&'a self, name: &'a str) -> &'a str {
+        self.model.as_deref().unwrap_or(name)
+    }
+
     /// The body with preset `preset` under it, as a model carries one: the preset's look with the
     /// body's own over it, a setting at a time, and the preset's colorations, patterns and groups
     /// where the body has none of its own.
@@ -105,6 +116,11 @@ impl Bodies {
     /// Puts a body in use under `name`.
     pub fn insert(&mut self, name: impl Into<String>, body: BodyDef) {
         self.by_name.insert(name.into(), body);
+    }
+
+    /// Each body's name and body, by name, to change.
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = (&str, &mut BodyDef)> {
+        self.by_name.iter_mut().map(|(k, v)| (k.as_str(), v))
     }
 
     /// Each body's name and body, by name.
