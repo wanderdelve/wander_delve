@@ -52,6 +52,7 @@ Keep a build log of the choices you weren't sure of: the step, where, the option
   delvedit npc-plan list $W --zone ZONE
   delvedit review $W --zone ZONE --show --packages $P
   ```
+- Script each step whole. Work out everything it changes first, such as a hub's people or a quest with its spawn area, items and text, then write the changes as one `run` list ([edit-world](../edit-world/SKILL.md#change-several-things-at-once)) and run it at once. Check after the list, not after each change, and fix what failed in a second list. Keep the lists outside the package, beside the build log, so a step can be read again or run again.
 - Put decisions in the notes, so a later session can carry on from them.
 - Run new names through [check-ip](../check-ip/SKILL.md), and follow canon lore ([world-lore](../world-lore/SKILL.md)).
 - Commit at the end of each step.
