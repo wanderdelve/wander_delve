@@ -46,9 +46,11 @@ cargo build --release -p wanderdelve --target aarch64-apple-darwin
 cargo build --release -p wanderdelve --target x86_64-apple-darwin
 lipo -create -output "$work/mac/wanderdelve" \
   target/aarch64-apple-darwin/release/wanderdelve target/x86_64-apple-darwin/release/wanderdelve
+# The packager copies in target/release's binary, whatever it's given, so that's the universal
+# one too, and it goes in again after.
+mkdir -p target/release
+cp "$work/mac/wanderdelve" target/release/wanderdelve
 cargo packager -p wanderdelve --release -f app --binaries-dir "$work/mac" -o "$work/mac"
-# The packager puts in one kind of Mac's binary, whatever it's given, so the universal one goes in
-# after it.
 cp "$work/mac/wanderdelve" "$work/mac/WanderDelve.app/Contents/MacOS/wanderdelve"
 # Signed ad hoc, as a whole, so macOS offers Open Anyway instead of calling it damaged.
 codesign --force --deep --sign - "$work/mac/WanderDelve.app"
