@@ -76,6 +76,7 @@ pub mod mail_view;
 pub mod plate_sight;
 pub mod tavern_view;
 pub use wanderdelve_server::manage;
+pub mod hireling_bars;
 pub mod map;
 pub mod map_shapes;
 pub mod map_view;
@@ -203,6 +204,8 @@ mod grid_spots_tests;
 mod grid_spots_view_tests;
 #[cfg(test)]
 mod grid_tests;
+#[cfg(test)]
+mod hireling_bars_tests;
 #[cfg(test)]
 mod hud_tests;
 #[cfg(test)]

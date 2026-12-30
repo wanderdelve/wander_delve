@@ -461,7 +461,7 @@ impl Session {
         if !escaped {
             return None;
         }
-        let open = windows > 0 || self.picking_pet_spot;
+        let open = windows > 0 || self.picking_pet_spot || self.hireling_pick.is_some();
         // A phone's back puts its keyboard away first, so the next one is to close chat.
         let taken = ui.ctx().egui_wants_keyboard_input() && !self.chat_open;
         match crate::menu::escape(taken, self.menu.logging_off.is_some(), open, target != 0) {
@@ -474,6 +474,7 @@ impl Session {
                 }
                 self.windows(true);
                 self.picking_pet_spot = false;
+                self.hireling_pick = None;
             }
             crate::menu::Escape::Untarget => return Some(0),
             crate::menu::Escape::Menu => self.menu.open = true,
@@ -484,7 +485,7 @@ impl Session {
     /// Closes the windows open, as a click outside them does, but for chat, which a click on
     /// the world leaves down. Gives whether there were any.
     pub(super) fn close_from_outside(&mut self) -> bool {
-        if self.picking_pet_spot {
+        if self.picking_pet_spot || self.hireling_pick.is_some() {
             return false;
         }
         let chat = self.chat_open;

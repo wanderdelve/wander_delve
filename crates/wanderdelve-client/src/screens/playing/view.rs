@@ -268,6 +268,13 @@ impl Session {
             .filter(|pos| response.clicked() && !(phone && layout.covers(*pos, swimming, binding)))
             .filter(|pos| !self.slots.iter().any(|(r, _)| r.contains(*pos)))
             .filter(|pos| !self.party_frames.targets.iter().any(|(r, _)| r.contains(*pos)))
+            .filter(|pos| {
+                !self
+                    .party_frames
+                    .hireling_buttons
+                    .iter()
+                    .any(|b| b.0.contains(*pos))
+            })
             .filter(|pos| hud::status_under(&self.party_frames, *pos).is_none());
         let clicked = response.clicked() && !(outside.is_some() && self.close_from_outside());
         // A click or tap on the target frame's mark button opens the marker menu, and does
@@ -283,6 +290,25 @@ impl Session {
             self.open_marker_menu(id, at);
         }
         let clicked = clicked && badge.is_none();
+        // A click on a hireling's bar presses it, and with a pick armed the next click picks for
+        // it, and does nothing else.
+        let ordered = response
+            .interact_pointer_pos()
+            .filter(|_| clicked)
+            .is_some_and(|pos| self.hireling_click(pos, rect, &shown, &standing, walking));
+        let clicked = clicked && !ordered;
+        if let Some(pos) = response.hover_pos()
+            && let Some((_, _, _, words)) = self
+                .party_frames
+                .hireling_buttons
+                .iter()
+                .find(|b| b.0.contains(pos))
+        {
+            let words = words.clone();
+            response.clone().on_hover_text_at_pointer(words);
+        } else if let Some(pick) = self.hireling_pick {
+            response.clone().on_hover_text_at_pointer(pick.prompt());
+        }
         // On a phone a tap on a status says what it does, and a tap on something you can use
         // uses it, as a right-click does.
         let tap = response
@@ -708,6 +734,70 @@ impl Session {
             }
         }
         pick
+    }
+
+    /// A click at `pos` for your hirelings: on a button of a hireling's bar, it presses it; with
+    /// a pick armed, it picks the spot, object or mob for it, or says it can't. Gives whether it
+    /// was one.
+    fn hireling_click(
+        &mut self,
+        pos: egui::Pos2,
+        rect: egui::Rect,
+        shown: &[targeting::Seen],
+        standing: &[Standing],
+        walking: &Walking,
+    ) -> bool {
+        use crate::hireling_bars::{Asked, Pick, picked, press};
+        let button = self
+            .party_frames
+            .hireling_buttons
+            .iter()
+            .find(|b| b.0.contains(pos))
+            .map(|(_, v, b, _)| (v.clone(), *b));
+        if let Some((view, button)) = button {
+            match press(button, &view) {
+                Asked::Send(m) => {
+                    self.hireling_pick = None;
+                    self.conn.send(m);
+                }
+                Asked::Pick(pick) => self.hireling_pick = Some(pick),
+            }
+            return true;
+        }
+        let Some(pick) = self.hireling_pick.take() else {
+            return false;
+        };
+        let sent = match pick {
+            Pick::Spot(_) => {
+                let [x, y] = view_point(rect, pos);
+                walking.ground_at(x, y).map(|spot| picked(pick, spot, "", 0))
+            }
+            Pick::Use(_) => self
+                .thing_at(pos, rect, shown, standing, walking)
+                .and_then(|thing| match &thing.clickable.does {
+                    Does::Use(key) => {
+                        let [x, y, z] = thing.middle;
+                        Some(picked(pick, [x, y - thing.height / 2.0, z], key, 0))
+                    }
+                    _ => None,
+                }),
+            Pick::Attack(_) | Pick::Cc(_) => self
+                .unit_at(pos, shown)
+                .filter(|id| *id < 0)
+                .map(|id| picked(pick, [0.0; 3], "", id)),
+        };
+        match sent {
+            Some(m) => self.conn.send(m),
+            None => {
+                let why = match pick {
+                    Pick::Spot(_) => "Your hireling can't go there.",
+                    Pick::Use(_) => "Your hireling can't use that.",
+                    Pick::Attack(_) | Pick::Cc(_) => "Pick a mob for your hireling.",
+                };
+                self.log.add(why, "error", "");
+            }
+        }
+        true
     }
 
     /// Opens the menu for unit `id`, from its frame held at `at`, named as it shows or as your

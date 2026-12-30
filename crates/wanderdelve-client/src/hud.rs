@@ -533,6 +533,14 @@ pub struct Shown {
     pub grid: Option<Rect>,
     /// The target frame's mark button, with its target's id, while it shows.
     pub mark_button: Option<(Rect, i64)>,
+    /// The buttons of your hirelings' bars, while you lead them: where each is, the hireling as
+    /// its bar shows it, the button, and what it does.
+    pub hireling_buttons: Vec<(
+        Rect,
+        crate::hireling_bars::BarView,
+        crate::hireling_bars::Button,
+        String,
+    )>,
 }
 
 /// The status whose tile is under `pointer`, if any.
@@ -982,6 +990,7 @@ pub fn frames(
         at.y = rect.bottom() + if look.boxed { 4.0 } else { 8.0 };
     }
     // A party too big for one column of frames goes on in another beside it.
+    let leading = scene.party.as_ref().is_some_and(|p| p.leader == you.id);
     let column_top = at.y;
     let mut column_x = at.x;
     let mut lowest = at.y;
@@ -1000,6 +1009,18 @@ pub fn frames(
         let rect = draw_party(painter, at, &shown, look);
         crate::target_marks::badge(painter, rect, scene.marks.get(&member.id));
         out.targets.push((rect, member.id));
+        if member.hireling && leading {
+            let bar = crate::hireling_bars::BarView {
+                id: member.id,
+                order: member.order.clone(),
+                attacking: member.attacking,
+                revive_cost: member.revive_cost,
+                holds: member.holds.clone(),
+            };
+            for (r, button, words) in crate::hireling_bars::draw(painter, rect, &bar) {
+                out.hireling_buttons.push((r, bar.clone(), button, words));
+            }
+        }
         at.y = rect.bottom() + if look.boxed { 4.0 } else { 8.0 };
         lowest = lowest.max(at.y);
     }
@@ -1576,9 +1597,22 @@ pub fn plates(
         if seer {
             seer_mark(painter, name_at - vec2(0.0, size * 2.0), size);
         }
-        if let Some(mark) = scene.marks.get(&c.id) {
-            let at = crate::target_marks::over_name(name_at, size, seer);
-            crate::target_marks::paint(painter, at, size * 1.1, mark);
+        let mark = scene.marks.get(&c.id);
+        let over = crate::target_marks::over_name(name_at, size, seer);
+        if let Some(mark) = mark {
+            crate::target_marks::paint(painter, over, size * 1.1, mark);
+        }
+        // Each of your party's hirelings told to attack it, an arrow with its symbol, beside.
+        let attackers = scene
+            .party
+            .iter()
+            .flat_map(|p| &p.members)
+            .filter(|m| m.hireling && m.attacking == c.id && c.id != 0);
+        let step = size * 2.4;
+        let mut x = if mark.is_some() { step } else { 0.0 };
+        for m in attackers {
+            crate::hireling_bars::attack_glyph(painter, over + vec2(x, 0.0), size * 1.0, &m.holds);
+            x += step;
         }
     }
 }

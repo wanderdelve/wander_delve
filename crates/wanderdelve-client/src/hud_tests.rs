@@ -801,3 +801,68 @@ fn your_target_s_frame_has_a_mark_button_over_its_badge_corner() {
     assert_eq!(id, -9);
     assert!(button.contains(frame.right_top() + egui::vec2(-4.0, 4.0)));
 }
+
+#[test]
+fn the_leader_has_a_bar_beside_each_hirelings_frame_and_no_one_else_does() {
+    use wanderdelve_protocol::messages::{PartyFromServer, PartyMember};
+    let shown = |leader: i64| {
+        let mut scene = Scene::default();
+        scene.hear(&ServerMessage::Welcome(WelcomeFromServer {
+            you: Character {
+                id: 1,
+                name: "Ada".into(),
+                ..Default::default()
+            },
+            ..Default::default()
+        }));
+        let member = |id: i64, name: &str, hireling: bool| PartyMember {
+            id,
+            name: name.into(),
+            online: true,
+            hireling,
+            holds: if hireling { "moon".into() } else { String::new() },
+            ..PartyMember::default()
+        };
+        let hired = 1 << 41;
+        scene.hear(&ServerMessage::Party(PartyFromServer {
+            leader,
+            members: vec![
+                member(1, "Ada", false),
+                member(2, "Bob", false),
+                member(hired, "Wren", true),
+            ],
+            ..Default::default()
+        }));
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 600.0));
+        let ctx = egui::Context::default();
+        let mut shown = None;
+        let mut out = ctx.run_ui(Default::default(), |ui| {
+            let painter = egui::Painter::new(ui.ctx().clone(), egui::LayerId::background(), screen);
+            let looks = crate::looks::Looks::default();
+            let interface = crate::options::Interface::default();
+            shown = Some(crate::hud::frames(
+                &painter,
+                screen,
+                &scene,
+                &book(),
+                &looks,
+                &interface,
+            ));
+        });
+        out.textures_delta.clear();
+        (shown.unwrap(), hired)
+    };
+    let (led, hired) = shown(1);
+    let frame = led.targets.iter().find(|(_, id)| *id == hired).unwrap().0;
+    assert_eq!(led.hireling_buttons.len(), 5);
+    assert!(
+        led.hireling_buttons
+            .iter()
+            .all(|(r, v, _, _)| v.id == hired && r.left() > frame.right())
+    );
+    let (following, _) = shown(2);
+    assert!(
+        following.hireling_buttons.is_empty(),
+        "only the leader orders them"
+    );
+}

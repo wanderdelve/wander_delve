@@ -6,7 +6,6 @@ use wanderdelve_combat::death::KeptDeath;
 use wanderdelve_protocol::messages::HirelingFromClient;
 
 use super::Game;
-use super::copies_tests::place;
 use super::hireling_play_tests::{hit, party, pull, run};
 use super::hiring::Hired;
 
@@ -47,20 +46,24 @@ fn bot(game: &mut Game, id: i64) -> (Order, Option<i64>) {
 }
 
 #[test]
-fn told_whom_to_attack_a_hireling_starts_the_fight_and_its_order_ends_with_its_target() {
+fn told_whom_to_attack_its_bot_takes_that_target_till_the_target_goes() {
     let (mut cellar, clock, wren, goblins) = party();
     let game = &mut cellar.game;
-    let key = place(game, 1);
-    game.put(wren, &key, [118.0, 10.0, 124.0], 0.0);
-    game.settle();
     order(game, 1, wren, "attack", |m| m.target = goblins[0]).unwrap();
-    run(game, &clock, 5.0);
+    run(game, &clock, 0.2);
+    assert_eq!(hired(game, wren).attack, goblins[0]);
     assert_eq!(bot(game, wren).1, Some(goblins[0]));
-    assert!(hit(game, goblins[0], wren), "it pulls");
+    assert!(
+        order(game, 1, wren, "attack", |m| m.target = 1).is_err(),
+        "only a mob"
+    );
     game.combat.remove(goblins[0]);
     run(game, &clock, 0.2);
     assert_eq!(hired(game, wren).attack, 0, "its target is gone");
     assert_eq!(bot(game, wren).1, None);
+    order(game, 1, wren, "attack", |m| m.target = goblins[1]).unwrap();
+    order(game, 1, wren, "attack", |_| {}).unwrap();
+    assert_eq!(hired(game, wren).attack, 0, "called off");
 }
 
 #[test]

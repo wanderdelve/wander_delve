@@ -168,6 +168,8 @@ pub(super) struct Session {
     pub(super) spots_window: crate::grid_spots_view::SpotsWindow,
     /// Whether your next click on the ground sends your pet there.
     pub(super) picking_pet_spot: bool,
+    /// What your next click picks for a hireling, armed on its bar.
+    pub(super) hireling_pick: Option<crate::hireling_bars::Pick>,
     /// Your mail, and the Mail window.
     pub(super) mail: crate::mail::Mail,
     pub(super) mail_window: crate::mail_view::MailWindow,
@@ -292,6 +294,7 @@ impl Session {
             spellbook: crate::spellbook::Spellbook::default(),
             spots_window: crate::grid_spots_view::SpotsWindow::default(),
             picking_pet_spot: false,
+            hireling_pick: None,
             mail: crate::mail::Mail::default(),
             mail_window: crate::mail_view::MailWindow::default(),
             inventory: crate::items::Inventory::default(),
