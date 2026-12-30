@@ -3155,6 +3155,10 @@ pub struct PartyMember {
     /// dismiss it
     #[serde(default, skip_serializing_if = "is_default")]
     pub hireling: bool,
+    /// for a hireling, the symbol mark it keeps crowd-controlled while its party fights, its own in the
+    /// party; "" for none
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub holds: String,
 }
 
 /// `server.party`: Your party: on entering, and whenever who's in it, who's online or who leads changes. No

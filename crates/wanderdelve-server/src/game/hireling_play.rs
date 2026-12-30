@@ -4,7 +4,9 @@
 //! hireling is. Its target is the leader's attack order, or else the lowest of the numbered
 //! marks; with neither, tanks and damage dealers fight nothing, and healers still heal. The
 //! party's tanks, players or hirelings, take the target first: damage dealers and healers wait
-//! till it's on one for a moment, but a healer heals a tank in danger at once.
+//! till it's on one for a moment, but a healer heals a tank in danger at once. Each hireling has a
+//! symbol of its own, and keeps the mob under it crowd-controlled while the party fights. A mob
+//! has one mark at most, so none under a symbol is ever a hireling's target.
 
 use std::sync::Arc;
 
@@ -32,7 +34,7 @@ impl Game {
                 .cloned()
         });
         let role = spec.as_ref().map(|s| s.role.clone()).unwrap_or_default();
-        let config = json!({"role": role, "notice_feet": NOTICE_FT, "heal_waits": true});
+        let config = json!({"role": role, "notice_feet": NOTICE_FT, "heal_waits": true, "cc": true});
         let mut fight = Fight::new(config.as_object().expect("an object")).expect("a fight's config");
         fight.rotation = spec
             .as_ref()
@@ -72,7 +74,14 @@ impl Game {
                 .filter(|id| self.role_of(&pt, *id) == "tank")
                 .collect();
             let leader = self.player(pt.leader).map(|p| p.name.clone()).unwrap_or_default();
+            let marks = self.party_marks(n);
             for h in &pt.hirelings {
+                let held: Vec<i64> = marks
+                    .get(&h.holds)
+                    .copied()
+                    .filter(|t| *t < 0)
+                    .into_iter()
+                    .collect();
                 let Some(hireling) = self
                     .bodies
                     .get_mut(&h.id)
@@ -84,6 +93,7 @@ impl Game {
                 hireling.target = target;
                 hireling.follow.target = leader.clone();
                 hireling.fight.tanks = tanks.clone();
+                hireling.fight.marked = held;
             }
         }
     }

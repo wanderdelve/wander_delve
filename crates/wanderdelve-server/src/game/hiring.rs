@@ -13,6 +13,7 @@ use wanderdelve_world::creatures::Placed;
 use wanderdelve_world::hirelings::{self, Entry};
 
 use super::Game;
+use super::marks::SYMBOLS;
 use super::parties::{GROUP_LOOT, Party, START_THRESHOLD};
 
 /// Where hirelings' ids start, clear of characters' and of mobs', which are below 0.
@@ -30,6 +31,8 @@ pub struct Hired {
     pub id: i64,
     pub tavern: String,
     pub entry: Entry,
+    /// The symbol it keeps crowd-controlled, its own in its party.
+    pub holds: String,
 }
 
 impl Game {
@@ -90,10 +93,12 @@ impl Game {
         let name = entry.name.clone();
         self.combat.state.parties.of.insert(hid, n);
         let pt = self.combat.state.parties.list.get_mut(&n).expect("the party");
+        let holds = free_symbol(pt);
         pt.hirelings.push(Hired {
             id: hid,
             tavern,
             entry,
+            holds,
         });
         let pt = pt.clone();
         for o in self.online(&pt) {
@@ -173,10 +178,12 @@ impl Game {
             let hid = self.next_hireling_id();
             self.combat.state.parties.of.insert(hid, n);
             let pt = self.combat.state.parties.list.get_mut(&n).expect("the party");
+            let holds = free_symbol(pt);
             pt.hirelings.push(Hired {
                 id: hid,
                 tavern,
                 entry,
+                holds,
             });
         }
         self.keep_hired(n);
@@ -285,4 +292,14 @@ impl Game {
             ..PartyStatusFromServer::default()
         })
     }
+}
+
+/// The first symbol none of party `pt`'s hirelings holds, or "" when they're all taken.
+fn free_symbol(pt: &super::parties::Party) -> String {
+    let taken = |m: &&str| pt.hirelings.iter().any(|h| h.holds == *m);
+    SYMBOLS
+        .iter()
+        .find(|m| !taken(m))
+        .map(|m| m.to_string())
+        .unwrap_or_default()
 }

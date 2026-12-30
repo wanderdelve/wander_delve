@@ -144,6 +144,7 @@ fn the_leader_dismisses_a_hireling_which_is_tagged_and_cant_lead_or_be_kicked() 
         name: "Bram Hale".into(),
         online: true,
         hireling: true,
+        ..PartyMember::default()
     });
     let bram = &party.members[3];
     assert_eq!(member_line(&party, bram, 1), "Bram Hale (hireling)");

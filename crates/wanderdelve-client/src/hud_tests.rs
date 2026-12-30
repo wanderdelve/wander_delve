@@ -174,6 +174,7 @@ fn a_party_frame_shows_a_members_health_resource_and_where_they_are() {
     assert_eq!(party_view(&bob, Some(&status), true).place, "");
     let hireling = PartyMember {
         hireling: true,
+        holds: "moon".into(),
         ..bob.clone()
     };
     let waiting = PartyStatusFromServer {
@@ -187,6 +188,7 @@ fn a_party_frame_shows_a_members_health_resource_and_where_they_are() {
         (view.name.as_str(), view.place.as_str()),
         ("Bob (5)", "waits for a dungeon")
     );
+    assert_eq!(view.holds, "moon", "shows the symbol it keeps held");
     let dead = PartyStatusFromServer {
         death: "dead".into(),
         ..status.clone()

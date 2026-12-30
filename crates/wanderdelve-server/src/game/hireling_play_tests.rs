@@ -135,3 +135,36 @@ fn the_partys_tanks_are_whoever_plays_a_tanks_specialization_players_and_hirelin
         .map(|h| h.fight.tanks.clone());
     assert_eq!(tanks, Some(vec![1, warden]));
 }
+
+#[test]
+fn each_hireling_has_a_symbol_of_its_own_and_a_dismissed_ones_goes_to_the_next_hired() {
+    let mut cellar = cellar_timed(5, None);
+    let game = &mut cellar.game;
+    let _ada = play(game, 1, "Ada");
+    let first = hire(game, 1, 4, "Wren Marsh");
+    hire(game, 1, 3, "Holt Ashby");
+    let holds = |game: &Game| -> Vec<String> {
+        let pt = game.party(1).unwrap();
+        pt.hirelings.iter().map(|h| h.holds.clone()).collect()
+    };
+    assert_eq!(holds(game), ["skull", "cross"]);
+    game.dismiss(1, first).unwrap();
+    hire(game, 1, 2, "Pell Rook");
+    assert_eq!(holds(game), ["cross", "skull"]);
+}
+
+#[test]
+fn a_hireling_keeps_the_mob_under_its_symbol_held_once_the_party_fights_and_hits_it_no_more() {
+    let (mut cellar, clock, wren, goblins) = party();
+    let game = &mut cellar.game;
+    game.mark(1, goblins[0], "skull");
+    game.mark(1, goblins[2], "1");
+    pull(game);
+    run(game, &clock, 0.3);
+    let marked = game
+        .bodies
+        .get_mut(&wren)
+        .and_then(|b| b.runner.strategy.hireling())
+        .map(|h| (h.fight.cc, h.fight.marked.clone()));
+    assert_eq!(marked, Some((true, vec![goblins[0]])));
+}

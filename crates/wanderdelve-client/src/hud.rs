@@ -628,6 +628,8 @@ pub struct PartyView {
     pub resource: Option<(f32, Color32)>,
     /// Where they are when they're out of sight: "in <zone>" or "far off".
     pub place: String,
+    /// The symbol mark a hireling keeps crowd-controlled, drawn after its name, or "".
+    pub holds: String,
 }
 
 /// Draws your breath and fatigue bars near the top middle of the view, under the notices and
@@ -753,6 +755,7 @@ pub fn pet_view(scene: &Scene, pet: &wanderdelve_protocol::messages::ShownPet) -
         },
         resource: None,
         place: String::new(),
+        holds: String::new(),
     }
 }
 
@@ -806,6 +809,7 @@ pub fn party_view(member: &PartyMember, status: Option<&PartyStatusFromServer>, 
         text,
         resource,
         place,
+        holds: member.holds.clone(),
     }
 }
 
@@ -838,6 +842,11 @@ fn draw_party(painter: &Painter, at: Pos2, view: &PartyView, look: &FrameLook) -
         name_px,
         fade(Color32::from_gray(0xee)),
     );
+    if !view.holds.is_empty() {
+        let r = name_px * 0.5;
+        let center = pos2(inner.right() - r, inner.top() + r);
+        crate::target_marks::paint(painter, center, r, &view.holds);
+    }
     let bar = Rect::from_min_size(
         inner.left_top() + vec2(0.0, name_px + 6.0),
         vec2(inner.width(), look.party_health_h),

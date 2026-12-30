@@ -123,13 +123,14 @@ impl Game {
                     id: *id,
                     name: name.clone(),
                     online: self.social.players.contains_key(id),
-                    hireling: false,
+                    ..PartyMember::default()
                 })
                 .chain(pt.hirelings.iter().map(|h| PartyMember {
                     id: h.id,
                     name: h.entry.name.clone(),
                     online: true,
                     hireling: true,
+                    holds: h.holds.clone(),
                 }))
                 .collect(),
             loot: pt.loot_rule.clone(),

@@ -15,6 +15,9 @@ pub const MARKS: [&str; 16] = [
     "1", "2", "3", "4", "5", "6", "7", "8", "9", "attack", "skull", "cross", "star", "ring", "moon", "flame",
 ];
 
+/// The symbols, which each of a party's hirelings takes one of to keep crowd-controlled.
+pub const SYMBOLS: [&str; 6] = ["skull", "cross", "star", "ring", "moon", "flame"];
+
 /// The mark only a party's leader can set.
 pub const ATTACK: &str = "attack";
 

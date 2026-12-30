@@ -7087,6 +7087,10 @@
         "hireling": {
           "type": "boolean",
           "description": "a hireling, which follows its party's leader and has a body only inside dungeons; the leader can dismiss it"
+        },
+        "holds": {
+          "type": "string",
+          "description": "for a hireling, the symbol mark it keeps crowd-controlled while its party fights, its own in the party; \"\" for none"
         }
       },
       "required": [
