@@ -391,6 +391,12 @@ pub struct Look {
     pub eye_style: String,
     /// What it grows or carries, from TRAPPINGS.
     pub trappings: Vec<String>,
+    /// How far its body's an orc's, long-armed and bulked out, 0 to 1: 1 where it has the
+    /// trapping `muscle`, unless it's given.
+    pub muscle: f64,
+    /// How far its body's an ogre's, thick everywhere, 0 to 1: 1 where it has the trapping
+    /// `fat`, unless it's given.
+    pub fat: f64,
     /// Armor by slot, in ARMOR_SLOTS' order.
     pub armor: Vec<(String, ArmorPiece)>,
     /// `#rrggbb` colors by slot: skin, hair, eyes, primary, secondary, metal, steel, wood, paint,
@@ -532,6 +538,22 @@ impl Look {
             young: value.get("young").and_then(Value::as_bool).unwrap_or(false),
             eye_style: text("eyeStyle", "ring"),
             trappings: texts("trappings"),
+            muscle: num(
+                "muscle",
+                if texts("trappings").iter().any(|t| t == "muscle") {
+                    1.0
+                } else {
+                    0.0
+                },
+            ),
+            fat: num(
+                "fat",
+                if texts("trappings").iter().any(|t| t == "fat") {
+                    1.0
+                } else {
+                    0.0
+                },
+            ),
             armor,
             colors,
             weapon_colors: two("weaponColors"),

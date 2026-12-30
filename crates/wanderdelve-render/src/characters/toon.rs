@@ -289,34 +289,34 @@ pub fn shape_of(look: &Look) -> Shape {
         s.torso = s.torso.map(|t| t.map(|r| r * 1.12));
         s.torso[1] = s.torso[1].map(|r| r * 1.15);
     }
-    // An orc's arms hang long and thick, its hands near its knees.
-    if look.trappings.iter().any(|t| t == "muscle") {
-        s.upper_arm *= 1.2;
-        s.forearm *= 1.3;
-        s.hand *= 1.2;
-        s.limbs[0] *= 1.45;
-        s.limbs[1] *= 1.5;
-        // And its torso is bulked out, broadest at the chest.
-        s.torso[2] = s.torso[2].map(|r| r * 1.25);
-        s.torso[1] = s.torso[1].map(|r| r * 1.15);
-        s.torso[0][1] *= 1.1;
-    }
+    // An orc's arms hang long and thick, its hands near its knees, as far as it's muscled.
+    let m = look.muscle.clamp(0.0, 1.0) as f32;
+    let by = |k: f32| 1.0 + (k - 1.0) * m;
+    s.upper_arm *= by(1.2);
+    s.forearm *= by(1.3);
+    s.hand *= by(1.2);
+    s.limbs[0] *= by(1.45);
+    s.limbs[1] *= by(1.5);
+    // And its torso is bulked out, broadest at the chest.
+    s.torso[2] = s.torso[2].map(|r| r * by(1.25));
+    s.torso[1] = s.torso[1].map(|r| r * by(1.15));
+    s.torso[0][1] *= by(1.1);
     // An ogre's fat: thick everywhere, widest at the waist and hips.
-    if look.trappings.iter().any(|t| t == "fat") {
-        s.limbs = [
-            s.limbs[0] * 1.35,
-            s.limbs[1] * 1.3,
-            s.limbs[2] * 1.4,
-            s.limbs[3] * 1.3,
-        ];
-        s.torso[0] = s.torso[0].map(|r| r * 1.3);
-        s.torso[1] = s.torso[1].map(|r| r * 1.5);
-        // Shoulders out wide, and the arms hang clear of the gut.
-        s.shoulder_width *= 1.3;
-        s.arms_in -= 14.0;
-        s.torso[2] = s.torso[2].map(|r| r * 1.15);
-        s.hand *= 1.15;
-    }
+    let f = look.fat.clamp(0.0, 1.0) as f32;
+    let by = |k: f32| 1.0 + (k - 1.0) * f;
+    s.limbs = [
+        s.limbs[0] * by(1.35),
+        s.limbs[1] * by(1.3),
+        s.limbs[2] * by(1.4),
+        s.limbs[3] * by(1.3),
+    ];
+    s.torso[0] = s.torso[0].map(|r| r * by(1.3));
+    s.torso[1] = s.torso[1].map(|r| r * by(1.5));
+    // Shoulders out wide, and the arms hang clear of the gut.
+    s.shoulder_width *= by(1.3);
+    s.arms_in -= 14.0 * f;
+    s.torso[2] = s.torso[2].map(|r| r * by(1.15));
+    s.hand *= by(1.15);
     let crown = s.crown;
     s.scaled(look.height as f32 / crown)
 }

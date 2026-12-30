@@ -15,7 +15,7 @@ use std::path::Path;
 use anyhow::{Context, anyhow};
 use serde_json::{Map, Value, json};
 
-use super::export::SLIDERS;
+use super::export::{BODY_SHAPES, SLIDERS};
 use super::gltf::{Model, Part, clips, extras_of, skeleton};
 use super::source::METERS;
 
@@ -118,10 +118,12 @@ pub fn import(glb: &[u8], meta: &Value) -> anyhow::Result<Model> {
             }
         }
     }
-    // The sliders the model has, in the order a model's sliders go: a person's height last.
+    // The sliders the model has, in the order a model's sliders go: a person's body shapes, then
+    // their height last.
     let has = |s: &str| meta["game"]["sliders"].get(s).is_some();
     let targets: Vec<String> = SLIDERS
         .iter()
+        .chain(&BODY_SHAPES)
         .chain(&["height"])
         .filter(|s| has(s))
         .flat_map(|s| [format!("{s}_lo"), format!("{s}_hi")])

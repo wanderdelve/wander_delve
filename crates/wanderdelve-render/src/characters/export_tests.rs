@@ -577,3 +577,59 @@ fn cultists_put_together_from_a_model_of_their_trappings_are_shaped_and_painted_
         }
     }
 }
+
+#[test]
+fn muscled_and_fat_people_put_together_from_a_models_sliders_fit_them_as_built() {
+    use super::export::{Choice, export_person_on};
+    let mut choices: Vec<Choice> = ["muscle", "fat"]
+        .iter()
+        .map(|t| Choice {
+            key: "trappings".into(),
+            value: (*t).into(),
+            patch: json!({"trappings": [t]}),
+        })
+        .collect();
+    choices.extend(
+        super::export::choices()
+            .into_iter()
+            .filter(|c| c.key == "armor:chest" && c.value == "leather"),
+    );
+    let model = read(&write(&export_person_on(
+        "male",
+        &choices,
+        &[],
+        &["build", "muscle", "fat"],
+        None,
+    )))
+    .unwrap();
+    // Fat reshapes only what's worn, so it's no option, only a slider.
+    let options = model.extras["options"].as_array().unwrap();
+    assert!(options.iter().any(|o| o["value"] == "muscle"));
+    assert!(!options.iter().any(|o| o["value"] == "fat"));
+    let bodies = super::recipe_tests::sample_bodies();
+    for trapping in ["muscle", "fat"] {
+        for build in [0.5, 0.2, 0.9] {
+            let raw = json!({
+                "body": "humanoid", "bodyType": "male", "hair": "bald", "build": build,
+                "trappings": [trapping],
+                "armor": {"chest": {"type": "leather", "style": "plain", "colors": ["#4d453b", "#4a3e30"]}},
+            });
+            let got = crate::testing::by_part(&super::assemble::put_together(
+                &model,
+                &Look::from_value(&raw),
+                &bodies,
+            ));
+            let want = crate::testing::by_part(&super::export::person_as(&raw, false, true));
+            assert_eq!(got.keys().collect::<Vec<_>>(), want.keys().collect::<Vec<_>>());
+            // Exact at the middle build; blended with the build slider, within under an inch.
+            let most = if build == 0.5 { 1e-3 } else { 0.06 };
+            for (part, (at, _)) in &want {
+                let off = crate::testing::off_by(at, &got[part].0);
+                assert!(
+                    off < most,
+                    "{part} of a {trapping} body at build {build} is off by {off} ft"
+                );
+            }
+        }
+    }
+}

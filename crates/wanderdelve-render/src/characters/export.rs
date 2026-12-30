@@ -62,6 +62,10 @@ pub const SLIDERS: [&str; 18] = [
     "rear",
 ];
 
+/// The trappings that shape a person's body, which a person's model has as sliders of the same
+/// name, so what's worn isn't held again for each.
+pub const BODY_SHAPES: [&str; 2] = ["muscle", "fat"];
+
 /// The heights a person's model reaches at either end of its `height` slider, in feet.
 pub const HEIGHTS: [f64; 2] = [2.5, 7.5];
 
@@ -87,6 +91,8 @@ pub fn slider(look: &Look, name: &str) -> f64 {
         "brow" => look.brow,
         "bust" => look.bust,
         "rear" => look.rear,
+        "muscle" => look.muscle,
+        "fat" => look.fat,
         _ => 0.5,
     }
 }
@@ -746,6 +752,7 @@ pub fn export_person_with(
     baked: Option<&Baked>,
 ) -> Model {
     let mut sliders = SLIDERS.to_vec();
+    sliders.extend(BODY_SHAPES);
     sliders.push("height");
     export_person_on(body_type, choices, together, &sliders, baked)
 }
@@ -758,7 +765,10 @@ pub(super) fn export_person_on(
     sliders: &[&str],
     baked: Option<&Baked>,
 ) -> Model {
-    let plain_raw = json!({"body": "humanoid", "bodyType": body_type, "hair": "bald"});
+    // Its body shapes are its sliders, so a trapping that shapes the body changes only what else
+    // it puts on.
+    let plain_raw =
+        json!({"body": "humanoid", "bodyType": body_type, "hair": "bald", "muscle": 0.0, "fat": 0.0});
     let clips = |mesh: &BodyMesh| {
         let look = Look::from_value(&plain_raw);
         let mut rig = Rig::new(&mesh.bones, &look);
