@@ -6,7 +6,8 @@
 //! party's tanks, players or hirelings, take the target first: damage dealers and healers wait
 //! till it's on one for a moment, but a healer heals a tank in danger at once. Each hireling has a
 //! symbol of its own, and keeps the mob under it crowd-controlled while the party fights. A mob
-//! has one mark at most, so none under a symbol is ever a hireling's target.
+//! has one mark at most, so none under a symbol is ever a hireling's target. A hireling never
+//! steps into a cave's lava or a harmful area, and gets out of one it's in, using its moves.
 
 use std::sync::Arc;
 
@@ -34,7 +35,7 @@ impl Game {
                 .cloned()
         });
         let role = spec.as_ref().map(|s| s.role.clone()).unwrap_or_default();
-        let config = json!({"role": role, "notice_feet": NOTICE_FT, "heal_waits": true, "cc": true});
+        let config = json!({"role": role, "notice_feet": NOTICE_FT, "heal_waits": true, "cc": true, "keep_off_harm": true});
         let mut fight = Fight::new(config.as_object().expect("an object")).expect("a fight's config");
         fight.rotation = spec
             .as_ref()

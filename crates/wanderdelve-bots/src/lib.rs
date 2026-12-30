@@ -9,6 +9,9 @@ mod controls_tests;
 mod fight;
 #[cfg(test)]
 mod fight_tests;
+mod harm;
+#[cfg(test)]
+mod harm_tests;
 mod hireling;
 mod log;
 mod roles;

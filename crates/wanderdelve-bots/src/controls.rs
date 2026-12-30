@@ -2,12 +2,14 @@
 //! movement, as a player's client does, and reports it: a move when the movement changes, and
 //! heartbeats between. The server checks the reports add up, and puts the bot back when they
 //! don't. Given the ground, it keeps to it as a walker does: on the ground or slabs, swimming in
-//! deep water, not up slopes too steep to walk, and not into what's in its way. Yaw is radians, 0
-//! facing +z (south); x is east.
+//! deep water, not up slopes too steep to walk, and not into what's in its way. One keeping off
+//! harm steps neither into a cave's lava nor into the harmful areas it's given, though it can
+//! walk on out of either. Yaw is radians, 0 facing +z (south); x is east.
 
 use std::sync::Arc;
 
 use wanderdelve_nav::NavGround;
+use wanderdelve_nav::cover::Cover;
 use wanderdelve_protocol::messages::{
     AttackFromClient, ChatFromClient, ClientMessage, ClientMove, HeartbeatFromClient, MoveFromClient,
     UseFromClient,
@@ -20,7 +22,9 @@ const SWIM_FT: f64 = 14.2;
 /// The rise over run the bot walks up, a little under what the server allows.
 const MAX_CLIMB: f64 = 1.2;
 /// How far up the bot steps onto a slab, as a player's walker does.
-const STEP_FT: f64 = 1.5;
+pub(crate) const STEP_FT: f64 = 1.5;
+/// How far its body reaches each side, for the areas it keeps out of.
+pub(crate) const BODY_FT: f64 = 1.5;
 
 /// How often the bot reports where it is between moves, in seconds, moving and not.
 fn heartbeat(moving: bool) -> f64 {
@@ -34,6 +38,9 @@ pub struct Controls {
     pub forward: i64,
     /// The ground it walks on, or None to walk through everything, keeping its height.
     pub ground: Option<Arc<dyn NavGround>>,
+    /// Whether it keeps out of a cave's lava, and the areas it keeps out of.
+    pub keep_off_lava: bool,
+    pub keep_off: Vec<Cover>,
     /// What it's sent and not yet handed the server.
     pub outbox: Vec<ClientMessage>,
     pub(super) goal: Option<Goal>,
@@ -206,6 +213,14 @@ impl Controls {
         let Some(stand) = s.stand(self.at[1], STEP_FT) else {
             return self.blocked();
         };
+        let to = [x, stand.at, z];
+        let into = |c: &Cover| c.holds(to, BODY_FT) && !c.holds(self.at, BODY_FT);
+        let burns = |at: [f64; 3]| s.lava_for(at[1]).is_some();
+        let here_burns =
+            matches!(g.at(self.at[0], self.at[2]), Ok(Some(h)) if h.lava_for(self.at[1]).is_some());
+        if (self.keep_off_lava && burns(to) && !here_burns) || self.keep_off.iter().any(into) {
+            return self.blocked();
+        }
         let rise = stand.at - self.at[1];
         // Nor up onto ground whose face is too steep, however gently the step climbs it.
         let on_steep = !stand.swimming && s.slope_of(stand.at) > MAX_CLIMB;

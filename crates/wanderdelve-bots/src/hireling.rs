@@ -1,7 +1,7 @@
 //! A hireling: a character the game plays for a party, directed by the game. While its party
 //! isn't fighting, it follows its leader and starts nothing. Once its party is, it fights by its
 //! role (roles.rs) and its rotation, fighting only the target the game gives it, or nothing when
-//! it gives none.
+//! it gives none. Fighting or following, it keeps out of harm.
 
 use super::controls::Controls;
 use super::fight::Fight;
@@ -31,6 +31,9 @@ impl Hireling {
 impl Strategy for Hireling {
     fn tick(&mut self, s: &mut State, c: &mut Controls, now: f64) {
         self.fight.only = Some(self.target.into_iter().collect());
+        if !self.engaged && self.fight.dodging(s, c, now) {
+            return;
+        }
         if self.engaged {
             self.fight.tick(s, c, now);
         } else {

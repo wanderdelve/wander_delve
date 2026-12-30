@@ -30,7 +30,7 @@ const MELEE_STAND: f64 = 8.0;
 
 /// How far the bot's body reaches each side of it, for the areas it keeps out of, and how far past
 /// one's edge it steps to be clear of it, in feet.
-const BOT_BODY_FT: f64 = 1.5;
+const BOT_BODY_FT: f64 = super::controls::BODY_FT;
 const CLEAR_FT: f64 = 2.0;
 /// How long the bot waits for the server's answer before using anything else.
 const WAIT_AFTER_USE: f64 = 0.4;
@@ -47,6 +47,8 @@ pub struct Fight {
     /// How far off it stands, or 0 to go by its class.
     pub range: f64,
     pub dummies: bool,
+    /// Keeps out of a cave's lava as well as harmful areas, and uses its moves to get out (harm.rs).
+    pub keep_off_harm: bool,
     pub start_at: Option<[f64; 2]>,
     /// Has a ranged bot back off a target that's come in close while it's held or slowed, so it
     /// can't keep up, and fight it from range again.
@@ -149,6 +151,7 @@ impl Fight {
             heal_below,
             kite: flag(config, "kite", false)?,
             dummies: flag(config, "dummies", false)?,
+            keep_off_harm: flag(config, "keep_off_harm", false)?,
             start_at: start_at(config)?,
             abilities: Vec::new(),
             queue: true,
@@ -226,11 +229,23 @@ impl Fight {
 impl Fight {
     /// Whether it has a mob to fight now.
     /// Steps out of an area on the ground that harms it, or will when it lands, straight out from
-    /// its middle or across its axis to clear of its edge, and says whether it is.
-    fn dodging(&mut self, s: &State, c: &mut Controls) -> bool {
+    /// its middle or across its axis to clear of its edge, and says whether it is. One keeping
+    /// off harm steps out of lava too, using a move of its own on the way, and has its controls
+    /// keep it out of both.
+    pub(crate) fn dodging(&mut self, s: &State, c: &mut Controls, now: f64) -> bool {
         let at = c.at;
+        if self.keep_off_harm {
+            c.keep_off = s.harmful_areas();
+            c.keep_off_lava = true;
+        }
         let Some(area) = s.harmful_areas().into_iter().find(|a| a.holds(at, BOT_BODY_FT)) else {
-            return false;
+            let Some((dir, far)) = self.keep_off_harm.then(|| super::harm::out_of_lava(c)).flatten() else {
+                return false;
+            };
+            self.escape(s, c, dir, now);
+            let far = far + CLEAR_FT;
+            c.move_toward(at[0] + dir[0] * far, at[2] + dir[1] * far, 0.5, None);
+            return true;
         };
         let (mut dx, mut dz) = (at[0] - area.center[0], at[2] - area.center[2]);
         let mut out = area.radius;
@@ -245,6 +260,9 @@ impl Fight {
             out -= n;
         }
         let far = out.max(0.0) + BOT_BODY_FT + CLEAR_FT;
+        if self.keep_off_harm {
+            self.escape(s, c, [dx, dz], now);
+        }
         c.move_toward(at[0] + dx * far, at[2] + dz * far, 0.5, None);
         c.face(at[0] + dx * far, at[2] + dz * far);
         true
@@ -257,7 +275,7 @@ impl Fight {
 
 impl Strategy for Fight {
     fn tick(&mut self, s: &mut State, c: &mut Controls, now: f64) {
-        if s.me.is_none() || self.starting(s, c) || self.fleeing(s, c, now) || self.dodging(s, c) {
+        if s.me.is_none() || self.starting(s, c) || self.fleeing(s, c, now) || self.dodging(s, c, now) {
             return;
         }
         // One given a rotation does nothing till it has it, rather than what it'd do without.
