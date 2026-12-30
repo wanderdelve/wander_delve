@@ -66,6 +66,37 @@ impl Lists {
     }
 }
 
+/// `part` with its corners from `start` on, `corners` of them, spread out as `indices` picks them,
+/// so each face has its own three.
+fn spread_from(part: &mut Part, start: usize, corners: usize, indices: &[usize]) {
+    // A list `n` to a corner, spread where this primitive gave it its corners.
+    fn spread<T: Copy>(v: &mut Vec<T>, n: usize, start: usize, corners: usize, indices: &[usize]) {
+        if v.len() != (start + corners) * n {
+            return;
+        }
+        let from = start * n;
+        let picked: Vec<T> = indices
+            .iter()
+            .flat_map(|&c| v[from + c * n..from + c * n + n].to_vec())
+            .collect();
+        v.truncate(from);
+        v.extend(picked);
+    }
+    spread(&mut part.positions, 3, start, corners, indices);
+    spread(&mut part.colors, 3, start, corners, indices);
+    spread(&mut part.paints, 1, start, corners, indices);
+    spread(&mut part.wears, 1, start, corners, indices);
+    spread(&mut part.joints, 4, start, corners, indices);
+    spread(&mut part.weights, 4, start, corners, indices);
+    spread(&mut part.mail, 1, start, corners, indices);
+    spread(&mut part.glows, 1, start, corners, indices);
+    spread(&mut part.flows, 6, start, corners, indices);
+    spread(&mut part.pattern_at, 3, start, corners, indices);
+    for t in &mut part.targets {
+        spread(t, 3, start, corners, indices);
+    }
+}
+
 /// The package model a body's source `.glb` and the `.json` beside it make.
 pub fn import(glb: &[u8], meta: &Value) -> anyhow::Result<Model> {
     let file = gltf::Gltf::from_slice(glb).context("reading the glTF")?;
@@ -126,6 +157,7 @@ pub fn import(glb: &[u8], meta: &Value) -> anyhow::Result<Model> {
         let mut laid = false;
         for prim in mesh.primitives() {
             let r = prim.reader(data);
+            let start = part.positions.len() / 3;
             let material = prim.material();
             let paint = extras_of(material.extras())?;
             let rgb = material.pbr_metallic_roughness().base_color_factor();
@@ -208,6 +240,11 @@ pub fn import(glb: &[u8], meta: &Value) -> anyhow::Result<Model> {
                 if !moved {
                     part.targets[t].extend(vec![0.0; corners * 3]);
                 }
+            }
+            // Faces sharing corners each get their own three back.
+            if let Some(indices) = r.read_indices() {
+                let indices: Vec<usize> = indices.into_u32().map(|i| i as usize).collect();
+                spread_from(&mut part, start, corners, &indices);
             }
         }
         if laid && part.pattern_at.len() != part.positions.len() {

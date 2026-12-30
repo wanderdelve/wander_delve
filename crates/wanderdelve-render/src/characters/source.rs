@@ -22,7 +22,7 @@
 //! - The `.json` holds what glTF has no place for: the body's family, height, licence and credits,
 //!   and what our models need besides, such as how sliders move its bones.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde_json::{Map, Value, json};
 
@@ -232,7 +232,9 @@ fn mesh(bin: &mut Binary, model: &Model, part: &Part, paints: &[Value], mats: &M
     }
     let mut primitives = Vec::new();
     for (key, faces) in &faces {
-        let cs: Vec<usize> = faces.iter().flat_map(|f| [f * 3, f * 3 + 1, f * 3 + 2]).collect();
+        let every: Vec<usize> = faces.iter().flat_map(|f| [f * 3, f * 3 + 1, f * 3 + 2]).collect();
+        // The faces share the corners they have alike in everything, moves and all.
+        let (cs, indices) = shared(part, &normals, &every);
         let three = |v: &[f32], scale: f32| -> Vec<f32> {
             cs.iter()
                 .flat_map(|&c| [0, 1, 2].map(|k| v[c * 3 + k] * scale))
@@ -312,7 +314,8 @@ fn mesh(bin: &mut Binary, model: &Model, part: &Part, paints: &[Value], mats: &M
         for t in &targets {
             bin.for_vertices(&t["POSITION"]);
         }
-        let mut primitive = json!({"attributes": attributes, "material": chosen[0]});
+        let mut primitive =
+            json!({"attributes": attributes, "material": chosen[0], "indices": bin.indices(&indices)});
         if !targets.is_empty() {
             primitive["targets"] = json!(targets);
         }
@@ -332,6 +335,48 @@ fn mesh(bin: &mut Binary, model: &Model, part: &Part, paints: &[Value], mats: &M
         }
     }
     out
+}
+
+/// Of corners `every` of `part`, one of each that's alike in everything, moves and all, and which
+/// of those each of `every` is.
+fn shared(part: &Part, normals: &[[f32; 3]], every: &[usize]) -> (Vec<usize>, Vec<u32>) {
+    let corners = part.positions.len() / 3;
+    let floats: Vec<(&[f32], usize)> = [
+        part.positions.as_slice(),
+        &part.colors,
+        &part.weights,
+        &part.mail,
+        &part.pattern_at,
+        &part.glows,
+        &part.flows,
+    ]
+    .into_iter()
+    .chain(part.targets.iter().map(Vec::as_slice))
+    .map(|v| (v, v.len().checked_div(corners).unwrap_or(0)))
+    .collect();
+    let shorts: Vec<(&[u16], usize)> = [part.joints.as_slice(), &part.paints, &part.wears]
+        .into_iter()
+        .map(|v| (v, v.len().checked_div(corners).unwrap_or(0)))
+        .collect();
+    let mut seen: HashMap<Vec<u32>, u32> = HashMap::new();
+    let mut kept = Vec::new();
+    let indices = every
+        .iter()
+        .map(|&c| {
+            let mut key: Vec<u32> = normals[c].iter().map(|f| f.to_bits()).collect();
+            for (v, n) in &floats {
+                key.extend(v[c * n..c * n + n].iter().map(|f| f.to_bits()));
+            }
+            for (v, n) in &shorts {
+                key.extend(v[c * n..c * n + n].iter().map(|&x| u32::from(x)));
+            }
+            *seen.entry(key).or_insert_with(|| {
+                kept.push(c);
+                (kept.len() - 1) as u32
+            })
+        })
+        .collect();
+    (kept, indices)
 }
 
 /// The bones and weights of corners `cs` of `part`, as glTF has them: a bone named twice at a

@@ -49,8 +49,12 @@ fn a_creatures_source_is_in_meters_with_the_games_normals_and_whole_weights() {
         for prim in mesh.primitives() {
             let r = prim.reader(data);
             let at: Vec<[f32; 3]> = r.read_positions().unwrap().collect();
-            for (c, n) in r.read_normals().unwrap().enumerate() {
-                let f = &at[c / 3 * 3..c / 3 * 3 + 3];
+            let normals: Vec<[f32; 3]> = r.read_normals().unwrap().collect();
+            // Faces share corners: each is three the indices pick.
+            let picked: Vec<usize> = r.read_indices().unwrap().into_u32().map(|i| i as usize).collect();
+            for (c, &i) in picked.iter().enumerate() {
+                let n = normals[i];
+                let f: Vec<[f32; 3]> = picked[c / 3 * 3..c / 3 * 3 + 3].iter().map(|&i| at[i]).collect();
                 let d = |a: usize, b: usize| [0, 1, 2].map(|k| f64::from(f[b][k] - f[a][k]));
                 let (u, v) = (d(0, 1), d(0, 2));
                 let own = [
@@ -88,7 +92,7 @@ fn a_creatures_source_is_in_meters_with_the_games_normals_and_whole_weights() {
                     }
                 }
             }
-            corners += prim.get(&gltf::Semantic::Positions).unwrap().count();
+            corners += prim.indices().unwrap().count();
         }
     }
     assert_eq!(
