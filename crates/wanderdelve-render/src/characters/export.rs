@@ -677,6 +677,7 @@ pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Ba
             sliders: &SLIDERS,
             shader_marks: frames::rebuilt(body, bodies),
             by_paint: false,
+            dressed_dead: false,
             covering: None,
             cuts: None,
             carries: None,
@@ -708,6 +709,7 @@ pub fn export_built(body: &str, look: &Look, mesh: BodyMesh, baked: Option<&Bake
         sliders: &[],
         shader_marks: false,
         by_paint: false,
+        dressed_dead: false,
         covering: None,
         cuts: None,
         carries: None,
@@ -771,6 +773,7 @@ pub(super) fn export_person_on(
         sliders,
         shader_marks: true,
         by_paint: true,
+        dressed_dead: true,
         covering: Some(("armor:head", &["hair", "jewelry"])),
         cuts: Some(&|raw: &Value| super::toon::cut_bones(&Look::from_value(raw))),
         carries: Some(&|raw: &Value| {
@@ -811,6 +814,9 @@ struct How<'a> {
     /// Whether an option changes a part only where it paints it otherwise, not where it's
     /// merely shown in another color.
     by_paint: bool,
+    /// Whether its dead keep their clothes, torn by the clothes' own wear, their flesh wearing
+    /// nothing over every face, as a person's builder dresses them.
+    dressed_dead: bool,
     /// The options of one key that can cover others' parts, and the keys of those they can
     /// cover: a helm, over hair and a crown.
     covering: Option<(&'a str, &'a [&'a str])>,
@@ -837,6 +843,7 @@ fn export_with(
         sliders,
         shader_marks,
         by_paint,
+        dressed_dead,
         covering,
         cuts,
         carries,
@@ -1026,7 +1033,9 @@ fn export_with(
                 keeps.iter().map(|k| (k.clone(), own_cut.clone())).collect(),
             ));
         }
-        if nothing && (halves.len() > 1 || cut.is_empty()) {
+        // An option of its own is kept though it changes nothing, so a reader knows the model
+        // draws it, as plain; worn together, one that makes nothing new isn't.
+        if nothing && halves.len() > 1 {
             continue;
         }
         let with_ends = if changed.is_empty() {
@@ -1091,12 +1100,14 @@ fn export_with(
             option["covers"] = json!(covers);
         }
         if flesh {
-            let wears: Vec<Value> = with.wear_list.iter().map(wear_value).collect();
-            option["wear"] = wears.first().cloned().unwrap_or(Value::Null);
-            // The dead keep their clothes, torn, as a person's builder dresses them.
             let flesh = choice.value.as_str();
-            option["bare"] =
-                json!(super::body::UNCLOTHED.contains(&flesh) && !super::toon::undead::DEAD.contains(&flesh));
+            let dead = dressed_dead && super::toon::undead::DEAD.contains(&flesh);
+            let wears: Vec<Value> = with.wear_list.iter().map(wear_value).collect();
+            option["wear"] = match wears.first() {
+                Some(w) if !dead => w.clone(),
+                _ => Value::Null,
+            };
+            option["bare"] = json!(super::body::UNCLOTHED.contains(&flesh) && !dead);
         }
         options.push(option);
     }

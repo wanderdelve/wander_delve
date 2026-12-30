@@ -862,23 +862,6 @@ fn the_undead_are_built_on_a_persons_bones_each_its_own_way() {
 }
 
 #[test]
-fn only_clawed_hands_are_built_apart_from_a_persons_model() {
-    use super::toon::undead::built_apart;
-    assert!(built_apart(&look(json!({"hands": "claws"}))));
-    for v in [
-        json!({}),
-        json!({"flesh": "bone"}),
-        json!({"flesh": "drowned"}),
-        json!({"lower": "vortex"}),
-        json!({"headless": true}),
-        json!({"flesh": "stone"}),
-        json!({"bodyType": "female"}),
-    ] {
-        assert!(!built_apart(&look(v.clone())), "{v}");
-    }
-}
-
-#[test]
 fn a_headless_body_carries_its_head_in_its_left_hand() {
     let headed = person_mesh(&look(json!({"hair": "long"})));
     let headless = person_mesh(&look(json!({"hair": "long", "headless": true})));

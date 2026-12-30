@@ -23,12 +23,6 @@ pub(super) fn is_dead(look: &Look) -> bool {
     DEAD.contains(&look.flesh.as_str())
 }
 
-/// Whether a look has something that a person's model hasn't, so it's built rather than put
-/// together from the model.
-pub fn built_apart(look: &Look) -> bool {
-    look.hands == "claws"
-}
-
 /// Whether a look is built as bare bones.
 pub(super) fn is_skeleton(look: &Look) -> bool {
     look.flesh == "bone"

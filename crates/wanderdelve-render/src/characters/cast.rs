@@ -431,11 +431,9 @@ fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64, seed: u32) -
         let items = super::weapons::items_from(&look, &kit.weapons);
         let colored = super::toon::colored(&look, &kit.bodies);
         // A person's put together from the model of their body type where the kit has one that
-        // offers all they have; clawed hands aren't in it, so they're built.
-        let apart = super::toon::undead::built_apart(&colored);
+        // offers all they have.
         let model = super::people::BODY_TYPES
             .iter()
-            .filter(|_| !apart)
             .find(|(_, t)| *t == super::rules::body_type_of(&look))
             .and_then(|(name, _)| kit.models.get(&format!("person-{name}")))
             .filter(|m| offers_all(m, &colored));

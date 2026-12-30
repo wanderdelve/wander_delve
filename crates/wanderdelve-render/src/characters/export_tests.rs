@@ -602,10 +602,11 @@ fn muscled_fat_and_young_people_put_together_from_a_models_sliders_fit_them_as_b
         None,
     )))
     .unwrap();
-    // Fat reshapes only what's worn, so it's no option, only a slider.
+    // Fat reshapes only what's worn, so its option puts on nothing: it's a slider.
     let options = model.extras["options"].as_array().unwrap();
     assert!(options.iter().any(|o| o["value"] == "muscle"));
-    assert!(!options.iter().any(|o| o["value"] == "fat"));
+    let fat = options.iter().find(|o| o["value"] == "fat").unwrap();
+    assert_eq!(fat["parts"], json!([]));
     let bodies = super::recipe_tests::sample_bodies();
     for shape in ["muscle", "fat", "young"] {
         let (trappings, young) = if shape == "young" {
@@ -715,4 +716,34 @@ fn a_headless_body_put_together_from_a_model_carries_its_head_where_its_built() 
     for k in 0..3 {
         assert!((g[k] - w[k]).abs() < 0.05, "{g:?} {w:?}");
     }
+}
+
+#[test]
+fn an_option_that_changes_nothing_is_kept_and_the_deads_flesh_wears_its_clothes_torn_but_not_its_face() {
+    use super::export::export_person_on;
+    let some: Vec<Choice> = choices()
+        .into_iter()
+        .filter(|c| {
+            (c.key == "hands" && c.value == "pincers")
+                || (c.key == "flesh" && ["rotting", "fur"].contains(&c.value.as_str()))
+        })
+        .collect();
+    let model = export_person_on("male", &some, &[], &["build"], None);
+    let option = |key: &str, value: &str| {
+        model.extras["options"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|o| o["key"] == key && o["value"] == value)
+            .cloned()
+            .unwrap_or_else(|| panic!("{key} {value}"))
+    };
+    // A person's builder draws pincers as hands, and the model says so.
+    let pincers = option("hands", "pincers");
+    assert_eq!(pincers["parts"], json!([]));
+    assert_eq!(pincers["hides"], json!([]));
+    let rotting = option("flesh", "rotting");
+    assert_eq!(rotting["wear"], Value::Null);
+    assert_eq!(rotting["bare"], json!(false));
+    assert_eq!(option("flesh", "fur")["bare"], json!(true));
 }
