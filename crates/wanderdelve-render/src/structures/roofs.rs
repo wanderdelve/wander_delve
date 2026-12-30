@@ -325,12 +325,13 @@ pub fn roof_horn_faces(faces: &mut Faces, roof: &StructureRoof, shape: &RoofShap
         return;
     };
     let lifted = RoofLift::of(roof, shape);
+    // A gable's or hip's over a convex outline, so its top anywhere is its lowest face's plane.
     let top = |p: [f64; 2]| {
         let plane = shape
             .faces
             .iter()
             .map(|f| height_on(f.plane, p[0], p[1]))
-            .fold(f64::NEG_INFINITY, f64::max);
+            .fold(f64::INFINITY, f64::min);
         plane + lifted.as_ref().map_or(0.0, |l| l.lift_at(shape, p)) + shape.thickness
     };
     for (at, other) in [(ends[0], ends[1]), (ends[1], ends[0])] {

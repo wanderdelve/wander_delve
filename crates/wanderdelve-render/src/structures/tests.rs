@@ -1092,14 +1092,24 @@ fn an_upswept_square_hip_rises_only_at_its_corners() {
     assert!(swept(-10.9, -22.9) - plain(-10.9, -22.9) > 3.5, "a corner");
 }
 
-/// The cottage, its roof changed by `change`: its highest corner wearing its trim past each end
-/// of its ridge, which runs east-west at z 12 from x 0 to 32.
+/// The cottage, its roof changed by `change`: its highest corner wearing its trim over its roof, on
+/// each side of its middle, x 16, near its ridge, which runs east-west at z 12.
 fn horn_tops(change: impl Fn(&mut wanderdelve_ground::StructureRoof)) -> (f64, f64) {
     let mut plan = plan("cottage");
     change(&mut plan.roofs[0]);
     let theme = crate::structures::themes::theme_in(plan.looks, &plan.theme);
     let trim = super::edges::trim_surface(theme);
     let faces = build(&plan);
+    // Only a horn's trim stands more than a foot over the roof's top.
+    let over = faces
+        .parts
+        .iter()
+        .filter(|p| p.surface == json!("thatch"))
+        .flat_map(|p| corners(&p.corners))
+        .flatten()
+        .map(|c| c[1])
+        .fold(f64::NEG_INFINITY, f64::max)
+        + 1.0;
     let top = |west: bool| {
         faces
             .parts
@@ -1107,7 +1117,8 @@ fn horn_tops(change: impl Fn(&mut wanderdelve_ground::StructureRoof)) -> (f64, f
             .filter(|p| p.surface == trim)
             .flat_map(|p| corners(&p.corners))
             .flatten()
-            .filter(|c| (c[2] - 12.0).abs() < 6.0 && if west { c[0] < 0.0 } else { c[0] > 32.0 })
+            .filter(|c| c[1] > over && (c[2] - 12.0).abs() < 6.0)
+            .filter(|c| if west { c[0] < 16.0 } else { c[0] > 16.0 })
             .map(|c| c[1])
             .fold(f64::NEG_INFINITY, f64::max)
     };
@@ -1121,6 +1132,18 @@ fn a_roofs_horns_curve_up_from_both_ends_of_its_ridge() {
     // Each rises about its length over the ridge's top, out past its end.
     for top in [west, east] {
         assert!(top > ridge + 4.0 && top < ridge + 7.0, "{top} over {ridge}");
+    }
+    // A long hip's ridge is shorter than its outline: its horns rise from its ends, not over them.
+    let hip_ridge = cottage_roof(|r| r.style = "hip".into())(16.0, 12.0);
+    let (west, east) = horn_tops(|r| {
+        r.style = "hip".into();
+        r.horns = 6.0;
+    });
+    for top in [west, east] {
+        assert!(
+            top > hip_ridge + 4.0 && top < hip_ridge + 7.0,
+            "a hip's horn tops at {top}, over {hip_ridge}"
+        );
     }
     assert_eq!(
         horn_tops(|_| {}),
@@ -1156,11 +1179,12 @@ fn a_topped_roof_is_drawn_open_above_where_it_stops_and_carries_no_horns() {
     topped(&mut plan.roofs[0]);
     let open = heights_at(&build(&plan), &json!("thatch"), 16.0, 12.0);
     assert!(open.is_empty(), "open above: {open:?}");
-    let (west, east) = horn_tops(|r| {
-        r.top = Some(r.y + 3.0);
+    // Its chimney stands over it, so it's matched against itself without horns.
+    let horned = horn_tops(|r| {
+        topped(r);
         r.horns = 6.0;
     });
-    assert_eq!((west, east), (f64::NEG_INFINITY, f64::NEG_INFINITY));
+    assert_eq!(horned, horn_tops(topped));
 }
 
 #[test]
