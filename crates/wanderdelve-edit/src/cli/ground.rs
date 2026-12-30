@@ -301,8 +301,14 @@ fn location_op(action: &str, v: &Value) -> bool {
         || (matches!(action, "set" | "add" | "remove") && v["table"] == "locations")
 }
 
-/// Whether `action` names one of the ground's brush operations, as `Op` reads them.
-fn ground_op(action: &str) -> bool {
+/// Whether `action` names one of the ground's brush operations, as `Op` reads them. A command of
+/// the same name is that command instead, unless it's the same operation.
+pub(super) fn ground_op(action: &str) -> bool {
+    use clap::CommandFactory;
+    let command = super::Cli::command().find_subcommand(action).is_some();
+    if command && !super::batch::SAME_AS_COMMANDS.contains(&action) {
+        return false;
+    }
     match serde_json::from_value::<Op>(json!({ "op": action })) {
         Ok(_) => true,
         Err(e) => !e.to_string().contains("unknown variant"),

@@ -60,7 +60,7 @@ Put a step's changes in a JSON list and give it to `run`, rather than running a 
 delvedit run $W ops.json --packages $P
 ```
 
-The ground, water, cave and location operations work on one copy of the Land, saved when the list ends or another command comes. Nothing's saved of those if one of them fails. The other commands save as they go, so a failure stops the list with what came before it done: read which operation failed, fix it, and run the rest.
+`fill` in a list is the biomes' fill, as on the command line; fill water with `water fill`. The ground, water, cave and location operations work on one copy of the Land, saved when the list ends or another command comes. Nothing's saved of those if one of them fails. The other commands save as they go, so a failure stops the list with what came before it done: read which operation failed, fix it, and run the rest.
 
 `locationAdd`, `locationSet` and `locationRemove` only have to leave outlines that fit together when the copy's saved, so use them to move neighbours at once.
 

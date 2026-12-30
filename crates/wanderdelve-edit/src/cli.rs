@@ -511,7 +511,7 @@ pub enum Command {
     /// an operation leaves them out. Prints what each operation did, in order.
     ///
     /// The ground's operations are raise, lower, smooth, flatten, ramp, ridge, erode, valleys,
-    /// fill, drain, river, lake, wet, water_flow, pools, shallows and dig, such as {"op": "raise",
+    /// drain, river, lake, wet, water_flow, pools, shallows and dig, such as {"op": "raise",
     /// "at": [100, 200], "radius": 80, "height": 20}, with locationSet (id and fields),
     /// locationAdd, locationRemove, and the cave operations: caveEntrance, caveSet, cavePassage,
     /// caveRoughOut, caveStamp, caveBrush, caveLock, caveDress, caveMove, caveRename, caveScore,

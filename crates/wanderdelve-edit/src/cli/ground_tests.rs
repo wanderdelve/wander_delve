@@ -341,7 +341,7 @@ fn water_fills_a_basin_drains_it_and_undoes_nothing_it_was_refused() {
     let ops = elsewhere.path().join("ops.json");
     std::fs::write(
         &ops,
-        r#"[{"op": "drain", "at": [800, 800]}, {"op": "fill", "at": [800, 800], "level": -2}]"#,
+        r#"[{"op": "drain", "at": [800, 800]}, {"op": "water fill", "at": [800, 800], "level": -2}]"#,
     )
     .unwrap();
     delvedit(&["run", at, ops.to_str().unwrap()]).unwrap();

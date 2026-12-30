@@ -74,3 +74,25 @@ fn run_says_which_command_failed_and_why() {
     let unknown = batch(dir.path(), json!([{"op": "nothing here"}])).unwrap_err();
     assert!(format!("{unknown:#}").contains("nothing here"), "{unknown:#}");
 }
+
+#[test]
+fn a_command_named_as_a_ground_operation_is_that_command_unless_it_is_the_same() {
+    for name in super::batch::SAME_AS_COMMANDS {
+        assert!(super::ground::ground_op(name), "{name} is the ground's");
+    }
+    let tops = every_command()
+        .into_iter()
+        .filter(|w| w.len() == 1)
+        .map(|w| w[0].clone());
+    for name in tops {
+        if !super::batch::SAME_AS_COMMANDS.contains(&name.as_str()) {
+            assert!(!super::ground::ground_op(&name), "{name} runs as the command");
+        }
+    }
+    let dir = hills();
+    let refused = batch(dir.path(), json!([{"op": "fill", "at": [800, 800], "level": -2}])).unwrap_err();
+    assert!(
+        format!("{refused:#}").contains("fill takes no --at"),
+        "fill is the biomes' fill: {refused:#}"
+    );
+}

@@ -7,6 +7,13 @@ use serde_json::{Value, json};
 
 use super::{Cli, run};
 
+/// The ground's operations that are the commands of the same name, run on `run`'s one copy of the
+/// Land. Any other command named as a ground operation is that command: `fill` fills with what
+/// biomes grow, and the water's fill is `water fill`.
+pub(super) const SAME_AS_COMMANDS: [&str; 8] = [
+    "raise", "lower", "smooth", "flatten", "ramp", "ridge", "erode", "valleys",
+];
+
 /// What `run` was given, for the commands that take it.
 pub(super) struct Given<'a> {
     pub folder: &'a str,
