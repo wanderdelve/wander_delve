@@ -78,6 +78,7 @@ impl<S: CombatState> Combat<S> {
                 continue;
             }
             if let Some(d) = u.mob.as_mut()
+                && !d.placing.stays_dead
                 && d.back_at.after(now)
             {
                 let left = secs(d.back_at.sub(now)) * was / now_pace;
@@ -86,12 +87,13 @@ impl<S: CombatState> Combat<S> {
         }
     }
 
-    /// When mob `m`, dead at `now`, comes back, and with it dead, the rest of its refilling area's
-    /// dead come back sooner.
+    /// When mob `m`, dead at `now`, comes back, never for one that stays dead, and with it dead,
+    /// the rest of its refilling area's dead come back sooner.
     pub(crate) fn back_at_after_death(&mut self, m: i64, now: Time) -> Time {
         let Some(d) = self.units.get(&m).and_then(|u| u.mob.as_ref()) else {
             return now;
         };
+        let stays_dead = d.placing.stays_dead;
         let respawn = if d.placing.respawn <= 0.0 {
             RESPAWN_SECONDS
         } else {
@@ -108,6 +110,9 @@ impl<S: CombatState> Combat<S> {
             );
             self.repace(&mates, m, was, pace, now);
             after /= pace;
+        }
+        if stays_dead {
+            return Time::NEVER;
         }
         now.add(seconds(after))
     }

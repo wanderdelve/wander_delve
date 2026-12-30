@@ -14,6 +14,8 @@ pub const MINUTE: Duration = 60 * SECOND;
 
 impl Time {
     pub const ZERO: Time = Time(0);
+    /// A moment that never comes.
+    pub const NEVER: Time = Time(i64::MAX);
 
     /// The moment `secs` seconds and `nanos` nanoseconds after the epoch, as time.Unix.
     pub fn unix(secs: i64, nanos: i64) -> Time {

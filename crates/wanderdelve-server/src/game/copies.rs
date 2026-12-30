@@ -258,6 +258,12 @@ impl Game {
             if p.respawn <= 0.0 {
                 p.respawn = read.respawn;
             }
+            // A boss stays dead till its copy goes.
+            let classification = match p.classification.is_empty() {
+                true => &c.classification,
+                false => &p.classification,
+            };
+            p.stays_dead = classification == "boss";
             self.combat.state.last_mob_id -= 1;
             let id = self.combat.state.last_mob_id;
             // Built for the group the dungeon is for, unless the placement says its own.

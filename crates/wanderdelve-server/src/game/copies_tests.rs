@@ -785,3 +785,32 @@ fn a_copy_isnt_reset_where_its_dungeon_says_so_or_theres_none() {
     game.reset_copy(1, "nowhere");
     assert_eq!(said(&ada.heard()), "There's no such dungeon.");
 }
+
+#[test]
+fn a_copys_boss_stays_dead_for_the_copys_life_and_its_trash_comes_back() {
+    let mut cellar = cellar_changed(None, |package| {
+        let land = package.lands.get_mut(DUNGEON).expect("the cellar");
+        let mut spawn = land.records.get("spawns", "goblin0").expect("a goblin").clone();
+        spawn.insert("classification".into(), "boss".into());
+        land.records.insert("spawns", "goblin0", spawn).unwrap();
+    });
+    let game = &mut cellar.game;
+    let _ada = play(game, 1, "Ada");
+    go_in(game, 1).unwrap();
+    let key = place(game, 1);
+    let placings: Vec<_> = mobs(game, &key)
+        .iter()
+        .map(|m| game.combat.get(*m).unwrap().mob.as_ref().unwrap().placing.clone())
+        .collect();
+    let stays: Vec<_> = placings.iter().map(|p| (p.id.as_str(), p.stays_dead)).collect();
+    assert_eq!(stays.len(), 3);
+    assert!(stays.contains(&("goblin0", true)), "{stays:?}");
+    assert!(
+        stays.contains(&("goblin1", false)) && stays.contains(&("goblin2", false)),
+        "{stays:?}"
+    );
+    assert!(
+        placings.iter().all(|p| p.respawn == RESPAWN),
+        "the trash keeps the dungeon's respawn"
+    );
+}

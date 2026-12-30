@@ -446,6 +446,9 @@ pub struct Placed {
     pub sees_stealth: bool,
     /// Seconds after it dies.
     pub respawn: f64,
+    /// Once dead it stays dead, as a boss in a dungeon's copy does for the copy's life.
+    #[serde(skip)]
+    pub stays_dead: bool,
     /// How far it strays from where it spawned, or None for the default: 30 ft for a mob, none
     /// for an NPC.
     pub wander: Option<f64>,

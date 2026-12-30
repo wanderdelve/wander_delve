@@ -80,3 +80,24 @@ fn a_refilling_area_brings_its_dead_back_faster_the_fewer_are_alive() {
     let stretch = refill_pace(0, 4) / refill_pace(1, 4);
     assert!((after / before - stretch).abs() < 1e-6, "{before} became {after}");
 }
+
+#[test]
+fn one_that_stays_dead_never_comes_back_and_leaves_its_areas_pace_alone() {
+    let mut f = den(true);
+    f.cm.get_mut(-10)
+        .unwrap()
+        .mob
+        .as_mut()
+        .unwrap()
+        .placing
+        .stays_dead = true;
+    kill(&mut f, -11);
+    let before = left(&f, -11);
+    kill(&mut f, -10);
+    assert_eq!(f.cm.get(-10).unwrap().mob.as_ref().unwrap().back_at, Time::NEVER);
+    assert!(left(&f, -11) < before, "the area's others still come back sooner");
+    f.wait(1000.0);
+    f.tick();
+    assert!(f.cm.get(-10).unwrap().body.dead, "still dead");
+    assert!(!f.cm.get(-11).unwrap().body.dead, "the other's back");
+}
