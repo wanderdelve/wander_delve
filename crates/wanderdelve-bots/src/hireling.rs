@@ -1,16 +1,17 @@
 //! A hireling: a character the game plays for a party, directed by the game. While its party
-//! isn't fighting, it follows its leader and starts nothing. Once its party is, it fights by its
+//! isn't fighting, it follows its leader along its way (trail.rs) and starts nothing. Once its party is, it fights by its
 //! role (roles.rs) and its rotation, fighting only the target the game gives it, or nothing when
 //! it gives none. Fighting or following, it keeps out of harm.
 
 use super::controls::Controls;
 use super::fight::Fight;
 use super::state::State;
-use super::strategies::{Follow, Strategy};
+use super::strategies::Strategy;
+use super::trail::Trail;
 
 pub struct Hireling {
     pub fight: Fight,
-    pub follow: Follow,
+    pub follow: Trail,
     /// Whether its party is fighting, as the game says.
     pub engaged: bool,
     /// What it's to fight, by id, as the game says.
@@ -18,7 +19,7 @@ pub struct Hireling {
 }
 
 impl Hireling {
-    pub fn new(fight: Fight, follow: Follow) -> Hireling {
+    pub fn new(fight: Fight, follow: Trail) -> Hireling {
         Hireling {
             fight,
             follow,
@@ -40,7 +41,7 @@ impl Strategy for Hireling {
             if s.attacking != 0 {
                 c.attack(0);
             }
-            self.follow.tick(s, c, now);
+            self.follow.tick(s, c);
         }
     }
 

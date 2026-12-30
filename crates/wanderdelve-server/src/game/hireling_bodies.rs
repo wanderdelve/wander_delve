@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 use tokio::sync::mpsc as tmpsc;
-use wanderdelve_bots::{Conn, Follow, Runner};
+use wanderdelve_bots::{Conn, Runner, Trail};
 use wanderdelve_combat::CombatState;
 use wanderdelve_combat::typical::{Typical, typical_gear};
 use wanderdelve_nav::NavGround;
@@ -25,8 +25,11 @@ use super::{Game, Out, SEND_QUEUE};
 pub const COMES_IN_WITHIN_FT: f64 = 8.0;
 /// The quality of the gear hirelings wear.
 pub const HIRELING_GEAR: &str = "uncommon";
-/// How near its leader a hireling following them stops, in feet.
+/// How far back along its leader's way the first of a party's hirelings keeps, how much further
+/// back each next one does, and how far each is to the side, alternately left and right, in feet.
 pub const FOLLOWS_WITHIN_FT: f64 = 10.0;
+pub const FOLLOWS_APART_FT: f64 = 3.0;
+pub const FOLLOWS_ASIDE_FT: f64 = 2.0;
 /// How far off a hireling still sees its leader to follow them, in feet.
 const FOLLOWS_FROM_FT: f64 = 5000.0;
 
@@ -200,11 +203,14 @@ impl Game {
     }
 }
 
-/// A bot that follows the character called `leader`, as a hireling does between fights.
-pub(super) fn follow(leader: String) -> Follow {
-    Follow {
-        target: leader,
-        notice: FOLLOWS_FROM_FT,
-        stop: FOLLOWS_WITHIN_FT,
-    }
+/// How the character called `leader` is followed between fights, by the hireling `k`th in its
+/// party: along the leader's way, a few feet further back and to the other side from the last.
+pub(super) fn follow(leader: String, k: usize) -> Trail {
+    let side = if k.is_multiple_of(2) {
+        -FOLLOWS_ASIDE_FT
+    } else {
+        FOLLOWS_ASIDE_FT
+    };
+    let behind = FOLLOWS_WITHIN_FT + FOLLOWS_APART_FT * k as f64;
+    Trail::new(leader, FOLLOWS_FROM_FT, behind, side)
 }

@@ -168,3 +168,23 @@ fn a_hireling_keeps_the_mob_under_its_symbol_held_once_the_party_fights_and_hits
         .map(|h| (h.fight.cc, h.fight.marked.clone()));
     assert_eq!(marked, Some((true, vec![goblins[0]])));
 }
+
+#[test]
+fn each_hireling_keeps_its_own_spot_along_the_leaders_way_by_its_place_in_the_party() {
+    let (mut cellar, clock) = timed();
+    let game = &mut cellar.game;
+    let ada = play(game, 1, "Ada");
+    std::mem::forget(ada);
+    let first = hire(game, 1, 4, "Wren Marsh");
+    let second = hire(game, 1, 3, "Holt Ashby");
+    go_in(game, 1).unwrap();
+    run(game, &clock, 0.5);
+    let mut slot = |id: i64| {
+        game.bodies
+            .get_mut(&id)
+            .and_then(|b| b.runner.strategy.hireling())
+            .map(|h| (h.follow.behind, h.follow.side))
+    };
+    assert_eq!(slot(first), Some((10.0, -2.0)));
+    assert_eq!(slot(second), Some((13.0, 2.0)));
+}

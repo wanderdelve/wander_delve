@@ -41,7 +41,7 @@ impl Game {
             .as_ref()
             .and_then(|s| s.rotation(HIRELING_ROTATION))
             .map(|r| Arc::new(r.clone()));
-        Box::new(Hireling::new(fight, follow(leader)))
+        Box::new(Hireling::new(fight, follow(leader, 0)))
     }
 
     /// Tells each hireling's bot whom it follows, whether its party's fighting, what it's to
@@ -76,7 +76,8 @@ impl Game {
                 .collect();
             let leader = self.player(pt.leader).map(|p| p.name.clone()).unwrap_or_default();
             let marks = self.party_marks(n);
-            for h in &pt.hirelings {
+            for (k, h) in pt.hirelings.iter().enumerate() {
+                let slot = follow(leader.clone(), k);
                 let held: Vec<i64> = marks
                     .get(&h.holds)
                     .copied()
@@ -93,6 +94,7 @@ impl Game {
                 hireling.engaged = engaged;
                 hireling.target = target;
                 hireling.follow.target = leader.clone();
+                (hireling.follow.behind, hireling.follow.side) = (slot.behind, slot.side);
                 hireling.fight.tanks = tanks.clone();
                 hireling.fight.marked = held;
             }

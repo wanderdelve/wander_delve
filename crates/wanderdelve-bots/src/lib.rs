@@ -29,6 +29,9 @@ mod state_tests;
 mod strategies;
 #[cfg(test)]
 mod test_grounds;
+mod trail;
+#[cfg(test)]
+mod trail_tests;
 mod upkeep;
 #[cfg(test)]
 mod upkeep_tests;
@@ -43,4 +46,5 @@ pub use log::Log;
 pub use runner::{ClassOf, Conn, GroundOf, Runner, TICK};
 pub use state::{Lasting, State, distance};
 pub use strategies::{Config, ConfigError, Follow, Strategy, build};
+pub use trail::Trail;
 pub use upkeep::{SLOPPINESSES, Sloppiness};
