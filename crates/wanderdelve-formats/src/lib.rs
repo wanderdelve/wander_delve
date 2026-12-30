@@ -26,7 +26,7 @@ use wanderdelve_source::release::Release;
 
 pub use game_file::{GAME_FORMAT, GAME_STEPS, GameStep, game_format_of, upgrade_game_file};
 pub use raw::{Cell, Peeked, Raw, Table, peek};
-pub use steps::{STEPS, Step};
+pub use steps::{STEPS, Step, creature_body_in_3};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

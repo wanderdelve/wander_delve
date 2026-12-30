@@ -1,5 +1,5 @@
-//! The rules a look is put together from a model by: where its sliders are, which eyes it has
-//! and which body type it's built on.
+//! The rules a look is put together from a model by: where its sliders are, how big its head is
+//! and which eyes it has.
 
 use super::look::Look;
 
@@ -48,43 +48,20 @@ pub fn slide(v: f64, low: f32, high: f32) -> f32 {
 
 /// How much smaller a head the head slider gives at its low end, and how much bigger at its high.
 pub const HEAD_SIZES: (f32, f32) = (0.88, 1.12);
-/// How much bigger a young head is than a grown one.
+/// How much bigger a young head is than a grown one at the plain head slider.
 pub const YOUNG_HEAD: f32 = 2.0;
-/// How much smaller a creature's head is than a person's of the same look.
-pub const CREATURE_HEAD: f32 = 0.84;
 
-/// Where a look's head slider would have to be to give its head's size on a person's model, past
-/// its ends where it's a creature's, whose head is smaller, or a young one's.
-pub fn head_slider(look: &Look) -> f64 {
-    let v = look.head.clamp(0.0, 1.0);
-    let creature = if is_person(look) { 1.0 } else { CREATURE_HEAD };
-    let size = slide(v, HEAD_SIZES.0, HEAD_SIZES.1) * creature;
-    // The slider moves a head by a share of a plain head's size, so a young one, bigger, needs
-    // pulling as much further.
-    let grown = if look.young { YOUNG_HEAD } else { 1.0 };
-    let d = (size - 1.0) * grown;
-    if d < 0.0 {
-        f64::from(0.5 + d / (1.0 - HEAD_SIZES.0) * 0.5)
-    } else {
-        f64::from(0.5 + d / (HEAD_SIZES.1 - 1.0) * 0.5)
-    }
+/// How many times a plain head a look's head is: its head slider moves it from `HEAD_SIZES`' low
+/// at 0 to their high at 1, and on past either end, and a young head is a plain head bigger. Each
+/// adds to the rest, as a model's sliders do.
+pub fn head_size(look: &Look) -> f32 {
+    let slid = 1.0 + (HEAD_SIZES.1 - HEAD_SIZES.0) * (look.head as f32 - 0.5);
+    if look.young { slid + YOUNG_HEAD - 1.0 } else { slid }
 }
 
-/// The body type a look's built on: its own, but a creature with a bust, from before body types,
-/// is a woman.
-pub fn body_type_of(look: &Look) -> &str {
-    if !is_person(look) && look.bust > 0.0 {
-        "female"
-    } else {
-        &look.body_type
-    }
-}
-
-/// How a look's eyes are drawn: its own style, or where it leaves them plain on a creature, a
-/// glare, so a creature doesn't read cute.
+/// How a look's eyes are drawn: its own style, ringed where it leaves them plain.
 pub fn eye_style_of(look: &Look) -> &str {
     match look.eye_style.as_str() {
-        "ring" | "" if !is_person(look) => "glare",
         "" => "ring",
         style => style,
     }

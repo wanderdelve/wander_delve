@@ -238,12 +238,10 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
             let (name, end) = t.rsplit_once('_').unwrap_or((t, ""));
             let plain = x["sliders"][name].as_f64().unwrap_or(0.5);
             // Sliders past their ends build as at their ends; height goes on in proportion, and
-            // on a person's model a creature's head goes past the head slider's low end, as it's
-            // smaller.
-            let v = if name == "height" {
+            // so does the head on a person's model, as a creature's smaller head is past its
+            // slider's low end.
+            let v = if name == "height" || (name == "head" && x.get("person").is_some()) {
                 slider(look, name)
-            } else if name == "head" && x.get("person").is_some() {
-                super::rules::head_slider(look)
             } else {
                 slider(look, name).clamp(0.0, 1.0)
             };

@@ -434,7 +434,7 @@ fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64, seed: u32) -
         // offers all they have.
         let model = super::people::BODY_TYPES
             .iter()
-            .find(|(_, t)| *t == super::rules::body_type_of(&look))
+            .find(|(_, t)| *t == look.body_type)
             .and_then(|(name, _)| kit.models.get(&format!("person-{name}")))
             .filter(|m| offers_all(m, &colored));
         let body = match model {

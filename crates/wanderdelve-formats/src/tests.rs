@@ -396,3 +396,54 @@ fn a_raw_release_zips_as_it_is_and_reads_back_the_same() {
     let up = crate::upgrade_through(&old, &steps, &Default::default()).unwrap();
     assert_eq!(up.manifest.format, FORMAT);
 }
+
+#[test]
+fn format_2_s_creatures_on_a_persons_skeleton_say_their_looks_on_the_way_to_3() {
+    let dir = tempfile::tempdir().unwrap();
+    let (path, _) = released(dir.path());
+    let mut raw = Raw::read(&path).unwrap();
+    raw.format = version(2, 21);
+    let body = |name: &str, v: serde_json::Value| {
+        (
+            format!("assets/bodies/{name}.body.json"),
+            serde_json::to_vec(&v).unwrap(),
+        )
+    };
+    for (path, bytes) in [
+        body(
+            "orc",
+            json!({"skeleton": "humanoid", "look": {"eyeStyle": ["ring", "solid"]}}),
+        ),
+        body(
+            "harpy",
+            json!({"skeleton": "humanoid", "look": {"bust": [0.2, 0.4], "head": [0.0, 1.0]}}),
+        ),
+        body("whelp", json!({"skeleton": "humanoid", "look": {"young": true}})),
+        body("humanoid", json!({"skeleton": "humanoid", "look": {}})),
+        body("wolf", json!({"skeleton": "quadruped", "look": {}})),
+    ] {
+        raw.files.insert(path, bytes);
+    }
+    run(&mut raw, crate::STEPS, FORMAT).unwrap();
+    let look = |name: &str| {
+        let v: serde_json::Value =
+            serde_json::from_slice(&raw.files[&format!("assets/bodies/{name}.body.json")]).unwrap();
+        v["look"].clone()
+    };
+    let near =
+        |v: &serde_json::Value, want: f64| assert!((v.as_f64().unwrap() - want).abs() < 1e-9, "{v} {want}");
+    // Plain or ringed eyes glared, and a plain head was 0.84 of a person's.
+    assert_eq!(look("orc")["eyeStyle"], json!(["glare", "solid"]));
+    near(&look("orc")["head"], 0.5 - 0.16 / 0.24);
+    assert!(look("orc").get("bodyType").is_none());
+    // A bust made a woman, and each end of a head's range moves.
+    assert_eq!(look("harpy")["bodyType"], "female");
+    near(&look("harpy")["head"][0], 0.5 + (0.88 * 0.84 - 1.0) / 0.24);
+    near(&look("harpy")["head"][1], 0.5 + (1.12 * 0.84 - 1.0) / 0.24);
+    // A young head was twice a creature's, 1.68 of a plain one: a young head is a plain head
+    // bigger, so its slider gives 0.68.
+    near(&look("whelp")["head"], 0.5 + (0.68 - 1.0) / 0.24);
+    // A person's and a beast's are as they were.
+    assert_eq!(look("humanoid"), json!({}));
+    assert_eq!(look("wolf"), json!({}));
+}

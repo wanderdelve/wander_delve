@@ -263,18 +263,19 @@ pub fn worn_together(bodies: &Bodies) -> Vec<Vec<(String, String)>> {
         if let Some(hands) = text("hands").filter(|h| *h != "hands") {
             worn.push(("hands".into(), hands.into()));
         }
-        // A body wears its eyes with all it wears, each style it can have: a creature's plain
-        // ones a glare.
+        // A body wears its eyes with all it wears, each style it can have but plain rings.
         let eyes: Vec<&str> = match look.get("eyeStyle") {
             Some(Value::String(s)) => vec![s.as_str()],
             Some(Value::Array(a)) => a.iter().filter_map(Value::as_str).collect(),
             _ => Vec::new(),
         };
-        let eyes: Vec<&str> = if eyes.is_empty() { vec!["glare"] } else { eyes };
-        let eyes: Vec<&str> = eyes
-            .iter()
-            .map(|e| if *e == "ring" { "glare" } else { *e })
-            .collect();
+        let eyes: Vec<Option<&str>> = match eyes.iter().filter(|e| !["ring", ""].contains(*e)).count() {
+            0 => vec![None],
+            _ => eyes
+                .iter()
+                .map(|e| Some(*e).filter(|e| !["ring", ""].contains(e)))
+                .collect(),
+        };
         let first = out.len();
         let loadouts: Vec<&Value> = look
             .get("loadouts")
@@ -297,7 +298,9 @@ pub fn worn_together(bodies: &Bodies) -> Vec<Vec<(String, String)>> {
         for set in sets {
             for e in &eyes {
                 let mut with = set.clone();
-                with.push(("eyeStyle".into(), (*e).to_string()));
+                if let Some(e) = e {
+                    with.push(("eyeStyle".into(), (*e).to_string()));
+                }
                 out.push(with);
             }
         }

@@ -334,7 +334,7 @@ fn what_a_body_wears_together_is_its_trappings_bare_hands_each_loadouts_armor_an
     bodies.insert(
         "cultist",
         body(
-            json!({"look": {"trappings": ["habit", "cowl"], "hands": "bare", "loadouts": [
+            json!({"look": {"trappings": ["habit", "cowl"], "hands": "bare", "eyeStyle": "glare", "loadouts": [
                 {"armor": {"chest": {"type": "cloth", "style": "plain"}}},
                 {"armor": {"chest": {"type": "leather", "style": "tattered"}}},
             ]}}),
@@ -359,7 +359,6 @@ fn what_a_body_wears_together_is_its_trappings_bare_hands_each_loadouts_armor_an
     let with = |armor: (String, String)| {
         let mut w = worn.clone();
         w.push(armor);
-        // A creature's plain eyes are a glare.
         w.push(pair("eyeStyle", "glare"));
         w
     };
@@ -388,7 +387,7 @@ fn the_dead_wear_their_flesh_trail_and_carried_head_together_with_their_own_armo
     );
     bodies.insert(
         "knight",
-        body(json!({"look": {"flesh": "rotting", "headless": true}})),
+        body(json!({"look": {"flesh": "rotting", "headless": true, "eyeStyle": "ring"}})),
     );
     // A living flesh isn't the dead's, and wears nothing together.
     bodies.insert("golem", body(json!({"look": {"flesh": "stone"}})));
@@ -399,17 +398,12 @@ fn the_dead_wear_their_flesh_trail_and_carried_head_together_with_their_own_armo
             pair("lower", "vortex"),
             pair("armor:chest", chest),
             pair("armor:shoulders", "plate"),
-            pair("eyeStyle", "glare"),
         ]
     };
     assert_eq!(
         super::people::worn_together(&bodies),
         vec![
-            vec![
-                pair("flesh", "rotting"),
-                pair("headless", "carried"),
-                pair("eyeStyle", "glare")
-            ],
+            vec![pair("flesh", "rotting"), pair("headless", "carried"),],
             lich("cloth"),
             lich("cloth-tattered"),
         ]

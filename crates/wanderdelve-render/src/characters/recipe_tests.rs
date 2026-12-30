@@ -42,16 +42,31 @@ pub(super) fn lcg(seed: u64) -> impl FnMut() -> f64 {
 }
 
 /// A look as the old client picked it, as ours picks it now: with a body type, a woman's where
-/// a person rolled a bust, and a person's hair held to the styles their body draws.
+/// a person rolled a bust, a person's hair held to the styles their body draws, and a creature on
+/// a person's skeleton with the eyes, body type and head format 3 says of it.
 pub(super) fn as_now(old: &Value) -> Value {
     let mut look = old.as_object().cloned().unwrap_or_default();
+    let body = look
+        .get("body")
+        .and_then(Value::as_str)
+        .unwrap_or("humanoid")
+        .to_string();
+    if sample_bodies()
+        .get(&body)
+        .is_some_and(|b| b.skeleton == "humanoid")
+    {
+        let mut file = serde_json::json!({"skeleton": "humanoid", "look": look});
+        if wanderdelve_formats::creature_body_in_3(&body, &mut file) {
+            look = file["look"].as_object().cloned().unwrap_or_default();
+        }
+    }
     let bust = look.get("bust").and_then(Value::as_f64).unwrap_or(0.0);
     let person = look
         .get("body")
         .and_then(Value::as_str)
         .is_none_or(|b| b == "humanoid");
     let body_type = if person && bust > 0.0 { "female" } else { "male" };
-    look.insert("bodyType".into(), Value::from(body_type));
+    look.entry("bodyType").or_insert(Value::from(body_type));
     let hair = look.get("hair").and_then(Value::as_str).unwrap_or("short");
     if person && !super::look::PERSON_HAIR.contains(&hair) {
         look.insert("hair".into(), Value::from("short"));

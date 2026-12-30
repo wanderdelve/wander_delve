@@ -12,7 +12,7 @@ use super::body::{BodyMesh, Bone};
 use super::look::{Look, armor_colors};
 use super::math::{hash_at, hex};
 use super::mesh::{Paint, Wear, dent, worn};
-use super::rules::{CREATURE_HEAD, HEAD_SIZES, YOUNG_HEAD, body_type_of, eye_style_of, is_person, slide};
+use super::rules::{eye_style_of, head_size, slide};
 
 pub mod beast;
 pub mod cult;
@@ -193,7 +193,7 @@ pub fn colored(look: &Look, bodies: &super::bodies::Bodies) -> Look {
 
 /// A look's shape: its body type's, moved by its sliders, then grown to its height.
 pub fn shape_of(look: &Look) -> Shape {
-    let mut s = match body_type_of(look) {
+    let mut s = match look.body_type.as_str() {
         "female" => WOMAN,
         "andro" => Shape {
             swell: 0.0,
@@ -219,18 +219,13 @@ pub fn shape_of(look: &Look) -> Shape {
     let arms = slide(look.arms, 0.9, 1.1);
     s.upper_arm *= arms;
     s.forearm *= arms;
-    s.head *= slide(look.head, HEAD_SIZES.0, HEAD_SIZES.1);
-    // A creature's head is smaller, so it doesn't read cute.
-    if !is_person(look) {
-        s.head *= CREATURE_HEAD;
-    }
+    s.head *= head_size(look);
     s.foot *= slide(look.feet, 0.85, 1.15);
     // A troll's great hands, and a young one's big head on a round, short body.
     if look.hands == "great" {
         s.hand *= 1.7;
     }
     if look.young {
-        s.head *= YOUNG_HEAD;
         s.thigh *= 0.6;
         s.shin *= 0.6;
         s.upper_arm *= 0.8;

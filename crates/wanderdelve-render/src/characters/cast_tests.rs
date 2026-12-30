@@ -13,7 +13,7 @@ fn kit() -> (tempfile::TempDir, Kit) {
     std::fs::create_dir_all(package.join("assets/clips")).unwrap();
     std::fs::write(
         package.join("package.json"),
-        r#"{"slug": "stock-models", "kind": "assets", "name": "Stock models", "version": "0.1", "format": 2, "dependencies": []}"#,
+        r#"{"slug": "stock-models", "kind": "assets", "name": "Stock models", "version": "0.1", "format": 3, "dependencies": []}"#,
     )
     .unwrap();
     let asset = |kind: &str, id: &str, bytes: Vec<u8>, ext: &str| {
@@ -25,12 +25,11 @@ fn kit() -> (tempfile::TempDir, Kit) {
         )
         .unwrap();
     };
-    asset(
-        "bodies",
-        "orc",
-        std::fs::read(testdata.join("bodies/orc.body.json")).unwrap(),
-        "body",
-    );
+    // The old client's orc, as format 3 has it.
+    let mut orc: Value =
+        serde_json::from_slice(&std::fs::read(testdata.join("bodies/orc.body.json")).unwrap()).unwrap();
+    wanderdelve_formats::creature_body_in_3("orc", &mut orc);
+    asset("bodies", "orc", serde_json::to_vec(&orc).unwrap(), "body");
     asset(
         "bodies",
         "slime",

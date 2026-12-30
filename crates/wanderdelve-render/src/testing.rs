@@ -25,10 +25,10 @@ fn bodies_in(folder: &str, into: &mut Bodies) {
             .unwrap()
             .trim_end_matches(".body.json")
             .to_string();
-        into.insert(
-            name,
-            BodyDef::parse(&std::fs::read_to_string(&path).unwrap()).unwrap(),
-        );
+        // The old client's bodies, in format 2's terms, as format 3 reads them.
+        let mut body: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        wanderdelve_formats::creature_body_in_3(&name, &mut body);
+        into.insert(name, BodyDef::from_value(&body));
     }
 }
 

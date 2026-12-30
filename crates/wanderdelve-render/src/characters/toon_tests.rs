@@ -439,13 +439,16 @@ fn creature(more: serde_json::Value) -> serde_json::Value {
 }
 
 #[test]
-fn a_monster_has_glowing_slit_eyes_and_a_smaller_head_and_a_person_neither() {
-    let person = person_mesh(&look(json!({"hair": "bald"})));
-    let monster = person_mesh(&look(creature(json!({}))));
-    assert!(!person.glows.iter().any(|g| *g));
-    assert!(monster.glows.iter().any(|g| *g));
-    assert_eq!(monster.glows.len(), monster.positions.len() / 3);
-    assert!(shape_of(&look(creature(json!({})))).head < shape_of(&look(json!({}))).head);
+fn a_creature_has_the_eyes_and_head_its_look_says_and_no_others() {
+    let plain = person_mesh(&look(creature(json!({}))));
+    let glaring = person_mesh(&look(creature(json!({"eyeStyle": "glare"}))));
+    assert!(!plain.glows.iter().any(|g| *g));
+    assert!(glaring.glows.iter().any(|g| *g));
+    assert_eq!(glaring.glows.len(), glaring.positions.len() / 3);
+    let head = |v: serde_json::Value| shape_of(&look(v)).head;
+    assert_eq!(head(creature(json!({}))), head(json!({})));
+    // Past the head slider's low end, a head is smaller than its low end makes it.
+    assert!(head(creature(json!({"head": -0.17}))) < head(creature(json!({"head": 0.0}))));
 }
 
 #[test]
@@ -468,9 +471,9 @@ fn ears_noses_and_tusks_take_their_shapes() {
 }
 
 #[test]
-fn a_creature_with_a_bust_has_a_womans_shape() {
-    let her = shape_of(&look(creature(json!({"bust": 0.4}))));
-    let him = shape_of(&look(creature(json!({}))));
+fn a_creature_is_built_on_the_body_type_its_look_says() {
+    let her = shape_of(&look(creature(json!({"bodyType": "female"}))));
+    let him = shape_of(&look(creature(json!({"bust": 0.4}))));
     assert!(her.swell > him.swell);
 }
 

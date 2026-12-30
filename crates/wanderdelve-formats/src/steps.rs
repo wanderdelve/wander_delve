@@ -43,10 +43,16 @@ pub(crate) fn run_majors<T>(
 }
 
 /// Every step there is, in order of `from`.
-pub const STEPS: &[Step] = &[Step {
-    from: 1,
-    apply: drop_old_dungeons,
-}];
+pub const STEPS: &[Step] = &[
+    Step {
+        from: 1,
+        apply: drop_old_dungeons,
+    },
+    Step {
+        from: 2,
+        apply: creatures_say_their_looks,
+    },
+];
 
 /// 1 to 2: old dungeons go, with nothing kept of them. Each was a `dungeons/<id>/` of its own,
 /// with its settings and records in the records file's `dungeons` and `dungeon_records` tables and
@@ -60,6 +66,97 @@ fn drop_old_dungeons(raw: &mut Raw) -> Result<(), String> {
         holds.remove("dungeons");
     }
     Ok(())
+}
+
+/// 2 to 3: a creature on a person's skeleton says its own eyes, body type and head. In format 2
+/// a body file of skeleton `humanoid` that left its eyes plain, or ringed, had them glare; one with
+/// a bust was built on a woman's body; and its head was 0.84 of a person's at its head slider, and
+/// twice that where it was young. In 3 its look says each, its head slider past its low end where
+/// it's smaller, and a young head is a plain head bigger rather than twice the size. Each body file
+/// is `assets/bodies/<name>.body.json`.
+fn creatures_say_their_looks(raw: &mut Raw) -> Result<(), String> {
+    for (path, bytes) in raw.files.iter_mut() {
+        let Some(name) = path
+            .strip_prefix("assets/bodies/")
+            .and_then(|p| p.strip_suffix(".body.json"))
+        else {
+            continue;
+        };
+        let Ok(mut body) = serde_json::from_slice::<serde_json::Value>(bytes) else {
+            continue;
+        };
+        if creature_body_in_3(name, &mut body) {
+            *bytes = serde_json::to_vec_pretty(&body).map_err(|e| format!("{path}: {e}"))?;
+        }
+    }
+    Ok(())
+}
+
+/// Body file `body`, named `name`, as format 3 says what format 2 meant by it, if it's a
+/// creature's on a person's skeleton: whether it changed. Tests read format 2's sample bodies
+/// through it.
+pub fn creature_body_in_3(name: &str, body: &mut serde_json::Value) -> bool {
+    use serde_json::{Value, json};
+    if body.get("skeleton").and_then(Value::as_str) != Some("humanoid") || name == "humanoid" {
+        return false;
+    }
+    let Some(look) = body
+        .as_object_mut()
+        .map(|b| b.entry("look").or_insert(json!({})))
+        .and_then(Value::as_object_mut)
+    else {
+        return false;
+    };
+    // Plain or ringed eyes glared.
+    let glare = |v: &Value| match v.as_str() {
+        Some("ring") | Some("") => json!("glare"),
+        _ => v.clone(),
+    };
+    let eyes = match look.get("eyeStyle") {
+        None | Some(Value::Null) => json!("glare"),
+        Some(Value::Array(a)) => Value::Array(a.iter().map(glare).collect()),
+        Some(v) => glare(v),
+    };
+    look.insert("eyeStyle".into(), eyes);
+    // A bust made a woman, where every bust it could roll was one.
+    let busty = match look.get("bust") {
+        Some(Value::Array(a)) => !a.is_empty() && a.iter().all(|b| b.as_f64().is_some_and(|b| b > 0.0)),
+        Some(b) => b.as_f64().is_some_and(|b| b > 0.0),
+        None => false,
+    };
+    if busty && !look.contains_key("bodyType") {
+        look.insert("bodyType".into(), json!("female"));
+    }
+    // The head: 0.84 of a person's at its slider, which held to 0 to 1 and moved it from 0.88 to
+    // 1.12 times, then twice that where young. Format 3's slider moves it 0.24 a whole slider, past
+    // either end, and a young head is a plain one bigger.
+    let young = match look.get("young") {
+        Some(Value::Bool(y)) => *y,
+        Some(v) => v.as_f64().is_some_and(|y| y >= 0.5),
+        None => false,
+    };
+    let head = |v: f64| {
+        let v = v.clamp(0.0, 1.0);
+        let slid = if v < 0.5 {
+            1.0 - 0.12 * (0.5 - v) * 2.0
+        } else {
+            1.0 + 0.12 * (v - 0.5) * 2.0
+        };
+        let size = slid * 0.84;
+        let size = if young { size * 2.0 - 1.0 } else { size };
+        0.5 + (size - 1.0) / 0.24
+    };
+    let heads = match look.get("head") {
+        None | Some(Value::Null) => json!(head(0.5)),
+        Some(Value::Array(a)) => Value::Array(
+            a.iter()
+                .map(|v| v.as_f64().map_or_else(|| v.clone(), |v| json!(head(v))))
+                .collect(),
+        ),
+        Some(v) => v.as_f64().map_or_else(|| v.clone(), |v| json!(head(v))),
+    };
+    look.insert("head".into(), heads);
+    true
 }
 
 /// Runs every step in `steps` from `raw`'s major to `to`'s, in order, and gives it format `to`.

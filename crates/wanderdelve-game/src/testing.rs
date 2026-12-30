@@ -81,6 +81,10 @@ pub const STEPS: &[Step] = &[
         from: 1,
         apply: wanderdelve_formats::STEPS[0].apply,
     },
+    Step {
+        from: 2,
+        apply: wanderdelve_formats::STEPS[1].apply,
+    },
 ];
 
 /// A package `slug` at version 1.0 needing `needs`, a World if `world`, released in the made-up

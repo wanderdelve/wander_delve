@@ -99,11 +99,17 @@ impl Manifest {
             .map_err(|e| Error::Json(MANIFEST.to_string(), e))?
             .get("format")
             .and_then(|v| format_in(v).ok());
-        if let Some(format) = format.filter(|f| f.major > 0) {
-            check_format(format)?;
+        let older = format.filter(|f| f.major > 0 && f.major + 1 == FORMAT.major && !folder.is_release());
+        match (older, format.filter(|f| f.major > 0)) {
+            (Some(_), _) => older_source(folder)?,
+            (None, Some(format)) => check_format(format)?,
+            (None, None) => {}
         }
-        let manifest: Manifest =
+        let mut manifest: Manifest =
             serde_json::from_slice(&bytes).map_err(|e| Error::Json(MANIFEST.to_string(), e))?;
+        if older.is_some() {
+            manifest.format = FORMAT;
+        }
         manifest.check()?;
         Ok(manifest)
     }
@@ -177,6 +183,34 @@ impl Manifest {
             .walk(&format!("records/{WORLD}"))
             .is_ok_and(|files| files.iter().any(|f| f.ends_with(".json")))
     }
+}
+
+/// Refused where the source in `folder`, in the major before this app's, holds what this major
+/// reads otherwise. One that doesn't is this major's but for the format it says, which it's
+/// written in next. Format 3.0 reads a creature's eyes, body type and head from its body file,
+/// where 2 gave a creature on a person's skeleton glaring eyes, a smaller head and, with a bust,
+/// a woman's body.
+fn older_source(folder: &Folder) -> Result<(), Error> {
+    for file in folder.walk("assets/bodies")? {
+        if !file.ends_with(".body.json") {
+            continue;
+        }
+        let path = format!("assets/bodies/{file}");
+        let Some(bytes) = folder.read(&path)? else {
+            continue;
+        };
+        let body: serde_json::Value =
+            serde_json::from_slice(&bytes).map_err(|e| Error::Json(path.clone(), e))?;
+        if body.get("skeleton").and_then(|s| s.as_str()) == Some("humanoid") {
+            return Err(Error::Invalid(
+                path,
+                format!(
+                    "is a creature on a person's skeleton, whose eyes, body type and head format {FORMAT} reads from its look: set its eyeStyle, its bodyType where it has a bust and its head, then the package's format to {FORMAT}"
+                ),
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// A format as a manifest gives it: `major.minor`, or a whole number for a major alone.
@@ -339,14 +373,38 @@ mod tests {
     }
 
     #[test]
-    fn a_source_in_an_older_major_isnt_read() {
+    fn a_source_two_majors_back_isnt_read() {
         let (_dir, f) = folder();
         let older = format!(
             r#"{{"slug":"x","name":"X","version":"1.0","format":"{}.17"}}"#,
-            FORMAT.major - 1
+            FORMAT.major - 2
         );
         f.write(MANIFEST, older.as_bytes()).unwrap();
-        assert!(matches!(Manifest::read(&f), Err(Error::Older(v)) if v.major + 1 == FORMAT.major));
+        assert!(matches!(Manifest::read(&f), Err(Error::Older(v)) if v.major + 2 == FORMAT.major));
+    }
+
+    #[test]
+    fn a_source_of_the_major_before_is_read_as_this_one_but_for_a_creature_on_a_persons_skeleton() {
+        let (_dir, f) = folder();
+        let before = format!(
+            r#"{{"slug":"x","name":"X","version":"1.0","format":"{}.21"}}"#,
+            FORMAT.major - 1
+        );
+        f.write(MANIFEST, before.as_bytes()).unwrap();
+        f.write("assets/bodies/wolf.body.json", br#"{"skeleton":"quadruped"}"#)
+            .unwrap();
+        let m = Manifest::read(&f).unwrap();
+        assert_eq!(m.format, FORMAT, "written in this one next");
+        f.write(
+            "assets/bodies/orc.body.json",
+            br#"{"skeleton":"humanoid","look":{}}"#,
+        )
+        .unwrap();
+        let why = Manifest::read(&f).unwrap_err().to_string();
+        assert!(
+            why.contains("assets/bodies/orc.body.json") && why.contains("eyeStyle"),
+            "{why}"
+        );
     }
 
     #[test]
@@ -441,14 +499,14 @@ mod tests {
         let (_dir, f) = folder();
         f.write(
             MANIFEST,
-            br#"{"slug":"x","kind":"world","name":"X","version":"1.0","format":2}"#,
+            br#"{"slug":"x","kind":"world","name":"X","version":"1.0","format":3}"#,
         )
         .unwrap();
         let m = Manifest::read(&f).unwrap();
         assert_eq!(m, {
             let mut m = Manifest::new("x", "X");
             m.version = "1.0".parse().unwrap();
-            m.format = "2.0".parse().unwrap();
+            m.format = "3.0".parse().unwrap();
             m.old_kind = Some("world".to_string());
             m
         });
