@@ -715,6 +715,69 @@ impl Build {
         self.mail = was;
     }
 
+    /// A cord through `points`, `sides` round and `r(f)` thick at `f` of the way along, its rings
+    /// shared where it bends, so it costs a ring a point; capped at its ends unless it closes on
+    /// itself, its last point its first.
+    fn cord(&mut self, points: &[Vec3], sides: usize, r: impl Fn(f32) -> f32, color: [f32; 3], bone: u16) {
+        let n = points.len();
+        if n < 2 {
+            return;
+        }
+        let closed = points[0].distance(points[n - 1]) < 1e-5;
+        let way = |i: usize| -> Vec3 {
+            let (a, z) = match i {
+                0 if closed => (points[n - 2], points[1]),
+                0 => (points[0], points[1]),
+                i if i == n - 1 && closed => (points[n - 2], points[1]),
+                i if i == n - 1 => (points[n - 2], points[n - 1]),
+                i => (points[i - 1], points[i + 1]),
+            };
+            (z - a).normalize_or_zero()
+        };
+        let first = way(0);
+        let mut x = if first.y.abs() < 0.9 { Vec3::Y } else { Vec3::X };
+        let skin = one(bone);
+        let mut rings: Vec<Vec<Vec3>> = Vec::with_capacity(n);
+        for (i, p) in points.iter().enumerate() {
+            let axis = way(i);
+            x = (x - axis * x.dot(axis)).normalize();
+            let z = axis.cross(x);
+            let rr = r(i as f32 / (n - 1) as f32);
+            rings.push(
+                (0..sides)
+                    .map(|k| {
+                        let ang = TAU * k as f32 / sides as f32;
+                        *p + (x * ang.cos() + z * ang.sin()) * rr
+                    })
+                    .collect(),
+            );
+        }
+        if closed {
+            // Its frame turns a little going round, so the last ring is the first.
+            rings[n - 1] = rings[0].clone();
+        }
+        for w in rings.windows(2) {
+            for k in 0..sides {
+                let m = (k + 1) % sides;
+                self.flipped([w[0][k], w[1][k], w[1][m]], color, [skin; 3]);
+                self.flipped([w[0][k], w[1][m], w[0][m]], color, [skin; 3]);
+            }
+        }
+        if !closed {
+            for (i, start) in [(0, true), (n - 1, false)] {
+                for k in 0..sides {
+                    let m = (k + 1) % sides;
+                    let r = &rings[i];
+                    if start {
+                        self.tri([points[i], r[m], r[k]], color, [skin; 3]);
+                    } else {
+                        self.tri([points[i], r[k], r[m]], color, [skin; 3]);
+                    }
+                }
+            }
+        }
+    }
+
     /// The span `from` to `to` of the tube `tube` would build from `a` to `b`, the same rings in the
     /// same places, as its own tube: so a tube can be split between regions at one of its rings.
     #[allow(clippy::too_many_arguments)]
@@ -2527,20 +2590,18 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
         );
     };
     // A line of dots across the face from `a` to `b`, `r` thick.
+    // A thin cord laid over the face from `a` to `z`, bent to it every few widths.
     let line = |b: &mut Build, a: (f32, f32), z: (f32, f32), r: f32, color: [f32; 3], glow: bool| {
         b.glowing = glow;
-        let n = ((z.0 - a.0).hypot(z.1 - a.1) / (r * 1.2)).ceil().max(2.0) as usize;
-        for k in 0..=n {
-            let f = k as f32 / n as f32;
-            feature(
-                b,
-                a.0 + (z.0 - a.0) * f,
-                a.1 + (z.1 - a.1) * f,
-                Vec3::new(r, r, r * 0.8),
-                -0.2,
-                color,
-            );
-        }
+        let n = ((z.0 - a.0).hypot(z.1 - a.1) / (r * 6.0)).ceil().max(1.0) as usize;
+        let points: Vec<Vec3> = (0..=n)
+            .map(|k| {
+                let f = k as f32 / n as f32;
+                let (across, high) = (a.0 + (z.0 - a.0) * f, a.1 + (z.1 - a.1) * f);
+                hc + x * across + up * high + fwd * (front(across, high) + r * 0.2)
+            })
+            .collect();
+        b.cord(&points, 5, |_| r, color, jh);
         b.glowing = false;
     };
     // Each mark of what was given up is a part of its own.

@@ -387,7 +387,7 @@ fn staring_eye(b: &mut Build, at: Vec3, fwd: Vec3, r: f32, on: u16) {
         0.0,
         BLACK,
         on,
-        10,
+        8,
     );
     b.egg(
         at + fwd * (r * 0.06),
@@ -397,7 +397,7 @@ fn staring_eye(b: &mut Build, at: Vec3, fwd: Vec3, r: f32, on: u16) {
         0.0,
         WHITE,
         on,
-        10,
+        8,
     );
     b.glowing = true;
     b.ball(
@@ -406,7 +406,7 @@ fn staring_eye(b: &mut Build, at: Vec3, fwd: Vec3, r: f32, on: u16) {
         0.0,
         GLOW,
         on,
-        10,
+        6,
     );
     b.glowing = false;
     b.ball(
@@ -415,7 +415,7 @@ fn staring_eye(b: &mut Build, at: Vec3, fwd: Vec3, r: f32, on: u16) {
         0.0,
         BLACK,
         on,
-        8,
+        6,
     );
 }
 
@@ -880,14 +880,7 @@ impl Cult<'_> {
             let c = el + (wr - el) * 0.65 + (grip - (el + (wr - el) * 0.65)) * f;
             let rr = r * (1.08 + 0.1 * f) + 0.02 * u;
             let pts = ring(c, side, along.cross(side).normalize(), rr, 10);
-            chain(
-                b,
-                &pts,
-                0.03 * u,
-                0.03 * u,
-                if k == 4 { CRIMSON } else { LINEN },
-                hand,
-            );
+            b.cord(&pts, 6, |_| 0.03 * u, if k == 4 { CRIMSON } else { LINEN }, hand);
         }
     }
 
