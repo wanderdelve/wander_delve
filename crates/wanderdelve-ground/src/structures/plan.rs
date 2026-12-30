@@ -24,6 +24,11 @@ pub struct Structure {
     #[serde(deserialize_with = "null_default")]
     pub stilts: Stilts,
     pub plinth: Option<Plinth>,
+    /// Feet its walls lean out for every foot up, as drawn; walking keeps the plan.
+    pub lean: f64,
+    /// Feet over its ground floor its lean stops, its ground floor's height if none.
+    #[serde(rename = "leanTop")]
+    pub lean_top: Option<f64>,
     #[serde(deserialize_with = "null_default")]
     pub floors: Vec<StructureFloor>,
     #[serde(deserialize_with = "null_default")]

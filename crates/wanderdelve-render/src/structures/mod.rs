@@ -266,7 +266,52 @@ pub fn build(structure: &Structure, recipes: Recipes<'_>) -> Faces {
     faces.settle_day(day.as_ref(), &Ambient::of(structure));
     faces.settle_spots();
     faces.settle_edges();
+    // A leaning drawing is lit where its points are in the plan, then moved.
+    if let Some(lean) = lean_of(structure) {
+        for corner in faces.parts.iter_mut().flat_map(|p| &mut p.corners) {
+            corner.at = lean(corner.at.map(f64::from)).map(|v| v as f32);
+        }
+    }
     faces
+}
+
+/// How a structure's drawing spreads as it rises, by its `lean`, ft out for each ft up at its
+/// ground floor's outline, up to `leanTop` ft over that floor and level above it. Every point moves
+/// away from the outline's middle in proportion to how far out it is, so its walls lean outward and
+/// their timbers and windows fan with them, each the more the nearer a corner. Only drawn: walking
+/// keeps the plan.
+fn lean_of(structure: &Structure) -> Option<impl Fn([f64; 3]) -> [f64; 3]> {
+    if structure.lean == 0.0 {
+        return None;
+    }
+    let y = ground_top(structure);
+    let ground = structure
+        .floors
+        .iter()
+        .find(|f| f.y == y && !f.areas.is_empty())?;
+    let ring = ground.areas.first()?;
+    let span = |k: usize| {
+        let (lo, hi) = ring
+            .iter()
+            .filter_map(|p| p.get(k))
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &v| {
+                (lo.min(v), hi.max(v))
+            });
+        ((lo + hi) / 2.0, (hi - lo) / 2.0)
+    };
+    let ((cx, hx), (cz, hz)) = (span(0), span(1));
+    if hx <= 0.0 || hz <= 0.0 {
+        return None;
+    }
+    let (lean, top) = (structure.lean, structure.lean_top.unwrap_or(ground.height));
+    Some(move |[x, h, z]: [f64; 3]| {
+        let up = (h - y).clamp(0.0, top.max(0.0));
+        [
+            cx + (x - cx) * (1.0 + lean * up / hx),
+            h,
+            cz + (z - cz) * (1.0 + lean * up / hz),
+        ]
+    })
 }
 
 /// What structure `s` placed at `at`, turned `turn_deg`, stands on there, in its own feet:

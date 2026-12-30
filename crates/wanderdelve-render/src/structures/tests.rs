@@ -1084,3 +1084,37 @@ fn a_lifted_roofs_top_is_under_the_open_sky() {
         .collect();
     assert!(!top.is_empty() && top.iter().all(|c| c.day[0] == 1.0));
 }
+
+#[test]
+fn a_leaning_structures_walls_lean_out_as_they_rise_to_its_lean_top() {
+    let widest = |lean: f64, top: Option<f64>, low: f32, high: f32| {
+        let mut plan = plan("cottage");
+        plan.lean = lean;
+        plan.lean_top = top;
+        let faces = build(&plan);
+        faces
+            .parts
+            .iter()
+            .filter(|p| p.surface == json!("plaster"))
+            .flat_map(|p| &p.corners)
+            .filter(|c| (low..high).contains(&c.at[1]))
+            .map(|c| c.at[0])
+            .fold(f32::MIN, f32::max)
+    };
+    // The ground floor's 32 ft across: its east wall leans out 0.1 ft for every foot up.
+    assert_eq!(
+        widest(0.1, None, -0.1, 0.1),
+        widest(0.0, None, -0.1, 0.1),
+        "its foot stays"
+    );
+    // At the wall's top, 13 ft up, a point moves out in proportion to how far it is from the middle.
+    let plain = widest(0.0, None, 12.99, 13.01);
+    let out = widest(0.1, None, 12.99, 13.01) - plain;
+    let want = (plain - 16.0) * 0.1 * 13.0 / 16.0;
+    assert!((out - want).abs() < 0.01, "{out}, want {want}");
+    let capped = widest(0.1, Some(4.0), 12.99, 13.01) - plain;
+    assert!(
+        (capped - want * 4.0 / 13.0).abs() < 0.01,
+        "level over its lean top: {capped}"
+    );
+}
