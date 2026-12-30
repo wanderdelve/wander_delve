@@ -9,23 +9,9 @@ use glam::Vec3;
 use super::super::look::Look;
 use super::{BODY, BODY_PART, Build, Colors, Joints, LEATHER, Shape, bone, chain, cone, glow_of, shade};
 
-/// Whether a look has something of a troll's that a person's model hasn't, so it's built rather
-/// than put together from the model. Trappings are a model's options, where it has them.
-pub fn built_apart(look: &Look) -> bool {
-    look.young
-        || look.ears == "bat"
-        || look.nose == "troll"
-        || ["webbed", "great"].contains(&look.hands.as_str())
-        || look.nose == "flat"
-        || look.nose == "snake"
-        || ["reptile", "dragon", "snub"].contains(&look.muzzle.as_str())
-        || ["serpent", "horse", "drake"].contains(&look.lower.as_str())
-        || look.tusks == "cheek"
-}
-
 /// Whether a look's hands are its own bare skin rather than wrapped, when it wears no gloves.
 pub(super) fn bare_handed(look: &Look) -> bool {
-    ["webbed", "great", "bare"].contains(&look.hands.as_str()) || look.young || super::scaled::is_scaled(look)
+    ["webbed", "great", "bare"].contains(&look.hands.as_str()) || super::scaled::is_scaled(look)
 }
 
 /// How long a person's bones are against a man's.

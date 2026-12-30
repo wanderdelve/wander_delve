@@ -169,21 +169,35 @@ fn slide(v: f64, low: f32, high: f32) -> f32 {
 
 /// How much smaller a head the head slider gives at its low end, and how much bigger at its high.
 const HEAD_SIZES: (f32, f32) = (0.88, 1.12);
+/// How much bigger a young head is than a grown one.
+const YOUNG_HEAD: f32 = 2.0;
 /// How much smaller a creature's head is than a person's of the same look.
 const CREATURE_HEAD: f32 = 0.84;
 
-/// Where a look's head slider would have to be to give its head's size on a person, past its
-/// ends where it's a creature's, whose head is smaller.
+/// Where a look's head slider would have to be to give its head's size on a person's model, past
+/// its ends where it's a creature's, whose head is smaller, or a young one's.
 pub fn head_slider(look: &Look) -> f64 {
     let v = look.head.clamp(0.0, 1.0);
-    if is_person(look) {
-        return v;
-    }
-    let size = slide(v, HEAD_SIZES.0, HEAD_SIZES.1) * CREATURE_HEAD;
-    if size < 1.0 {
-        f64::from(0.5 - (1.0 - size) / (1.0 - HEAD_SIZES.0) * 0.5)
+    let creature = if is_person(look) { 1.0 } else { CREATURE_HEAD };
+    let size = slide(v, HEAD_SIZES.0, HEAD_SIZES.1) * creature;
+    // The slider moves a head by a share of a plain head's size, so a young one, bigger, needs
+    // pulling as much further.
+    let grown = if look.young { YOUNG_HEAD } else { 1.0 };
+    let d = (size - 1.0) * grown;
+    if d < 0.0 {
+        f64::from(0.5 + d / (1.0 - HEAD_SIZES.0) * 0.5)
     } else {
-        f64::from(0.5 + (size - 1.0) / (HEAD_SIZES.1 - 1.0) * 0.5)
+        f64::from(0.5 + d / (HEAD_SIZES.1 - 1.0) * 0.5)
+    }
+}
+
+/// The body type a look's built on: its own, but a creature with a bust, from before body types,
+/// is a woman.
+pub fn body_type_of(look: &Look) -> &str {
+    if !is_person(look) && look.bust > 0.0 {
+        "female"
+    } else {
+        &look.body_type
     }
 }
 
@@ -239,10 +253,7 @@ pub fn colored(look: &Look, bodies: &super::bodies::Bodies) -> Look {
 
 /// A look's shape: its body type's, moved by its sliders, then grown to its height.
 pub fn shape_of(look: &Look) -> Shape {
-    // A creature's bust, from before body types, makes it a woman.
-    let female = look.body_type == "female" || (!is_person(look) && look.bust > 0.0);
-    let body_type = if female { "female" } else { look.body_type.as_str() };
-    let mut s = match body_type {
+    let mut s = match body_type_of(look) {
         "female" => WOMAN,
         "andro" => Shape {
             swell: 0.0,
@@ -279,7 +290,7 @@ pub fn shape_of(look: &Look) -> Shape {
         s.hand *= 1.7;
     }
     if look.young {
-        s.head *= 2.0;
+        s.head *= YOUNG_HEAD;
         s.thigh *= 0.6;
         s.shin *= 0.6;
         s.upper_arm *= 0.8;
@@ -1077,14 +1088,6 @@ fn is(piece: Option<Piece>, kind: Kind) -> bool {
 /// A person's body for a look.
 pub fn person_mesh(look: &Look) -> BodyMesh {
     person_regions(look).0
-}
-
-/// Whether a look's body marks its skin in the shader, as only a body built apart from a person's
-/// model can show.
-pub fn skin_marked(look: &Look, bodies: &super::bodies::Bodies) -> bool {
-    !super::paint::Painter::for_look(look, bodies)
-        .shader_marks_of("skin")
-        .is_empty()
 }
 
 /// A person's body for a look, its skin carrying the marks its body's coloration has the shader

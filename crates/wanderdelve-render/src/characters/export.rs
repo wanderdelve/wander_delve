@@ -62,9 +62,9 @@ pub const SLIDERS: [&str; 18] = [
     "rear",
 ];
 
-/// The trappings that shape a person's body, which a person's model has as sliders of the same
-/// name, so what's worn isn't held again for each.
-pub const BODY_SHAPES: [&str; 2] = ["muscle", "fat"];
+/// What shapes a person's whole body, which a person's model has as sliders of the same name, so
+/// what's worn isn't held again for each: the trappings `muscle` and `fat`, and being young.
+pub const BODY_SHAPES: [&str; 3] = ["muscle", "fat", "young"];
 
 /// The heights a person's model reaches at either end of its `height` slider, in feet.
 pub const HEIGHTS: [f64; 2] = [2.5, 7.5];
@@ -93,6 +93,7 @@ pub fn slider(look: &Look, name: &str) -> f64 {
         "rear" => look.rear,
         "muscle" => look.muscle,
         "fat" => look.fat,
+        "young" => f64::from(u8::from(look.young)),
         _ => 0.5,
     }
 }
@@ -786,9 +787,10 @@ pub(super) fn export_person_on(
         (rig, clips)
     };
     // Its height is a slider of its own, as a person's builder doesn't scale evenly with height.
+    // Its skin's marks are the shader's, laid over it by its coloration as it's read.
     let how = How {
         sliders,
-        shader_marks: false,
+        shader_marks: true,
         by_paint: true,
         covering: Some(("armor:head", &["hair", "jewelry"])),
         cuts: Some(&|raw: &Value| super::toon::cut_bones(&Look::from_value(raw))),

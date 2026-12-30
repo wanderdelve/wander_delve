@@ -579,7 +579,7 @@ fn cultists_put_together_from_a_model_of_their_trappings_are_shaped_and_painted_
 }
 
 #[test]
-fn muscled_and_fat_people_put_together_from_a_models_sliders_fit_them_as_built() {
+fn muscled_fat_and_young_people_put_together_from_a_models_sliders_fit_them_as_built() {
     use super::export::{Choice, export_person_on};
     let mut choices: Vec<Choice> = ["muscle", "fat"]
         .iter()
@@ -598,7 +598,7 @@ fn muscled_and_fat_people_put_together_from_a_models_sliders_fit_them_as_built()
         "male",
         &choices,
         &[],
-        &["build", "muscle", "fat"],
+        &["build", "muscle", "fat", "young"],
         None,
     )))
     .unwrap();
@@ -607,11 +607,16 @@ fn muscled_and_fat_people_put_together_from_a_models_sliders_fit_them_as_built()
     assert!(options.iter().any(|o| o["value"] == "muscle"));
     assert!(!options.iter().any(|o| o["value"] == "fat"));
     let bodies = super::recipe_tests::sample_bodies();
-    for trapping in ["muscle", "fat"] {
+    for shape in ["muscle", "fat", "young"] {
+        let (trappings, young) = if shape == "young" {
+            (json!([]), true)
+        } else {
+            (json!([shape]), false)
+        };
         for build in [0.5, 0.2, 0.9] {
             let raw = json!({
                 "body": "humanoid", "bodyType": "male", "hair": "bald", "build": build,
-                "trappings": [trapping],
+                "trappings": trappings, "young": young,
                 "armor": {"chest": {"type": "leather", "style": "plain", "colors": ["#4d453b", "#4a3e30"]}},
             });
             let got = crate::testing::by_part(&super::assemble::put_together(
@@ -627,9 +632,49 @@ fn muscled_and_fat_people_put_together_from_a_models_sliders_fit_them_as_built()
                 let off = crate::testing::off_by(at, &got[part].0);
                 assert!(
                     off < most,
-                    "{part} of a {trapping} body at build {build} is off by {off} ft"
+                    "{part} of a {shape} body at build {build} is off by {off} ft"
                 );
             }
         }
     }
+}
+
+#[test]
+fn a_marked_skin_put_together_from_a_model_carries_the_marks_it_does_as_built() {
+    use super::bodies::{Bodies, BodyDef};
+    use super::export::export_person_on;
+    let mut bodies = Bodies::new();
+    bodies.insert(
+        "orc",
+        BodyDef::from_value(&json!({
+            "skeleton": "humanoid",
+            "patterns": {"standard": {"areas": {"skin": {"color": "skin", "marks": [
+                {"kind": "stripes", "style": "tattoo", "color": "ink", "width": 0.02, "gap": 0.06}
+            ]}}}},
+            "colorations": [{"name": "rust", "pattern": "standard", "colors": {"skin": "#8a4a38", "ink": "#101010"}}]
+        })),
+    );
+    let model = read(&write(&export_person_on("male", &[], &[], &["build"], None))).unwrap();
+    let look = super::toon::colored(
+        &Look::from_value(&json!({"body": "orc", "hair": "bald"})),
+        &bodies,
+    );
+    let got = super::assemble::put_together(&model, &look, &bodies);
+    let want = super::toon::marked_person_mesh(&look, &bodies);
+    // The same marks on the same skin: what's not skin is unmarked either way.
+    let marks = |m: &super::body::BodyMesh| {
+        let mut v: Vec<[[u32; 4]; 2]> = m.patterns.clone();
+        v.sort();
+        v.dedup();
+        v
+    };
+    assert_eq!(marks(&got), marks(&want));
+    assert_eq!(marks(&got).len(), 2);
+    let marked = |m: &super::body::BodyMesh| m.patterns.iter().filter(|p| p[0][0] != 0).count();
+    assert!(
+        marked(&got) > marked(&want) / 2,
+        "{} of {}",
+        marked(&got),
+        marked(&want)
+    );
 }

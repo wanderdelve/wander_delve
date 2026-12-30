@@ -465,13 +465,26 @@ fn a_creatures_plain_eyes_glare_and_its_head_is_a_persons_with_the_head_slider_p
         eye_style_of(&look(creature(json!({"eyeStyle": "beady"})))),
         "beady"
     );
-    assert_eq!(head_slider(&look(json!({"head": 0.3}))), 0.3);
+    assert!((head_slider(&look(json!({"head": 0.3}))) - 0.3).abs() < 1e-6);
     // A creature's head is 0.84 of a person's; the slider's low end gives 0.88.
     let want = 0.5 - 0.16 / 0.12 * 0.5;
     assert!((head_slider(&look(creature(json!({})))) - want).abs() < 1e-4);
+    // A young head's twice the size, so it's pulled twice as far.
+    let young = 0.5 - 2.0 * 0.16 / 0.12 * 0.5;
+    assert!((head_slider(&look(creature(json!({"young": true})))) - young).abs() < 1e-4);
+    assert_eq!(head_slider(&look(json!({"young": true}))), 0.5);
     // Even a creature's biggest head, 1.12 of its own, is smaller than a person's plain one.
     let want = 0.5 - (1.0 - 1.12 * 0.84) / 0.12 * 0.5;
     assert!((head_slider(&look(creature(json!({"head": 1.0})))) - want).abs() < 1e-4);
+}
+
+#[test]
+fn a_creature_with_a_bust_is_built_on_a_womans_body() {
+    use super::toon::body_type_of;
+    assert_eq!(body_type_of(&look(creature(json!({"bust": 0.3})))), "female");
+    assert_eq!(body_type_of(&look(creature(json!({})))), "male");
+    assert_eq!(body_type_of(&look(json!({"bust": 0.3}))), "male");
+    assert_eq!(body_type_of(&look(json!({"bodyType": "andro"}))), "andro");
 }
 
 #[test]
@@ -1047,7 +1060,7 @@ fn an_orcs_face_has_solid_glowing_eyes_a_flat_nose_and_tusks_from_its_cheeks() {
 #[test]
 fn a_built_bodys_skin_carries_its_colorations_shader_marks_and_nothing_else_does() {
     use super::bodies::{Bodies, BodyDef};
-    use super::toon::{marked_person_mesh, skin_marked};
+    use super::toon::marked_person_mesh;
     let mut bodies = Bodies::new();
     bodies.insert(
         "orc",
@@ -1078,9 +1091,6 @@ fn a_built_bodys_skin_carries_its_colorations_shader_marks_and_nothing_else_does
     );
     let plain = colored(&look(creature(json!({"body": "plain"}))), &bodies);
     assert!(marked_person_mesh(&plain, &bodies).patterns.is_empty());
-    // Only the marked body is built apart for its marks.
-    assert!(skin_marked(&orc, &bodies));
-    assert!(!skin_marked(&plain, &bodies));
 }
 
 #[test]
@@ -1153,34 +1163,6 @@ fn a_trolls_nose_ears_hands_and_youth_change_its_shape() {
         (top(m) - neck) / ys.iter().cloned().fold(f32::MIN, f32::max)
     };
     assert!(head_share(&mesh(json!({"body": "troll", "young": true}))) > head_share(&plain) * 1.3);
-}
-
-#[test]
-fn only_a_trolls_own_parts_are_built_apart_from_a_persons_model() {
-    use super::toon::troll::built_apart;
-    for v in [
-        json!({"young": true}),
-        json!({"ears": "bat"}),
-        json!({"nose": "troll"}),
-        json!({"hands": "webbed"}),
-        json!({"hands": "great"}),
-        json!({"nose": "flat"}),
-        json!({"tusks": "cheek"}),
-    ] {
-        assert!(built_apart(&look(v.clone())), "{v}");
-    }
-    for v in [
-        json!({}),
-        json!({"nose": "long"}),
-        json!({"ears": "pointed"}),
-        json!({"trappings": ["moss"]}),
-        // Eyes are a person's model's options.
-        json!({"eyeStyle": "solid"}),
-        json!({"eyeStyle": "beady"}),
-        json!({"eyeStyle": "one"}),
-    ] {
-        assert!(!built_apart(&look(v.clone())), "{v}");
-    }
 }
 
 #[test]

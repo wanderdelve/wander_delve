@@ -406,6 +406,8 @@ fn a_cultists_files_read_back_with_what_they_wear_together_and_the_limb_they_gav
     )
     .unwrap();
     let imported = super::import::people(root.path()).unwrap().remove(0).1;
+    // Its skin's marks are the shader's, read back too.
+    assert_eq!(imported.extras["shaderMarks"], true);
     let raw = json!({"body": "humanoid", "bodyType": "male", "hair": "bald", "hands": "bare",
         "trappings": ["habit", "cowl", "tongue-arm"],
         "armor": {"chest": {"type": "cloth", "style": "plain", "colors": ["#4d453b", "#4a3e30"]}}});

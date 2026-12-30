@@ -121,6 +121,7 @@ fn meta(name: &str, file: &str, model: &Model, what: Value) -> Value {
         "colorations": ["plain"],
         "game": {
             "sliders": e["sliders"],
+            "shaderMarks": e["shaderMarks"],
             "paints": e["paints"],
             "wears": e["wears"],
             "options": e["options"],

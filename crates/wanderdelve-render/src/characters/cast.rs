@@ -431,15 +431,12 @@ fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64, seed: u32) -
         let items = super::weapons::items_from(&look, &kit.weapons);
         let colored = super::toon::colored(&look, &kit.bodies);
         // A person's put together from the model of their body type where the kit has one that
-        // offers their trappings and hands; the undead's bones, skin marks and the like aren't in
-        // it, so they're built.
-        let apart = super::toon::undead::built_apart(&colored)
-            || super::toon::troll::built_apart(&colored)
-            || super::toon::skin_marked(&colored, &kit.bodies);
+        // offers all they have; the undead's bones and the like aren't in it, so they're built.
+        let apart = super::toon::undead::built_apart(&colored);
         let model = super::people::BODY_TYPES
             .iter()
             .filter(|_| !apart)
-            .find(|(_, t)| *t == look.body_type)
+            .find(|(_, t)| *t == super::toon::body_type_of(&look))
             .and_then(|(name, _)| kit.models.get(&format!("person-{name}")))
             .filter(|m| offers_all(m, &colored));
         let body = match model {
@@ -716,7 +713,17 @@ fn offers_all(model: &super::gltf::Model, look: &Look) -> bool {
     let eyes = super::toon::eye_style_of(look);
     // A trapping that shapes the body is a slider, and its option only what else it puts on.
     let shapes = |t: &str| model.extras["sliders"].get(t).is_some();
+    // Each feature the look has other than the plain one, as an option of the model's.
+    let features = [
+        ("hands", look.hands.as_str(), "hands"),
+        ("eyeStyle", eyes, "ring"),
+        ("ears", &look.ears, "round"),
+        ("nose", &look.nose, "human"),
+        ("tusks", &look.tusks, "none"),
+        ("muzzle", &look.muzzle, "none"),
+        ("lower", &look.lower, "legs"),
+    ];
     look.trappings.iter().all(|t| offers("trappings", t) || shapes(t))
-        && (look.hands == "hands" || offers("hands", &look.hands))
-        && (eyes == "ring" || offers("eyeStyle", eyes))
+        && features.iter().all(|(k, v, plain)| v == plain || offers(k, v))
+        && (!look.young || shapes("young"))
 }

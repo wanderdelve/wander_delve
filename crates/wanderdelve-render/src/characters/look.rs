@@ -535,7 +535,11 @@ impl Look {
             offhand_style: text("offhandStyle", "fine"),
             sheathed: value.get("sheathed").and_then(Value::as_bool).unwrap_or(false),
             headless: value.get("headless").and_then(Value::as_bool).unwrap_or(false),
-            young: value.get("young").and_then(Value::as_bool).unwrap_or(false),
+            // Given as a slider's end too, 0 or 1, by a model's young end.
+            young: value.get("young").is_some_and(|v| {
+                v.as_bool()
+                    .unwrap_or_else(|| v.as_f64().is_some_and(|n| n >= 0.5))
+            }),
             eye_style: text("eyeStyle", "ring"),
             trappings: texts("trappings"),
             muscle: num(
