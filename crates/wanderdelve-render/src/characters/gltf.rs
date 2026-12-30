@@ -11,6 +11,8 @@
 //!   with the body laid out straight along its spine (`_PATTERN`), for its marks; where it shines
 //!   by itself (`_GLOW`); and on a flowing surface such as a flame, its surface, how far round,
 //!   how far along (`_FLOW`), and the share to its tip, its sway and its seed (`_FLOW_TIP`).
+//! - A part's faces share the corners they have alike in everything, moves and all, picked by
+//!   its indices; read back, each face has its own three again.
 //! - Colors are linear, as glTF has them.
 //! - Morph targets are 16-bit: normalized shorts, each target's own scale (its largest move) in its
 //!   mesh's extras under `targetScales`, so a mesh's moves are the shorts times its scale. Viewers
@@ -60,6 +62,88 @@ pub struct Part {
     pub flows: Vec<f32>,
     /// Each morph target's moves of its corners, in the order of the model's targets.
     pub targets: Vec<Vec<f32>>,
+}
+
+impl Part {
+    /// The part with the corners its faces have alike in everything shared, and which of them
+    /// make each face, three to a face.
+    pub fn shared(&self) -> (Part, Vec<u32>) {
+        let corners = self.positions.len() / 3;
+        let per = |v: &[f32]| v.len().checked_div(corners).unwrap_or(0);
+        let floats: Vec<(&[f32], usize)> = [
+            self.positions.as_slice(),
+            &self.colors,
+            &self.weights,
+            &self.mail,
+            &self.pattern_at,
+            &self.glows,
+            &self.flows,
+        ]
+        .into_iter()
+        .chain(self.targets.iter().map(Vec::as_slice))
+        .map(|v| (v, per(v)))
+        .collect();
+        let shorts: Vec<(&[u16], usize)> = [self.joints.as_slice(), &self.paints, &self.wears]
+            .into_iter()
+            .map(|v| (v, v.len().checked_div(corners).unwrap_or(0)))
+            .collect();
+        let mut seen: HashMap<Vec<u32>, u32> = HashMap::new();
+        let mut kept: Vec<usize> = Vec::new();
+        let indices: Vec<u32> = (0..corners)
+            .map(|c| {
+                let mut key: Vec<u32> = Vec::new();
+                for (v, n) in &floats {
+                    key.extend(v[c * n..c * n + n].iter().map(|f| f.to_bits()));
+                }
+                for (v, n) in &shorts {
+                    key.extend(v[c * n..c * n + n].iter().map(|&x| u32::from(x)));
+                }
+                *seen.entry(key).or_insert_with(|| {
+                    kept.push(c);
+                    (kept.len() - 1) as u32
+                })
+            })
+            .collect();
+        let order: Vec<usize> = kept;
+        (self.picked(&order), indices)
+    }
+
+    /// Each face with its own three corners again, from the corners `indices` picks.
+    pub fn spread(&self, indices: &[u32]) -> Part {
+        let order: Vec<usize> = indices.iter().map(|&i| i as usize).collect();
+        self.picked(&order)
+    }
+
+    /// The part with the corners `order` names, in that order.
+    fn picked(&self, order: &[usize]) -> Part {
+        let corners = self.positions.len() / 3;
+        fn pick<T: Copy>(v: &[T], corners: usize, order: &[usize]) -> Vec<T> {
+            if v.is_empty() || corners == 0 {
+                return Vec::new();
+            }
+            let n = v.len() / corners;
+            order
+                .iter()
+                .flat_map(|&c| v[c * n..c * n + n].iter().copied())
+                .collect()
+        }
+        Part {
+            name: self.name.clone(),
+            shown: self.shown,
+            extras: self.extras.clone(),
+            positions: pick(&self.positions, corners, order),
+            colors: pick(&self.colors, corners, order),
+            joints: pick(&self.joints, corners, order),
+            weights: pick(&self.weights, corners, order),
+            paints: pick(&self.paints, corners, order),
+            wears: pick(&self.wears, corners, order),
+            mail: pick(&self.mail, corners, order),
+            pattern_at: pick(&self.pattern_at, corners, order),
+            glows: pick(&self.glows, corners, order),
+            flows: pick(&self.flows, corners, order),
+            targets: self.targets.iter().map(|t| pick(t, corners, order)).collect(),
+        }
+    }
 }
 
 /// A clip, sampled: when each sample is, and each bone's place, turn and size against its parent's
@@ -291,6 +375,25 @@ impl Binary {
         accessor
     }
 
+    /// Which corners make each face, three to a face.
+    pub(super) fn indices(&mut self, values: &[u32]) -> usize {
+        let wide = values.iter().any(|&v| v > u32::from(u16::MAX));
+        let bytes: Vec<u8> = if wide {
+            values.iter().flat_map(|v| v.to_le_bytes()).collect()
+        } else {
+            values.iter().flat_map(|&v| (v as u16).to_le_bytes()).collect()
+        };
+        let view = self.view(&bytes);
+        self.views[view]["target"] = json!(34963);
+        self.accessors.push(json!({
+            "bufferView": view,
+            "componentType": if wide { 5125 } else { UNSIGNED_SHORT },
+            "count": values.len(),
+            "type": "SCALAR",
+        }));
+        self.accessors.len() - 1
+    }
+
     pub(super) fn shorts(&mut self, values: &[u16], width: usize) -> usize {
         let bytes: Vec<u8> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
         let view = self.view(&bytes);
@@ -364,7 +467,9 @@ pub fn write(m: &Model) -> Vec<u8> {
     let mut scene: Vec<usize> = (0..m.bones.len())
         .filter(|&i| parent(&m.bones[i]).is_none())
         .collect();
-    for part in &m.parts {
+    for whole in &m.parts {
+        let (part, indices) = whole.shared();
+        let part = &part;
         let mut attributes = json!({
             "POSITION": bin.floats(&part.positions, 3, true),
             "COLOR_0": bin.colors(&part.colors),
@@ -404,7 +509,7 @@ pub fn write(m: &Model) -> Vec<u8> {
             .collect();
         let mut mesh = json!({
             "name": part.name,
-            "primitives": [{"attributes": attributes, "targets": targets}],
+            "primitives": [{"attributes": attributes, "targets": targets, "indices": bin.indices(&indices)}],
             "extras": part.extras,
         });
         if !moving.is_empty() {
@@ -696,6 +801,10 @@ pub fn read(bytes: &[u8]) -> anyhow::Result<Model> {
                 .position(|n| n == name)
                 .ok_or_else(|| anyhow!("mesh {} has a target {name} the model doesn't", mesh.index()))?;
             part.targets[t] = moves;
+        }
+        if let Some(indices) = reader.read_indices() {
+            let indices: Vec<u32> = indices.into_u32().collect();
+            *part = part.spread(&indices);
         }
     }
     let clips = clips(doc, blob, &place, bones.len());

@@ -135,3 +135,53 @@ fn a_morph_target_comes_back_within_a_ten_thousandth_of_a_foot() {
         .fold(0.0, f32::max);
     assert!(worst < 1e-4, "{worst}");
 }
+
+#[test]
+fn faces_share_the_corners_they_have_alike_and_read_back_with_their_own() {
+    // Two faces of a square, meeting along a side: four corners alike in everything, and a
+    // fifth where only a target moves it apart.
+    let at = [
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [1.0, 1.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [1.0, 1.0, 0.0],
+        [0.0, 1.0, 0.0],
+    ];
+    let mut moves = vec![0.0f32; 18];
+    moves[9] = 0.5;
+    let part = Part {
+        name: "trunk".into(),
+        shown: true,
+        positions: at.concat(),
+        colors: vec![0.5; 18],
+        joints: vec![0; 24],
+        weights: [1.0, 0.0, 0.0, 0.0].repeat(6),
+        paints: vec![0; 6],
+        targets: vec![moves],
+        ..Part::default()
+    };
+    let model = Model {
+        bones: vec![bone("pelvis", None, [0.0, 3.0, 0.0])],
+        targets: vec!["build_lo".into()],
+        parts: vec![part],
+        ..Model::default()
+    };
+    let bytes = write(&model);
+    let doc = gltf::Gltf::from_slice(&bytes).unwrap();
+    let prim = doc.meshes().next().unwrap().primitives().next().unwrap();
+    assert_eq!(prim.get(&gltf::Semantic::Positions).unwrap().count(), 5);
+    assert_eq!(prim.indices().unwrap().count(), 6);
+    let back = read(&bytes).unwrap();
+    let (a, b) = (&back.parts[0], &model.parts[0]);
+    assert_eq!(
+        (&a.positions, &a.joints, &a.paints),
+        (&b.positions, &b.joints, &b.paints)
+    );
+    assert!(
+        a.targets[0]
+            .iter()
+            .zip(&b.targets[0])
+            .all(|(x, y)| (x - y).abs() < 1e-4)
+    );
+}
