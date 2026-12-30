@@ -76,8 +76,8 @@ fn knob(b: &mut Build, c: Vec3, r: f32, color: [f32; 3], on: u16) {
 
 /// A skeleton: a skull with dark sockets and pinpoint eyes, a spine, an open ribcage, a pelvis,
 /// and arms and legs of bare bone with fingers and toes, wearing its helm and a tattered tabard
-/// for its chest piece.
-pub(super) fn skeleton(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors) {
+/// for its chest piece. It has no legs where `legs` is false, as it trails away below the hips.
+pub(super) fn skeleton(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, c: &Colors, legs: bool) {
     let (x, up, fwd) = (Vec3::X, Vec3::Y, Vec3::Z);
     let u = unit(shape);
     let white = c.skin;
@@ -195,7 +195,12 @@ pub(super) fn skeleton(b: &mut Build, shape: &Shape, j: &Joints, armor: &Armor, 
     }
     for side in ["l", "r"] {
         arm_bones(b, shape, j, side, white, u);
-        leg_bones(b, shape, j, side, white, u);
+        // The legs' bones are a part of their own, so a trail can take their place alone.
+        if legs {
+            b.part = b.own("leg-bones");
+            leg_bones(b, shape, j, side, white, u);
+            b.part = BODY_PART;
+        }
     }
     // The skull.
     b.part = HEAD_PART;
@@ -670,7 +675,8 @@ pub(super) fn trail(b: &mut Build, shape: &Shape, j: &Joints, c: &Colors, robe: 
     let color = if robe { c.shirt } else { c.skin };
     let glow = glow_of(color);
     b.region = BODY;
-    b.part = BODY_PART;
+    // A part of its own, so what's worn with it changes only the trail.
+    b.part = b.own("trail");
     let pts: Vec<Vec3> = (0..=8)
         .map(|i| {
             let f = i as f32 / 8.0;
@@ -700,6 +706,7 @@ pub(super) fn trail(b: &mut Build, shape: &Shape, j: &Joints, c: &Colors, robe: 
         );
     }
     b.glowing = false;
+    b.part = BODY_PART;
 }
 
 /// A hood over a head `h` tall round `hc`: a deep cowl open at the front onto darkness, two

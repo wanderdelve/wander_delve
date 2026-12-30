@@ -1334,3 +1334,20 @@ fn what_a_trapping_puts_on_and_the_eyes_are_parts_of_their_own() {
         .collect();
     assert_eq!(rest, plain);
 }
+
+#[test]
+fn a_skeleton_trailing_away_below_the_hips_has_no_leg_bones_and_its_trail_is_a_part_of_its_own() {
+    let standing = person_mesh(&look(json!({"flesh": "bone"})));
+    let trailing = person_mesh(&look(json!({"flesh": "bone", "lower": "vortex"})));
+    let on = |m: &BodyMesh, name: &str| {
+        let b = m.bones.iter().position(|b| b.name == name).unwrap() as u16;
+        (0..m.positions.len() / 3)
+            .filter(|&c| m.skin_index[c * 4] == b)
+            .count()
+    };
+    assert!(on(&standing, "calf_l") > 0);
+    assert_eq!(on(&trailing, "calf_l"), 0);
+    let has = |m: &BodyMesh, part: &str| m.part_names.iter().any(|p| p == part);
+    assert!(has(&standing, "leg-bones") && !has(&standing, "trail"));
+    assert!(has(&trailing, "trail") && !has(&trailing, "leg-bones"));
+}

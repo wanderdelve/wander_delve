@@ -1346,7 +1346,11 @@ fn parts(shape: &Shape, look: &Look, armor: &Armor, c: &Colors) -> Build {
         b.styles[p.part as usize] = p.style;
     }
     if undead::is_skeleton(look) {
-        undead::skeleton(&mut b, shape, &j, armor, c);
+        let trails = undead::trails(look);
+        undead::skeleton(&mut b, shape, &j, armor, c, !trails);
+        if trails {
+            undead::trail(&mut b, shape, &j, c, is(armor.chest, Kind::Cloth));
+        }
         return b;
     }
     // The dead wear their clothes torn.
