@@ -26,6 +26,7 @@
 //!   rests has no channel for it; a bone only an option adds rests through every clip. Each
 //!   clip's speed, and when it breathes, are in the model's extras under `clips`.
 //! - The model's extras also hold its paints and wears, that the corners point into, and whether
+//!   a creature on a frame names the clip it plays for each role (`roles`), and
 //!   its paints' marks are the shader's to draw (`shaderMarks`): its paints' notes say which,
 //!   besides the coloration's own.
 
@@ -667,7 +668,7 @@ pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Ba
     let plain_raw = json!({"body": body, "hair": "bald"});
     let made = |raw: &Value, _: bool| build(raw, bodies);
     let clips = |mesh: &BodyMesh| clips_of(&plain_raw, mesh, bodies, baked);
-    export_with(
+    let mut model = export_with(
         body,
         &plain_raw,
         &made,
@@ -683,7 +684,17 @@ pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Ba
             carries: None,
             together: &[],
         },
-    )
+    );
+    // A creature on a frame names the clip it plays for each role.
+    let look = Look::from_value(&plain_raw);
+    if frames::frame_of_look(&look, bodies).is_some() {
+        let roles: Map<String, Value> = frames::roles(&look, bodies)
+            .into_iter()
+            .filter_map(|(role, clip)| Some((role.to_string(), json!(clip?))))
+            .collect();
+        model.extras["roles"] = Value::Object(roles);
+    }
+    model
 }
 
 /// A creature on a person's skeleton as a model, `mesh` as its look `look` builds it, with no

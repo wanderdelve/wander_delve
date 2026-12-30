@@ -324,6 +324,7 @@ pub fn import(glb: &[u8], meta: &Value) -> anyhow::Result<Model> {
             "options": game["options"],
             "joints": joints,
             "clips": game["clips"],
+            "roles": meta["roles"],
             "uneven": [],
         }),
     })

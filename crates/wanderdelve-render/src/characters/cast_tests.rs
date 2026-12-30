@@ -263,6 +263,28 @@ fn a_creature_is_put_together_from_its_model_where_the_kit_has_one() {
     assert!(off < 1e-3, "posed {off} apart");
 }
 
+#[test]
+fn a_creature_plays_the_clips_its_model_names_for_its_roles() {
+    let (_dir, mut kit) = kit();
+    let slime = json!({"body": "slime"});
+    let units = [unit(-9, &slime, Stance::default())];
+    let mut model = super::export::export("slime", &kit.bodies, &[], None);
+    let idle = model.extras["roles"]["idle"].as_str().unwrap().to_string();
+    let other = model
+        .clips
+        .iter()
+        .map(|c| c.name.clone())
+        .find(|n| *n != idle)
+        .unwrap();
+    let posed = |kit: &Kit| Cast::default().frame(kit, &units, 0.3)[0].matrices.clone();
+    kit.models.insert("slime".into(), model.clone());
+    let as_built = posed(&kit);
+    // Standing, it plays whatever its model names its idle.
+    model.extras["roles"]["idle"] = json!(other);
+    kit.models.insert("slime".into(), model);
+    assert_ne!(posed(&kit), as_built);
+}
+
 /// How far apart two figures' bones named `which` are, at most.
 fn apart(a: &super::figures::Figure, b: &super::figures::Figure, which: impl Fn(&str) -> bool) -> f32 {
     let bones = super::body::skeleton(&super::look::Look::from_value(&json!({})));

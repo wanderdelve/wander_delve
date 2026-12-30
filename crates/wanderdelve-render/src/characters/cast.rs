@@ -163,6 +163,8 @@ struct Drawn {
     rig: Rig,
     look: Look,
     roles: Option<Roles>,
+    /// The kit's model a creature plays its clips from, where it has one naming its roles.
+    clips_from: Option<String>,
     clips: HashMap<String, Option<Clip>>,
     playing: String,
     time: f64,
@@ -413,18 +415,31 @@ impl Cast {
 fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64, seed: u32) -> Option<Drawn> {
     let mut random = seeded(look_seed(id, npc, variants));
     let look = resolve_recipe(from, &kit.bodies, &mut random);
+    let mut clips_from = None;
     let (mut body, rig, roles, items) = if frames::frame_of_look(&look, &kit.bodies).is_some() {
         let name = look.body.strip_prefix("core:").unwrap_or(&look.body);
         // A rebuilt animal is built here unless its package carries a model of its new body,
         // whose marks the shader draws; older packages' models of it are the old client's.
         let rebuilt = frames::rebuilt(name, &kit.bodies);
         let model = kit.models.get(name);
-        let body = match model.filter(|m| !rebuilt || m.extras["shaderMarks"] == true) {
+        let model = model.filter(|m| !rebuilt || m.extras["shaderMarks"] == true);
+        let body = match model {
             Some(model) => super::assemble::put_together(model, &look, &kit.bodies),
             None => frames::mesh(&look, &kit.bodies)?,
         };
         let rig = frames::rig_of(&body);
-        (body, rig, Some(frames::roles(&look, &kit.bodies)), Vec::new())
+        // Its roles and clips are its model's where the model names them.
+        let roles = match model.and_then(super::clips::model_roles) {
+            Some(roles) => {
+                clips_from = Some(name.to_string());
+                roles
+                    .iter()
+                    .map(|(role, clip)| (interned(role), Some(interned(clip))))
+                    .collect()
+            }
+            None => frames::roles(&look, &kit.bodies),
+        };
+        (body, rig, Some(roles), Vec::new())
     } else {
         // Only people and creatures on a person's skeleton hold things, and they're all built on
         // the same bodies, held upright as they stand.
@@ -455,6 +470,7 @@ fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64, seed: u32) -
         rig,
         look,
         roles,
+        clips_from,
         clips: HashMap::new(),
         playing: String::new(),
         time: 0.0,
@@ -498,6 +514,25 @@ fn sneak(way: Way) -> &'static str {
         Way::Left => "Sneak_Left_Loop",
         Way::Right => "Sneak_Right_Loop",
         Way::Back => "Sneak_Back_Loop",
+    }
+}
+
+/// `name` kept for good, once whatever its first use: a role's or clip's name from a model, of
+/// which there are few, so they're named as the frames' own are.
+fn interned(name: &str) -> &'static str {
+    static NAMES: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<&'static str>>> =
+        std::sync::OnceLock::new();
+    let mut names = NAMES
+        .get_or_init(Default::default)
+        .lock()
+        .expect("the names' lock");
+    match names.get(name) {
+        Some(n) => n,
+        None => {
+            let kept: &'static str = Box::leak(name.to_string().into_boxed_str());
+            names.insert(kept);
+            kept
+        }
     }
 }
 
@@ -566,7 +601,10 @@ impl Drawn {
     /// Its clip `name`, made the first time it's asked for.
     fn clip(&mut self, kit: &Kit, name: &str) -> Option<&Clip> {
         if !self.clips.contains_key(name) {
-            let clip = if self.roles.is_some() {
+            let model = self.clips_from.as_ref().and_then(|m| kit.models.get(m));
+            let clip = if let Some(model) = model {
+                self.rig.model_clip(model, name)
+            } else if self.roles.is_some() {
                 frames::clip(&self.look, &kit.bodies, &self.rig, name)
             } else {
                 kit.baked.as_ref().and_then(|b| self.rig.clip(b, name))

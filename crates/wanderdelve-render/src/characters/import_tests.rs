@@ -111,6 +111,7 @@ fn a_package_model_made_from_a_source_file_puts_a_creature_together_as_the_build
             "painter",
             "options",
             "clips",
+            "roles",
             "body",
         ] {
             assert!(close(&made.extras[k], &built.extras[k]), "{name}: {k}");

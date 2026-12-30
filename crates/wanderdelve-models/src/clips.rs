@@ -805,3 +805,81 @@ pub fn stride_rate(clip: &Clip, rig: &Rig, speed: f64) -> f64 {
     let ground = clip.speed * rig.scale;
     if ground > 0.0 { speed / ground } else { 1.0 }
 }
+
+impl Rig {
+    /// Clip `name` of `model` made for this rig, or None where the model hasn't got it: its turns
+    /// and sizes as the model has them, and its bones' places moved from their rest as the
+    /// model's are, by this rig's size against the model's.
+    pub fn model_clip(&self, model: &super::gltf::Model, name: &str) -> Option<Clip> {
+        let sampled = model.clips.iter().find(|c| c.name == name)?;
+        let notes = &model.extras["clips"][name];
+        let breath = notes["breath"]
+            .as_array()
+            .filter(|b| b.len() == 2)
+            .map(|b| [0, 1].map(|k| b[k].as_f64().unwrap_or(0.0)));
+        let by = self.scale / model.extras["scale"].as_f64().filter(|s| *s > 0.0).unwrap_or(1.0);
+        let at = |i: usize| DVec3::from(model.bones[i].at);
+        let rest = |i: usize| {
+            let parent = model.bones[i]
+                .parent
+                .as_deref()
+                .and_then(|p| model.bones.iter().position(|b| b.name == p));
+            parent.map_or(at(i), |p| at(i) - at(p))
+        };
+        let mut turns = Vec::new();
+        let mut stretches = Vec::new();
+        let mut places = Vec::new();
+        for (b, bone) in model.bones.iter().enumerate() {
+            let Some(i) = self.index(&bone.name) else {
+                continue;
+            };
+            if let Some(r) = sampled.rotations.get(b).filter(|r| !r.is_empty()) {
+                // Each turn on the same side as the frame before's, so they blend the short way.
+                let mut kept: Vec<[f32; 4]> = Vec::with_capacity(r.len());
+                for q in r {
+                    let flip = kept
+                        .last()
+                        .is_some_and(|l| l[0] * q[0] + l[1] * q[1] + l[2] * q[2] + l[3] * q[3] < 0.0);
+                    kept.push(if flip { q.map(|v| -v) } else { *q });
+                }
+                turns.push((i, Track::Turn(kept)));
+            }
+            if let Some(s) = sampled.scales.get(b).filter(|s| !s.is_empty()) {
+                stretches.push((i, Track::Stretch(s.clone())));
+            }
+            if let Some(t) = sampled.translations.get(b).filter(|t| !t.is_empty()) {
+                let (from, to) = (rest(b), self.offset(i));
+                let moved = t
+                    .iter()
+                    .map(|p| {
+                        let p = (DVec3::from(p.map(f64::from)) - from) * by + to;
+                        [p.x as f32, p.y as f32, p.z as f32]
+                    })
+                    .collect();
+                places.push((i, Track::Place(moved)));
+            }
+        }
+        turns.extend(stretches);
+        turns.extend(places);
+        Some(Clip {
+            name: name.to_string(),
+            duration: sampled.times.last().map_or(0.0, |t| f64::from(*t)),
+            speed: notes["speed"].as_f64().unwrap_or(0.0),
+            breath,
+            times: sampled.times.clone(),
+            tracks: turns,
+        })
+    }
+}
+
+/// The clip `model` plays for each role it has one for, as its extras' `roles` name them, or
+/// None where it names none.
+pub fn model_roles(model: &super::gltf::Model) -> Option<Vec<(String, String)>> {
+    let roles = model.extras["roles"].as_object()?;
+    Some(
+        roles
+            .iter()
+            .filter_map(|(role, clip)| Some((role.clone(), clip.as_str()?.to_string())))
+            .collect(),
+    )
+}

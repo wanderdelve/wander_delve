@@ -747,3 +747,41 @@ fn an_option_that_changes_nothing_is_kept_and_the_deads_flesh_wears_its_clothes_
     assert_eq!(rotting["bare"], json!(false));
     assert_eq!(option("flesh", "fur")["bare"], json!(true));
 }
+
+#[test]
+fn a_beasts_model_names_its_roles_and_its_clips_pose_it_as_its_frame_does() {
+    let bodies = crate::testing::creature_bodies();
+    for name in ["wolf", "owl", "snake", "bat"] {
+        let model = export(name, &bodies, &[], None);
+        let look = super::look::Look::from_value(&json!({"body": name}));
+        let roles = super::clips::model_roles(&model).unwrap();
+        let want: Vec<(String, String)> = super::frames::roles(&look, &bodies)
+            .into_iter()
+            .filter_map(|(r, c)| Some((r.to_string(), c?.to_string())))
+            .collect();
+        assert_eq!(roles, want, "{name}");
+        let body = super::assemble::put_together(&model, &look, &bodies);
+        let rig = super::frames::rig_of(&body);
+        for (_, clip) in &roles {
+            let from_model = rig.model_clip(&model, clip).unwrap();
+            let built = super::frames::clip(&look, &bodies, &rig, clip).unwrap();
+            assert!(
+                (from_model.duration - built.duration).abs() < 0.05,
+                "{name} {clip}"
+            );
+            assert_eq!(from_model.speed, built.speed, "{name} {clip}");
+            // At each of the model's frames, a 30th of a second apart: between them, a fast flap
+            // sampled twice differs a little.
+            for &t in &from_model.times {
+                let t = f64::from(t).min(built.duration - 1e-6);
+                let (a, b) = (rig.pose(Some(&from_model), t), rig.pose(Some(&built), t));
+                let worst = a
+                    .iter()
+                    .zip(&b)
+                    .flat_map(|(x, y)| x.iter().zip(y).map(|(p, q)| (p - q).abs()))
+                    .fold(0.0f32, f32::max);
+                assert!(worst < 1e-3, "{name} {clip} at {t}: {worst}");
+            }
+        }
+    }
+}

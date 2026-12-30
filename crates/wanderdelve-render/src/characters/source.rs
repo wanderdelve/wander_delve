@@ -24,7 +24,8 @@
 //!   marks: across and along in `TEXCOORD_0`, up in `TEXCOORD_1`.
 //! - Each body carries its own clips.
 //! - The `.json` holds what glTF has no place for: the body's family, height, licence and credits,
-//!   and what our models need besides, such as how sliders move its bones.
+//!   the clip it plays for each role, such as `idle`, `walk` or `attack`, and what our models need
+//!   besides, such as how sliders move its bones.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -704,6 +705,7 @@ fn meta(body: &str, bodies: &Bodies, model: &Model, colorations: &[Coloration]) 
         "credits": [{"what": "shape, paint and clips", "by": "WanderDelve's creature builder"}],
         "height": e["height"].as_f64().map(|h| h * f64::from(METERS)),
         "colorations": colorations.iter().map(|c| c.name.clone()).collect::<Vec<_>>(),
+        "roles": e["roles"],
         "game": {
             "sliders": e["sliders"],
             "scale": e["scale"],
