@@ -1118,3 +1118,74 @@ fn a_leaning_structures_walls_lean_out_as_they_rise_to_its_lean_top() {
         "level over its lean top: {capped}"
     );
 }
+
+/// A box 24 ft by 16 wearing a theme with trim `trim`, with a window in its south wall and a gable
+/// roof along it.
+fn framed(trim: Value) -> Faces {
+    let mut looks = wanderdelve_ground::StructureLooks::default();
+    let theme = json!({"id": "framed", "walls": {"outside": "plaster", "inside": "plaster"}, "roof": "thatch", "trim": trim});
+    looks.themes.insert("framed".into(), theme);
+    let looks: &'static _ = Box::leak(Box::new(looks));
+    let mut s: Structure = serde_json::from_value(json!({
+        "id": "box", "theme": "framed", "floors": [{
+            "id": "ground", "y": 0, "height": 12, "areas": [[[0, 0], [24, 0], [24, 16], [0, 16]]],
+            "walls": [
+                {"from": [0, 0], "to": [24, 0]},
+                {"from": [24, 0], "to": [24, 16]},
+                {"from": [24, 16], "to": [0, 16], "openings": [{"kind": "window", "along": 10, "width": 4, "height": 4, "sill": 3}]},
+                {"from": [0, 16], "to": [0, 0]}
+            ]
+        }],
+        "roofs": [{"style": "gable", "y": 12, "pitch": 45, "overhang": 1, "ridge": 0, "outline": [[0, 0], [24, 0], [24, 16], [0, 16]]}]
+    }))
+    .unwrap();
+    s.wear(Some(looks));
+    build(&s)
+}
+
+#[test]
+fn a_timber_frame_has_posts_rails_and_braces_clear_of_openings() {
+    let oak = json!("oak");
+    let faces =
+        framed(json!({"frame": {"spacing": 6, "width": 1, "braces": true, "rails": [6], "surface": "oak"}}));
+    // Out from the north wall's face (z = 0, outside toward -z): what's on it at x, y.
+    let on = |x: f64, y: f64| hits(&faces, [x, y, -2.0], [x, y, -0.3]).contains(&oak);
+    assert!(
+        on(12.0, 3.0) && on(12.0, 9.0),
+        "a post at each 6 ft, up between the rails"
+    );
+    assert!(
+        on(3.0, 0.5) && on(3.0, 6.5) && on(3.0, 11.5),
+        "rails at the foot, at 6 ft and under the top"
+    );
+    assert!(
+        on(2.75, 3.5) && !on(2.75, 5.0),
+        "a brace rising across the first panel"
+    );
+    // On the south wall, nothing over the window.
+    let south = |x: f64, y: f64| hits(&faces, [x, y, 18.0], [x, y, 16.3]).contains(&oak);
+    assert!(!south(12.0, 5.0), "the window stays open");
+    assert!(south(9.0, 5.0) || south(9.5, 5.0), "a post beside it");
+}
+
+#[test]
+fn a_timber_frame_dresses_the_gables_and_wears_the_trims_surface_unless_its_own() {
+    let faces = framed(json!({"surface": "walnut", "frame": {}}));
+    let walnut = json!("walnut");
+    // Out from the west gable (x = 0), over the wall's top: the collar rail across it.
+    let collar = 12.0 + 8.0 * 0.45 + 0.5;
+    assert!(hits(&faces, [-2.0, collar, 8.1], [-0.3, collar, 8.1]).contains(&walnut));
+    // A post at its middle, up to the roof.
+    assert!(hits(&faces, [-2.0, 18.0, 8.0], [-0.3, 18.0, 8.0]).contains(&walnut));
+}
+
+#[test]
+fn a_floor_all_of_stone_has_no_timber_frame() {
+    let stone = framed(json!({"base": "stone", "baseHeight": "floor", "frame": {"surface": "oak"}}));
+    assert!(!hits(&stone, [12.0, 3.0, -2.0], [12.0, 3.0, -0.3]).contains(&json!("oak")));
+    let low = framed(json!({"base": "stone", "frame": {"surface": "oak"}}));
+    assert!(
+        hits(&low, [12.0, 3.0, -2.0], [12.0, 3.0, -0.3]).contains(&json!("oak")),
+        "over a base course"
+    );
+}

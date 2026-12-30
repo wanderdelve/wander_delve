@@ -1,7 +1,8 @@
 //! A floor's trim, as its themes' trim says (the old client's `trimFaces` and `insideTrimFaces`):
 //! posts up its outside corners, a beam along each outside face at its walls' top, a base course
 //! along them on the ground floor, a sill under each window outside, and inside, baseboards, chair
-//! rails and crown mouldings, each clear of the openings it would cross.
+//! rails and crown mouldings, each clear of the openings it would cross, and a timber frame on the
+//! outside faces.
 
 use std::collections::HashMap;
 
@@ -11,9 +12,9 @@ use wanderdelve_ground::{StructureWall, wall_height};
 use crate::structures::cuts::cuts_in;
 use crate::structures::faces::Faces;
 use crate::structures::openings::{FRAME_FT, PROUD_FT, opening_low};
-use crate::structures::pieces::along;
+use crate::structures::pieces::{along, on_face};
 use crate::structures::shapes::prism;
-use crate::structures::themes::{Theme, is_window};
+use crate::structures::themes::{Frame, Theme, is_window};
 use crate::structures::walls::{Line, WallContext, left_of};
 
 const EPS: f64 = 1e-9;
@@ -29,6 +30,8 @@ const BASEBOARD_FT: f64 = 0.6;
 const CHAIR_RAIL_FT: [f64; 2] = [2.9, 3.15];
 const CROWN_FT: f64 = 0.5;
 const INSIDE_PROUD_FT: f64 = 0.08;
+/// How wide a timber frame's panel is at least, to take a brace.
+const BRACE_PANEL_FT: f64 = 5.0;
 
 /// The stretches along a wall, [s0, s1] ft along its line, clear of what reaches between `low` and
 /// `high`, for a band of trim on its side `sign` (1 its left, -1 its right) that mustn't cross them:
@@ -106,6 +109,116 @@ fn inside_trim(
     }
 }
 
+/// A wall side's timber frame, `offs` from just inside its face to `frame.proud` out past it, from
+/// `bottom` to `top`: posts beside each opening and about every `spacing` ft between, rails across
+/// at its foot, at each of its `rails` and under its top, and in each panel clear of openings a
+/// brace rising from a post's foot to the next's top, leaning one way then the other. Straight
+/// walls only.
+#[allow(clippy::too_many_arguments)]
+fn timber_faces(
+    faces: &mut Faces,
+    cx: &WallContext<'_>,
+    wall: &StructureWall,
+    line: &Line,
+    frame: &Frame,
+    surface: &Value,
+    sign: f64,
+    offs: (f64, f64),
+    bottom: f64,
+    top: f64,
+) {
+    if line.arc() {
+        return;
+    }
+    let (structure, floor) = (cx.structure, cx.floor);
+    let w = frame.width;
+    let length = line.length;
+    let opens: Vec<_> = wall
+        .openings
+        .iter()
+        .map(|o| {
+            let low = opening_low(structure, floor, o);
+            (o.along - 0.2, o.along + o.width + 0.2, low, low + o.height)
+        })
+        .collect();
+    let hits = |a: f64, b: f64, lo: f64, hi: f64| {
+        opens
+            .iter()
+            .any(|&(from, to, low, high)| from < b && to > a && low < hi && high > lo)
+    };
+    let mut rails = vec![bottom];
+    rails.extend(
+        frame
+            .rails
+            .iter()
+            .map(|r| floor.y + r)
+            .filter(|&y| y > bottom + w && y < top - 1.5 * w),
+    );
+    rails.push(top - w);
+    for &y in &rails {
+        for (a, b) in clear_of(cx, wall, line, sign, y, y + w) {
+            on_face(
+                faces,
+                surface,
+                line,
+                [[a, y], [b, y], [b, y + w], [a, y + w]],
+                offs,
+            );
+        }
+    }
+    // Posts beside each opening, and the even ones not crowding them.
+    let jambs = wall
+        .openings
+        .iter()
+        .flat_map(|o| [o.along - w / 2.0 - 0.25, o.along + o.width + w / 2.0 + 0.25])
+        .filter(|&x| x > w && x < length - w);
+    let mut xs: Vec<f64> = jambs.collect();
+    let count = (length / frame.spacing.max(1.0)).round().max(1.0) as usize;
+    let even: Vec<f64> = (1..count)
+        .map(|n| length * n as f64 / count as f64)
+        .filter(|x| xs.iter().all(|j| (j - x).abs() > w * 2.0))
+        .collect();
+    xs.extend(even);
+    xs.sort_by(f64::total_cmp);
+    for n in 0..rails.len() - 1 {
+        let (lo, hi) = (rails[n] + w, rails[n + 1]);
+        if hi - lo < 1.0 {
+            continue;
+        }
+        for &x in &xs {
+            if !hits(x - w / 2.0, x + w / 2.0, lo, hi) {
+                let quad = [
+                    [x - w / 2.0, lo],
+                    [x + w / 2.0, lo],
+                    [x + w / 2.0, hi],
+                    [x - w / 2.0, hi],
+                ];
+                on_face(faces, surface, line, quad, offs);
+            }
+        }
+        if !frame.braces {
+            continue;
+        }
+        let mut edges = vec![0.0];
+        edges.extend(&xs);
+        edges.push(length);
+        let last = edges.len() - 2;
+        for k in 0..=last {
+            let a = edges[k] + if k == 0 { 0.0 } else { w / 2.0 };
+            let b = edges[k + 1] - if k == last { 0.0 } else { w / 2.0 };
+            if b - a < BRACE_PANEL_FT || hits(a, b, lo, hi) {
+                continue;
+            }
+            let t = w * 0.7;
+            let (x0, x1) = if k % 2 == 0 { (a, b) } else { (b, a) };
+            let d = (x1 - x0).hypot(hi - lo);
+            let dx = t * (hi - lo) / d * (x1 - x0).signum();
+            let quad = [[x0, lo], [x0 + dx, lo], [x1, hi], [x1 - dx, hi]];
+            on_face(faces, surface, line, quad, (offs.0, offs.1 + 0.02 * sign));
+        }
+    }
+}
+
 /// A corner where outside walls meet: where it is, the walls' greatest half and top there, and
 /// their ways from it.
 type Post = ([f64; 2], f64, f64, Vec<[f64; 2]>);
@@ -144,13 +257,14 @@ pub fn trim_faces(
             }
             // A base course, or with its height a base that high standing its proud out, or the
             // whole floor's.
+            let (reach, out, whole) = match &trim.base_height {
+                Some(Value::String(h)) if h == "floor" => (f64::INFINITY, true, true),
+                Some(h) => (h.as_f64().unwrap_or(BASE_FT), true, false),
+                None => (BASE_FT, false, false),
+            };
+            let base_top = floor.y + reach.min(top - floor.y);
+            let based = trim.base.is_some() && ground;
             if let (Some(base), true) = (&trim.base, ground) {
-                let (reach, out) = match &trim.base_height {
-                    Some(Value::String(h)) if h == "floor" => (f64::INFINITY, true),
-                    Some(h) => (h.as_f64().unwrap_or(BASE_FT), true),
-                    None => (BASE_FT, false),
-                };
-                let base_top = floor.y + reach.min(top - floor.y);
                 let base_out = if out {
                     sign * (half + trim.base_proud.unwrap_or(0.3))
                 } else {
@@ -167,6 +281,13 @@ pub fn trim_faces(
                         base_top,
                     );
                 }
+            }
+            // A timber frame, over the base where there is one, and none on a floor all of stone.
+            if let Some(frame) = trim.frame.as_ref().filter(|_| !(based && whole)) {
+                let worn = frame.surface.as_ref().unwrap_or(&surface);
+                let offs = (in0, sign * (half + frame.proud));
+                let bottom = if based { base_top } else { floor.y };
+                timber_faces(faces, cx, wall, line, frame, worn, sign, offs, bottom, top);
             }
             if trim.sills {
                 for o in wall.openings.iter().filter(|o| is_window(&o.kind)) {

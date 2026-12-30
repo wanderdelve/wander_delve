@@ -50,6 +50,44 @@ pub fn along(
     }
 }
 
+/// A box on a wall's face: its front the four [s, y] corners `quad`, along the line and up, from
+/// `off0` to `off1` ft off it to the left (less than 0 to the right). A brace's is slanted.
+pub fn on_face(
+    faces: &mut Faces,
+    surface: &Value,
+    line: &Line,
+    quad: [[f64; 2]; 4],
+    (off0, off1): (f64, f64),
+) {
+    let at = |[s, y]: [f64; 2], off: f64| -> V3 {
+        let [x, z] = off_line(line, s, off);
+        [x, y, z]
+    };
+    let front = quad.map(|q| at(q, off1));
+    let back = quad.map(|q| at(q, off0));
+    let mut mid = [0.0; 3];
+    for p in front.iter().chain(&back) {
+        for k in 0..3 {
+            mid[k] += p[k] / 8.0;
+        }
+    }
+    let away = |pts: &[V3; 4]| -> V3 {
+        std::array::from_fn(|k| pts.iter().map(|p| p[k]).sum::<f64>() / 4.0 - mid[k])
+    };
+    faces.quad(surface, front, quad, away(&front));
+    for n in 0..4 {
+        let m = (n + 1) % 4;
+        let side = [back[n], back[m], front[m], front[n]];
+        let flat = [
+            quad[n],
+            quad[m],
+            [quad[m][0], quad[m][1] + 0.3],
+            [quad[n][0], quad[n][1] + 0.3],
+        ];
+        faces.quad(surface, side, flat, away(&side));
+    }
+}
+
 /// A flat piece set in a wall along its line: `ring`, [s, y] points round it, from `off0` to `off1`
 /// ft off the line to the left, its faces in `front` (the left one) and `back`, and its edges for
 /// which `edged(k)` (from point k to the next) facing out of it in `edge`.

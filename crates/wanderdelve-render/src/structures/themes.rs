@@ -117,7 +117,7 @@ impl<'de> Deserialize<'de> for Densities {
 /// A theme's trim: what it and rails wear; whether it has posts up outside corners, beams along the
 /// tops of outside faces and sills under windows; the surface of a base course along the ground
 /// floor's outside, and how high and proud it stands (a height of "floor" is the whole floor's);
-/// how proud its corner posts stand; and its inside trim.
+/// how proud its corner posts stand; its timber frame; and its inside trim.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Trim {
@@ -129,7 +129,35 @@ pub struct Trim {
     pub base_height: Option<Value>,
     pub base_proud: Option<f64>,
     pub corner_proud: Option<f64>,
+    pub frame: Option<Frame>,
     pub inside: Option<InsideTrim>,
+}
+
+/// A timber frame on the outside walls and gables: posts about `spacing` ft apart, each timber
+/// `width` ft wide standing `proud` ft out, braces across panels where it has them, rails across
+/// at `rails` ft over each floor besides its foot and top, in its own surface or else the trim's.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct Frame {
+    pub spacing: f64,
+    pub width: f64,
+    pub proud: f64,
+    pub braces: bool,
+    pub rails: Vec<f64>,
+    pub surface: Option<Value>,
+}
+
+impl Default for Frame {
+    fn default() -> Frame {
+        Frame {
+            spacing: 6.0,
+            width: 1.0,
+            proud: 0.25,
+            braces: false,
+            rails: Vec::new(),
+            surface: None,
+        }
+    }
 }
 
 /// Inside trim along a wall's sides facing into its floor: a baseboard, a chair rail and a crown

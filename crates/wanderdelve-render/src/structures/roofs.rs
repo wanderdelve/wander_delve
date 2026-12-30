@@ -7,7 +7,9 @@ use wanderdelve_ground::{RoofEnd, RoofFace, RoofShape, StructureRoof, height_on}
 
 use crate::slabs::mesh::{V3, cross, dot, scale};
 use crate::structures::faces::Faces;
-use crate::structures::walls::left_of;
+use crate::structures::pieces::on_face;
+use crate::structures::themes::Frame;
+use crate::structures::walls::{Line, left_of};
 
 const EPS: f64 = 1e-9;
 /// How far an end wall reaches down into the wall under it, so no crack shows between them.
@@ -245,14 +247,15 @@ fn middle_of(ring: &[[f64; 2]]) -> [f64; 2] {
 }
 
 /// Roof `roof`'s sloped faces, `shape` its shape, wearing `surface`, its end walls wearing
-/// `outside` away from the roof's middle and `inside` toward it, standing from its eaves.
+/// `outside` away from the roof's middle and `inside` toward it, standing from its eaves, with a
+/// timber frame on their outsides where `frame` gives one and what it wears.
 pub fn sloped_roof_faces(
     faces: &mut Faces,
     roof: &StructureRoof,
     shape: &RoofShape,
     surface: &Value,
-    outside: &Value,
-    inside: &Value,
+    (outside, inside): (&Value, &Value),
+    frame: Option<(&Frame, &Value)>,
 ) {
     let t = shape.thickness;
     let centre = middle_of(&shape.out);
@@ -350,6 +353,111 @@ pub fn sloped_roof_faces(
             None => end.clone(),
         };
         end_wall_faces(faces, &end, roof.y - SEAM_FT, t / 2.0, centre, outside, inside);
+        if let Some((frame, worn)) = frame {
+            gable_timbers(faces, &end, roof.y, t / 2.0, centre, frame, worn);
+        }
+    }
+}
+
+/// How high an end wall's profile, sorted along it, is `a` ft along it, or `beyond` past its ends.
+fn profile_height(points: &[[f64; 2]], a: f64, beyond: f64) -> f64 {
+    for w in points.windows(2) {
+        let ([a0, h0], [a1, h1]) = (w[0], w[1]);
+        if a >= a0 - EPS && a <= a1 + EPS {
+            return if a1 - a0 < EPS {
+                h0.max(h1)
+            } else {
+                h0 + (h1 - h0) * (a - a0) / (a1 - a0)
+            };
+        }
+    }
+    beyond
+}
+
+/// A gable's timbers on its outside, as its theme's frame has them: a rail along its foot at `y`,
+/// bargeboards up under each slope, a collar rail across it, and posts up to the roof's underside.
+fn gable_timbers(
+    faces: &mut Faces,
+    end: &RoofEnd,
+    y: f64,
+    half: f64,
+    middle: [f64; 2],
+    frame: &Frame,
+    surface: &Value,
+) {
+    let (from, to) = (end.from, end.to);
+    let length = (to[0] - from[0]).hypot(to[1] - from[1]);
+    if length < 4.0 {
+        return;
+    }
+    let line = Line::along(wanderdelve_ground::PlanEdge::new(from, to, 0.0));
+    let left = left_of(line.way_at(0.0));
+    let sign = if (from[0] - middle[0]) * left[0] + (from[1] - middle[1]) * left[1] >= 0.0 {
+        1.0
+    } else {
+        -1.0
+    };
+    let offs = (sign * (half - 0.05), sign * (half + frame.proud));
+    let w = frame.width;
+    let mut points = end.profile.clone();
+    points.sort_by(|p, q| p[0].total_cmp(&q[0]));
+    let height_at = |a: f64| profile_height(&points, a, y);
+    let peak = points.iter().map(|p| p[1]).fold(f64::NEG_INFINITY, f64::max);
+    if peak - y < 3.0 {
+        return;
+    }
+    on_face(
+        faces,
+        surface,
+        &line,
+        [[0.0, y], [length, y], [length, y + w], [0.0, y + w]],
+        offs,
+    );
+    // Bargeboards: a timber up under each slope, along the gable's top.
+    for p in points.windows(2) {
+        let ([a0, h0], [a1, h1]) = (p[0], p[1]);
+        if a1 - a0 < EPS || h0.max(h1) - y < w {
+            continue;
+        }
+        let quad = [
+            [a0, h0 - w * 1.2],
+            [a1, h1 - w * 1.2],
+            [a1, h1 + 0.2],
+            [a0, h0 + 0.2],
+        ];
+        on_face(faces, surface, &line, quad, (offs.0, offs.1 + 0.05 * sign));
+    }
+    // A collar rail across it a little under half way up, as far as the gable reaches there.
+    let collar = y + (peak - y) * 0.45;
+    let (mut a0, mut a1) = (length, 0.0f64);
+    let steps = (length / 0.25).floor() as usize;
+    for k in 0..=steps {
+        let a = k as f64 * 0.25;
+        if height_at(a) >= collar + w {
+            (a0, a1) = (a0.min(a), a1.max(a));
+        }
+    }
+    if a1 - a0 > w {
+        on_face(
+            faces,
+            surface,
+            &line,
+            [[a0, collar], [a1, collar], [a1, collar + w], [a0, collar + w]],
+            offs,
+        );
+    }
+    for f in [0.25, 0.5, 0.75] {
+        let a = length * f;
+        let top = height_at(a - w / 2.0).min(height_at(a + w / 2.0));
+        if top - (y + w) > 1.0 {
+            let quad = [
+                [a - w / 2.0, y + w],
+                [a + w / 2.0, y + w],
+                [a + w / 2.0, top],
+                [a - w / 2.0, top],
+            ];
+            on_face(faces, surface, &line, quad, offs);
+        }
     }
 }
 

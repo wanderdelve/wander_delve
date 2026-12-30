@@ -229,6 +229,7 @@ pub fn build(structure: &Structure, recipes: Recipes<'_>) -> Faces {
     // An end wall's inside wears the top floor's theme.
     let top = structure.floors.iter().max_by(|a, b| a.y.total_cmp(&b.y));
     let top_theme = top.map_or(outside, |f| floor_theme(&f.id));
+    let woodgrain = serde_json::Value::from("woodgrain");
     for roof in &structure.roofs {
         let shape = roof_shape(roof, structure);
         if shape.flat {
@@ -258,8 +259,11 @@ pub fn build(structure: &Structure, recipes: Recipes<'_>) -> Faces {
                 roof,
                 &shape,
                 roof.surface.as_ref().unwrap_or(&outside.roof),
-                &outside.walls.outside,
-                &top_theme.walls.inside,
+                (&outside.walls.outside, &top_theme.walls.inside),
+                outside.trim.frame.as_ref().map(|f| {
+                    let worn = f.surface.as_ref().or(outside.trim.surface.as_ref());
+                    (f, worn.unwrap_or(&woodgrain))
+                }),
             );
         }
     }
