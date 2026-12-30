@@ -497,6 +497,10 @@ pub fn shape_of(r: &StructureRoof, s: &Structure) -> RoofShape {
         "cone" => cone_faces(&points, &out, r.y, rise),
         _ => dome_faces(&points, &out, r.y),
     };
+    let faces = match r.top {
+        Some(top) if matches!(r.style.as_str(), "gable" | "hip") && top > r.y => topped(faces, top),
+        _ => faces,
+    };
     if faces.is_empty() {
         return flat;
     }
@@ -510,6 +514,18 @@ pub fn shape_of(r: &StructureRoof, s: &Structure) -> RoofShape {
         shape.ends = shape.end_walls(&points, r.y);
     }
     shape
+}
+
+/// A gable's or hip's faces stopped at `top`, open above it, where a story set back on it stands.
+fn topped(faces: Vec<RoofFace>, top: f64) -> Vec<RoofFace> {
+    faces
+        .into_iter()
+        .filter_map(|f| {
+            let [a, b, c] = f.plane;
+            let points = clip_polygon(&f.points, a, b, c - top);
+            (points.len() >= 3).then_some(RoofFace { points, ..f })
+        })
+        .collect()
 }
 
 /// A balcony's rail or parapet along one side.

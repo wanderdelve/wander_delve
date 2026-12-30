@@ -274,6 +274,9 @@ pub struct StructureRoof {
     pub upsweep_reach: Option<f64>,
     /// Feet long the horn curving up and out from each end of its ridge is, as drawn; none if 0.
     pub horns: f64,
+    /// Feet up from the anchor a gable's or hip's slopes stop, open above: a skirt round a story
+    /// set back on it, or round a wall.
+    pub top: Option<f64>,
     pub thickness: Option<f64>,
     pub edge: String,
     /// What it wears in place of its theme's roof, as a slab's surface is written.

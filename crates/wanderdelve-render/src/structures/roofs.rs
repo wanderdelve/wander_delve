@@ -317,7 +317,8 @@ fn ridge_ends(shape: &RoofShape) -> Option<[[f64; 2]; 2]> {
 /// drawn: nothing stands on them.
 pub fn roof_horn_faces(faces: &mut Faces, roof: &StructureRoof, shape: &RoofShape, surface: &Value) {
     let length = roof.horns;
-    if length <= 0.0 || shape.flat {
+    // A topped roof has no ridge: it's open where it stops.
+    if length <= 0.0 || shape.flat || roof.top.is_some() {
         return;
     }
     let Some(ends) = ridge_ends(shape) else {

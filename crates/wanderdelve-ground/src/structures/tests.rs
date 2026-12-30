@@ -263,6 +263,38 @@ fn plinth() {
     assert!(added(&stilted, 5.0, -1.0).is_empty(), "on stilts");
 }
 
+/// A hip stopped at a height is a skirt: sloped from its eaves up to there, open above.
+#[test]
+fn a_topped_hip_stops_where_its_told_open_above() {
+    let roofed = |top: Option<f64>| {
+        prepare(&Structure {
+            roofs: vec![StructureRoof {
+                outline: vec![vec![0.0, 0.0], vec![40.0, 0.0], vec![40.0, 40.0], vec![0.0, 40.0]],
+                y: 10.0,
+                style: "hip".into(),
+                pitch: 45.0,
+                top,
+                ..Default::default()
+            }],
+            ..Default::default()
+        })
+    };
+    let highest = |p: &PreparedStructure, x: f64, z: f64| {
+        p.footholds(x, z, max_climb())
+            .into_iter()
+            .fold(f64::NEG_INFINITY, f64::max)
+    };
+    let (plain, topped) = (roofed(None), roofed(Some(16.0)));
+    assert!(
+        (highest(&topped, 3.0, 20.0) - highest(&plain, 3.0, 20.0)).abs() < 1e-6,
+        "its slopes stay"
+    );
+    for (x, z) in [(20.0, 20.0), (8.0, 20.0), (20.0, 32.0)] {
+        assert_eq!(highest(&topped, x, z), f64::NEG_INFINITY, "open at ({x}, {z})");
+    }
+    assert!(highest(&plain, 20.0, 20.0) > 29.0, "a plain hip peaks");
+}
+
 #[test]
 fn whats_over_a_spot_is_its_highest_floor_or_roof() {
     let data = testdata();

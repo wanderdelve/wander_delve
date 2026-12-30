@@ -1142,6 +1142,28 @@ fn a_roof_peaking_at_a_point_has_no_ridge_for_horns() {
 }
 
 #[test]
+fn a_topped_roof_is_drawn_open_above_where_it_stops_and_carries_no_horns() {
+    let topped = |r: &mut wanderdelve_ground::StructureRoof| {
+        r.style = "hip".into();
+        r.top = Some(r.y + 3.0);
+    };
+    let plain = cottage_roof(|r| r.style = "hip".into());
+    assert!(
+        (cottage_roof(topped)(16.0, 1.0) - plain(16.0, 1.0)).abs() < 1e-6,
+        "its slopes stay"
+    );
+    let mut plan = plan("cottage");
+    topped(&mut plan.roofs[0]);
+    let open = heights_at(&build(&plan), &json!("thatch"), 16.0, 12.0);
+    assert!(open.is_empty(), "open above: {open:?}");
+    let (west, east) = horn_tops(|r| {
+        r.top = Some(r.y + 3.0);
+        r.horns = 6.0;
+    });
+    assert_eq!((west, east), (f64::NEG_INFINITY, f64::NEG_INFINITY));
+}
+
+#[test]
 fn an_upswept_hip_stays_closed_along_its_hips() {
     let mut plan = plan("cottage");
     plan.roofs[0].style = "hip".into();

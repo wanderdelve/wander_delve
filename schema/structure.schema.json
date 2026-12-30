@@ -1143,6 +1143,10 @@
           "minimum": 0,
           "description": "feet long a gable's or hip's horns are, one curving up and out from each end of its ridge in its theme's trim, as drawn; none if 0"
         },
+        "top": {
+          "type": "number",
+          "description": "feet up from the anchor a gable's or hip's slopes stop, open above: a skirt round a story set back on it, or round a wall"
+        },
         "thickness": {
           "$ref": "#/$defs/thickness"
         },
