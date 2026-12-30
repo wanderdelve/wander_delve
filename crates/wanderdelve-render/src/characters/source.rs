@@ -24,8 +24,9 @@
 //!   marks: across and along in `TEXCOORD_0`, up in `TEXCOORD_1`.
 //! - Each body carries its own clips.
 //! - The `.json` holds what glTF has no place for: the body's family, height, licence and credits,
-//!   the clip it plays for each role, such as `idle`, `walk` or `attack`, and what our models need
-//!   besides, such as how sliders move its bones.
+//!   the clip it plays for each role, such as `idle`, `walk` or `attack`, its presets (the look its
+//!   creatures are picked from, its colorations and patterns, each by the body it's for, heights
+//!   in meters and body types by the person bodies' names), and what our models need besides, such as how sliders move its bones.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -50,6 +51,66 @@ pub const LICENSE: &str = "CC0-1.0";
 pub struct Source {
     pub glb: Vec<u8>,
     pub meta: Value,
+}
+
+/// Body `body`'s preset, as a model carries it: the look its creatures are picked from, and its
+/// colorations, patterns and groups, as its body file has them. None for a body there isn't.
+pub fn preset(body: &str, bodies: &Bodies) -> Option<Value> {
+    let b = bodies.get(body)?;
+    let mut out = json!({
+        "look": b.look,
+        "colorations": b.colorations,
+        "patterns": b.patterns,
+    });
+    if !b.groups.is_empty() {
+        out["groups"] = json!(b.groups);
+    }
+    Some(out)
+}
+
+/// Presets `presets` as model source files have them: their looks' heights in meters, and their
+/// body types by the person bodies' names (broad, even, curved).
+pub fn presets_in_files(presets: &Value) -> Value {
+    presets_turned(presets, f64::from(METERS), &|t| {
+        super::people::BODY_TYPES
+            .iter()
+            .find(|(_, look)| *look == t)
+            .map(|(file, _)| *file)
+    })
+}
+
+/// Presets `presets` from model source files, as the game has them: heights in feet, and body
+/// types by the looks' names.
+pub fn presets_from_files(presets: &Value) -> Value {
+    presets_turned(presets, 1.0 / f64::from(METERS), &|t| {
+        super::people::BODY_TYPES
+            .iter()
+            .find(|(file, _)| *file == t)
+            .map(|(_, look)| *look)
+    })
+}
+
+/// Presets `presets` with their looks' heights times `by` and body types named by `named`.
+fn presets_turned(presets: &Value, by: f64, named: &dyn Fn(&str) -> Option<&'static str>) -> Value {
+    let mut out = presets.clone();
+    for p in out.as_object_mut().into_iter().flat_map(|o| o.values_mut()) {
+        let look = &mut p["look"];
+        if let Some(h) = look.get_mut("height") {
+            let sized = |v: &Value| v.as_f64().map(|f| ((f * by) * 1e6).round() / 1e6);
+            *h = match &*h {
+                Value::Array(range) => json!(range.iter().map(sized).collect::<Vec<_>>()),
+                one => json!(sized(one)),
+            };
+        }
+        if let Some(t) = look.get_mut("bodyType") {
+            let name = |v: &Value| v.as_str().and_then(named).map_or_else(|| v.clone(), |n| json!(n));
+            *t = match &*t {
+                Value::Array(list) => json!(list.iter().map(name).collect::<Vec<_>>()),
+                one => name(one),
+            };
+        }
+    }
+    out
 }
 
 /// A coloration's name, its record and the painter for it.
@@ -706,6 +767,7 @@ fn meta(body: &str, bodies: &Bodies, model: &Model, colorations: &[Coloration]) 
         "height": e["height"].as_f64().map(|h| h * f64::from(METERS)),
         "colorations": colorations.iter().map(|c| c.name.clone()).collect::<Vec<_>>(),
         "roles": e["roles"],
+        "presets": presets_in_files(&e["presets"]),
         "game": {
             "sliders": e["sliders"],
             "scale": e["scale"],

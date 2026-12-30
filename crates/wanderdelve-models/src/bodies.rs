@@ -64,6 +64,32 @@ impl BodyDef {
     }
 }
 
+impl BodyDef {
+    /// The body with preset `preset` under it, as a model carries one: the preset's look with the
+    /// body's own over it, a setting at a time, and the preset's colorations, patterns and groups
+    /// where the body has none of its own.
+    pub fn over(&self, preset: &Value) -> BodyDef {
+        let mut body = self.clone();
+        let mut look = preset["look"].as_object().cloned().unwrap_or_default();
+        look.extend(self.look.clone());
+        body.look = look;
+        if body.colorations.is_empty() {
+            body.colorations = preset["colorations"].as_array().cloned().unwrap_or_default();
+        }
+        for (mine, key) in [(&mut body.patterns, "patterns"), (&mut body.groups, "groups")] {
+            if mine.is_empty() {
+                *mine = preset[key].as_object().cloned().unwrap_or_default();
+            }
+        }
+        body
+    }
+}
+
+/// The preset `name` of model `model`, if it carries one.
+pub fn preset<'a>(model: &'a super::gltf::Model, name: &str) -> Option<&'a Value> {
+    model.extras["presets"].get(name).filter(|p| p.is_object())
+}
+
 /// The bodies in use, by name.
 #[derive(Debug, Clone, Default)]
 pub struct Bodies {

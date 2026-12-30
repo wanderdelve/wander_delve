@@ -325,6 +325,7 @@ pub fn import(glb: &[u8], meta: &Value) -> anyhow::Result<Model> {
             "joints": joints,
             "clips": game["clips"],
             "roles": meta["roles"],
+            "presets": super::source::presets_from_files(&meta["presets"]),
             "uneven": [],
         }),
     })

@@ -805,3 +805,32 @@ fn a_beasts_model_says_how_tall_it_stands_on_its_own_as_its_frame_does() {
         }
     }
 }
+
+#[test]
+fn a_model_carries_its_bodys_look_as_a_preset_and_its_source_file_does_in_meters() {
+    let bodies = crate::testing::creature_bodies();
+    let wolf = bodies.get("wolf").unwrap();
+    let model = export("wolf", &bodies, &[], None);
+    let preset = super::bodies::preset(&model, "wolf").unwrap();
+    assert_eq!(preset["look"], json!(wolf.look));
+    assert_eq!(preset["colorations"], json!(wolf.colorations));
+    // A body with no look of its own is its preset's; one with a setting of its own keeps it.
+    let bare = super::bodies::BodyDef {
+        skeleton: "canine".into(),
+        ..Default::default()
+    };
+    assert_eq!(bare.over(preset).look, wolf.look);
+    assert_eq!(bare.over(preset).colorations, wolf.colorations);
+    let mut tweaked = bare.clone();
+    tweaked.look.insert("build".into(), json!(0.9));
+    assert_eq!(tweaked.over(preset).look["build"], json!(0.9));
+    // Through its source files and back, as it was.
+    let s = super::source::source("wolf", &bodies);
+    let made = super::import::import(&s.glb, &s.meta).unwrap();
+    assert_eq!(made.extras["presets"], model.extras["presets"]);
+    let tall = json!({"x": {"look": {"height": [5.0, 6.0], "bodyType": "female"}}});
+    let filed = super::source::presets_in_files(&tall);
+    assert_eq!(filed["x"]["look"]["height"], json!([1.524, 1.8288]));
+    assert_eq!(filed["x"]["look"]["bodyType"], "curved");
+    assert_eq!(super::source::presets_from_files(&filed), tall);
+}

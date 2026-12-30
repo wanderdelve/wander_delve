@@ -465,3 +465,23 @@ fn a_cultists_files_read_back_with_what_they_wear_together_and_the_limb_they_gav
         want
     );
 }
+
+#[test]
+fn every_person_model_carries_each_creature_on_a_persons_skeleton_as_a_preset() {
+    let bodies = crate::testing::creature_bodies();
+    let presets = super::people::creature_presets(&bodies);
+    let on_people: Vec<&str> = bodies
+        .iter()
+        .filter(|(n, b)| *n != "humanoid" && b.skeleton == "humanoid")
+        .map(|(n, _)| n)
+        .collect();
+    assert!(!on_people.is_empty());
+    for name in &on_people {
+        assert_eq!(
+            presets[name]["look"],
+            json!(bodies.get(name).unwrap().look),
+            "{name}"
+        );
+    }
+    assert!(presets.get("wolf").is_none() && presets.get("humanoid").is_none());
+}

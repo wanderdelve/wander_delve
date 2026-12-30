@@ -685,6 +685,10 @@ pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Ba
             together: &[],
         },
     );
+    // Its look is a preset of its model's.
+    if let Some(p) = super::source::preset(body, bodies) {
+        model.extras["presets"] = json!({body: p});
+    }
     // A creature on a frame names the clip it plays for each role.
     let look = Look::from_value(&plain_raw);
     if frames::frame_of_look(&look, bodies).is_some() {

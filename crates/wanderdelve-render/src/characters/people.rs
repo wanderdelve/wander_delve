@@ -9,7 +9,8 @@
 //!   fine as it stands; tattered and savage are options, `style=tattered` and `style=savage`.
 //! - Every file has the body's sliders as shape keys, `height` among them, so a piece follows the
 //!   body it's worn on. A body's `.json` holds the origins as presets: each slider's range for the
-//!   origin, and the options its people have.
+//!   origin, and the options its people have. It holds every creature on a person's skeleton as a
+//!   preset too, by its body: its look, colorations and patterns.
 //! - Clips ride in the bodies only. They're the stock person clips, retargeted.
 //! - A file for each weapon and off-hand item, `weapons/<kind>.glb`, on one bone, `weapon`, at its
 //!   grip. It's fine as it stands; crude and savage are options, `style=crude` and `style=savage`.
@@ -81,6 +82,23 @@ fn preset(o: &Origin) -> Value {
         *h = inmeters;
     }
     json!({"name": o.name, "look": look})
+}
+
+/// The preset of every creature on a person's skeleton, by its body, as each person model carries
+/// them: a creature's body type picks which model it's drawn on.
+pub fn creature_presets(bodies: &Bodies) -> Value {
+    let mut names: Vec<&str> = bodies
+        .iter()
+        .filter(|(n, b)| *n != "humanoid" && b.skeleton == "humanoid")
+        .map(|(n, _)| n)
+        .collect();
+    names.sort();
+    Value::Object(
+        names
+            .into_iter()
+            .filter_map(|n| Some((n.to_string(), super::source::preset(n, bodies)?)))
+            .collect(),
+    )
 }
 
 /// The one plain coloration of raw look `raw`.
@@ -460,7 +478,8 @@ pub fn people_with(
     let mut out = Vec::new();
     let together = worn_together(bodies);
     for (name, body_type) in BODY_TYPES {
-        let model = export_person_with(body_type, all, &together, baked);
+        let mut model = export_person_with(body_type, all, &together, baked);
+        model.extras["presets"] = creature_presets(bodies);
         out.extend(person_files(bodies, &model, name, &presets));
     }
     out
@@ -481,7 +500,16 @@ pub(super) fn person_files(
     out.push(Written {
         path: format!("bodies/{name}"),
         glb: gltf(&body, name, &plain(raw.clone(), bodies)),
-        meta: meta(name, &file, &body, json!({"kind": "body", "origins": presets})),
+        meta: meta(
+            name,
+            &file,
+            &body,
+            json!({
+                "kind": "body",
+                "origins": presets,
+                "presets": super::source::presets_in_files(&model.extras["presets"]),
+            }),
+        ),
     });
     for slot in look::ARMOR_SLOTS {
         for (kind, colors) in PIECE_COLORS {
