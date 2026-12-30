@@ -237,18 +237,42 @@ pub(super) fn erode(
     saved(editing, json!({ "changed": changed }))
 }
 
-/// An isolated copy of the Land is saved once after every operation has succeeded.
+/// Runs a list of operations in order. The ground, location and cave operations work on one copy
+/// of the Land, saved once after every one has succeeded. Any other command runs as it would on
+/// its own and saves as it goes, so the copy is saved before one runs and read again after.
 pub(super) fn run_ops(at: &InFlow, among: &Among, list: Vec<Value>) -> Result<Printed> {
-    let mut e = opened_among_in(at, among)?;
-    let mut batch = crate::locations::LocationBatch::default();
+    let folder = at.land.folder.to_string_lossy().into_owned();
+    let packages = among.packages.as_ref().map(|p| p.to_string_lossy().into_owned());
+    let given = super::batch::Given {
+        folder: &folder,
+        land: at.land.key.as_deref(),
+        flow: at.flow.as_deref(),
+        packages: packages.as_deref(),
+    };
+    let mut open: Option<(crate::Editing, crate::locations::LocationBatch)> = None;
+    let close = |open: &mut Option<(crate::Editing, crate::locations::LocationBatch)>| -> Result<()> {
+        if let Some((mut e, batch)) = open.take() {
+            batch.finish(&mut e).map_err(anyhow::Error::msg)?;
+            e.save().map_err(anyhow::Error::msg)?;
+        }
+        Ok(())
+    };
     let mut changed = vec![];
     for (i, v) in list.into_iter().enumerate() {
         let apply = || -> Result<Value> {
             let action = v["op"].as_str().ok_or_else(|| anyhow!("give an op"))?;
-            if matches!(action, "locationSet" | "locationAdd" | "locationRemove")
-                || (matches!(action, "set" | "add" | "remove") && v["table"] == "locations")
-            {
-                return Ok(json!({"location":batch.apply(&mut e,&v).map_err(anyhow::Error::msg)?}));
+            if !ground_op(action) && !crate::cave_ops::OPS.contains(&action) && !location_op(action, &v) {
+                let words = super::batch::command_words(action)
+                    .ok_or_else(|| anyhow!("there's no operation or command {action:?}"))?;
+                close(&mut open)?;
+                return super::batch::command(&words, &v, &given);
+            }
+            if open.is_none() {
+                open = Some((opened_among_in(at, among)?, Default::default()));
+            }
+            let (e, batch) = open.as_mut().expect("opened");
+            if location_op(action, &v) {
+                return Ok(json!({"location":batch.apply(e,&v).map_err(anyhow::Error::msg)?}));
             }
             if crate::cave_ops::OPS.contains(&action) {
                 let done = e
@@ -260,16 +284,29 @@ pub(super) fn run_ops(at: &InFlow, among: &Among, list: Vec<Value>) -> Result<Pr
             op.check().map_err(anyhow::Error::msg)?;
             Ok(json!(e.apply(&op).map_err(anyhow::Error::msg)?))
         };
-        changed.push(apply().map_err(|err| anyhow!("operation {}: {err}", i + 1))?);
+        changed.push(apply().map_err(|err| anyhow!("operation {}: {err:#}", i + 1))?);
     }
-    batch.finish(&mut e).map_err(anyhow::Error::msg)?;
-    e.save().map_err(anyhow::Error::msg)?;
+    close(&mut open)?;
     let value = if changed.len() == 1 {
         changed.remove(0)
     } else {
         Value::Array(changed)
     };
     Printed::json(&json!({"changed":value}))
+}
+
+/// Whether `action` with options `v` is one of the locations' operations.
+fn location_op(action: &str, v: &Value) -> bool {
+    matches!(action, "locationSet" | "locationAdd" | "locationRemove")
+        || (matches!(action, "set" | "add" | "remove") && v["table"] == "locations")
+}
+
+/// Whether `action` names one of the ground's brush operations, as `Op` reads them.
+fn ground_op(action: &str) -> bool {
+    match serde_json::from_value::<Op>(json!({ "op": action })) {
+        Ok(_) => true,
+        Err(e) => !e.to_string().contains("unknown variant"),
+    }
 }
 
 /// Runs brush operation `op` on the Land, and saves it.

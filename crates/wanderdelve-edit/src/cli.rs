@@ -5,6 +5,9 @@
 mod atmospheres;
 #[cfg(test)]
 mod atmospheres_tests;
+mod batch;
+#[cfg(test)]
+mod batch_tests;
 mod clockwise;
 mod definitions;
 #[cfg(test)]
@@ -500,15 +503,23 @@ pub enum Command {
         #[arg(long, default_value_t = crate::erosion::VALLEY_STEPS)]
         amount: u32,
     },
-    /// Runs the operations in a JSON file in order and saves the Land once: a list of objects,
-    /// each with `op` (raise, lower, smooth, flatten, ramp, ridge, erode, valleys, fill, drain,
-    /// river, lake, wet, water_flow, pools, shallows or dig) and that command's options, such as {"op": "raise", "at": [100, 200], "radius": 80, "height": 20}. Prints the
-    /// corners each changed. Also accepts locationSet (id and fields), locationAdd,
-    /// locationRemove, and the cave operations: caveEntrance, caveSet, cavePassage,
-    /// caveRoughOut, caveStamp, caveBrush, caveLock, caveDress, caveMove, caveRename,
-    /// caveScore, caveTheme, caveHewn, caveRemove, caveJoin, caveJoinSet, caveSink, caveDraft and caveNetworks. A passage takes from and
-    /// to as point or entrance ids or [x,y,z], width 16–64 ft and height 16–48 ft.
-    /// Location overlaps are checked at the end. Nothing is saved on validation failure.
+    /// Runs the operations in a JSON file in order: a list of objects, each with `op` and its
+    /// options. Any other command is an operation too, its words as `op` and its options as keys,
+    /// such as {"op": "quest change", "id": "q1", "fields": {"title": "Wolves"}}: a list of numbers
+    /// is a place such as X,Z, a list of anything else gives an option again for each, and JSON
+    /// is passed as it is. The folder, --land, --flow and --packages given to run are used where
+    /// an operation leaves them out. Prints what each operation did, in order.
+    ///
+    /// The ground's operations are raise, lower, smooth, flatten, ramp, ridge, erode, valleys,
+    /// fill, drain, river, lake, wet, water_flow, pools, shallows and dig, such as {"op": "raise",
+    /// "at": [100, 200], "radius": 80, "height": 20}, with locationSet (id and fields),
+    /// locationAdd, locationRemove, and the cave operations: caveEntrance, caveSet, cavePassage,
+    /// caveRoughOut, caveStamp, caveBrush, caveLock, caveDress, caveMove, caveRename, caveScore,
+    /// caveTheme, caveHewn, caveRemove, caveJoin, caveJoinSet, caveSink, caveDraft and
+    /// caveNetworks. A passage takes from and to as point or entrance ids or [x,y,z], width
+    /// 16–64 ft and height 16–48 ft. These work on one copy of the Land, saved when the list
+    /// ends or another command comes, with location overlaps checked then. Other commands save
+    /// as they go, so an operation that fails stops the list with those before it done.
     Run {
         #[command(flatten)]
         at: InFlow,

@@ -43,13 +43,16 @@ delvedit world change $W --fields '{"levelCap": 10, "classes": ["stock-gameplay:
 
 ## Change several things at once
 
-To make several ground, water, cave or location changes as one, put them in a JSON list and give it to `run`. They go in order, and nothing's saved if one fails:
+Put a step's changes in a JSON list and give it to `run`, rather than running a command for each. They run in order in one process, and it prints what each did. Any command can be an operation: its words go in `op` and its options are the other keys, without their dashes. A list of numbers is a place such as X,Z, a list of anything else gives the option again for each, and JSON fields are written as JSON. The folder, `--land`, `--flow` and `--packages` you give `run` go to every operation that takes them.
 
 ```json
 [
   {"op": "raise", "at": [800, 800], "radius": 300, "height": 60},
   {"op": "smooth", "at": [800, 800], "radius": 340, "share": 0.5},
-  {"op": "locationSet", "id": "east", "points": [[300, 100], [400, 100], [400, 200], [300, 200]]}
+  {"op": "locationSet", "id": "east", "points": [[300, 100], [400, 100], [400, 200], [300, 200]]},
+  {"op": "graveyard add", "name": "Hill Yard", "at": [820, 760]},
+  {"op": "item add", "name": "Wolf Pelt", "fields": {"itemLevel": 5}},
+  {"op": "quest change", "id": "q1", "fields": {"title": "Wolves at the Fold"}}
 ]
 ```
 
@@ -57,7 +60,9 @@ To make several ground, water, cave or location changes as one, put them in a JS
 delvedit run $W ops.json --packages $P
 ```
 
-`locationAdd`, `locationSet` and `locationRemove` only have to leave outlines that fit together at the end, so use them to move neighbours at once. The other commands change one thing at a time.
+The ground, water, cave and location operations work on one copy of the Land, saved when the list ends or another command comes. Nothing's saved of those if one of them fails. The other commands save as they go, so a failure stops the list with what came before it done: read which operation failed, fix it, and run the rest.
+
+`locationAdd`, `locationSet` and `locationRemove` only have to leave outlines that fit together when the copy's saved, so use them to move neighbours at once.
 
 ## Look
 
