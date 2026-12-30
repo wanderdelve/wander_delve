@@ -744,3 +744,26 @@ fn pictures_of_the_floor_plan() {
     press(&mut h, "Fit in view");
     picture(&mut h, "ship");
 }
+
+#[test]
+fn a_buildings_walls_lean_out_as_set() {
+    let (_dir, mut h) = window();
+    press(&mut h, "This structure");
+    assert!(h.query_by_label("Lean stops at").is_none(), "only once it leans");
+    for (label, text) in [("Walls lean out", "0.08"), ("Lean stops at", "6")] {
+        h.get_by_label(label).scroll_to_me();
+        h.run();
+        h.get_by_label(label).click();
+        h.run();
+        h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+        h.get_by_label(label).type_text(text);
+        h.run();
+        h.key_press(Key::Enter);
+        h.run();
+    }
+    let p = plan(&h);
+    assert_eq!(
+        (p["lean"].as_f64(), p["leanTop"].as_f64()),
+        (Some(0.08), Some(6.))
+    );
+}

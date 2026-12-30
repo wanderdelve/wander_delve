@@ -218,6 +218,30 @@ pub(super) fn feet(
     (n != held).then_some(n)
 }
 
+/// A building's own settings: how far its walls lean out as they rise, and where they stop.
+fn structure_panel(ui: &mut egui::Ui, plan: &mut Value) {
+    egui::CollapsingHeader::new("This structure").show(ui, |ui| {
+        if let Some(to) = amount(ui, "Walls lean out", number_at(plan, "lean"), 0.0..=0.3, " ft per ft") {
+            plan["lean"] = number(to);
+        }
+        if number_at(plan, "lean") <= 0. {
+            return;
+        }
+        let ground = plan["floors"]
+            .as_array()
+            .and_then(|fs| fs.iter().find(|f| f["id"] == plan["ground"]))
+            .map_or(0., |f| number_at(f, "height"));
+        let held = plan["leanTop"].as_f64().unwrap_or(ground);
+        if let Some(to) = feet(ui, "Lean stops at", held, 0.0..=100.) {
+            plan["leanTop"] = number(to);
+        }
+        ui.label(theme::muted(
+            "Feet over the ground floor, where the walls stop leaning and rise straight. Only drawn: walking keeps the plan.",
+        ));
+    });
+    ui.separator();
+}
+
 impl Drawing {
     pub(super) fn panel(&mut self, ui: &mut egui::Ui, plan: &mut Value, lists: &Lists) {
         if self.index(plan).is_none() {
@@ -339,6 +363,8 @@ impl Drawing {
         ui.separator();
         if is_ship(plan) {
             self.hull_panel(ui, plan, lists);
+        } else {
+            structure_panel(ui, plan);
         }
         self.floor_panel(ui, plan, n, lists);
         let Some(n) = self.index(plan) else { return };
