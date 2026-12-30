@@ -172,6 +172,7 @@ pub mod groups;
 #[cfg(test)]
 mod groups_tests;
 pub mod growing;
+mod growing_clear;
 #[cfg(test)]
 mod growing_tests;
 pub mod hanging;

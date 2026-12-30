@@ -3,7 +3,8 @@
 //! of the biome at a point: the 64 ft chunks whose middles are that biome joined to the one there,
 //! across gaps of a chunk, as far as 4 miles across round it. What the editor placed in the area
 //! goes first; what was placed by hand stays. The seed picks the layout: the same area, biomes and
-//! seed give the same one.
+//! seed give the same one. Nothing grows within reach of a road or of the ground a structure stands
+//! over.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
@@ -13,6 +14,7 @@ use wanderdelve_source::PackageSet;
 use wanderdelve_source::placements::{CHUNK_FT as PLACEMENT_CHUNK_FT, Placement};
 
 use crate::Editing;
+use crate::growing_clear::KeepClear;
 use crate::outlines::{Outline, bounds, inside};
 use crate::scatter::{Area, Biome, CHUNK_FT, Fill, Grid, Land, Scatter, plan};
 use crate::terrain::Terrain;
@@ -442,6 +444,7 @@ impl Editing {
             objects: self.objects()?,
             slug: self.slug().to_string(),
             terrain: self.terrain.clone(),
+            keep_clear: KeepClear::of(self),
             seed,
         })
     }
@@ -461,6 +464,7 @@ pub struct Planting {
     objects: Arc<Objects>,
     slug: String,
     terrain: Arc<Terrain>,
+    keep_clear: KeepClear,
     seed: i32,
 }
 
@@ -481,6 +485,7 @@ impl Planting {
             objects,
             slug,
             terrain,
+            keep_clear,
             seed,
         } = self;
         let [x0, z0, x1, z1] = covered.bounds;
@@ -544,7 +549,10 @@ impl Planting {
             let p = placed(kind, [x, z], 0.0, scale);
             objects.reach(kind, objects.scale_of(kind, &p)).unwrap_or(0.0)
         };
-        let allowed = |_: &str, x: f64, z: f64, _: f64| terrain.height_at(x, z).is_some();
+        // Nothing grows on a road or in a structure.
+        let allowed = |kind: &str, x: f64, z: f64, scale: f64| {
+            terrain.height_at(x, z).is_some() && !keep_clear.blocks(x, z, reach(kind, x, z, scale))
+        };
         let fill = Fill {
             area: Area {
                 bounds: covered.bounds,

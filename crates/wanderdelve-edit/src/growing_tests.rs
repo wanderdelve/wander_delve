@@ -184,3 +184,62 @@ fn the_objects_make_a_library_of_shelves_a_variant_set_one_tile() {
     assert_eq!(objects.variants("bio:fir1"), ["bio:fir1", "bio:fir2"]);
     assert!(objects.variants("bio:rock").is_empty());
 }
+
+#[test]
+fn growing_keeps_clear_of_structures_and_roads() {
+    let (dir, installed) = package();
+    objects(&installed);
+    // The test cottage: a ground floor 32 by 24 ft from its anchor.
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/structures.json");
+    let file: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut cottage = file["structures"]["cottage"].clone();
+    cottage["id"] = json!("cott0001");
+    let at = dir.path().join("hills");
+    let mut hills = wanderdelve_source::Package::read(&at).unwrap();
+    hills
+        .records
+        .insert("structures", "cott0001", crate::testing::fields(cottage))
+        .unwrap();
+    hills.write(&at).unwrap();
+    let mut editing = Editing::open(&at, None).unwrap();
+    editing.read_biomes(&[installed]).unwrap();
+    let all = Shape::Area(vec![[0.0, 0.0], [4000.0, 0.0], [4000.0, 4000.0], [0.0, 4000.0]]);
+    editing
+        .paint_biome(&all, &Only::default(), Some(("bio:woods", false)))
+        .unwrap();
+    editing
+        .place_structure("cott0001", &[2000.0, 2000.0], 0.0)
+        .unwrap();
+    editing
+        .route_road(&crate::roads::RoadRoute {
+            id: None,
+            pins: vec![[1800.0, 1800.0], [1800.0, 2400.0]],
+            kind: Some("footpath".into()),
+            width: None,
+            grade: None,
+        })
+        .unwrap();
+    editing.end_stroke();
+    let square = Grow::Outline(vec![
+        [1700.0, 1700.0],
+        [2300.0, 1700.0],
+        [2300.0, 2300.0],
+        [1700.0, 2300.0],
+    ]);
+    let (_, grown) = editing.grow(&square, 1, &mut |_| {}).unwrap();
+    assert!(grown > 50, "{grown}");
+    let all = placed(&editing);
+    // A fir reaches 2 ft; the cottage keeps 3 ft clear past its walls, the path 1 ft past its edge.
+    let in_cottage = |p: &Placement| (1995.0..2037.0).contains(&p.x()) && (1995.0..2029.0).contains(&p.z());
+    assert!(!all.iter().any(in_cottage), "none in the cottage");
+    let half = editing.roads()[0].width() / 2.0;
+    assert!(
+        !all.iter()
+            .any(|p| (p.x() - 1800.0).abs() < half + 1.0 && (1800.0..2400.0).contains(&p.z())),
+        "none on the path"
+    );
+    assert!(
+        all.iter().any(|p| (2040.0..2100.0).contains(&p.x())),
+        "the woods round them grow"
+    );
+}
