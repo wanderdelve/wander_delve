@@ -7,9 +7,7 @@
 use glam::Vec3;
 
 use super::super::look::Look;
-use super::{
-    BODY, BODY_PART, Build, Colors, HEAD_PART, Joints, LEATHER, Shape, bone, chain, cone, glow_of, shade,
-};
+use super::{BODY, BODY_PART, Build, Colors, Joints, LEATHER, Shape, bone, chain, cone, glow_of, shade};
 
 /// Whether a look has something of a troll's that a person's model hasn't, so it's built rather
 /// than put together from the model. Trappings are a model's options, where it has them.
@@ -18,7 +16,6 @@ pub fn built_apart(look: &Look) -> bool {
         || look.ears == "bat"
         || look.nose == "troll"
         || ["webbed", "great"].contains(&look.hands.as_str())
-        || ["solid", "beady", "one", "slit"].contains(&look.eye_style.as_str())
         || look.nose == "flat"
         || look.nose == "snake"
         || ["reptile", "dragon", "snub"].contains(&look.muzzle.as_str())
@@ -56,57 +53,75 @@ pub(super) fn dress(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, c: &C
     b.part = BODY_PART;
     let t = Troll::of(shape, j);
     if has("moss") {
+        b.part = b.own("moss");
         t.moss(b);
     }
     if has("trees") {
+        b.part = b.own("trees");
         t.trees(b);
     }
     if has("rockface") {
+        b.part = b.own("rockface");
         t.rockface(b, c);
     }
     if has("reeds") {
+        b.part = b.own("reeds");
         t.reeds(b);
     }
     if has("shag") {
+        b.part = b.own("shag");
         t.shag(b, c);
     }
     if has("icicles") {
+        b.part = b.own("icicles");
         t.icicles(b);
     }
     if has("worms") {
+        b.part = b.own("worms");
         t.worms(b);
     }
     if has("hollow") {
+        b.part = b.own("hollow");
         t.hollow(b);
     }
     if has("cauldron") {
+        b.part = b.own("cauldron");
         t.cauldron(b);
     }
     if has("sack") {
+        b.part = b.own("sack");
         t.sack(b);
     }
     if has("pot") {
+        b.part = b.own("pot");
         t.pot(b);
     }
     for place in ["shoulder", "back", "arm", "hip", "crown", "knee", "leg"] {
         if has(&format!("stone-{place}")) {
+            b.part = b.own(&format!("stone-{place}"));
             t.stone(b, place);
         }
     }
     if has("pouch") {
+        b.part = b.own("pouch");
         t.pouch(b);
     }
     // What's held: the right hand's first, then the left's.
     if has("plank") {
+        b.part = b.own("plank");
         t.plank(b);
     } else if has("ladle") {
+        b.part = b.own("ladle");
         t.ladle(b);
     } else if has("crook") {
+        b.part = b.own("crook");
         t.crook(b);
     }
     if has("rock") {
+        b.part = b.own("rock");
         t.rock(b);
     }
+    b.part = BODY_PART;
     if look.hands == "webbed" {
         t.webbed(b, c);
     }
@@ -248,7 +263,6 @@ impl<'a> Troll<'a> {
     fn rockface(&self, b: &mut Build, c: &Colors) {
         let (hc, h) = (self.hc, self.h);
         let head = bone("head");
-        b.part = HEAD_PART;
         b.ball(
             hc + FWD * (h * 0.2) - UP * (h * 0.05),
             Vec3::new(h * 0.5, h * 0.55, h * 0.36),
@@ -285,7 +299,6 @@ impl<'a> Troll<'a> {
             head,
             10,
         );
-        b.part = BODY_PART;
         // Stone breaking through the skin of the shoulders.
         let u = self.u;
         for s in [1.0f32, -1.0] {
@@ -393,11 +406,7 @@ impl<'a> Troll<'a> {
                 bone("calf_r"),
             ),
         };
-        if place == "crown" {
-            b.part = HEAD_PART;
-        }
         self.outcrop(b, at, size, rise, on, place.len());
-        b.part = BODY_PART;
     }
 
     /// A cluster of rough rocks round `at`, the biggest `size` across, leaning out along `rise`,
@@ -448,7 +457,6 @@ impl<'a> Troll<'a> {
     fn reeds(&self, b: &mut Build) {
         let (hc, h) = (self.hc, self.h);
         let head = bone("head");
-        b.part = HEAD_PART;
         for k in 0..7 {
             let a = (k as f32 / 6.0 - 0.5) * 2.0;
             let base = hc + UP * (h * 0.4) + X * (a * h * 0.25) - FWD * (h * 0.1);
@@ -486,7 +494,6 @@ impl<'a> Troll<'a> {
             ];
             chain(b, &points, h * 0.03, h * 0.015, MOSS, head);
         }
-        b.part = BODY_PART;
     }
 
     /// Shag fur in the hair's color: a mantle of locks over the shoulders and down the back, and
@@ -555,7 +562,6 @@ impl<'a> Troll<'a> {
     fn icicles(&self, b: &mut Build) {
         let (hc, h) = (self.hc, self.h);
         let head = bone("head");
-        b.part = HEAD_PART;
         for k in 0..9 {
             let a = (k as f32 / 8.0 - 0.5) * 2.2;
             let base = hc + Vec3::new(a.sin() * h * 0.3, -h * 0.38, a.cos() * h * 0.3);
@@ -570,7 +576,6 @@ impl<'a> Troll<'a> {
                 head,
             );
         }
-        b.part = BODY_PART;
     }
 
     /// Glowing worms dangling in the hair, each a strand with a bright bead at its end.
@@ -578,7 +583,6 @@ impl<'a> Troll<'a> {
         let (hc, h) = (self.hc, self.h);
         let head = bone("head");
         let glow = [0.55, 0.95, 0.8];
-        b.part = HEAD_PART;
         b.glowing = true;
         for k in 0..10 {
             let a = std::f32::consts::TAU * k as f32 / 10.0;
@@ -597,7 +601,6 @@ impl<'a> Troll<'a> {
             b.ball(end, Vec3::splat(h * 0.045), 0.0, glow, head, 6);
         }
         b.glowing = false;
-        b.part = BODY_PART;
     }
 
     /// A hollow trunk for a back: bark over the back from the hips to the shoulders, a dark hole
@@ -788,7 +791,6 @@ impl<'a> Troll<'a> {
     fn pot(&self, b: &mut Build) {
         let (hc, h) = (self.hc, self.h);
         let head = bone("head");
-        b.part = HEAD_PART;
         let at = hc + UP * (h * 0.3);
         b.egg(
             at,
@@ -816,7 +818,6 @@ impl<'a> Troll<'a> {
             shade(IRON, 1.3),
             head,
         );
-        b.part = BODY_PART;
     }
 
     /// A pouch hung at the belt, tied at the neck, fat with tolls.

@@ -12,9 +12,7 @@ use glam::Vec3;
 
 use super::super::look::Look;
 use super::troll::Troll;
-use super::{
-    BODY, BODY_PART, Build, Colors, HEAD_PART, Joints, LEATHER, Shape, bone, chain, cone, one, shade,
-};
+use super::{BODY, BODY_PART, Build, Colors, Joints, LEATHER, Shape, bone, chain, cone, one, shade};
 
 const X: Vec3 = Vec3::X;
 const UP: Vec3 = Vec3::Y;
@@ -132,6 +130,7 @@ fn pole(b: &mut Build, grip: Vec3, way: Vec3, len: f32, r: f32, color: [f32; 3],
 
 impl Goblin<'_> {
     fn wear(&self, b: &mut Build, name: &str) {
+        b.part = b.own(name);
         match name {
             "gut" => self.gut(b),
             "brawn" => self.brawn(b),
@@ -264,7 +263,6 @@ impl Goblin<'_> {
     fn goggles(&self, b: &mut Build) {
         let (hc, h) = (self.t.hc, self.t.h);
         let head = bone("head");
-        b.part = HEAD_PART;
         let y = h * 0.2;
         let strap = ring(hc + UP * y, X, FWD, h * 0.4, 14);
         chain(b, &strap, h * 0.035, h * 0.035, LEATHER, head);
@@ -293,7 +291,6 @@ impl Goblin<'_> {
                 10,
             );
         }
-        b.part = BODY_PART;
     }
 
     /// A keg twice its size on its back, iron hoops round it, a fuse curling up from its top to a
@@ -379,7 +376,6 @@ impl Goblin<'_> {
     fn colander(&self, b: &mut Build) {
         let (hc, h) = (self.t.hc, self.t.h);
         let head = bone("head");
-        b.part = HEAD_PART;
         // One bowl upside down, tipped forward so its front rim comes down over the eyes.
         let tilt: f32 = 0.5;
         let up = (UP * tilt.cos() + FWD * tilt.sin()).normalize();
@@ -416,7 +412,6 @@ impl Goblin<'_> {
                 head,
             );
         }
-        b.part = BODY_PART;
     }
 
     /// A door for a shield on the left forearm: planks, a cross brace and a knob.
@@ -485,7 +480,6 @@ impl Goblin<'_> {
     fn bonemask(&self, b: &mut Build) {
         let (hc, h) = (self.t.hc, self.t.h);
         let head = bone("head");
-        b.part = HEAD_PART;
         let front = hc + FWD * (h * 0.24);
         b.egg(
             front,
@@ -528,7 +522,6 @@ impl Goblin<'_> {
                 5,
             );
         }
-        b.part = BODY_PART;
     }
 
     /// Strings of charms round the neck: teeth, little bones and red beads hanging from a cord.
@@ -614,7 +607,6 @@ impl Goblin<'_> {
     fn mushroom_cap(&self, b: &mut Build) {
         let (hc, h) = (self.t.hc, self.t.h);
         let head = bone("head");
-        b.part = HEAD_PART;
         let at = hc + UP * (h * 0.42);
         b.egg(
             at,
@@ -647,7 +639,6 @@ impl Goblin<'_> {
                 6,
             );
         }
-        b.part = BODY_PART;
     }
 
     /// Glowing spores over the shoulders and back, and little mushrooms sprouting there.
@@ -1113,7 +1104,6 @@ impl Goblin<'_> {
     fn tiny_helm(&self, b: &mut Build) {
         let (hc, h) = (self.t.hc, self.t.h);
         let head = bone("head");
-        b.part = HEAD_PART;
         let at = hc + UP * (h * 0.5) + X * (h * 0.06);
         b.egg(
             at,
@@ -1142,7 +1132,6 @@ impl Goblin<'_> {
             shade(IRON, 1.4),
             head,
         );
-        b.part = BODY_PART;
     }
 
     /// A tool belt: pouches, a hammer and a screwdriver standing out of loops.

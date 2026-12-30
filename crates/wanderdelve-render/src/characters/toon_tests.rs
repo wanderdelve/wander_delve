@@ -457,6 +457,24 @@ fn a_monster_has_glowing_slit_eyes_and_a_smaller_head_and_a_person_neither() {
 }
 
 #[test]
+fn a_creatures_plain_eyes_glare_and_its_head_is_a_persons_with_the_head_slider_past_its_low_end() {
+    use super::toon::{eye_style_of, head_slider};
+    assert_eq!(eye_style_of(&look(json!({}))), "ring");
+    assert_eq!(eye_style_of(&look(creature(json!({})))), "glare");
+    assert_eq!(
+        eye_style_of(&look(creature(json!({"eyeStyle": "beady"})))),
+        "beady"
+    );
+    assert_eq!(head_slider(&look(json!({"head": 0.3}))), 0.3);
+    // A creature's head is 0.84 of a person's; the slider's low end gives 0.88.
+    let want = 0.5 - 0.16 / 0.12 * 0.5;
+    assert!((head_slider(&look(creature(json!({})))) - want).abs() < 1e-4);
+    // Even a creature's biggest head, 1.12 of its own, is smaller than a person's plain one.
+    let want = 0.5 - (1.0 - 1.12 * 0.84) / 0.12 * 0.5;
+    assert!((head_slider(&look(creature(json!({"head": 1.0})))) - want).abs() < 1e-4);
+}
+
+#[test]
 fn ears_noses_and_tusks_take_their_shapes() {
     // How far out to the side a head's corners reach.
     let wide = |v: serde_json::Value| {
@@ -1146,9 +1164,6 @@ fn only_a_trolls_own_parts_are_built_apart_from_a_persons_model() {
         json!({"nose": "troll"}),
         json!({"hands": "webbed"}),
         json!({"hands": "great"}),
-        json!({"eyeStyle": "solid"}),
-        json!({"eyeStyle": "beady"}),
-        json!({"eyeStyle": "one"}),
         json!({"nose": "flat"}),
         json!({"tusks": "cheek"}),
     ] {
@@ -1159,6 +1174,10 @@ fn only_a_trolls_own_parts_are_built_apart_from_a_persons_model() {
         json!({"nose": "long"}),
         json!({"ears": "pointed"}),
         json!({"trappings": ["moss"]}),
+        // Eyes are a person's model's options.
+        json!({"eyeStyle": "solid"}),
+        json!({"eyeStyle": "beady"}),
+        json!({"eyeStyle": "one"}),
     ] {
         assert!(!built_apart(&look(v.clone())), "{v}");
     }

@@ -50,8 +50,9 @@ pub const NOSE: [&str; 8] = [
 /// Tusks' sizes.
 pub const TUSKS: [&str; 4] = ["none", "small", "large", "cheek"];
 /// How eyes are drawn: a ring round a dark pupil, one solid color glowing, small and beady, one
-/// beady eye in the middle of the brow, or a reptile's with a slit pupil.
-pub const EYE_STYLES: [&str; 5] = ["ring", "solid", "beady", "one", "slit"];
+/// beady eye in the middle of the brow, a reptile's with a slit pupil, or a narrow slit glowing in
+/// a dark socket, as a creature's plain eyes are.
+pub const EYE_STYLES: [&str; 6] = ["ring", "solid", "beady", "one", "slit", "glare"];
 /// Snouts over the nose and mouth; a dragon's, a reptile's and a short snub one are the whole head.
 pub const MUZZLE: [&str; 10] = [
     "none", "canine", "dragon", "reptile", "snub", "bovine", "frog", "boar", "bear", "insect",

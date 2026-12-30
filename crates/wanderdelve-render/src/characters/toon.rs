@@ -167,6 +167,36 @@ fn slide(v: f64, low: f32, high: f32) -> f32 {
     }
 }
 
+/// How much smaller a head the head slider gives at its low end, and how much bigger at its high.
+const HEAD_SIZES: (f32, f32) = (0.88, 1.12);
+/// How much smaller a creature's head is than a person's of the same look.
+const CREATURE_HEAD: f32 = 0.84;
+
+/// Where a look's head slider would have to be to give its head's size on a person, past its
+/// ends where it's a creature's, whose head is smaller.
+pub fn head_slider(look: &Look) -> f64 {
+    let v = look.head.clamp(0.0, 1.0);
+    if is_person(look) {
+        return v;
+    }
+    let size = slide(v, HEAD_SIZES.0, HEAD_SIZES.1) * CREATURE_HEAD;
+    if size < 1.0 {
+        f64::from(0.5 - (1.0 - size) / (1.0 - HEAD_SIZES.0) * 0.5)
+    } else {
+        f64::from(0.5 + (size - 1.0) / (HEAD_SIZES.1 - 1.0) * 0.5)
+    }
+}
+
+/// How a look's eyes are drawn: its own style, or where it leaves them plain on a creature, a
+/// glare, so a creature doesn't read cute.
+pub fn eye_style_of(look: &Look) -> &str {
+    match look.eye_style.as_str() {
+        "ring" | "" if !is_person(look) => "glare",
+        "" => "ring",
+        style => style,
+    }
+}
+
 /// Whether a look is a person's, built here, rather than a creature's.
 pub fn is_person(look: &Look) -> bool {
     let body = look.body.strip_prefix("core:").unwrap_or(&look.body);
@@ -238,10 +268,10 @@ pub fn shape_of(look: &Look) -> Shape {
     let arms = slide(look.arms, 0.9, 1.1);
     s.upper_arm *= arms;
     s.forearm *= arms;
-    s.head *= slide(look.head, 0.88, 1.12);
-    // A monster's head is smaller, so it doesn't read cute.
+    s.head *= slide(look.head, HEAD_SIZES.0, HEAD_SIZES.1);
+    // A creature's head is smaller, so it doesn't read cute.
     if !is_person(look) {
-        s.head *= 0.84;
+        s.head *= CREATURE_HEAD;
     }
     s.foot *= slide(look.feet, 0.85, 1.15);
     // A troll's great hands, and a young one's big head on a round, short body.
@@ -1313,7 +1343,9 @@ pub fn person_paints(look: &Look) -> (Vec<Paint>, Vec<usize>) {
                     } else {
                         areas[i].clone()
                     };
-                    if (share[0] - share[1]).abs() < 1e-5 && (share[1] - share[2]).abs() < 1e-5 {
+                    // A share past 1 is tinted, which holds each channel to 1 as the builder does.
+                    let even = (share[0] - share[1]).abs() < 1e-5 && (share[1] - share[2]).abs() < 1e-5;
+                    if even && share[0] <= 1.0 + 1e-5 {
                         Paint::Area(area, share[0])
                     } else {
                         Paint::Tinted(area, share)
@@ -2239,7 +2271,7 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
         );
     };
     let eye = slide(look.eye_size, 0.8, 1.25);
-    let monster = !is_person(look);
+    let style = eye_style_of(look);
     let snout = muzzle_of(&look.muzzle);
     let compound = snout.as_ref().is_some_and(|m| m.compound);
     let bulging = snout.as_ref().is_some_and(|m| m.bulging);
@@ -2384,11 +2416,11 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
                     cult::THREAD,
                 );
             }
-        } else if look.eye_style == "one" {
+        } else if style == "one" {
             // One eye only, in the middle of the brow, drawn after both sides.
-        } else if look.eye_style == "beady" {
+        } else if style == "beady" {
             beady(b, &slanted, s, ex, ey + h * 0.01, h, eye, iris, skin);
-        } else if look.eye_style == "solid" {
+        } else if style == "solid" {
             // One solid color glowing almost the whole eye, no white and no pupil, in a dark
             // socket under a heavy brow.
             let er = Vec3::new(h * 0.07, h * 0.042, h * 0.03) * eye;
@@ -2416,7 +2448,7 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
                 0.3,
                 shade(skin, 0.88),
             );
-        } else if look.eye_style == "slit" {
+        } else if style == "slit" {
             // A reptile's: a round iris in a dark lid, a tall slit pupil and a glint, under a
             // ridge of brow.
             let er = Vec3::new(h * 0.07, h * 0.055, h * 0.035) * eye;
@@ -2457,7 +2489,7 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
                 0.3,
                 shade(skin, 0.88),
             );
-        } else if monster {
+        } else if style == "glare" {
             // A narrow slit glowing in a dark socket, slanting up and out under a heavy brow.
             let er = Vec3::new(h * 0.075, h * 0.024, h * 0.03) * eye;
             slanted(
@@ -2549,7 +2581,7 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
         }
         b.part = HEAD_PART;
     }
-    if look.eye_style == "one" {
+    if style == "one" {
         beady(b, &slanted, 1.0, 0.0, h * 0.05, h, eye * 1.6, eyes, skin);
     }
     // A wrong eye opened in the face at `across` and `high`, `r` big, its dark red glowing.
@@ -3206,9 +3238,10 @@ fn headwear(b: &mut Build, j: &Joints, p: Piece, hc: Vec3, h: f32) {
 /// sunk into the face and its color.
 type Feature<'a> = dyn Fn(&mut Build, f32, f32, Vec3, f32, [f32; 3]) + 'a;
 
-/// A color as it glows: brightened toward white, so it reads lit in the dark.
+/// A color as it glows: brightened, so it reads lit in the dark. It's a share of the color, no
+/// channel past 1, so a model can paint it from any look's color.
 fn glow_of(c: [f32; 3]) -> [f32; 3] {
-    c.map(|v| (v * 1.4 + 0.25).min(1.0))
+    c.map(|v| (v * 1.9).min(1.0))
 }
 
 /// A tapering shape from `base` to a point at `tip`, `w` wide and `d` deep at its root.

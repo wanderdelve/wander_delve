@@ -13,9 +13,7 @@ use glam::Vec3;
 
 use super::super::look::Look;
 use super::troll::Troll;
-use super::{
-    BODY, BODY_PART, Build, Colors, HEAD_PART, Joints, LEATHER, Shape, bone, chain, cone, one, shade,
-};
+use super::{BODY, BODY_PART, Build, Colors, Joints, LEATHER, Shape, bone, chain, cone, one, shade};
 
 const X: Vec3 = Vec3::X;
 const UP: Vec3 = Vec3::Y;
@@ -45,12 +43,15 @@ pub(super) fn dress(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, c: &C
     let t = Troll::of(shape, j);
     let o = Orc { t: &t, skin: c.skin };
     if has("muscle") {
+        b.part = b.own("muscle");
         o.muscle(b);
     }
     if has("piercings") {
+        b.part = b.own("piercings");
         o.piercings(b);
     }
     if has("bones") {
+        b.part = b.own("bones");
         o.bones(b);
     }
     for name in [
@@ -174,7 +175,6 @@ impl Orc<'_> {
     fn piercings(&self, b: &mut Build) {
         let (hc, h) = (self.t.hc, self.t.h);
         let head = bone("head");
-        b.part = HEAD_PART;
         for s in [1.0f32, -1.0] {
             for k in 0..3 {
                 let f = k as f32;
@@ -207,7 +207,6 @@ impl Orc<'_> {
             IRON,
             head,
         );
-        b.part = BODY_PART;
     }
 
     /// Bone worn as ornament: a beast's jaw strapped over the left shoulder, bone bands round
@@ -284,6 +283,7 @@ impl Orc<'_> {
     }
 
     fn wear(&self, b: &mut Build, name: &str) {
+        b.part = b.own(name);
         match name {
             "apron" => self.apron(b),
             "goggles-up" => self.goggles_up(b),
@@ -423,7 +423,6 @@ impl Orc<'_> {
     fn goggles_up(&self, b: &mut Build) {
         let (hc, h) = (self.t.hc, self.t.h);
         let head = bone("head");
-        b.part = HEAD_PART;
         let y = h * 0.33;
         chain(
             b,
@@ -458,7 +457,6 @@ impl Orc<'_> {
                 10,
             );
         }
-        b.part = BODY_PART;
     }
 
     /// A lump of live coal in the left hand, crusted dark round its glow.
@@ -521,7 +519,6 @@ impl Orc<'_> {
     fn respirator(&self, b: &mut Build) {
         let (hc, h) = (self.t.hc, self.t.h);
         let head = bone("head");
-        b.part = HEAD_PART;
         let at = hc + Vec3::new(0.0, -h * 0.2, h * 0.36);
         b.egg(
             at,
@@ -577,7 +574,6 @@ impl Orc<'_> {
             LEATHER,
             head,
         );
-        b.part = BODY_PART;
     }
 
     /// A little iron furnace on the back, its grate glowing, a sooty chimney standing over the
@@ -938,7 +934,6 @@ impl Orc<'_> {
     fn hood(&self, b: &mut Build) {
         let (j, u, hc, h) = (self.t.j, self.t.u, self.t.hc, self.t.h);
         let head = bone("head");
-        b.part = HEAD_PART;
         b.egg(
             hc - FWD * (h * 0.2) + UP * (h * 0.06),
             Vec3::new(h * 0.6, h * 0.64, h * 0.52),
@@ -960,7 +955,6 @@ impl Orc<'_> {
             })
             .collect();
         chain(b, &rim, h * 0.06, h * 0.06, shade(ASH, 0.85), head);
-        b.part = BODY_PART;
         b.egg(
             Vec3::new(0.0, j.neck.y - 0.1 * u, -self.t.chest[1] * 0.2),
             Vec3::new(self.t.chest[0] * 1.05, 0.32 * u, self.t.chest[1] * 1.15),
@@ -1096,7 +1090,6 @@ impl Orc<'_> {
     fn ironjaw(&self, b: &mut Build) {
         let (hc, h) = (self.t.hc, self.t.h);
         let head = bone("head");
-        b.part = HEAD_PART;
         let at = hc + Vec3::new(0.0, -h * 0.3, h * 0.2);
         b.egg(
             at,
@@ -1141,7 +1134,6 @@ impl Orc<'_> {
                 );
             }
         }
-        b.part = BODY_PART;
     }
 
     /// Great chunky iron armor: blocks over the shoulders, a slab of a breastplate, plates down

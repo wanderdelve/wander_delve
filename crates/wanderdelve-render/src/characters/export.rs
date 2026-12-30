@@ -115,6 +115,7 @@ pub fn choices() -> Vec<Choice> {
     one(&mut out, "beard", &look::BEARD, "none");
     one(&mut out, "expression", &look::EXPRESSIONS, "neutral");
     one(&mut out, "lips", &look::LIPS, "default");
+    one(&mut out, "eyeStyle", &look::EYE_STYLES, "ring");
     // Both shape the mouth, so each pair is an option of its own, after either alone: a model
     // puts on its options in order, a later one winning.
     for e in look::EXPRESSIONS.iter().filter(|e| **e != "neutral") {

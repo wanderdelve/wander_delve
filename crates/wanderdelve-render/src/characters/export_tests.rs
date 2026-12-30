@@ -502,11 +502,9 @@ fn cultists_put_together_from_a_model_of_their_trappings_are_shaped_and_painted_
             patch: json!({"trappings": [t]}),
         })
         .collect();
-    choices.extend(
-        super::export::choices()
-            .into_iter()
-            .filter(|c| c.key == "hands" || (c.key == "armor:chest" && c.value == "cloth")),
-    );
+    choices.extend(super::export::choices().into_iter().filter(|c| {
+        c.key == "hands" || c.key == "eyeStyle" || (c.key == "armor:chest" && c.value == "cloth")
+    }));
     // What each wears together, as the exporter's told: the pairs and threes of those that make
     // something together are found from them.
     let together: Vec<Vec<(String, String)>> = CULT
@@ -518,6 +516,7 @@ fn cultists_put_together_from_a_model_of_their_trappings_are_shaped_and_painted_
                 .collect();
             g.push(("armor:chest".into(), "cloth".into()));
             g.push(("hands".into(), "bare".into()));
+            g.push(("eyeStyle".into(), "glare".into()));
             g
         })
         .collect();
@@ -525,7 +524,7 @@ fn cultists_put_together_from_a_model_of_their_trappings_are_shaped_and_painted_
         "male",
         &choices,
         &together,
-        &["build"],
+        &["build", "head"],
         None,
     )))
     .unwrap();
@@ -543,7 +542,8 @@ fn cultists_put_together_from_a_model_of_their_trappings_are_shaped_and_painted_
     for (name, trappings) in CULT {
         for build in [0.5, 0.9] {
             let raw = json!({
-                "body": "humanoid", "bodyType": "male", "hair": "bald", "hands": "bare", "build": build,
+                // A cultist's a creature on a person's body: a smaller head, its eyes a glare.
+                "body": "cultist", "bodyType": "male", "hair": "bald", "hands": "bare", "build": build,
                 "trappings": trappings,
                 "colors": {"skin": "#b08a70", "primary": "#241f1c", "secondary": "#2a2420", "eyes": "#305070"},
                 "armor": {"chest": {"type": "cloth", "style": "plain", "colors": ["#4d453b", "#4a3e30"]}},

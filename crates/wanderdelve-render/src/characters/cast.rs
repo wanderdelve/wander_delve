@@ -713,6 +713,8 @@ fn offers_all(model: &super::gltf::Model, look: &Look) -> bool {
             .flatten()
             .any(|o| o["key"] == key && o["value"] == value)
     };
+    let eyes = super::toon::eye_style_of(look);
     look.trappings.iter().all(|t| offers("trappings", t))
         && (look.hands == "hands" || offers("hands", &look.hands))
+        && (eyes == "ring" || offers("eyeStyle", eyes))
 }

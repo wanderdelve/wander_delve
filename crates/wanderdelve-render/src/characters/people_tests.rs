@@ -327,7 +327,7 @@ fn a_persons_files_read_back_into_a_package_model_put_together_as_their_model_do
 }
 
 #[test]
-fn what_a_body_wears_together_is_its_trappings_bare_hands_and_each_loadouts_armor() {
+fn what_a_body_wears_together_is_its_trappings_bare_hands_each_loadouts_armor_and_its_eyes() {
     use super::bodies::{Bodies, BodyDef};
     let mut bodies = Bodies::new();
     let body = |v: Value| BodyDef::from_value(&v);
@@ -341,6 +341,11 @@ fn what_a_body_wears_together_is_its_trappings_bare_hands_and_each_loadouts_armo
         ),
     );
     bodies.insert("plain", body(json!({"look": {"hair": "short"}})));
+    // Each of the eyes a body may have is worn with all it wears.
+    bodies.insert(
+        "ogre",
+        body(json!({"look": {"trappings": ["fat"], "eyeStyle": ["beady", "one"]}})),
+    );
     bodies.insert(
         "wolf",
         body(json!({"skeleton": "quadruped", "look": {"trappings": ["moss"]}})),
@@ -354,6 +359,8 @@ fn what_a_body_wears_together_is_its_trappings_bare_hands_and_each_loadouts_armo
     let with = |armor: (String, String)| {
         let mut w = worn.clone();
         w.push(armor);
+        // A creature's plain eyes are a glare.
+        w.push(pair("eyeStyle", "glare"));
         w
     };
     assert_eq!(
@@ -361,6 +368,8 @@ fn what_a_body_wears_together_is_its_trappings_bare_hands_and_each_loadouts_armo
         vec![
             with(pair("armor:chest", "cloth")),
             with(pair("armor:chest", "leather-tattered")),
+            vec![pair("trappings", "fat"), pair("eyeStyle", "beady")],
+            vec![pair("trappings", "fat"), pair("eyeStyle", "one")],
         ]
     );
 }

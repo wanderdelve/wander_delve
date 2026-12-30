@@ -38,6 +38,7 @@ pub fn picks(look: &Look, key: &str, value: &str) -> bool {
         "wings" => is(&look.wings),
         "flesh" => is(&look.flesh),
         "hands" => is(&look.hands),
+        "eyeStyle" => is(super::toon::eye_style_of(look)),
         "lowerArms" => is(&look.lower_arms),
         "lower" => is(&look.lower),
         "face" => look.face.iter().any(|f| is(f)),
@@ -230,9 +231,13 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
         .map(|t| {
             let (name, end) = t.rsplit_once('_').unwrap_or((t, ""));
             let plain = x["sliders"][name].as_f64().unwrap_or(0.5);
-            // Sliders past their ends build as at their ends; height goes on in proportion.
+            // Sliders past their ends build as at their ends; height goes on in proportion, and
+            // on a person's model a creature's head goes past the head slider's low end, as it's
+            // smaller.
             let v = if name == "height" {
                 slider(look, name)
+            } else if name == "head" && x.get("person").is_some() {
+                super::toon::head_slider(look)
             } else {
                 slider(look, name).clamp(0.0, 1.0)
             };

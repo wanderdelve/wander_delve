@@ -13,7 +13,7 @@ use glam::Vec3;
 
 use super::super::look::Look;
 use super::troll::Troll;
-use super::{BODY, BODY_PART, Build, Colors, HEAD_PART, Joints, Shape, bone, chain, cone, one, shade};
+use super::{BODY, BODY_PART, Build, Colors, Joints, Shape, bone, chain, cone, one, shade};
 
 const X: Vec3 = Vec3::X;
 const UP: Vec3 = Vec3::Y;
@@ -151,6 +151,7 @@ fn rock(b: &mut Build, at: Vec3, r: f32, k: usize, color: [f32; 3], on: u16) {
 
 impl Ogre<'_> {
     fn wear(&self, b: &mut Build, name: &str) {
+        b.part = b.own(name);
         match name {
             "loincloth" => self.loincloth(b),
             "burlap" => self.burlap(b),
@@ -889,7 +890,6 @@ impl Ogre<'_> {
     fn pebble_spirit(&self, b: &mut Build) {
         let (hc, h, u) = (self.t.hc, self.t.h, self.t.u * 1.8);
         let head = bone("head");
-        b.part = HEAD_PART;
         let at = hc + Vec3::new(h * 0.8, h * 0.3, h * 0.1);
         rock(b, at, 0.2 * u, 2, ROCK, head);
         b.glowing = true;
@@ -909,7 +909,6 @@ impl Ogre<'_> {
             let p = hc + UP * (h * 0.45) + Vec3::new(a.cos(), 0.12 * (a * 3.0).sin(), a.sin()) * (h * 0.7);
             rock(b, p, 0.08 * u, k, DARK_ROCK, head);
         }
-        b.part = BODY_PART;
     }
 
     /// Weed hung over the shoulders and from the belt, and mud caked on the shins.
@@ -996,7 +995,6 @@ impl Ogre<'_> {
     fn skull_helm(&self, b: &mut Build) {
         let (hc, h) = (self.t.hc, self.t.h);
         let head = bone("head");
-        b.part = HEAD_PART;
         let top = hc + Vec3::new(0.0, h * 0.42, h * 0.05);
         b.egg(
             top,
@@ -1044,7 +1042,6 @@ impl Ogre<'_> {
                 head,
             );
         }
-        b.part = BODY_PART;
     }
 
     /// A pale wisp of a death spirit hanging over the right shoulder, a little skull at its head.
@@ -1111,7 +1108,6 @@ impl Ogre<'_> {
     fn brute_face(&self, b: &mut Build, hc: Vec3, h: f32) {
         let head = bone("head");
         let skin = self.skin;
-        b.part = HEAD_PART;
         b.egg(
             hc + Vec3::new(0.0, h * 0.07, h * 0.33),
             Vec3::new(h * 0.4, h * 0.08, h * 0.12),
@@ -1156,7 +1152,6 @@ impl Ogre<'_> {
                 head,
             );
         }
-        b.part = BODY_PART;
     }
 
     /// Cracks glowing like embers up the forearms and over the chest, and the skin scorched
@@ -1259,7 +1254,6 @@ impl Ogre<'_> {
             );
         }
         let (hc, h) = (self.t.hc, self.t.h);
-        b.part = HEAD_PART;
         rock(
             b,
             hc + Vec3::new(h * 0.2, h * 0.32, h * 0.3),
@@ -1268,7 +1262,6 @@ impl Ogre<'_> {
             DARK_ROCK,
             bone("head"),
         );
-        b.part = BODY_PART;
         // Crystals.
         b.glowing = true;
         for (k, (x, lean)) in [(0.5f32, 0.4f32), (0.25, 0.1), (-0.35, -0.3), (-0.6, -0.5)]
@@ -1286,7 +1279,6 @@ impl Ogre<'_> {
     /// marsh lights hanging round it.
     fn bog_touch(&self, b: &mut Build) {
         let (j, u, hc, h) = (self.t.j, self.t.u, self.t.hc, self.t.h);
-        b.part = HEAD_PART;
         b.egg(
             hc + UP * (h * 0.38),
             Vec3::new(h * 0.42, h * 0.16, h * 0.42),
@@ -1310,7 +1302,6 @@ impl Ogre<'_> {
                 bone("head"),
             );
         }
-        b.part = BODY_PART;
         let hips = self.t.shape.torso[0];
         for k in 0..6 {
             let a = PI * (0.15 + 0.7 * k as f32 / 5.0);

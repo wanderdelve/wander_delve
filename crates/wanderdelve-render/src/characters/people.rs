@@ -204,7 +204,15 @@ fn piece_of(model: &Model, slot: &str, kind: &str) -> Option<(Model, Value, Valu
 pub fn people(bodies: &Bodies, baked: Option<&Baked>, origins: &[Origin]) -> Vec<Written> {
     let mut all: Vec<Choice> = choices();
     all.extend(armor_choices(&["tattered", "savage"]));
-    all.extend(trapping_choices(&look::CULT_TRAPPINGS));
+    for set in [
+        &look::CULT_TRAPPINGS[..],
+        &look::ORC_TRAPPINGS,
+        &look::GOBLIN_TRAPPINGS,
+        &look::OGRE_TRAPPINGS,
+        &look::TRAPPINGS,
+    ] {
+        all.extend(trapping_choices(set));
+    }
     let mut out = people_with(bodies, baked, origins, &all);
     out.extend(weapons(bodies));
     out
@@ -246,6 +254,19 @@ pub fn worn_together(bodies: &Bodies) -> Vec<Vec<(String, String)>> {
         {
             worn.push(("hands".into(), hands.into()));
         }
+        // A body wears its eyes with all it wears, each style it can have: a creature's plain
+        // ones a glare.
+        let eyes: Vec<&str> = match look.get("eyeStyle") {
+            Some(Value::String(s)) => vec![s.as_str()],
+            Some(Value::Array(a)) => a.iter().filter_map(Value::as_str).collect(),
+            _ => Vec::new(),
+        };
+        let eyes: Vec<&str> = if eyes.is_empty() { vec!["glare"] } else { eyes };
+        let eyes: Vec<&str> = eyes
+            .iter()
+            .map(|e| if *e == "ring" { "glare" } else { *e })
+            .collect();
+        let first = out.len();
         let loadouts: Vec<&Value> = look
             .get("loadouts")
             .and_then(Value::as_array)
@@ -267,6 +288,14 @@ pub fn worn_together(bodies: &Bodies) -> Vec<Vec<(String, String)>> {
                 set.push((format!("armor:{slot}"), value));
             }
             out.push(set);
+        }
+        let sets: Vec<Vec<(String, String)>> = out.drain(first..).collect();
+        for set in sets {
+            for e in &eyes {
+                let mut with = set.clone();
+                with.push(("eyeStyle".into(), (*e).to_string()));
+                out.push(with);
+            }
         }
     }
     out
