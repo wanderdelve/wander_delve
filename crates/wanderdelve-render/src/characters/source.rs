@@ -10,6 +10,10 @@
 //!   over an area. A material's color is its area's at its brightest tone there, the tone in its
 //!   extras; the corners' colors hold each face's tone below that, as linear grey. A face built in
 //!   a color of its own has the white material `fixed`, its color in its corners.
+//! - The marks the shader draws over a material's faces, such as spots, stripes or seams, are in
+//!   its `WDELVE_skin_marks` extension: its color under them, and each mark's style, color, size
+//!   in meters, two numbers by style and seed. Its own color has theirs mixed in by how much of
+//!   it they cover on average, for viewers that don't draw them.
 //! - Each coloration is a material variant (`KHR_materials_variants`), its record and its
 //!   pattern's rules in the variant's extras. The first is the materials' own.
 //! - Sliders are morph targets, `<slider>_lo` and `<slider>_hi`, named in each mesh's extras
@@ -26,13 +30,14 @@ use std::collections::{BTreeMap, HashMap};
 
 use serde_json::{Map, Value, json};
 
+use super::assemble::marked;
 use super::bodies::Bodies;
 use super::clips::Baked;
 use super::export::export;
 use super::figures::smooth_normals;
 use super::gltf::{Binary, Model, Part};
 use super::look::Look;
-use super::paint::{FramePainting, Painter};
+use super::paint::{FramePainting, Painter, ShaderMark, style_name};
 
 /// Feet in a meter's terms.
 pub const METERS: f32 = 0.3048;
@@ -135,6 +140,41 @@ fn linear(v: f32) -> f32 {
     }
 }
 
+/// The name of the glTF extension carrying the marks a material's faces wear.
+pub const MARKS: &str = "WDELVE_skin_marks";
+
+/// Material `m` wearing `marks` over its color, `scale` times the marks' own size in meters: its
+/// color under them kept in the extension, its own color theirs mixed in by how much of it they
+/// cover on average, for viewers that don't draw them.
+fn with_marks(mut m: Value, marks: &[ShaderMark], scale: f64) -> Value {
+    if marks.is_empty() {
+        return m;
+    }
+    let lin = |c: [f64; 3]| c.map(|v| f64::from(linear(v as f32)));
+    let factor = &m["pbrMetallicRoughness"]["baseColorFactor"];
+    let base: Vec<f64> = (0..4).map(|k| factor[k].as_f64().unwrap_or(1.0)).collect();
+    let mut mixed = [base[0], base[1], base[2]];
+    let list: Vec<Value> = marks
+        .iter()
+        .map(|mark| {
+            let color = lin(mark.color);
+            let share = mark.average().clamp(0.0, 1.0);
+            mixed = [0, 1, 2].map(|k| mixed[k] + (color[k] - mixed[k]) * share);
+            json!({
+                "style": style_name(mark.style),
+                "color": color,
+                "scale": mark.scale * scale,
+                "a": mark.a,
+                "b": mark.b,
+                "seed": mark.seed,
+            })
+        })
+        .collect();
+    m["pbrMetallicRoughness"]["baseColorFactor"] = json!([mixed[0], mixed[1], mixed[2], base[3]]);
+    m["extensions"] = json!({MARKS: {"base": [base[0], base[1], base[2]], "marks": list}});
+    m
+}
+
 /// The materials of a model and, for each of its keys, which material each coloration shows.
 struct Materials {
     list: Vec<Value>,
@@ -144,6 +184,9 @@ struct Materials {
 }
 
 fn materials(model: &Model, paints: &[Value], wears: &[Value], colorations: &[Coloration]) -> Materials {
+    // How big marks are drawn against the model: a frame's own size against the size it stands.
+    let mark_scale = model.extras["scale"].as_f64().unwrap_or(1.0) * f64::from(METERS);
+    let shaded = model.extras["shaderMarks"].as_bool().unwrap_or(false);
     let mut tops: BTreeMap<Key, f64> = BTreeMap::new();
     let mut first: BTreeMap<Key, Value> = BTreeMap::new();
     for part in &model.parts {
@@ -195,8 +238,18 @@ fn materials(model: &Model, paints: &[Value], wears: &[Value], colorations: &[Co
                     extras.clone()
                 },
             );
+            // The marks the shader draws over it, where the model's are the shader's to draw.
+            let m = match (key.paint == "fixed", shaded) {
+                (false, true) => {
+                    let (_, marks, _) = marked(&c.painter, area, top, paint, [0.0; 3]);
+                    with_marks(m, &marks, mark_scale)
+                }
+                _ => m,
+            };
             let same = |x: &Value| {
-                x["pbrMetallicRoughness"] == m["pbrMetallicRoughness"] && x["extras"] == m["extras"]
+                x["pbrMetallicRoughness"] == m["pbrMetallicRoughness"]
+                    && x["extras"] == m["extras"]
+                    && x["extensions"] == m["extensions"]
             };
             let at = match list.iter().position(same) {
                 Some(at) => at,
@@ -601,9 +654,14 @@ pub(super) fn gltf(model: &Model, scene: &str, colorations: &[Coloration]) -> Ve
         .iter()
         .map(|c| json!({"name": c.name, "extras": c.record}))
         .collect();
+    // Marks are drawn only by viewers that know them, the rest showing their colors mixed in.
+    let mut used = vec!["KHR_materials_variants"];
+    if mats.list.iter().any(|m| m["extensions"].get(MARKS).is_some()) {
+        used.push(MARKS);
+    }
     let mut doc = json!({
         "asset": {"version": "2.0", "generator": "wanderdelve", "copyright": format!("{LICENSE}: no rights reserved")},
-        "extensionsUsed": ["KHR_materials_variants"],
+        "extensionsUsed": used,
         "extensions": {"KHR_materials_variants": {"variants": variants}},
         "scene": 0,
         "scenes": [{"name": scene, "nodes": shown}],

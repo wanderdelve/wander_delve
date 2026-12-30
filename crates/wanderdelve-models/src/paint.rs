@@ -398,7 +398,51 @@ fn shader_kind(mark: &Value) -> Option<u32> {
     Some(first + styles.iter().position(|s| *s == style).unwrap_or(0) as u32)
 }
 
+/// The name of mark style `style`, as the `WDELVE_skin_marks` glTF extension names it: its kind
+/// and, where the kind has several, its style, such as `spots-round` or `seams`.
+pub fn style_name(style: u32) -> String {
+    match style {
+        1..=4 => format!("spots-{}", SPOT_STYLES[style as usize - 1]),
+        5..=7 => format!("patches-{}", PATCH_STYLES[style as usize - 5]),
+        8..=14 => format!("stripes-{}", STRIPE_STYLES[style as usize - 8]),
+        15 => "seams".into(),
+        16 => "cracks".into(),
+        _ => "none".into(),
+    }
+}
+
+/// The style a mark style's name names, as `style_name` gives it, or 0 for none.
+pub fn style_named(name: &str) -> u32 {
+    (1..=16).find(|s| style_name(*s) == name).unwrap_or(0)
+}
+
 impl ShaderMark {
+    /// How much of what it's over a mark covers, on average: what the shader blurs it to where
+    /// it's smaller than pixels, and what a viewer without the shader mixes its color in by.
+    pub fn average(&self) -> f64 {
+        let (a, b) = (self.a, self.b);
+        let across = (b / 10.0).floor();
+        match self.style {
+            1 | 3 => a * 0.4,
+            2 => a * 0.35,
+            4 => 0.75,
+            5 | 7 => a,
+            6 => a * 0.8,
+            8..=10 => a * 0.8,
+            11 => a * 0.45 * 0.55,
+            12 => 0.0,
+            13 => a * (1.0 - (b - across * 10.0)) * 0.8,
+            // A tattoo's width, less the share of units wearing it only in patches.
+            14 => {
+                let seldom = (a / 2.0).floor();
+                (a - seldom * 2.0) * 0.6 * (1.0 - seldom / 10.0 * 0.85)
+            }
+            15 => a * 0.2,
+            16 => a * 0.15,
+            _ => 0.0,
+        }
+    }
+
     /// Packed for a corner, at `s` times the frame's size: its color and style as four bytes,
     /// its scale in feet, its two numbers as sixteen-bit fractions, and its seed.
     pub fn packed(&self, s: f64) -> [u32; 4] {

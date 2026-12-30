@@ -500,7 +500,7 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
 /// marks' terms: its plain area where the coloration patches that, the marks the shader draws
 /// over it (its note's own first, two at most), and its color under them, a near-black iris
 /// lifted. Gives back the color, the marks and the area it's painted in.
-fn marked<'a>(
+pub fn marked<'a>(
     painter: &Painter,
     area: &'a str,
     tone: f64,

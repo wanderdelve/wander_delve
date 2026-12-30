@@ -3,7 +3,8 @@
 //!
 //! - Meters become feet again, the body kept at its true size, and the morph targets go back to 16 bits as package models have
 //!   them.
-//! - A face's paint is its material's extras, its tone the material's times its corners' grey. A
+//! - A face's paint is its material's extras, its tone the material's times its corners' grey,
+//!   and its color the one under its marks where its `WDELVE_skin_marks` extension has any. A
 //!   face of the `fixed` material is painted its corners' own color.
 //! - Only the materials' own coloration is read: the game paints each coloration from its body.
 //! - A serpent's laid-out spine comes back from its two UV sets.
@@ -97,6 +98,30 @@ fn spread_from(part: &mut Part, start: usize, corners: usize, indices: &[usize])
     }
 }
 
+/// Each material's color under its marks, by its place, from the `WDELVE_skin_marks` extension
+/// of a `.glb`'s materials.
+fn marked_bases(glb: &[u8]) -> anyhow::Result<std::collections::HashMap<usize, [f32; 3]>> {
+    let length = glb
+        .get(12..16)
+        .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize)
+        .ok_or_else(|| anyhow!("it's too short for a glTF"))?;
+    let text = glb
+        .get(20..20 + length)
+        .ok_or_else(|| anyhow!("its JSON is cut short"))?;
+    let json: Value = serde_json::from_slice(text).context("reading its JSON")?;
+    Ok(json["materials"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .filter_map(|(i, m)| {
+            let base = m["extensions"][super::source::MARKS]["base"].as_array()?;
+            let c = |k: usize| base.get(k).and_then(Value::as_f64).unwrap_or(1.0) as f32;
+            Some((i, [c(0), c(1), c(2)]))
+        })
+        .collect())
+}
+
 /// The package model a body's source `.glb` and the `.json` beside it make.
 pub fn import(glb: &[u8], meta: &Value) -> anyhow::Result<Model> {
     let file = gltf::Gltf::from_slice(glb).context("reading the glTF")?;
@@ -106,6 +131,7 @@ pub fn import(glb: &[u8], meta: &Value) -> anyhow::Result<Model> {
         .ok_or_else(|| anyhow!("it has no binary chunk"))?;
     let data = |b: gltf::Buffer| (b.index() == 0).then_some(blob);
     let doc = &file.document;
+    let marked_bases = marked_bases(glb)?;
     let (mut bones, place) = skeleton(doc)?;
     for b in &mut bones {
         b.at = b.at.map(|v| even(v / f64::from(METERS)));
@@ -162,7 +188,11 @@ pub fn import(glb: &[u8], meta: &Value) -> anyhow::Result<Model> {
             let start = part.positions.len() / 3;
             let material = prim.material();
             let paint = extras_of(material.extras())?;
-            let rgb = material.pbr_metallic_roughness().base_color_factor();
+            // Its color under its marks, where it has any.
+            let rgb = match material.index().and_then(|i| marked_bases.get(&i)) {
+                Some(base) => [base[0], base[1], base[2], 1.0],
+                None => material.pbr_metallic_roughness().base_color_factor(),
+            };
             let positions: Vec<[f32; 3]> = r
                 .read_positions()
                 .ok_or_else(|| anyhow!("mesh {} has a primitive with no corners", mesh.index()))?

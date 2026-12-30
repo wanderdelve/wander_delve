@@ -354,3 +354,65 @@ fn a_creature_on_a_persons_skeleton_is_written_as_the_game_builds_it() {
     let h = s.meta["height"].as_f64().unwrap();
     assert!((1.0..4.0).contains(&h), "{h} m");
 }
+
+#[test]
+fn the_marks_the_shader_draws_are_in_a_materials_extension_and_mixed_into_its_color() {
+    let bodies = creature_bodies();
+    let (_, json, _) = opened(&source("barracuda", &bodies).glb);
+    let used: Vec<&str> = json["extensionsUsed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e.as_str().unwrap())
+        .collect();
+    // Used, but not needed: a viewer that doesn't know it shows the colors mixed.
+    assert!(used.contains(&super::source::MARKS), "{used:?}");
+    assert!(json.get("extensionsRequired").is_none());
+    let barred = json["materials"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["extras"]["marks"].is_array())
+        .unwrap();
+    let ext = &barred["extensions"][super::source::MARKS];
+    let mark = &ext["marks"][0];
+    assert_eq!(mark["style"], "stripes-bands");
+    assert!(mark["scale"].as_f64().unwrap() > 0.0 && mark["a"].as_f64().unwrap() > 0.0);
+    let num = |v: &Value, k: usize| v[k].as_f64().unwrap();
+    let (base, color, shown) = (
+        &ext["base"],
+        &mark["color"],
+        &barred["pbrMetallicRoughness"]["baseColorFactor"],
+    );
+    // Its own color is between the color under the marks and theirs.
+    for k in 0..3 {
+        let (lo, hi) = (num(base, k).min(num(color, k)), num(base, k).max(num(color, k)));
+        assert!(
+            (lo - 1e-9..=hi + 1e-9).contains(&num(shown, k)),
+            "{base} {color} {shown}"
+        );
+    }
+    assert!(
+        (0..3).any(|k| (num(shown, k) - num(base, k)).abs() > 1e-4),
+        "mixed in"
+    );
+    // An unmarked area has none.
+    let plain = json["materials"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["extras"]["marks"].is_null() && m["extras"]["area"].is_string())
+        .unwrap();
+    assert!(plain.get("extensions").is_none() || plain["extensions"].get(super::source::MARKS).is_none());
+}
+
+#[test]
+fn a_mark_styles_name_names_it_back() {
+    use super::paint::{style_name, style_named};
+    for style in 1..=16 {
+        assert_eq!(style_named(&style_name(style)), style);
+    }
+    assert_eq!(style_name(1), "spots-round");
+    assert_eq!(style_name(14), "stripes-tattoo");
+    assert_eq!(style_named("nonsense"), 0);
+}
