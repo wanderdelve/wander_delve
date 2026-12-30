@@ -14,7 +14,6 @@ use super::figures::{Figure, FigureMesh};
 use super::frames::{self, Roles, role};
 use super::gltf::Model;
 use super::look::Look;
-use super::recipe::resolve_recipe;
 
 /// What characters are made from: the bodies, baked clips and models the packages hold, the
 /// stock-models package's `bodies`, `clips`, `models` and `weapons` assets.
@@ -409,20 +408,33 @@ impl Cast {
     }
 }
 
+/// The kit's model a creature on a frame is drawn from, if any. A rebuilt animal is built from
+/// code unless its package carries a model of its new body, whose marks the shader draws; older
+/// packages' models of it are the old client's.
+fn drawn_model<'a>(kit: &'a Kit, look: &Look) -> Option<&'a super::gltf::Model> {
+    let name = look.body.strip_prefix("core:").unwrap_or(&look.body);
+    let rebuilt = frames::rebuilt(name, &kit.bodies);
+    kit.models
+        .get(name)
+        .filter(|m| !rebuilt || m.extras["shaderMarks"] == true)
+}
+
 /// The figure of unit `id`'s look `from`: a person's body, or a creature's on its frame, each from
 /// the kit's models where it has them. None for a creature whose frame can't build it.
 /// `seed` picks its own shades of its eyes and skin, and where its marks fall.
 fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64, seed: u32) -> Option<Drawn> {
     let mut random = seeded(look_seed(id, npc, variants));
-    let look = resolve_recipe(from, &kit.bodies, &mut random);
+    let native = |look: &Look, bodies: &super::bodies::Bodies| {
+        frames::frame_of_look(look, bodies)?;
+        drawn_model(kit, look)
+            .and_then(|m| super::assemble::native_height(m, look))
+            .or_else(|| frames::native_height(look, bodies))
+    };
+    let look = wanderdelve_models::recipe::resolve_recipe(from, &kit.bodies, &native, &mut random);
     let mut clips_from = None;
     let (mut body, rig, roles, items) = if frames::frame_of_look(&look, &kit.bodies).is_some() {
         let name = look.body.strip_prefix("core:").unwrap_or(&look.body);
-        // A rebuilt animal is built here unless its package carries a model of its new body,
-        // whose marks the shader draws; older packages' models of it are the old client's.
-        let rebuilt = frames::rebuilt(name, &kit.bodies);
-        let model = kit.models.get(name);
-        let model = model.filter(|m| !rebuilt || m.extras["shaderMarks"] == true);
+        let model = drawn_model(kit, &look);
         let body = match model {
             Some(model) => super::assemble::put_together(model, &look, &kit.bodies),
             None => frames::mesh(&look, &kit.bodies)?,

@@ -785,3 +785,23 @@ fn a_beasts_model_names_its_roles_and_its_clips_pose_it_as_its_frame_does() {
         }
     }
 }
+
+#[test]
+fn a_beasts_model_says_how_tall_it_stands_on_its_own_as_its_frame_does() {
+    let bodies = crate::testing::creature_bodies();
+    for name in ["wolf", "owl", "snake", "bat", "slime"] {
+        let model = export(name, &bodies, &[], None);
+        for raw in [
+            json!({"body": name}),
+            json!({"body": name, "build": 0.9, "limbs": 0.2}),
+        ] {
+            let look = super::look::Look::from_value(&raw);
+            let from_model = super::assemble::native_height(&model, &look).unwrap();
+            let built = super::frames::native_height(&look, &bodies).unwrap();
+            assert!(
+                (from_model - built).abs() < 1e-3 * built,
+                "{name} {raw}: {from_model} {built}"
+            );
+        }
+    }
+}

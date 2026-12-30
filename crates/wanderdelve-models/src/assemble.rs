@@ -123,6 +123,50 @@ pub fn wear_of(v: &Value) -> Wear {
 /// `look` put together from `model`, painted from `bodies`: a person from the person model, or a
 /// creature from its body's. A creature's frame is painted and worn at its own size, before it's
 /// scaled to the look's height, as the frame builds it.
+/// Each of `model`'s targets' weight for `look`: how far its slider is from the plain look's,
+/// toward that end.
+fn weights(model: &Model, look: &Look) -> Vec<f32> {
+    let x = &model.extras;
+    model
+        .targets
+        .iter()
+        .map(|t| {
+            let (name, end) = t.rsplit_once('_').unwrap_or((t, ""));
+            let plain = x["sliders"][name].as_f64().unwrap_or(0.5);
+            // Sliders past their ends build as at their ends; height goes on in proportion, and
+            // so does the head on a person's model, as a creature's smaller head is past its
+            // slider's low end.
+            let v = if name == "height" || (name == "head" && x.get("person").is_some()) {
+                slider(look, name)
+            } else {
+                slider(look, name).clamp(0.0, 1.0)
+            };
+            let w = match end {
+                "lo" if v < plain && plain > 0.0 => (plain - v) / plain,
+                "hi" if v > plain && plain < 1.0 => (v - plain) / (1.0 - plain),
+                _ => 0.0,
+            };
+            w as f32
+        })
+        .collect()
+}
+
+/// How tall a beast `model` stands on its own, in feet, before it's scaled to `look`'s height:
+/// the plain look's height over its scale, which its sliders move. None for a model with no
+/// scale of its own, such as a person's.
+pub fn native_height(model: &Model, look: &Look) -> Option<f64> {
+    let x = &model.extras;
+    let scale = x["scale"].as_f64()?;
+    let moves = x["scaleMoves"].as_array();
+    let scale = scale
+        + weights(model, look)
+            .iter()
+            .enumerate()
+            .map(|(t, w)| f64::from(*w) * moves.and_then(|m| m.get(t)?.as_f64()).unwrap_or(0.0))
+            .sum::<f64>();
+    Some(x["height"].as_f64()? / scale).filter(|h| h.is_finite() && *h > 0.0)
+}
+
 pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
     let x = &model.extras;
     let frame: Option<super::paint::FramePainting> = x.get("painter").and_then(|p| {
@@ -230,29 +274,7 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
     }
     cuts.sort();
     cuts.dedup();
-    // Each target's weight: how far the look's slider is from the plain look's, toward that end.
-    let weights: Vec<f32> = model
-        .targets
-        .iter()
-        .map(|t| {
-            let (name, end) = t.rsplit_once('_').unwrap_or((t, ""));
-            let plain = x["sliders"][name].as_f64().unwrap_or(0.5);
-            // Sliders past their ends build as at their ends; height goes on in proportion, and
-            // so does the head on a person's model, as a creature's smaller head is past its
-            // slider's low end.
-            let v = if name == "height" || (name == "head" && x.get("person").is_some()) {
-                slider(look, name)
-            } else {
-                slider(look, name).clamp(0.0, 1.0)
-            };
-            let w = match end {
-                "lo" if v < plain && plain > 0.0 => (plain - v) / plain,
-                "hi" if v > plain && plain < 1.0 => (v - plain) / (1.0 - plain),
-                _ => 0.0,
-            };
-            w as f32
-        })
-        .collect();
+    let weights = weights(model, look);
     let s = look.height / x["height"].as_f64().unwrap_or(6.0);
     // A person's height targets are what scaling leaves out, put on after it.
     let after: Vec<bool> = model.targets.iter().map(|t| t.starts_with("height_")).collect();
