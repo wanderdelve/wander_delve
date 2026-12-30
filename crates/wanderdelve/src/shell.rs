@@ -160,6 +160,10 @@ struct Open {
     repaint_at: Option<Instant>,
     /// When the last frame began, to keep to the frame rate cap.
     last_frame: Option<Instant>,
+    /// Whether the window is out of sight, as behind another app's or minimized. Then the app
+    /// keeps up at a slow pace and draws nothing, since macOS holds on to frames drawn for a window
+    /// it doesn't show, and waits a second for each when it's back.
+    hidden: bool,
     /// How long frames take, for the log.
     times: FrameTimes,
     /// How long the world's passes take on the GPU, while `WANDERDELVE_GPU_TIMES` asks.
@@ -248,6 +252,14 @@ impl ApplicationHandler for Shell {
             WindowEvent::CloseRequested => event_loop.exit(),
             // Not left to the next frame, since a minimized window may draw none.
             WindowEvent::Focused(false) => self.app.left_window(),
+            WindowEvent::Occluded(hidden) => {
+                tracing::info!(hidden, "the window's sight changed");
+                open.hidden = hidden;
+                if !hidden {
+                    open.gpu.reconfigure();
+                    open.window.request_redraw();
+                }
+            }
             WindowEvent::Resized(size) => {
                 open.gpu.resize(size.width, size.height);
                 open.window.request_redraw();
@@ -335,6 +347,7 @@ impl Open {
             input,
             painter,
             repaint_at: None,
+            hidden: false,
             last_frame: None,
             times: FrameTimes::new(Instant::now()),
             pass_times: PassTimes::default(),
@@ -375,7 +388,7 @@ impl Open {
             return;
         }
         let start = Instant::now();
-        let cap = app.shared().options.graphics.frame_cap.least_gap();
+        let cap = frame_gap(app.shared().options.graphics.frame_cap.least_gap(), self.hidden);
         if let Some(at) = held_till(self.last_frame, start, cap) {
             self.repaint_at = Some(self.repaint_at.map_or(at, |was| was.min(at)));
             return;
@@ -412,7 +425,7 @@ impl Open {
         let mut drawn = None;
         // The world's picture alone, with no interface over it, as a measurement may ask.
         let mut world_only = None;
-        if let Some(view) = app.shared_mut().view.take() {
+        if let Some(view) = app.shared_mut().view.take().filter(|_| !self.hidden) {
             let ready_at = app.shared_mut().ready_at.take();
             let graphics = app.shared().options.graphics.clone();
             let step = readout.as_ref().and_then(Readout::step).cloned();
@@ -447,7 +460,9 @@ impl Open {
                 ));
             }
         }
-        self.draw_thumbnails(app, egui);
+        if !self.hidden {
+            self.draw_thumbnails(app, egui);
+        }
         parts.world = world.elapsed();
 
         let mut shapes = output.shapes;
@@ -667,6 +682,12 @@ impl Open {
             }
         }
         drop(timed);
+        if self.hidden {
+            for id in &textures.free {
+                self.painter.free_texture(id);
+            }
+            return Duration::ZERO;
+        }
 
         let acquiring = Instant::now();
         let acquired = surface.get_current_texture();
@@ -813,6 +834,13 @@ impl Gpu {
             surface.configure(&self.render.device, &self.config);
         }
     }
+
+    /// Sets the window's surface up again as it was, for fresh frames to draw into.
+    fn reconfigure(&mut self) {
+        if let Some(surface) = &self.surface {
+            surface.configure(&self.render.device, &self.config);
+        }
+    }
 }
 
 /// When a frame asked for at `now` may be drawn, if not yet: the frame rate `cap`'s gap after the
@@ -823,11 +851,37 @@ fn held_till(last: Option<Instant>, now: Instant, cap: Option<Duration>) -> Opti
     (now + CAP_SLACK < next).then_some(next)
 }
 
+/// The least time between frames: the cap's, or while the window's out of sight, `HIDDEN_GAP`
+/// at least.
+fn frame_gap(cap: Option<Duration>, hidden: bool) -> Option<Duration> {
+    match (cap, hidden) {
+        (cap, false) => cap,
+        (cap, true) => Some(cap.map_or(HIDDEN_GAP, |cap| cap.max(HIDDEN_GAP))),
+    }
+}
+
+/// The least time between frames while the window's out of sight: enough to keep up with the
+/// server and to hear sounds' ends, not to draw.
+const HIDDEN_GAP: Duration = Duration::from_millis(100);
+
 /// How early a capped frame may start.
 const CAP_SLACK: Duration = Duration::from_millis(3);
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn out_of_sight_frames_come_a_tenth_of_a_second_apart_at_most_often() {
+        use super::{HIDDEN_GAP, frame_gap};
+        use std::time::Duration;
+        let short = Duration::from_millis(16);
+        let long = Duration::from_millis(500);
+        assert_eq!(frame_gap(None, false), None);
+        assert_eq!(frame_gap(Some(short), false), Some(short));
+        assert_eq!(frame_gap(None, true), Some(HIDDEN_GAP));
+        assert_eq!(frame_gap(Some(short), true), Some(HIDDEN_GAP));
+        assert_eq!(frame_gap(Some(long), true), Some(long));
+    }
+
     #[test]
     fn a_frame_rate_cap_holds_frames_till_their_gap_is_up() {
         use super::held_till;
