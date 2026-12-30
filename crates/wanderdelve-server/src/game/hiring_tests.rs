@@ -43,13 +43,22 @@ fn logs(conn: &mut Conn) -> Vec<String> {
         .collect()
 }
 
+/// A character old enough to hire.
+fn hirer(id: i64, name: &str) -> wanderdelve_protocol::rails::Character {
+    wanderdelve_protocol::rails::Character {
+        level: wanderdelve_rules::combat::SPEC_LEVEL,
+        class: Some("stock-gameplay:warrior".into()),
+        ..character(id, name)
+    }
+}
+
 /// The game with Ada and Bob playing.
 fn two() -> (Game, Conn, Conn) {
     let mut game = Game::new(world(), None)
         .without_ground()
         .with_taverns(7, BTreeMap::new());
-    let (_, mut a) = enter(&mut game, character(1, "Ada"));
-    let (_, mut b) = enter(&mut game, character(2, "Bob"));
+    let (_, mut a) = enter(&mut game, hirer(1, "Ada"));
+    let (_, mut b) = enter(&mut game, hirer(2, "Bob"));
     a.heard();
     b.heard();
     (game, a, b)
@@ -185,7 +194,7 @@ fn hirelings_are_kept_with_their_leader_and_come_back_with_them() {
     );
     assert_eq!(game.combat.state.taverns.hired[&1].len(), 2, "still kept");
 
-    let (_, mut a) = enter(&mut game, character(1, "Ada"));
+    let (_, mut a) = enter(&mut game, hirer(1, "Ada"));
     let pt = game.party(1).expect("back in a party").clone();
     assert_eq!(pt.leader, 1);
     let back: Vec<String> = pt.hirelings.iter().map(|h| h.entry.name.clone()).collect();
@@ -233,7 +242,23 @@ fn a_hireling_the_world_can_no_longer_have_doesnt_come_back() {
     for (_, e) in game.combat.state.taverns.hired.get_mut(&1).unwrap() {
         e.specialization = "gone".into();
     }
-    let (_, _a) = enter(&mut game, character(1, "Ada"));
+    let (_, _a) = enter(&mut game, hirer(1, "Ada"));
     assert!(game.party(1).is_none());
     assert!(game.combat.state.taverns.hired.is_empty());
+}
+
+#[test]
+fn no_one_hires_below_the_level_specializations_open() {
+    let mut game = Game::new(world(), None)
+        .without_ground()
+        .with_taverns(7, BTreeMap::new());
+    let young = wanderdelve_protocol::rails::Character {
+        level: wanderdelve_rules::combat::SPEC_LEVEL - 1,
+        class: Some("stock-gameplay:warrior".into()),
+        ..character(1, "Ada")
+    };
+    let (_, _a) = enter(&mut game, young);
+    let why = game.hire_from(1, &tavern(), 0).unwrap_err();
+    assert_eq!(why, super::hiring::too_low());
+    assert!(game.party(1).is_none(), "no party for it");
 }

@@ -8,6 +8,7 @@ use wanderdelve_protocol::messages::{
 
 use crate::phone_windows::{OnPhone, Side};
 use crate::theme;
+use wanderdelve_rules::combat::SPEC_LEVEL;
 
 /// The roles a roster has, as the window heads them, in order.
 const ROLES: [(&str, &str); 3] = [("tank", "Tanks"), ("healer", "Healers"), ("damage", "Damage")];
@@ -33,15 +34,23 @@ impl TavernWindow {
         }
     }
 
-    /// Draws the window if it's open, for you, `you`, in `party`, and gives what you ask.
+    /// Draws the window if it's open, for you, `you`, at level `level`, in `party`, and gives
+    /// what you ask. None hire below SPEC_LEVEL.
     pub fn show(
         &mut self,
         ctx: &egui::Context,
         party: Option<&PartyFromServer>,
         you: i64,
+        level: i64,
     ) -> Option<ClientMessage> {
         let shown = self.shown.as_ref().filter(|_| self.open)?;
-        let can_hire = crate::social::can_invite(party, you);
+        let why_not = if level < SPEC_LEVEL {
+            Some(format!("You can hire from level {SPEC_LEVEL}."))
+        } else if !crate::social::can_invite(party, you) {
+            Some("Only your party's leader can hire.".to_string())
+        } else {
+            None
+        };
         let mut asked = None;
         let mut open = true;
         let title = match shown.name.as_str() {
@@ -54,7 +63,7 @@ impl TavernWindow {
             .default_size([340.0, 380.0])
             .on_phone(ctx, Side::Middle)
             .show(ctx, |ui| {
-                if let Some(place) = list(ui, &shown.hirelings, can_hire) {
+                if let Some(place) = list(ui, &shown.hirelings, why_not.as_deref()) {
                     asked = Some(ClientMessage::Hire(HireFromClient {
                         npc: shown.npc,
                         place,
@@ -66,8 +75,9 @@ impl TavernWindow {
     }
 }
 
-/// Lists the hirelings, giving the place of one whose Hire you click.
-fn list(ui: &mut egui::Ui, hirelings: &[TavernHireling], can_hire: bool) -> Option<i64> {
+/// Lists the hirelings, giving the place of one whose Hire you click, which is off for
+/// `why_not` when there's a reason you can't.
+fn list(ui: &mut egui::Ui, hirelings: &[TavernHireling], why_not: Option<&str>) -> Option<i64> {
     let mut hired = None;
     if hirelings.is_empty() {
         ui.label(theme::muted("No one's looking for work here."));
@@ -86,11 +96,8 @@ fn list(ui: &mut egui::Ui, hirelings: &[TavernHireling], can_hire: bool) -> Opti
                     ui.horizontal(|ui| {
                         ui.label(theme::heading(&h.name, 15.0));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let hire = ui.add_enabled(can_hire, egui::Button::new("Hire"));
-                            if hire
-                                .on_disabled_hover_text("Only your party's leader can hire.")
-                                .clicked()
-                            {
+                            let hire = ui.add_enabled(why_not.is_none(), egui::Button::new("Hire"));
+                            if hire.on_disabled_hover_text(why_not.unwrap_or_default()).clicked() {
                                 hired = Some(h.place);
                             }
                         });

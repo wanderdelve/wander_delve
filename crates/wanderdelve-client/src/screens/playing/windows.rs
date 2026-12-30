@@ -176,7 +176,10 @@ impl Session {
         for message in self.copies_window.show(ctx, self.scene.now()) {
             self.conn.send(message);
         }
-        if let Some(message) = self.tavern_window.show(ctx, self.scene.party.as_ref(), you) {
+        if let Some(message) = self
+            .tavern_window
+            .show(ctx, self.scene.party.as_ref(), you, wearer.level)
+        {
             self.conn.send(message);
         }
         for message in self.talents_window.show(ctx, &self.scene, &self.book) {

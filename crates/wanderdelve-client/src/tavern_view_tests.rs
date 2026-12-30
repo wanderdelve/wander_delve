@@ -5,6 +5,8 @@ use wanderdelve_protocol::messages::{
     TavernHireling,
 };
 
+use wanderdelve_rules::combat::SPEC_LEVEL;
+
 use crate::tavern_view::{TavernWindow, about};
 
 fn hireling(place: i64, role: &str, name: &str) -> TavernHireling {
@@ -18,10 +20,11 @@ fn hireling(place: i64, role: &str, name: &str) -> TavernHireling {
     }
 }
 
-/// The window, the party you, 1, are in, and what you've asked.
+/// The window, the party you, 1, are in, your level, and what you've asked.
 struct Shown {
     window: TavernWindow,
     party: Option<PartyFromServer>,
+    level: i64,
     asked: Vec<ClientMessage>,
 }
 
@@ -35,11 +38,13 @@ fn in_party(window: TavernWindow, party: Option<PartyFromServer>) -> Harness<'st
         .build_ui_state(
             |ui, s: &mut Shown| {
                 crate::theme::install(ui.ctx());
-                s.asked.extend(s.window.show(ui.ctx(), s.party.as_ref(), 1));
+                s.asked
+                    .extend(s.window.show(ui.ctx(), s.party.as_ref(), 1, s.level));
             },
             Shown {
                 window,
                 party,
+                level: SPEC_LEVEL,
                 asked: Vec::new(),
             },
         );
@@ -129,4 +134,16 @@ fn you_hire_from_the_tavern_unless_someone_else_leads_your_party() {
     h.get_by_label("Hire").click();
     h.run();
     assert!(h.state().asked.is_empty(), "only the leader hires");
+}
+
+#[test]
+fn no_one_hires_below_the_level_specializations_open() {
+    let mut window = TavernWindow::default();
+    window.hear(&roster(vec![hireling(4, "damage", "Wren Marsh")]));
+    let mut h = harness(window);
+    h.state_mut().level = SPEC_LEVEL - 1;
+    h.run();
+    h.get_by_label("Hire").click();
+    h.run();
+    assert!(h.state().asked.is_empty(), "hired too early");
 }

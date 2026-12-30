@@ -15,6 +15,7 @@ use wanderdelve_world::hirelings::{self, Entry};
 use super::Game;
 use super::marks::SYMBOLS;
 use super::parties::{GROUP_LOOT, Party, START_THRESHOLD};
+use wanderdelve_rules::combat::SPEC_LEVEL;
 
 /// Where hirelings' ids start, clear of characters' and of mobs', which are below 0.
 pub const HIRELING_IDS: i64 = 1 << 40;
@@ -58,9 +59,14 @@ impl Game {
 
     /// Hires, for player `id`, the hireling at place `place` of Tavern `placed`'s roster, into
     /// the party it leads or a new one.
+    /// None hire below SPEC_LEVEL, where hirelings have no specialization to play.
     pub(super) fn hire_from(&mut self, id: i64, placed: &Placed, place: i64) -> Result<(), String> {
         if self.party(id).is_some_and(|pt| pt.leader != id) {
             return Err("Only your party's leader can hire.".into());
+        }
+        let level = self.player(id).map_or(0, |p| p.level);
+        if level < SPEC_LEVEL {
+            return Err(too_low());
         }
         let tavern = hirelings::tavern_key(placed);
         let roster = self.roster_of(placed);
@@ -302,4 +308,9 @@ fn free_symbol(pt: &super::parties::Party) -> String {
         .find(|m| !taken(m))
         .map(|m| m.to_string())
         .unwrap_or_default()
+}
+
+/// Why someone below SPEC_LEVEL can't hire.
+pub fn too_low() -> String {
+    format!("You can hire from level {SPEC_LEVEL}.")
 }
