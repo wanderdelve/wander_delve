@@ -254,6 +254,13 @@ pub struct StructureRoof {
     pub ridge: f64,
     pub overhang: f64,
     pub clip: f64,
+    /// Feet a gable's or hip's ridge dips at its middle, as drawn; walking keeps its planes.
+    pub sag: f64,
+    /// Feet of slope over its eaves eased to `kick_pitch`, as drawn: no more than its overhang.
+    pub kick: f64,
+    /// Degrees its kicked eaves slope at: less than its pitch turns them up, more rolls them down.
+    #[serde(rename = "kickPitch")]
+    pub kick_pitch: Option<f64>,
     pub thickness: Option<f64>,
     pub edge: String,
     /// What it wears in place of its theme's roof, as a slab's surface is written.

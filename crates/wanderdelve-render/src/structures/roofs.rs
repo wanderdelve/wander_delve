@@ -3,7 +3,7 @@
 //! outline, and a gable's or shed's end walls up from its eaves to its underside.
 
 use serde_json::Value;
-use wanderdelve_ground::{RoofEnd, RoofShape, height_on};
+use wanderdelve_ground::{RoofEnd, RoofFace, RoofShape, StructureRoof, height_on};
 
 use crate::slabs::mesh::{V3, cross, dot, scale};
 use crate::structures::faces::Faces;
@@ -12,6 +12,214 @@ use crate::structures::walls::left_of;
 const EPS: f64 = 1e-9;
 /// How far an end wall reaches down into the wall under it, so no crack shows between them.
 const SEAM_FT: f64 = 0.05;
+/// Degrees a kicked roof's eaves slope at, unless it says.
+const KICK_PITCH: f64 = 15.0;
+/// How far apart a lifted roof's face is cut, along its ridge and up its slope.
+const LIFT_CELL_FT: f64 = 4.0;
+
+fn dot2(a: [f64; 2], b: [f64; 2]) -> f64 {
+    a[0] * b[0] + a[1] * b[1]
+}
+
+fn span(xs: impl Iterator<Item = f64>) -> (f64, f64) {
+    xs.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), x| {
+        (lo.min(x), hi.max(x))
+    })
+}
+
+/// How far a sloped roof's drawn faces are lifted off their planes, by its `sag` and `kick`. Its
+/// ridge dips `sag` ft at its middle along the ridge, less toward the eaves, which stay. Over the
+/// `kick` ft of slope above its eaves, the slope eases to `kickPitch`°, so they turn up, or roll
+/// down where that's steeper than the roof, as thatch does. The kick reaches no further in than the
+/// overhang, so the roof still meets its walls' tops. Only drawn: walking keeps the planes.
+struct RoofLift {
+    ridge: [f64; 2],
+    along: (f64, f64),
+    sag: f64,
+    kick: f64,
+    kick_rise: f64,
+    /// Each face's lowest and highest underside.
+    spans: Vec<(f64, f64)>,
+    eaves: f64,
+}
+
+impl RoofLift {
+    fn of(roof: &StructureRoof, shape: &RoofShape) -> Option<RoofLift> {
+        let kick = roof.kick.min(roof.overhang).max(0.0);
+        if roof.sag == 0.0 && kick == 0.0 {
+            return None;
+        }
+        let (sin, cos) = roof.ridge.to_radians().sin_cos();
+        let ridge = [cos, sin];
+        let spans: Vec<_> = shape
+            .faces
+            .iter()
+            .map(|f| span(f.points.iter().map(|p| height_on(f.plane, p[0], p[1]))))
+            .collect();
+        Some(RoofLift {
+            ridge,
+            along: span(shape.out.iter().map(|&p| dot2(p, ridge))),
+            sag: roof.sag,
+            kick,
+            kick_rise: roof.kick_pitch.unwrap_or(KICK_PITCH).to_radians().tan(),
+            eaves: spans.iter().map(|s| s.0).fold(f64::INFINITY, f64::min),
+            spans,
+        })
+    }
+
+    fn slope(face: &RoofFace) -> f64 {
+        face.plane[0].hypot(face.plane[1])
+    }
+
+    /// Whether face `k` is kicked: it starts at the eaves and isn't already at the kick's pitch.
+    fn kicked(&self, k: usize, face: &RoofFace) -> bool {
+        self.kick > 0.0
+            && (Self::slope(face) - self.kick_rise).abs() > 1e-6
+            && self.spans[k].0 - self.eaves < 0.5
+    }
+
+    /// How far face `k` is lifted at `p`.
+    fn lift(&self, k: usize, face: &RoofFace, p: [f64; 2]) -> f64 {
+        let h = height_on(face.plane, p[0], p[1]);
+        let (low, high) = self.spans[k];
+        let g = Self::slope(face);
+        let mut rise = 0.0;
+        if self.kicked(k, face) {
+            let u = (h - low) / g;
+            if u < self.kick {
+                rise += (self.kick - u) * (g - self.kick_rise);
+            }
+        }
+        let (t0, t1) = self.along;
+        if self.sag != 0.0 && high - low > EPS && t1 - t0 > EPS {
+            let t = (dot2(p, self.ridge) - t0) / (t1 - t0);
+            rise -= self.sag * 4.0 * t * (1.0 - t) * ((h - low) / (high - low));
+        }
+        rise
+    }
+
+    /// How far the roof is lifted at `p` on its lowest face there, as an end wall under it meets it.
+    fn lift_at(&self, shape: &RoofShape, p: [f64; 2]) -> f64 {
+        let under = |f: &RoofFace| height_on(f.plane, p[0], p[1]);
+        shape
+            .faces
+            .iter()
+            .enumerate()
+            .min_by(|a, b| under(a.1).total_cmp(&under(b.1)))
+            .map_or(0.0, |(k, f)| self.lift(k, f, p))
+    }
+
+    /// Face `k`'s triangles, cut finely enough to follow the lift: a grid of cells LIFT_CELL_FT
+    /// across along the ridge and up the slope, with a cut along the kick's crease so it stays
+    /// sharp. Lift is even along a cell's sides, so it bends only at their lines.
+    fn cells(&self, k: usize, face: &RoofFace) -> Vec<[[f64; 2]; 3]> {
+        let g = Self::slope(face);
+        let mut lines = vec![(self.ridge, vec![])];
+        if g > EPS {
+            let up = [face.plane[0] / g, face.plane[1] / g];
+            let low = span(face.points.iter().map(|&p| dot2(p, up))).0;
+            lines.push((
+                up,
+                if self.kicked(k, face) {
+                    vec![low + self.kick]
+                } else {
+                    vec![]
+                },
+            ));
+        }
+        let mut pieces = vec![face.points.clone()];
+        for (way, extra) in lines {
+            let (d0, d1) = span(face.points.iter().map(|&p| dot2(p, way)));
+            let count = ((d1 - d0) / LIFT_CELL_FT).round().max(1.0) as usize;
+            let mut cuts: Vec<f64> = (1..count)
+                .map(|n| d0 + (d1 - d0) * n as f64 / count as f64)
+                .collect();
+            cuts.extend(extra);
+            cuts.retain(|&d| d > d0 + EPS && d < d1 - EPS);
+            cuts.sort_by(f64::total_cmp);
+            pieces = pieces
+                .iter()
+                .flat_map(|piece| sliced(piece, way, &cuts))
+                .collect();
+        }
+        pieces
+            .iter()
+            .flat_map(|piece| (1..piece.len() - 1).map(|n| [piece[0], piece[n], piece[n + 1]]))
+            .collect()
+    }
+}
+
+/// A convex polygon cut at each of `cuts`, sorted, along `way`: the pieces between them.
+fn sliced(points: &[[f64; 2]], way: [f64; 2], cuts: &[f64]) -> Vec<Vec<[f64; 2]>> {
+    let keep = |poly: &[[f64; 2]], d: f64, side: f64| {
+        let mut out = Vec::new();
+        for (k, &p) in poly.iter().enumerate() {
+            let q = poly[(k + 1) % poly.len()];
+            let (sp, sq) = ((dot2(p, way) - d) * side, (dot2(q, way) - d) * side);
+            if sp >= 0.0 {
+                out.push(p);
+            }
+            if (sp < 0.0) != (sq < 0.0) && (sp - sq).abs() > 1e-12 {
+                let f = sp / (sp - sq);
+                out.push([p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]);
+            }
+        }
+        out
+    };
+    let mut pieces = Vec::new();
+    let mut rest = points.to_vec();
+    for &d in cuts {
+        let below = keep(&rest, d, -1.0);
+        if below.len() >= 3 {
+            pieces.push(below);
+        }
+        rest = keep(&rest, d, 1.0);
+    }
+    if rest.len() >= 3 {
+        pieces.push(rest);
+    }
+    pieces
+}
+
+/// End wall `end` following a lifted roof: its profile looked at every foot along it.
+fn lifted_end(end: &RoofEnd, lift_at: &dyn Fn([f64; 2]) -> f64) -> RoofEnd {
+    let (from, to) = (end.from, end.to);
+    let length = (to[0] - from[0]).hypot(to[1] - from[1]);
+    let mut points = end.profile.clone();
+    points.sort_by(|p, q| p[0].total_cmp(&q[0]));
+    let Some(&[_, last]) = points.last() else {
+        return end.clone();
+    };
+    let plain = |a: f64| {
+        for w in points.windows(2) {
+            let ([a0, h0], [a1, h1]) = (w[0], w[1]);
+            if a >= a0 - EPS && a <= a1 + EPS {
+                return if a1 - a0 < EPS {
+                    h0.max(h1)
+                } else {
+                    h0 + (h1 - h0) * (a - a0) / (a1 - a0)
+                };
+            }
+        }
+        last
+    };
+    let steps = length.ceil().max(2.0) as usize;
+    let mut along: Vec<f64> = (0..=steps).map(|k| length * k as f64 / steps as f64).collect();
+    along.extend(points.iter().map(|p| p[0]));
+    along.sort_by(f64::total_cmp);
+    along.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
+    let at = |a: f64| {
+        let f = if length > EPS { a / length } else { 0.0 };
+        [from[0] + (to[0] - from[0]) * f, from[1] + (to[1] - from[1]) * f]
+    };
+    RoofEnd {
+        profile: along
+            .into_iter()
+            .map(|a| [a, plain(a) + lift_at(at(a))])
+            .collect(),
+        ..end.clone()
+    }
+}
 
 /// How far a point is from the nearest edge of a ring.
 fn gap_to(ring: &[[f64; 2]], [x, z]: [f64; 2]) -> f64 {
@@ -36,19 +244,20 @@ fn middle_of(ring: &[[f64; 2]]) -> [f64; 2] {
         .fold([0.0, 0.0], |c, p| [c[0] + p[0] / n, c[1] + p[1] / n])
 }
 
-/// A sloped roof's faces, wearing `surface`, its end walls wearing `outside` away from the roof's
-/// middle and `inside` toward it, standing from `y`, its eaves.
+/// Roof `roof`'s sloped faces, `shape` its shape, wearing `surface`, its end walls wearing
+/// `outside` away from the roof's middle and `inside` toward it, standing from its eaves.
 pub fn sloped_roof_faces(
     faces: &mut Faces,
+    roof: &StructureRoof,
     shape: &RoofShape,
-    y: f64,
     surface: &Value,
     outside: &Value,
     inside: &Value,
 ) {
     let t = shape.thickness;
     let centre = middle_of(&shape.out);
-    for face in &shape.faces {
+    let lifted = RoofLift::of(roof, shape);
+    for (k, face) in shape.faces.iter().enumerate() {
         let (points, plane) = (&face.points, face.plane);
         // Its picture: across the slope, and up it as far as it runs.
         let g = plane[0].hypot(plane[1]);
@@ -59,7 +268,15 @@ pub fn sloped_roof_faces(
         };
         let stretch = (1.0 + g * g).sqrt();
         let uv = |[x, z]: [f64; 2]| [x * up[1] - z * up[0], (x * up[0] + z * up[1]) * stretch];
-        let v3 = |p: [f64; 2], lift: f64| -> V3 { [p[0], height_on(plane, p[0], p[1]) + lift, p[1]] };
+        let off = |p: [f64; 2]| lifted.as_ref().map_or(0.0, |l| l.lift(k, face, p));
+        let v3 =
+            |p: [f64; 2], lift: f64| -> V3 { [p[0], height_on(plane, p[0], p[1]) + lift + off(p), p[1]] };
+        let tris: Vec<[[f64; 2]; 3]> = match &lifted {
+            Some(l) => l.cells(k, face),
+            None => (1..points.len().saturating_sub(1))
+                .map(|n| [points[0], points[n], points[n + 1]])
+                .collect(),
+        };
         let normal = [-plane[0], 1.0, -plane[1]];
         // Its top and its underside are a light face each, along its slope.
         let n = scale(normal, 1.0 / dot(normal, normal).sqrt());
@@ -73,8 +290,12 @@ pub fn sloped_roof_faces(
                     scale(n, sign),
                 );
             }
-            for k in 1..points.len().saturating_sub(1) {
-                let tri = [points[0], points[k], points[k + 1]];
+            // A lifted roof's top is drawn off its plane, where the day's found, so it's under
+            // the open sky.
+            if lifted.is_some() && sign > 0.0 {
+                faces.under_sky();
+            }
+            for &tri in &tris {
                 faces.tri(
                     surface,
                     tri.map(|p| v3(p, lift)),
@@ -102,16 +323,33 @@ pub fn sloped_roof_faces(
             } else {
                 [-out[0], 0.0, -out[1]]
             };
-            faces.quad(
-                surface,
-                [v3(p, 0.0), v3(q, 0.0), v3(q, t), v3(p, t)],
-                [[0.0, 0.0], [length, 0.0], [length, t], [0.0, t]],
-                facing,
-            );
+            // Cut every 2 ft under a lifted roof, so it follows the lift.
+            let steps = if lifted.is_some() {
+                (length / 2.0).ceil().max(1.0) as usize
+            } else {
+                1
+            };
+            for n in 0..steps {
+                let (f0, f1) = (n as f64 / steps as f64, (n + 1) as f64 / steps as f64);
+                let a = [p[0] + (q[0] - p[0]) * f0, p[1] + (q[1] - p[1]) * f0];
+                let b = [p[0] + (q[0] - p[0]) * f1, p[1] + (q[1] - p[1]) * f1];
+                let (s0, s1) = (length * f0, length * f1);
+                faces.quad(
+                    surface,
+                    [v3(a, 0.0), v3(b, 0.0), v3(b, t), v3(a, t)],
+                    [[s0, 0.0], [s1, 0.0], [s1, t], [s0, t]],
+                    facing,
+                );
+            }
         }
     }
+    // Under a lifted roof, an end wall reaches up to the roof as it's drawn.
     for end in &shape.ends {
-        end_wall_faces(faces, end, y - SEAM_FT, t / 2.0, centre, outside, inside);
+        let end = match &lifted {
+            Some(l) => lifted_end(end, &|p| l.lift_at(shape, p)),
+            None => end.clone(),
+        };
+        end_wall_faces(faces, &end, roof.y - SEAM_FT, t / 2.0, centre, outside, inside);
     }
 }
 

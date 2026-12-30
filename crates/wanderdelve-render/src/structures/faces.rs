@@ -104,6 +104,14 @@ impl Faces {
         self.current = None;
     }
 
+    /// Marks the light face being drawn as under the open sky wherever it is, as a face drawn off
+    /// the plane the day's found on is.
+    pub fn under_sky(&mut self) {
+        if let Some(k) = self.current {
+            self.lights[k].sky = true;
+        }
+    }
+
     /// Puts part `k`'s corners from `from` on, all of one triangle, in the light face being
     /// drawn, or one of their own, facing their normal.
     fn light_corners(&mut self, k: usize, from: usize) {

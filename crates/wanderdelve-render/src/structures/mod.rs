@@ -255,8 +255,8 @@ pub fn build(structure: &Structure, recipes: Recipes<'_>) -> Faces {
         } else {
             sloped_roof_faces(
                 &mut faces,
+                roof,
                 &shape,
-                roof.y,
                 roof.surface.as_ref().unwrap_or(&outside.roof),
                 &outside.walls.outside,
                 &top_theme.walls.inside,

@@ -980,3 +980,107 @@ fn rails_are_wood_whatever_a_themes_trim_unless_it_gives_its_own() {
     let iron = theme(json!({"trim": {"surface": "stone"}, "rail": "iron"}));
     assert_eq!(rail_surface(&iron), json!("iron"));
 }
+
+/// The heights at (x, z) of every triangle wearing `surface`, highest first.
+fn heights_at(faces: &Faces, surface: &Value, x: f64, z: f64) -> Vec<f64> {
+    let mut out = Vec::new();
+    for part in faces.parts.iter().filter(|p| p.surface == *surface) {
+        for [p, q, r] in corners(&part.corners) {
+            let d = (q[0] - p[0]) * (r[2] - p[2]) - (r[0] - p[0]) * (q[2] - p[2]);
+            if d.abs() < 1e-9 {
+                continue;
+            }
+            let u = ((x - p[0]) * (r[2] - p[2]) - (r[0] - p[0]) * (z - p[2])) / d;
+            let v = ((q[0] - p[0]) * (z - p[2]) - (x - p[0]) * (q[2] - p[2])) / d;
+            if u >= -1e-9 && v >= -1e-9 && u + v <= 1.0 + 1e-9 {
+                out.push(p[1] + u * (q[1] - p[1]) + v * (r[1] - p[1]));
+            }
+        }
+    }
+    out.sort_by(|a, b| b.total_cmp(a));
+    out
+}
+
+/// The cottage, its roof changed by `change`, and how high its thatch's top is at (x, z).
+fn cottage_roof(change: impl Fn(&mut wanderdelve_ground::StructureRoof)) -> impl Fn(f64, f64) -> f64 {
+    let mut plan = plan("cottage");
+    change(&mut plan.roofs[0]);
+    let faces = build(&plan);
+    move |x, z| heights_at(&faces, &json!("thatch"), x, z)[0]
+}
+
+#[test]
+fn a_kicked_roof_turns_its_eaves_up_over_its_overhang_and_keeps_the_rest() {
+    let plain = cottage_roof(|_| {});
+    let kicked = cottage_roof(|r| r.kick = 2.0);
+    // At the eaves' edge, 2 ft of slope eased from 40° to 15°.
+    let want = 2.0 * (40f64.to_radians().tan() - 15f64.to_radians().tan());
+    let up = kicked(16.0, -1.95) - plain(16.0, -1.95);
+    assert!((up - want * 0.975).abs() < 0.05, "{up} up, want about {want}");
+    assert!(
+        (kicked(16.0, 25.95) - plain(16.0, 25.95) - up).abs() < 0.05,
+        "both sides"
+    );
+    for z in [1.0, 6.0, 12.0] {
+        assert!(
+            (kicked(16.0, z) - plain(16.0, z)).abs() < 1e-6,
+            "the walls' tops and the ridge stay"
+        );
+    }
+    // A kick reaches no further in than the overhang.
+    let far = cottage_roof(|r| r.kick = 10.0);
+    assert!((far(16.0, -1.95) - kicked(16.0, -1.95)).abs() < 1e-6);
+}
+
+#[test]
+fn a_kick_steeper_than_its_roof_rolls_its_eaves_down() {
+    let plain = cottage_roof(|_| {});
+    let rolled = cottage_roof(|r| {
+        r.kick = 2.0;
+        r.kick_pitch = Some(70.0);
+    });
+    assert!(rolled(16.0, -1.95) < plain(16.0, -1.95) - 1.0);
+}
+
+#[test]
+fn a_sagging_ridge_dips_at_its_middle_and_its_eaves_stay() {
+    let plain = cottage_roof(|_| {});
+    let sagged = cottage_roof(|r| r.sag = 2.0);
+    let dip = |x: f64, z: f64| plain(x, z) - sagged(x, z);
+    assert!((dip(16.0, 12.0) - 2.0).abs() < 0.05, "{}", dip(16.0, 12.0));
+    assert!(dip(4.0, 12.0) < dip(10.0, 12.0) && dip(10.0, 12.0) < dip(16.0, 12.0));
+    assert!(dip(16.0, -1.99) < 0.01, "the eaves stay");
+    assert!(
+        (dip(16.0, 6.0) - 1.0 * 8.0 / 14.0 * 2.0).abs() < 0.3,
+        "half way up, about half"
+    );
+}
+
+#[test]
+fn a_gables_end_wall_follows_its_sagging_roof_down() {
+    let top = |sag: f64| {
+        let mut plan = plan("cottage");
+        plan.roofs[0].sag = sag;
+        heights_at(&build(&plan), &json!("plaster"), 0.0, 12.0)[0]
+    };
+    // The end wall stands on the wall's line, 2 ft in from the roof's end of 36 ft.
+    let want = 2.0 * 4.0 * (2.0 / 36.0) * (34.0 / 36.0);
+    let drop = top(0.0) - top(2.0);
+    assert!((drop - want).abs() < 0.05, "{drop}, want {want}");
+}
+
+#[test]
+fn a_lifted_roofs_top_is_under_the_open_sky() {
+    let mut plan = plan("cottage");
+    plan.roofs[0].sag = 2.0;
+    plan.roofs[0].kick = 2.0;
+    let faces = build(&plan);
+    let top: Vec<_> = faces
+        .parts
+        .iter()
+        .filter(|p| p.surface == json!("thatch"))
+        .flat_map(|p| &p.corners)
+        .filter(|c| c.normal[1] > 0.3 && c.at[1] > 16.0)
+        .collect();
+    assert!(!top.is_empty() && top.iter().all(|c| c.day[0] == 1.0));
+}
