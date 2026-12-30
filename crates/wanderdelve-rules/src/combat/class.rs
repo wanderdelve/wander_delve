@@ -102,6 +102,36 @@ pub struct Specialization {
     /// The primary stat its characters use, which gear's `primary` becomes. Left out, the
     /// class's first.
     pub primary_stat: String,
+    /// The ways to play it, each named for when it's played, such as "lean" for the fewest
+    /// buttons: what bots and hirelings play it by (`rotation`).
+    pub rotations: Vec<crate::rotation::Rotation>,
+}
+
+impl Specialization {
+    /// Its rotation called `name`.
+    pub fn rotation(&self, name: &str) -> Option<&crate::rotation::Rotation> {
+        self.rotations.iter().find(|r| r.name == name)
+    }
+}
+
+impl Class {
+    /// Reads its specializations' rotations' conditions, each rotation playing the one it's
+    /// under, and leaves out the rotations of any specialization whose don't hang together,
+    /// saying why, a line each.
+    pub fn read_rotations(&mut self) -> Vec<String> {
+        let mut problems = Vec::new();
+        for s in &mut self.specializations {
+            let mut rotations = std::mem::take(&mut s.rotations);
+            for r in &mut rotations {
+                r.spec = s.id.clone();
+            }
+            match crate::rotation::File::of_rotations(&self.id, rotations) {
+                Ok(f) => s.rotations = f.rotations,
+                Err(e) => problems.push(format!("{}'s {} rotations are left out: {e}", self.id, s.id)),
+            }
+        }
+        problems
+    }
 }
 
 /// One choice in a talent tier.

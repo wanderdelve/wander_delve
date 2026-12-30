@@ -360,3 +360,33 @@ fn read_refuses_focuses_that_cant_be_worn() {
         }
     }
 }
+
+#[test]
+fn a_specializations_rotations_are_read_with_its_class_and_bad_ones_left_out() {
+    let mut c: crate::combat::Class = serde_json::from_value(serde_json::json!({
+        "id": "trio0001", "name": "Trio",
+        "specializations": [
+            {"id": "wall", "name": "Wall", "role": "tank", "rotations": [
+                {"name": "lean", "for": "tanking", "lists": {"main": [{"use": "bash"}]}},
+                {"name": "full", "variables": {"low": "health < 50"},
+                 "lists": {"main": [{"use": "wall", "if": "var.low"}, {"use": "bash"}]}}
+            ]},
+            {"id": "edge", "name": "Edge", "role": "damage", "rotations": [
+                {"name": "lean", "lists": {"main": [{"use": "cut", "if": "health <"}]}}
+            ]}
+        ]
+    }))
+    .unwrap();
+    let problems = c.read_rotations();
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(problems[0].starts_with("trio0001's edge rotations are left out"));
+    let wall = &c.specializations[0];
+    let lean = wall.rotation("lean").expect("its lean rotation");
+    assert_eq!((lean.spec.as_str(), lean.r#for.as_str()), ("wall", TANKING));
+    assert_eq!(
+        wall.rotation("full").unwrap().r#for,
+        DAMAGE,
+        "damage when it doesn't say"
+    );
+    assert!(c.specializations[1].rotations.is_empty());
+}

@@ -1,7 +1,8 @@
-//! Rotations, the priority lists a sim's bots play a spec by, and what a rotation uses next. A port
-//! of the Go server's `internal/rotation`. A class's rotations are kept with it, as
-//! data/stock-gameplay/rotations/<class>.json for the stock classes, and nothing in the game reads them:
-//! they're for comparing ways to play in the sim. The schema is schema/rotations.schema.json.
+//! Rotations, the priority lists bots play a spec by, and what a rotation uses next. A port of the
+//! Go server's `internal/rotation`. Each of a class's specializations carries its own, named for
+//! when they're played (class.schema.json's `rotation`), which hirelings play by. The sims still
+//! read files of them, as data/stock-gameplay/rotations/<class>.json for the stock classes, with
+//! gear focuses beside them; the schema is schema/rotations.schema.json.
 //!
 //! ```json
 //! {
@@ -143,6 +144,17 @@ pub fn read(path: impl AsRef<Path>) -> Result<File> {
 }
 
 impl File {
+    /// A class's rotations as a file has them, their conditions read and their lists checked.
+    pub fn of_rotations(class: &str, rotations: Vec<Rotation>) -> Result<File> {
+        let mut f = File {
+            class: class.into(),
+            rotations,
+            focuses: Vec::new(),
+        };
+        f.prepare()?;
+        Ok(f)
+    }
+
     /// Reads each rotation's conditions and checks its lists hang together.
     fn prepare(&mut self) -> Result<()> {
         let mut seen = BTreeSet::new();

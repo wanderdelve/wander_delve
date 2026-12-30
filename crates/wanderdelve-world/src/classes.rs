@@ -42,6 +42,9 @@ impl Origin {
 fn class_from(raw: &[u8]) -> Result<Class, serde_json::Error> {
     let mut c: Class = serde_json::from_slice(raw)?;
     c.with_builtins();
+    for problem in c.read_rotations() {
+        tracing::warn!("worlds: {problem}");
+    }
     Ok(c)
 }
 
