@@ -1,0 +1,224 @@
+//! What a model offers a look, and what a body file names that the models it's drawn from don't
+//! offer: an option, a preset or the model itself. A package check refuses a body naming one; the
+//! game leaves such an option off and says so.
+
+use serde_json::{Map, Value, json};
+
+use super::bodies::{BodyDef, preset};
+use super::gltf::Model;
+use super::look::Look;
+use super::rules::eye_style_of;
+
+/// Each feature a look picks an option of the model's by, and its plain value, which picks none.
+const FEATURES: [(&str, &str); 17] = [
+    ("hands", "hands"),
+    ("eyeStyle", "ring"),
+    ("ears", "round"),
+    ("nose", "human"),
+    ("tusks", "none"),
+    ("muzzle", "none"),
+    ("horns", "none"),
+    ("crest", "none"),
+    ("tail", "none"),
+    ("wings", "none"),
+    ("lower", "legs"),
+    ("lowerArms", "none"),
+    ("flesh", "living"),
+    ("hair", "bald"),
+    ("beard", "none"),
+    ("expression", "neutral"),
+    ("lips", "default"),
+];
+
+/// The features a look has several of, each an option of the model's.
+const LISTS: [&str; 3] = ["face", "jewelry", "trappings"];
+
+/// The person model each body type is drawn on, by its id.
+pub const PERSON_MODELS: [(&str, &str); 3] = [
+    ("male", "person-broad"),
+    ("andro", "person-even"),
+    ("female", "person-curved"),
+];
+
+/// Whether model `model` has option `key` `value`.
+pub fn offers(model: &Model, key: &str, value: &str) -> bool {
+    model.extras["options"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|o| o["key"] == key && o["value"] == value)
+}
+
+/// Feature `key`'s value in look `look`.
+fn feature<'a>(look: &'a Look, key: &str) -> &'a str {
+    match key {
+        "hands" => &look.hands,
+        "eyeStyle" => eye_style_of(look),
+        "ears" => &look.ears,
+        "nose" => &look.nose,
+        "tusks" => &look.tusks,
+        "muzzle" => &look.muzzle,
+        "horns" => &look.horns,
+        "crest" => &look.crest,
+        "tail" => &look.tail,
+        "wings" => &look.wings,
+        "lower" => &look.lower,
+        "lowerArms" => &look.lower_arms,
+        "flesh" => &look.flesh,
+        "hair" => &look.hair,
+        "beard" => &look.beard,
+        "expression" => &look.expression,
+        "lips" => &look.lips,
+        _ => "",
+    }
+}
+
+/// What look `look` has that model `model` doesn't offer, each as `key=value`. A trapping that
+/// shapes the body is a slider of the model's, and being young is its slider too.
+pub fn unoffered(model: &Model, look: &Look) -> Vec<String> {
+    let shapes = |t: &str| model.extras["sliders"].get(t).is_some();
+    let mut out: Vec<String> = FEATURES
+        .iter()
+        .filter(|(k, plain)| {
+            let v = feature(look, k);
+            v != *plain && !offers(model, k, v)
+        })
+        .map(|(k, _)| format!("{k}={}", feature(look, k)))
+        .collect();
+    for (key, list) in [
+        ("face", &look.face),
+        ("jewelry", &look.jewelry),
+        ("trappings", &look.trappings),
+    ] {
+        for v in list {
+            if !offers(model, key, v) && !(key == "trappings" && shapes(v)) {
+                out.push(format!("{key}={v}"));
+            }
+        }
+    }
+    if look.headless && !offers(model, "headless", "carried") {
+        out.push("headless".into());
+    }
+    if look.young && !shapes("young") {
+        out.push("young".into());
+    }
+    out
+}
+
+/// The values setting `v` of a look's recipe may pick: one, or a list to pick from.
+fn picked(v: &Value) -> Vec<Value> {
+    match v {
+        Value::Array(list) => list.clone(),
+        one => vec![one.clone()],
+    }
+}
+
+/// What recipe `look` may pick that model `model` doesn't offer, each as `key=value`, a setting
+/// at a time.
+fn unoffered_in_recipe(model: &Model, look: &Map<String, Value>) -> Vec<String> {
+    let mut out = Vec::new();
+    // Each setting is checked alone, against the rest of a look left plain.
+    let mut add = |one: Value| {
+        let key = one
+            .as_object()
+            .and_then(|o| o.keys().next())
+            .cloned()
+            .unwrap_or_default();
+        let ours = |m: &String| m == &key || m.starts_with(&format!("{key}="));
+        for missing in unoffered(model, &Look::from_value(&one)).into_iter().filter(ours) {
+            if !out.contains(&missing) {
+                out.push(missing);
+            }
+        }
+    };
+    for (key, _) in FEATURES {
+        for v in look.get(key).map(picked).unwrap_or_default() {
+            add(json!({key: v}));
+        }
+    }
+    for key in LISTS {
+        // A list is the features it has, all together.
+        if let Some(v) = look.get(key) {
+            add(json!({key: v}));
+        }
+    }
+    for key in ["headless", "young"] {
+        if look
+            .get(key)
+            .is_some_and(|v| v.as_bool() == Some(true) || v.as_f64().is_some_and(|n| n >= 0.5))
+        {
+            add(json!({key: true}));
+        }
+    }
+    out
+}
+
+/// The preset body `name` names, from the models `model` gives by id: in the model it names, or
+/// for one on a person's skeleton that names none in any person model, or else in its own name's.
+pub fn preset_of<'a>(
+    name: &str,
+    body: &BodyDef,
+    model: &dyn Fn(&str) -> Option<&'a Model>,
+) -> Option<&'a Value> {
+    let p = body.preset.as_deref()?;
+    match (&body.model, body.skeleton == "humanoid") {
+        (Some(m), _) => model(m).and_then(|m| preset(m, p)),
+        (None, true) => PERSON_MODELS
+            .iter()
+            .find_map(|(_, id)| model(id).and_then(|m| preset(m, p))),
+        (None, false) => model(name).and_then(|m| preset(m, p)),
+    }
+}
+
+/// What body `name`, as its file has it, names that the models `model` gives by id don't offer,
+/// each said in a sentence: a model or preset that isn't there, or an option of its look the
+/// model it's drawn on hasn't got. A body on a person's skeleton is drawn on the person model of
+/// each body type it may have, and its preset found in the one it names or any person model. A
+/// creature's own model is built from its preset's look, so only what the body sets over it is
+/// checked.
+pub fn unoffered_by<'a>(
+    name: &str,
+    body: &BodyDef,
+    model: &dyn Fn(&str) -> Option<&'a Model>,
+) -> Vec<String> {
+    let person = body.skeleton == "humanoid";
+    let mut out = Vec::new();
+    if let Some(m) = &body.model
+        && model(m).is_none()
+    {
+        return vec![format!("no package it's played among has the model {m}")];
+    }
+    let laid = match &body.preset {
+        None => body.clone(),
+        Some(p) => match preset_of(name, body, model) {
+            Some(found) => body.over(found),
+            None => return vec![format!("no model it's drawn from has the preset {p}")],
+        },
+    };
+    let (look, drawn_on): (&Map<String, Value>, Vec<String>) = if person {
+        let types = laid
+            .look
+            .get("bodyType")
+            .map(picked)
+            .unwrap_or_else(|| vec![json!("male")]);
+        let ids = types
+            .iter()
+            .filter_map(|t| PERSON_MODELS.iter().find(|(n, _)| Some(*n) == t.as_str()))
+            .map(|(_, id)| id.to_string())
+            .collect();
+        (&laid.look, ids)
+    } else if body.preset.is_some() {
+        (&body.look, vec![body.model_of(name).to_string()])
+    } else {
+        return out;
+    };
+    for id in drawn_on {
+        let Some(m) = model(&id) else {
+            continue;
+        };
+        for missing in unoffered_in_recipe(m, look) {
+            out.push(format!("{id} doesn't offer {missing}"));
+        }
+    }
+    out
+}

@@ -6176,6 +6176,7 @@ dependencies = [
  "wanderdelve-formats",
  "wanderdelve-game",
  "wanderdelve-ground",
+ "wanderdelve-models",
  "wanderdelve-nav",
  "wanderdelve-protocol",
  "wanderdelve-rules",

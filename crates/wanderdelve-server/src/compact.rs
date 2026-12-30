@@ -7,7 +7,8 @@
 //! (`tracing::warn!`), naming the file; the compactor gathers those warnings as its problems. Then
 //! it checks that what each record names is there, by the schemas' `x-refers` marks
 //! (`wanderdelve_world::references`): a quest's giver, a loot table's items, a spawn's creature.
-//! An icon is checked apart, since a bare icon name is any package's (`wanderdelve_source::icons`).
+//! An icon is checked apart, since a bare icon name is any package's (`wanderdelve_source::icons`),
+//! and a body against the models it's drawn from (`wanderdelve_models::offers`).
 
 mod dungeons;
 
@@ -66,6 +67,7 @@ fn load(set: Arc<PackageSet>, package: &Package, problems: &mut Vec<String>) {
         &set, slug, &biomes,
     ));
     problems.extend(undeclared(package, &set));
+    problems.extend(unoffered(package, &set));
     problems.extend(unknown_icons(package, &set));
     if !package.is_world() {
         problems.extend(changes(package));
@@ -237,6 +239,59 @@ fn changes(package: &Package) -> Vec<String> {
                     "records/{kind}/{id}.json changes {target}, but only a World's records can change another package's"
                 ));
             }
+        }
+    }
+    out
+}
+
+/// What each of the package's bodies names that the models among `set` don't offer: a model, a
+/// preset, or an option of its look. Of each model id, the last package's is the one read.
+fn unoffered(package: &Package, set: &PackageSet) -> Vec<String> {
+    use wanderdelve_models::bodies::BodyDef;
+    use wanderdelve_models::offers::{PERSON_MODELS, unoffered_by};
+    let slug = &package.manifest.slug;
+    let bodies = match set.assets(slug, &["bodies"]) {
+        Ok(assets) => assets,
+        Err(e) => return vec![format!("bodies: {e}")],
+    };
+    let mut out = Vec::new();
+    let mut files = Vec::new();
+    for (name, asset) in bodies.of("bodies") {
+        match std::str::from_utf8(&asset.bytes)
+            .map_err(|e| e.to_string())
+            .and_then(|t| BodyDef::parse(t).map_err(|e| e.to_string()))
+        {
+            Ok(body) => files.push((name.to_string(), body)),
+            Err(e) => out.push(format!("bodies/{name}: {e}")),
+        }
+    }
+    // Only the models a body may be drawn from are read.
+    let mut wanted: std::collections::BTreeSet<String> =
+        PERSON_MODELS.iter().map(|(_, id)| id.to_string()).collect();
+    for (name, body) in &files {
+        wanted.insert(body.model_of(name).to_string());
+    }
+    let mut models = std::collections::HashMap::new();
+    for member in set.members() {
+        let Ok(assets) = set.assets(member.slug(), &["models"]) else {
+            continue;
+        };
+        for (id, asset) in assets.of("models") {
+            if !wanted.contains(id) {
+                continue;
+            }
+            match wanderdelve_models::gltf::read(&asset.bytes) {
+                Ok(model) => {
+                    models.insert(id.to_string(), model);
+                }
+                Err(e) => out.push(format!("{}'s models/{id}: {e}", member.slug())),
+            }
+        }
+    }
+    let model = |id: &str| models.get(id);
+    for (name, body) in &files {
+        for missing in unoffered_by(name, body, &model) {
+            out.push(format!("bodies/{name}: {missing}"));
         }
     }
     out

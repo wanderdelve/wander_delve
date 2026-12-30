@@ -52,6 +52,7 @@ impl Kit {
                 }
             }
         }
+        kit.say_unoffered(&kit.bodies);
         kit.lay_presets();
         Ok(kit)
     }
@@ -63,14 +64,25 @@ impl Kit {
     /// hasn't got is left as it is, and said.
     pub fn lay_presets(&mut self) {
         let models = &self.models;
+        let model = |id: &str| models.get(id);
         for (name, body) in self.bodies.iter_mut() {
             let Some(preset) = body.preset.clone() else {
                 continue;
             };
-            let model = body.model_of(name).to_string();
-            match models.get(&model).and_then(|m| super::bodies::preset(m, &preset)) {
+            match wanderdelve_models::offers::preset_of(name, body, &model) {
                 Some(p) => *body = body.over(p),
-                None => tracing::warn!("body {name}: no model {model} with a preset {preset}"),
+                None => tracing::warn!("body {name}: no model it's drawn from has the preset {preset}"),
+            }
+        }
+    }
+
+    /// Says, once for each, what each body names that the models it's drawn from don't offer:
+    /// its creatures are drawn without it.
+    pub fn say_unoffered(&self, files: &Bodies) {
+        let model = |id: &str| self.models.get(id);
+        for (name, body) in files.iter() {
+            for missing in wanderdelve_models::offers::unoffered_by(name, body, &model) {
+                tracing::warn!("body {name}: {missing}, so its creatures are drawn without it");
             }
         }
     }
@@ -771,29 +783,5 @@ impl Drawn {
 /// Whether person model `model` has an option for each of `look`'s trappings, and for its hands
 /// where they're not plain ones.
 fn offers_all(model: &super::gltf::Model, look: &Look) -> bool {
-    let options = model.extras["options"].as_array();
-    let offers = |key: &str, value: &str| {
-        options
-            .into_iter()
-            .flatten()
-            .any(|o| o["key"] == key && o["value"] == value)
-    };
-    let eyes = super::rules::eye_style_of(look);
-    // A trapping that shapes the body is a slider, and its option only what else it puts on.
-    let shapes = |t: &str| model.extras["sliders"].get(t).is_some();
-    // Each feature the look has other than the plain one, as an option of the model's.
-    let features = [
-        ("hands", look.hands.as_str(), "hands"),
-        ("eyeStyle", eyes, "ring"),
-        ("ears", &look.ears, "round"),
-        ("nose", &look.nose, "human"),
-        ("tusks", &look.tusks, "none"),
-        ("muzzle", &look.muzzle, "none"),
-        ("lower", &look.lower, "legs"),
-        ("flesh", &look.flesh, "living"),
-        ("headless", if look.headless { "carried" } else { "" }, ""),
-    ];
-    look.trappings.iter().all(|t| offers("trappings", t) || shapes(t))
-        && features.iter().all(|(k, v, plain)| v == plain || offers(k, v))
-        && (!look.young || shapes("young"))
+    wanderdelve_models::offers::unoffered(model, look).is_empty()
 }

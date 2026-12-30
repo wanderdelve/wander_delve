@@ -1045,3 +1045,65 @@ fn an_instanced_lands_portal_end_needs_ground_or_a_floor_and_is_reported_in_its_
         ["lands/fen/records/portals/far.json: it comes out where there's no ground"]
     );
 }
+
+#[test]
+fn a_body_naming_a_model_preset_or_option_its_models_dont_offer_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let package = copy(dir.path());
+    let wolf = wanderdelve_models::gltf::Model {
+        extras: serde_json::json!({"options": [], "presets": {"wolf": {"look": {"tail": "bushy"}}}}),
+        ..Default::default()
+    };
+    std::fs::create_dir_all(package.join("assets/models")).unwrap();
+    std::fs::write(
+        package.join("assets/models/wolf.glb"),
+        wanderdelve_models::gltf::write(&wolf),
+    )
+    .unwrap();
+    let meta = |name: &str, file: String| serde_json::json!({"name": name, "file": file}).to_string();
+    std::fs::write(
+        package.join("assets/models/wolf.json"),
+        meta("wolf", "wolf.glb".into()),
+    )
+    .unwrap();
+    std::fs::create_dir_all(package.join("assets/bodies")).unwrap();
+    let body = |name: &str, v: serde_json::Value| {
+        let at = package.join("assets/bodies");
+        std::fs::write(at.join(format!("{name}.body.json")), v.to_string()).unwrap();
+        std::fs::write(
+            at.join(format!("{name}.json")),
+            meta(name, format!("{name}.body.json")),
+        )
+        .unwrap();
+    };
+    body(
+        "grey",
+        serde_json::json!({"skeleton": "canine", "model": "wolf", "preset": "wolf"}),
+    );
+    body(
+        "fox",
+        serde_json::json!({"skeleton": "canine", "model": "wolf", "preset": "fox"}),
+    );
+    body(
+        "thin",
+        serde_json::json!({"skeleton": "canine", "model": "wolf", "preset": "wolf", "look": {"tail": "thin"}}),
+    );
+    body("gone", serde_json::json!({"skeleton": "canine", "model": "gone"}));
+
+    let done = compact(&package, &packages(dir.path()));
+    assert!(done.release.is_none());
+    let mut bodies: Vec<&String> = done
+        .problems
+        .iter()
+        .filter(|p| p.starts_with("bodies/"))
+        .collect();
+    bodies.sort();
+    assert_eq!(
+        bodies,
+        [
+            "bodies/fox: no model it's drawn from has the preset fox",
+            "bodies/gone: no package it's played among has the model gone",
+            "bodies/thin: wolf doesn't offer tail=thin",
+        ]
+    );
+}

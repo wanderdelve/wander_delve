@@ -10,6 +10,7 @@ pub mod gltf;
 pub mod look;
 pub mod math;
 pub mod mesh;
+pub mod offers;
 pub mod paint;
 pub mod posed;
 pub mod quat;
@@ -26,6 +27,8 @@ pub use recipe::{resolve_recipe, resolve_recipe_value};
 mod body_tests;
 #[cfg(test)]
 mod gltf_tests;
+#[cfg(test)]
+mod offers_tests;
 #[cfg(test)]
 mod paint_tests;
 #[cfg(test)]
