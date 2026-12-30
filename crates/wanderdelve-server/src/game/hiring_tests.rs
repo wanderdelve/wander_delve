@@ -262,3 +262,36 @@ fn no_one_hires_below_the_level_specializations_open() {
     assert_eq!(why, super::hiring::too_low());
     assert!(game.party(1).is_none(), "no party for it");
 }
+
+#[test]
+fn hirelings_leave_when_the_lead_passes_to_someone_too_young_to_hire() {
+    let young = || wanderdelve_protocol::rails::Character {
+        level: wanderdelve_rules::combat::SPEC_LEVEL - 1,
+        ..hirer(3, "Cal")
+    };
+    // Passed on by the leader.
+    let (mut game, mut a, _b) = two();
+    let (_, mut c) = enter(&mut game, young());
+    game.command(1, "/invite Cal");
+    game.command(3, "/accept");
+    game.hire_from(1, &tavern(), 0).unwrap();
+    let name = game.party(1).unwrap().hirelings[0].entry.name.clone();
+    a.heard();
+    c.heard();
+    game.command(1, "/promote Cal");
+    assert!(game.party(3).unwrap().hirelings.is_empty());
+    assert!(game.combat.state.taverns.hired.is_empty(), "none kept");
+    assert!(logs(&mut c).contains(&format!("status: {name} leaves the party.")));
+
+    // Passed on as the leader goes.
+    let (mut game, _a, _b) = two();
+    let (_, _c) = enter(&mut game, young());
+    game.command(1, "/invite Cal");
+    game.command(3, "/accept");
+    game.hire_from(1, &tavern(), 0).unwrap();
+    game.remove(1);
+    let pt = game.party(3).expect("Cal's party");
+    assert_eq!(pt.leader, 3);
+    assert!(pt.hirelings.is_empty());
+    assert!(game.combat.state.taverns.hired.is_empty(), "none kept");
+}

@@ -357,6 +357,7 @@ impl Game {
         for o in self.online(&pt) {
             self.answer(o, "status", &format!("{} leads the party now.", m.1));
         }
+        self.leave_young_leader(n);
         self.keep_hired(n);
         self.parties_changed(n);
         self.tell_party(n);
@@ -466,6 +467,10 @@ impl Game {
             }
             for o in &online {
                 self.answer(*o, "status", &format!("{name} leads the party now."));
+            }
+            if self.leave_young_leader(n) {
+                // It may be a party of one player now.
+                return self.settle_party(n);
             }
         }
         self.keep_hired(n);

@@ -246,6 +246,29 @@ impl Game {
         Ok(())
     }
 
+    /// Lets party `n`'s hirelings go when its leader is below SPEC_LEVEL, as one is when the lead
+    /// passes to them, saying whether any went.
+    pub(super) fn leave_young_leader(&mut self, n: i64) -> bool {
+        let Some(pt) = self.combat.state.parties.list.get(&n).cloned() else {
+            return false;
+        };
+        let level = self.player(pt.leader).map_or(0, |p| p.level);
+        if pt.hirelings.is_empty() || level >= SPEC_LEVEL {
+            return false;
+        }
+        for h in &pt.hirelings {
+            for o in self.online(&pt) {
+                self.answer(o, "status", &format!("{} leaves the party.", h.entry.name));
+            }
+            self.combat.state.parties.looks.remove(&h.id);
+            self.combat.state.parties.of.remove(&h.id);
+        }
+        if let Some(pt) = self.combat.state.parties.list.get_mut(&n) {
+            pt.hirelings.clear();
+        }
+        true
+    }
+
     /// Sends each hireling's party frame to its party, when it's changed or the party has, as
     /// the game ticks.
     pub(super) fn tell_hirelings(&mut self) {
