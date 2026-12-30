@@ -161,6 +161,42 @@ fn a_healer_heals_the_lowest() {
 }
 
 #[test]
+fn a_waiting_healer_with_a_tank_waits_till_the_fight_is_on_it_unless_the_tank_is_in_danger() {
+    let (mut f, mut s, mut c) = pack(json!({"role": "healer", "heal_waits": true}));
+    f.tanks = vec![2];
+    s.me.as_mut().unwrap().health = 60.0;
+    s.others.get_mut(&2).unwrap().health = 70.0;
+    // -3 is on the healer, not the tank.
+    assert!(
+        uses(acts(&mut f, &mut s, &mut c, 1.0)).is_empty(),
+        "healed before the tank held"
+    );
+    s.others.get_mut(&2).unwrap().health = 40.0;
+    f.wait_till = 0.0;
+    assert_eq!(
+        uses(acts(&mut f, &mut s, &mut c, 2.0)),
+        ["mend"],
+        "left its tank in danger"
+    );
+
+    s.others.get_mut(&2).unwrap().health = 70.0;
+    for id in [-1, -2, -3] {
+        s.aggro.insert(id, 2);
+    }
+    f.wait_till = 0.0;
+    assert!(
+        uses(acts(&mut f, &mut s, &mut c, 3.0)).is_empty(),
+        "the tank's only just got them"
+    );
+    f.wait_till = 0.0;
+    assert_eq!(
+        uses(acts(&mut f, &mut s, &mut c, 5.0)),
+        ["mend"],
+        "the tank holds them now"
+    );
+}
+
+#[test]
 fn a_healer_walks_to_whoever_it_cant_reach() {
     let (mut f, mut s, mut c) = pack(json!({"role": "healer"}));
     let tank = s.others.get_mut(&2).unwrap();

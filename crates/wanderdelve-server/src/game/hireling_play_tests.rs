@@ -112,3 +112,26 @@ fn with_no_marks_a_damage_hireling_fights_nothing() {
         assert!(!hit(game, *g, wren), "it picks nothing itself");
     }
 }
+
+#[test]
+fn the_partys_tanks_are_whoever_plays_a_tanks_specialization_players_and_hirelings_both() {
+    let (mut cellar, clock, wren, _goblins) = party();
+    let game = &mut cellar.game;
+    let warden = hire(game, 1, 0, "Holt Ashby");
+    run(game, &clock, 1.0);
+    let now = game.time();
+    game.combat
+        .set_level(1, wanderdelve_rules::combat::SPEC_LEVEL, now);
+    let build = wanderdelve_rules::combat::Build {
+        specialization: "ward".into(),
+        ..Default::default()
+    };
+    game.choose_build(1, build);
+    run(game, &clock, 0.2);
+    let tanks = game
+        .bodies
+        .get_mut(&wren)
+        .and_then(|b| b.runner.strategy.hireling())
+        .map(|h| h.fight.tanks.clone());
+    assert_eq!(tanks, Some(vec![1, warden]));
+}

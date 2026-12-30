@@ -75,6 +75,10 @@ pub struct Fight {
     pub role: String,
     pub heal_allies: f64,
     pub threat_wait: f64,
+    /// Whether a healer waits for its tank to hold what's to be fought before it heals.
+    pub heal_waits: bool,
+    /// A healer waiting on its tank heals the tank at once under this share of its health.
+    pub tank_danger: f64,
     pub cc: bool,
     pub tanks: Vec<i64>,
     pub marked: Vec<i64>,
@@ -163,6 +167,8 @@ impl Fight {
             role: String::new(),
             heal_allies: 0.0,
             threat_wait: 0.0,
+            heal_waits: false,
+            tank_danger: 0.0,
             cc: false,
             tanks: Vec::new(),
             marked: Vec::new(),

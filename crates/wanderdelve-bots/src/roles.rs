@@ -7,7 +7,9 @@
 //!
 //! Roles: a "tank" goes for whatever's loose on someone else, taunting it, then what's on it, and
 //! only then pulls something fresh; a "healer" heals whoever's lowest, itself included, under
-//! heal_allies_below, saving its mana for worse when it's short, and fights nothing; "damage"
+//! heal_allies_below, saving its mana for worse when it's short, and fights nothing, and with
+//! heal_waits and a tank it waits as damage does till what it's to fight is held, healing only a
+//! tank under tank_danger_below meanwhile; "damage"
 //! fights what a tank is holding, waiting threat_wait seconds after it's on the tank, and leaves
 //! one that turns on it till it's back; with the "focus" pick, only the next in the set order,
 //! waiting for the tank to hold it.
@@ -28,6 +30,8 @@ const SAVE_MANA_BELOW: f64 = 0.3;
 const SAVED_FOR: f64 = 0.5;
 /// Seconds damage waits after a mob's on the tank.
 const THREAT_WAIT: f64 = 1.5;
+/// A healer waiting on the tank heals it at once under this share of its health.
+const TANK_DANGER_BELOW: f64 = 0.5;
 
 impl Fight {
     /// Reads a fight bot's group settings.
@@ -46,6 +50,8 @@ impl Fight {
         self.cc = flag(config, "cc", false)?;
         self.heal_allies = number(config, "heal_allies_below", HEAL_ALLIES_BELOW)?;
         self.threat_wait = number(config, "threat_wait", THREAT_WAIT)?;
+        self.heal_waits = flag(config, "heal_waits", false)?;
+        self.tank_danger = number(config, "tank_danger_below", TANK_DANGER_BELOW)?;
         Ok(())
     }
 
@@ -145,6 +151,31 @@ impl Fight {
         *self.held.entry(id).or_insert(now)
     }
 
+    /// Whether everything the bot's to fight nearby has been on a tank for threat_wait, so a
+    /// healer's heals won't pull it off: so with no tank, nothing to fight, or no heal_waits.
+    fn tank_holds(&mut self, s: &State, c: &Controls, now: f64) -> bool {
+        if !self.heal_waits || self.tanks.is_empty() {
+            return true;
+        }
+        let near: Vec<i64> = s
+            .others
+            .values()
+            .filter(|o| self.fights(o) && distance(c.at, o.at) <= self.notice)
+            .map(|o| o.id)
+            .collect();
+        let mut holds = true;
+        for id in near {
+            let on = s.aggro.get(&id).copied().unwrap_or(0);
+            if !self.tanks.contains(&on) {
+                self.held.remove(&id);
+                holds = false;
+            } else if now < self.held_since(id, now) + self.threat_wait {
+                holds = false;
+            }
+        }
+        holds
+    }
+
     /// Whether the bot should stop fighting its target: damage that the target's turned on,
     /// while there's a tank to take it back, or a tank whose target's on it while something's
     /// loose.
@@ -202,10 +233,14 @@ impl Fight {
             below = below.min(SAVED_FOR);
         }
         let ratio = |o: &Character| o.health / o.max_health;
+        let holds = self.tank_holds(s, c, now);
         let mut low: Option<&Character> = None;
         let mut hurt = Vec::new();
         for o in std::iter::once(&me).chain(allies(s)) {
             if o.dead || o.max_health <= 0.0 || ratio(o) >= below {
+                continue;
+            }
+            if !holds && !(self.tanks.contains(&o.id) && ratio(o) < self.tank_danger) {
                 continue;
             }
             hurt.push(format!("hurt {}", o.id));
