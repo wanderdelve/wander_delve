@@ -1349,14 +1349,14 @@ fn what_a_trapping_puts_on_and_the_eyes_are_parts_of_their_own() {
     };
     let plain = parts(json!({"body": "humanoid"}));
     assert!(plain.contains("eyes"), "{plain:?}");
-    let worn = parts(json!({"body": "humanoid", "trappings": ["cowl", "ritual-knife", "face-seams"]}));
-    for t in ["cowl", "ritual-knife", "face-seams"] {
+    let worn = parts(json!({"body": "humanoid", "trappings": ["cowl", "ritual-knife", "face-eyes"]}));
+    for t in ["cowl", "ritual-knife", "face-eyes"] {
         assert!(worn.contains(t), "{t} in {worn:?}");
     }
     // Nothing else changes which parts there are.
     let rest: std::collections::BTreeSet<String> = worn
         .into_iter()
-        .filter(|p| !["cowl", "ritual-knife", "face-seams"].contains(&p.as_str()))
+        .filter(|p| !["cowl", "ritual-knife", "face-eyes"].contains(&p.as_str()))
         .collect();
     assert_eq!(rest, plain);
 }

@@ -2564,56 +2564,6 @@ fn head_parts(b: &mut Build, shape: &Shape, look: &Look, j: &Joints, helm: Optio
             wrong_eye(b, a * h, y * h, r * h);
         }
     }
-    if marked(b, "face-cracks") {
-        // The skin split, dark red light in the cracks.
-        for (a, z) in [
-            ((0.05f32, 0.42f32), (0.12, 0.1)),
-            ((0.12, 0.1), (0.3, -0.12)),
-            ((0.12, 0.1), (-0.06, -0.08)),
-            ((-0.3, 0.25), (-0.18, -0.02)),
-            ((-0.06, -0.08), (-0.02, -0.38)),
-        ] {
-            line(
-                b,
-                (a.0 * h, a.1 * h),
-                (z.0 * h, z.1 * h),
-                h * 0.014,
-                cult::GLOW,
-                true,
-            );
-        }
-    }
-    if marked(b, "face-seams") {
-        // Sewn back together from pieces, seams stitched across in dark red thread.
-        for (a, z) in [
-            ((-0.36f32, 0.12f32), (0.36, 0.16)),
-            ((0.08, 0.42), (-0.06, -0.42)),
-        ] {
-            line(
-                b,
-                (a.0 * h, a.1 * h),
-                (z.0 * h, z.1 * h),
-                h * 0.01,
-                shade(skin, 0.55),
-                false,
-            );
-            let n = 7;
-            for k in 0..=n {
-                let f = k as f32 / n as f32;
-                let (px, py) = (a.0 + (z.0 - a.0) * f, a.1 + (z.1 - a.1) * f);
-                let (dx, dy) = (-(z.1 - a.1), z.0 - a.0);
-                let l = dx.hypot(dy) / 0.035;
-                line(
-                    b,
-                    ((px - dx / l) * h, (py - dy / l) * h),
-                    ((px + dx / l) * h, (py + dy / l) * h),
-                    h * 0.008,
-                    cult::THREAD,
-                    false,
-                );
-            }
-        }
-    }
     if marked(b, "carved-eye") {
         // An open eye cut into the brow, glowing in the cuts.
         let (cy, r) = (h * 0.27, h * 0.12);
