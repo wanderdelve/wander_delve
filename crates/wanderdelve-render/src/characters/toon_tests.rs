@@ -4,8 +4,7 @@ use super::body::BodyMesh;
 use super::look::Look;
 use super::mesh::Paint;
 use super::toon::{
-    MAN, REGIONS, WOMAN, colored, is_person, person_mesh, person_paints, person_regions, shape_of,
-    skeleton_of,
+    MAN, REGIONS, WOMAN, colored, person_mesh, person_paints, person_regions, shape_of, skeleton_of,
 };
 
 fn look(v: serde_json::Value) -> Look {
@@ -120,13 +119,6 @@ fn hair_is_its_own_part_and_bald_has_none() {
     for style in ["long", "ponytail", "bun", "bob"] {
         assert!(hair_corners(style) > short, "{style}");
     }
-}
-
-#[test]
-fn people_are_people_and_creatures_are_not() {
-    assert!(is_person(&look(json!({}))));
-    assert!(is_person(&look(json!({"body": "core:humanoid"}))));
-    assert!(!is_person(&look(json!({"body": "orc"}))));
 }
 
 /// A look wearing `kind` in every slot, or in `slots`.
@@ -454,37 +446,6 @@ fn a_monster_has_glowing_slit_eyes_and_a_smaller_head_and_a_person_neither() {
     assert!(monster.glows.iter().any(|g| *g));
     assert_eq!(monster.glows.len(), monster.positions.len() / 3);
     assert!(shape_of(&look(creature(json!({})))).head < shape_of(&look(json!({}))).head);
-}
-
-#[test]
-fn a_creatures_plain_eyes_glare_and_its_head_is_a_persons_with_the_head_slider_past_its_low_end() {
-    use super::toon::{eye_style_of, head_slider};
-    assert_eq!(eye_style_of(&look(json!({}))), "ring");
-    assert_eq!(eye_style_of(&look(creature(json!({})))), "glare");
-    assert_eq!(
-        eye_style_of(&look(creature(json!({"eyeStyle": "beady"})))),
-        "beady"
-    );
-    assert!((head_slider(&look(json!({"head": 0.3}))) - 0.3).abs() < 1e-6);
-    // A creature's head is 0.84 of a person's; the slider's low end gives 0.88.
-    let want = 0.5 - 0.16 / 0.12 * 0.5;
-    assert!((head_slider(&look(creature(json!({})))) - want).abs() < 1e-4);
-    // A young head's twice the size, so it's pulled twice as far.
-    let young = 0.5 - 2.0 * 0.16 / 0.12 * 0.5;
-    assert!((head_slider(&look(creature(json!({"young": true})))) - young).abs() < 1e-4);
-    assert_eq!(head_slider(&look(json!({"young": true}))), 0.5);
-    // Even a creature's biggest head, 1.12 of its own, is smaller than a person's plain one.
-    let want = 0.5 - (1.0 - 1.12 * 0.84) / 0.12 * 0.5;
-    assert!((head_slider(&look(creature(json!({"head": 1.0})))) - want).abs() < 1e-4);
-}
-
-#[test]
-fn a_creature_with_a_bust_is_built_on_a_womans_body() {
-    use super::toon::body_type_of;
-    assert_eq!(body_type_of(&look(creature(json!({"bust": 0.3})))), "female");
-    assert_eq!(body_type_of(&look(creature(json!({})))), "male");
-    assert_eq!(body_type_of(&look(json!({"bust": 0.3}))), "male");
-    assert_eq!(body_type_of(&look(json!({"bodyType": "andro"}))), "andro");
 }
 
 #[test]

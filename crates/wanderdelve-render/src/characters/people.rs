@@ -23,10 +23,11 @@ use serde_json::{Map, Value, json};
 
 use super::bodies::Bodies;
 use super::clips::Baked;
-use super::export::{Choice, HEIGHTS, armor_choices, choices, export_person_with, export_weapon};
+use super::export::{Choice, armor_choices, choices, export_person_with, export_weapon};
 use super::gltf::{Model, Part};
 use super::look::{self, Look};
 use super::paint::Painter;
+use super::rules::HEIGHTS;
 use super::source::{Coloration, LICENSE, METERS, gltf};
 
 /// The body types, by the names the files have and the names looks have for them.

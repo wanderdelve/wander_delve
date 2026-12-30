@@ -4,29 +4,29 @@
 use super::math::{V3, cross, dot, mul};
 
 /// A turn, as x, y, z and w.
-pub(super) type Quat = [f64; 4];
+pub type Quat = [f64; 4];
 
 /// No turn.
-pub(super) const IDENTITY: Quat = [0.0, 0.0, 0.0, 1.0];
+pub const IDENTITY: Quat = [0.0, 0.0, 0.0, 1.0];
 
 /// `v`'s length, as Vector3.length works it out.
-pub(super) fn length(v: V3) -> f64 {
+pub fn length(v: V3) -> f64 {
     (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()
 }
 
 /// `v` made a unit long, as Vector3.normalize does it.
-pub(super) fn unit(v: V3) -> V3 {
+pub fn unit(v: V3) -> V3 {
     let l = length(v);
     mul(v, 1.0 / if l == 0.0 { 1.0 } else { l })
 }
 
 /// `a + b * k`, as Vector3.addScaledVector does it.
-pub(super) fn add_scaled(a: V3, b: V3, k: f64) -> V3 {
+pub fn add_scaled(a: V3, b: V3, k: f64) -> V3 {
     [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
 }
 
 /// `v` turned by `q`, as Vector3.applyQuaternion does it.
-pub(super) fn rotate(v: V3, q: Quat) -> V3 {
+pub fn rotate(v: V3, q: Quat) -> V3 {
     let [qx, qy, qz, qw] = q;
     let tx = 2.0 * (qy * v[2] - qz * v[1]);
     let ty = 2.0 * (qz * v[0] - qx * v[2]);
@@ -39,7 +39,7 @@ pub(super) fn rotate(v: V3, q: Quat) -> V3 {
 }
 
 /// `a` then `b`, as Quaternion.multiplyQuaternions does it.
-pub(super) fn qmul(a: Quat, b: Quat) -> Quat {
+pub fn qmul(a: Quat, b: Quat) -> Quat {
     let [ax, ay, az, aw] = a;
     let [bx, by, bz, bw] = b;
     [
@@ -51,12 +51,12 @@ pub(super) fn qmul(a: Quat, b: Quat) -> Quat {
 }
 
 /// The turn undone, as Quaternion.invert does it.
-pub(super) fn invert(q: Quat) -> Quat {
+pub fn invert(q: Quat) -> Quat {
     [-q[0], -q[1], -q[2], q[3]]
 }
 
 /// `q` made a unit long, as Quaternion.normalize does it.
-pub(super) fn qnormalize(q: Quat) -> Quat {
+pub fn qnormalize(q: Quat) -> Quat {
     let l = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt();
     if l == 0.0 {
         IDENTITY
@@ -67,14 +67,14 @@ pub(super) fn qnormalize(q: Quat) -> Quat {
 }
 
 /// A turn of `angle` about `axis`, as Quaternion.setFromAxisAngle makes it.
-pub(super) fn axis_angle(axis: V3, angle: f64) -> Quat {
+pub fn axis_angle(axis: V3, angle: f64) -> Quat {
     let s = (angle / 2.0).sin();
     [axis[0] * s, axis[1] * s, axis[2] * s, (angle / 2.0).cos()]
 }
 
 /// The turn from unit vector `from` to unit vector `to`, as Quaternion.setFromUnitVectors makes
 /// it.
-pub(super) fn unit_vectors(from: V3, to: V3) -> Quat {
+pub fn unit_vectors(from: V3, to: V3) -> Quat {
     let r = dot(from, to) + 1.0;
     let q = if r < 1e-8 {
         if from[0].abs() > from[2].abs() {
@@ -95,7 +95,7 @@ pub(super) fn unit_vectors(from: V3, to: V3) -> Quat {
 
 /// The turn taking the axes to `x`, `y` and `z`, as Quaternion.setFromRotationMatrix makes it
 /// from Matrix4.makeBasis.
-pub(super) fn basis(x: V3, y: V3, z: V3) -> Quat {
+pub fn basis(x: V3, y: V3, z: V3) -> Quat {
     let (m11, m12, m13) = (x[0], y[0], z[0]);
     let (m21, m22, m23) = (x[1], y[1], z[1]);
     let (m31, m32, m33) = (x[2], y[2], z[2]);
@@ -116,7 +116,7 @@ pub(super) fn basis(x: V3, y: V3, z: V3) -> Quat {
 }
 
 /// A turn whose +y points along `dir` and +z toward `front`.
-pub(super) fn frame(dir: V3, front: V3) -> Quat {
+pub fn frame(dir: V3, front: V3) -> Quat {
     let y = unit(dir);
     let z = unit(add_scaled(front, y, -dot(front, y)));
     let x = cross(y, z);
@@ -124,7 +124,7 @@ pub(super) fn frame(dir: V3, front: V3) -> Quat {
 }
 
 /// Spherical interpolation from `a` to `b` by `t`, as three.js's Quaternion.slerp does it.
-pub(super) fn slerp(a: Quat, b: Quat, t: f64) -> Quat {
+pub fn slerp(a: Quat, b: Quat, t: f64) -> Quat {
     if a == b {
         return a;
     }
@@ -153,7 +153,7 @@ pub(super) fn slerp(a: Quat, b: Quat, t: f64) -> Quat {
 }
 
 /// A turn by Euler angles about x, then y, then z, as three.js's Quaternion.setFromEuler makes it.
-pub(super) fn euler_xyz([x, y, z]: [f64; 3]) -> Quat {
+pub fn euler_xyz([x, y, z]: [f64; 3]) -> Quat {
     let (c1, c2, c3) = ((x / 2.0).cos(), (y / 2.0).cos(), (z / 2.0).cos());
     let (s1, s2, s3) = ((x / 2.0).sin(), (y / 2.0).sin(), (z / 2.0).sin());
     [

@@ -436,7 +436,7 @@ fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64, seed: u32) -
         let model = super::people::BODY_TYPES
             .iter()
             .filter(|_| !apart)
-            .find(|(_, t)| *t == super::toon::body_type_of(&look))
+            .find(|(_, t)| *t == super::rules::body_type_of(&look))
             .and_then(|(name, _)| kit.models.get(&format!("person-{name}")))
             .filter(|m| offers_all(m, &colored));
         let body = match model {
@@ -710,7 +710,7 @@ fn offers_all(model: &super::gltf::Model, look: &Look) -> bool {
             .flatten()
             .any(|o| o["key"] == key && o["value"] == value)
     };
-    let eyes = super::toon::eye_style_of(look);
+    let eyes = super::rules::eye_style_of(look);
     // A trapping that shapes the body is a slider, and its option only what else it puts on.
     let shapes = |t: &str| model.extras["sliders"].get(t).is_some();
     // Each feature the look has other than the plain one, as an option of the model's.

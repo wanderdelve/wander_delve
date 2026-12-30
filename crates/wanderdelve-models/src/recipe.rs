@@ -18,7 +18,6 @@ use std::sync::LazyLock;
 use serde_json::{Map, Value, json};
 
 use super::bodies::Bodies;
-use super::frames::native_height;
 use super::look::{
     ARMOR_SLOTS, ARMOR_STYLES, ARMOR_TYPES, BEARD, BODY_TYPES, CREST, CULT_TRAPPINGS, EARS, EXPRESSIONS,
     EYE_STYLES, FACE, FLESH, GAIT, GOBLIN_TRAPPINGS, HAIR, HANDS, HORNS, JEWELRY, LIPS, LOWER, LOWER_ARMS,
@@ -218,11 +217,16 @@ fn is_color(v: &Value) -> bool {
     v.as_str().is_some_and(is_hex)
 }
 
+/// How tall a creature's look stands at height 1, in feet, where it's on a frame of its own.
+pub type NativeHeight<'a> = &'a dyn Fn(&Look, &Bodies) -> Option<f64>;
+
 /// A look with every choice made, as JSON: the recipe's settings over its body's and the
-/// defaults, ranges and lists picked from by `random` (returning 0 to 1).
+/// defaults, ranges and lists picked from by `random` (returning 0 to 1), a creature sized by
+/// `native_height`.
 pub fn resolve_recipe_value(
     own: &Value,
     bodies: &Bodies,
+    native_height: NativeHeight,
     random: &mut dyn FnMut() -> f64,
 ) -> Map<String, Value> {
     let empty = Map::new();
@@ -632,7 +636,7 @@ fn pick(value: &Value, key: Option<&str>, lean: Option<&str>, random: &mut dyn F
 }
 
 /// Whether a value counts as true in JavaScript.
-pub(super) fn is_truthy(v: &Value) -> bool {
+pub fn is_truthy(v: &Value) -> bool {
     match v {
         Value::Null => false,
         Value::Bool(b) => *b,
@@ -643,6 +647,16 @@ pub(super) fn is_truthy(v: &Value) -> bool {
 }
 
 /// A look with every choice made (resolve_recipe_value), as a Look.
-pub fn resolve_recipe(own: &Value, bodies: &Bodies, random: &mut dyn FnMut() -> f64) -> Look {
-    Look::from_value(&Value::Object(resolve_recipe_value(own, bodies, random)))
+pub fn resolve_recipe(
+    own: &Value,
+    bodies: &Bodies,
+    native_height: NativeHeight,
+    random: &mut dyn FnMut() -> f64,
+) -> Look {
+    Look::from_value(&Value::Object(resolve_recipe_value(
+        own,
+        bodies,
+        native_height,
+        random,
+    )))
 }

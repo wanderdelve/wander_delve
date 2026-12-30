@@ -9,12 +9,12 @@ use serde_json::Value;
 
 use super::bodies::Bodies;
 use super::body::{BodyMesh, Bone};
-use super::export::slider;
 use super::gltf::Model;
 use super::look::Look;
 use super::math::{V3, hash_at, js_min, middle};
 use super::mesh::{Paint, Wear, dent, worn};
 use super::paint::{Painter, ShaderMark, lifted};
+use super::rules::slider;
 
 /// Whether `look` picks option `key` `value`.
 pub fn picks(look: &Look, key: &str, value: &str) -> bool {
@@ -38,7 +38,7 @@ pub fn picks(look: &Look, key: &str, value: &str) -> bool {
         "wings" => is(&look.wings),
         "flesh" => is(&look.flesh),
         "hands" => is(&look.hands),
-        "eyeStyle" => is(super::toon::eye_style_of(look)),
+        "eyeStyle" => is(super::rules::eye_style_of(look)),
         "lowerArms" => is(&look.lower_arms),
         "lower" => is(&look.lower),
         "face" => look.face.iter().any(|f| is(f)),
@@ -237,7 +237,7 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
             let v = if name == "height" {
                 slider(look, name)
             } else if name == "head" && x.get("person").is_some() {
-                super::toon::head_slider(look)
+                super::rules::head_slider(look)
             } else {
                 slider(look, name).clamp(0.0, 1.0)
             };

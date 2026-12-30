@@ -5,35 +5,50 @@
 //! frame (`frames`) instead.
 
 pub mod armor;
-pub mod assemble;
-pub mod bodies;
 pub mod body;
 pub mod cast;
-pub mod clips;
 pub mod export;
 pub mod extras;
 pub mod figures;
 pub mod frames;
-pub mod gltf;
 pub mod head;
 pub mod import;
-pub mod look;
-pub mod math;
-pub mod mesh;
-pub mod paint;
 pub mod people;
-pub mod posed;
-mod quat;
-pub mod recipe;
 pub mod source;
 pub mod toon;
-pub mod vary;
 pub mod weapons;
+
+pub use wanderdelve_models::{
+    assemble, bodies, clips, gltf, look, math, mesh, paint, posed, quat, rules, vary,
+};
 
 pub use bodies::{Bodies, BodyDef};
 pub use body::{BodyMesh, Bone, body_mesh, skeleton};
 pub use look::Look;
 pub use recipe::{resolve_recipe, resolve_recipe_value};
+
+/// Looks resolved from recipes, a creature on a frame sized by the frame's builder.
+pub mod recipe {
+    pub use wanderdelve_models::recipe::*;
+
+    use serde_json::{Map, Value};
+
+    use super::{Bodies, Look};
+
+    /// A look with every choice made, as JSON (the models' `resolve_recipe_value`).
+    pub fn resolve_recipe_value(
+        own: &Value,
+        bodies: &Bodies,
+        random: &mut dyn FnMut() -> f64,
+    ) -> Map<String, Value> {
+        wanderdelve_models::recipe::resolve_recipe_value(own, bodies, &super::frames::native_height, random)
+    }
+
+    /// A look with every choice made, as a Look (the models' `resolve_recipe`).
+    pub fn resolve_recipe(own: &Value, bodies: &Bodies, random: &mut dyn FnMut() -> f64) -> Look {
+        wanderdelve_models::recipe::resolve_recipe(own, bodies, &super::frames::native_height, random)
+    }
+}
 
 #[cfg(test)]
 mod assemble_tests;
@@ -48,11 +63,7 @@ mod export_tests;
 #[cfg(test)]
 mod figures_tests;
 #[cfg(test)]
-mod gltf_tests;
-#[cfg(test)]
 mod import_tests;
-#[cfg(test)]
-mod paint_tests;
 #[cfg(test)]
 mod people_tests;
 #[cfg(test)]

@@ -39,6 +39,7 @@ use super::frames;
 use super::gltf::{Model, Part, Sampled};
 use super::look::{self, Look};
 use super::mesh::{Paint, Wear};
+use super::rules::{HEIGHTS, slider};
 
 /// The sliders, by their name in a look, each a morph target at either end.
 pub const SLIDERS: [&str; 18] = [
@@ -65,38 +66,6 @@ pub const SLIDERS: [&str; 18] = [
 /// What shapes a person's whole body, which a person's model has as sliders of the same name, so
 /// what's worn isn't held again for each: the trappings `muscle` and `fat`, and being young.
 pub const BODY_SHAPES: [&str; 3] = ["muscle", "fat", "young"];
-
-/// The heights a person's model reaches at either end of its `height` slider, in feet.
-pub const HEIGHTS: [f64; 2] = [2.5, 7.5];
-
-/// A look's setting of slider `name`, one of SLIDERS or a person's `height`, 0 to 1.
-pub fn slider(look: &Look, name: &str) -> f64 {
-    match name {
-        "height" => (look.height - HEIGHTS[0]) / (HEIGHTS[1] - HEIGHTS[0]),
-        "build" => look.build,
-        "limbs" => look.limbs,
-        "shoulders" => look.shoulders,
-        "waist" => look.waist,
-        "hips" => look.hips,
-        "jaw" => look.jaw,
-        "arms" => look.arms,
-        "legs" => look.legs,
-        "head" => look.head,
-        "faceLength" => look.face_length,
-        "chin" => look.chin,
-        "eyeSize" => look.eye_size,
-        "feet" => look.feet,
-        "hornThickness" => look.horn_thickness,
-        "snout" => look.snout,
-        "brow" => look.brow,
-        "bust" => look.bust,
-        "rear" => look.rear,
-        "muscle" => look.muscle,
-        "fat" => look.fat,
-        "young" => f64::from(u8::from(look.young)),
-        _ => 0.5,
-    }
-}
 
 /// An option: its key, its value, and what it sets in a look.
 #[derive(Debug, Clone, PartialEq)]

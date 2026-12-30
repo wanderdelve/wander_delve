@@ -164,7 +164,7 @@ fn slow_swing(name: &str) -> Option<(f64, f64)> {
 /// How a bone moves through a clip: turns, the pelvis's place, or how far it's stretched each way,
 /// at each of the clip's times.
 #[derive(Debug, Clone)]
-pub(super) enum Track {
+pub enum Track {
     Turn(Vec<[f32; 4]>),
     Place(Vec<[f32; 3]>),
     Stretch(Vec<[f32; 3]>),
@@ -179,8 +179,8 @@ pub struct Clip {
     pub speed: f64,
     /// When, for a clip that breathes fire or the like, the breath starts and stops, in seconds.
     pub breath: Option<[f64; 2]>,
-    pub(super) times: Vec<f32>,
-    pub(super) tracks: Vec<(usize, Track)>,
+    pub times: Vec<f32>,
+    pub tracks: Vec<(usize, Track)>,
 }
 
 /// A character's skeleton as its clips pose it: its bones, where each rests against its parent,
@@ -311,11 +311,11 @@ impl Rig {
     }
 
     /// Where a bone rests against its parent.
-    pub(super) fn offset(&self, i: usize) -> DVec3 {
+    pub fn offset(&self, i: usize) -> DVec3 {
         self.offsets[i]
     }
 
-    pub(super) fn index(&self, name: &str) -> Option<usize> {
+    pub fn index(&self, name: &str) -> Option<usize> {
         self.bones.iter().position(|b| b.name == name)
     }
 
