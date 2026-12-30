@@ -9,6 +9,11 @@ use crate::testing::fields;
 /// A World with a zone of levels 4 to 6, "vale", a thousand feet square, the professions
 /// herbalism, skinning, fishing and brewing, and the Land records in `land`, each with its kind.
 pub(crate) fn world(land: &[(&str, Value)]) -> (tempfile::TempDir, Editing) {
+    world_with(land, &[])
+}
+
+/// The same, with the items in `items` besides, each by its id in a folder.
+fn world_with(land: &[(&str, Value)], items: &[(&str, Value)]) -> (tempfile::TempDir, Editing) {
     let dir = tempfile::tempdir().unwrap();
     let mut package = Package::new(Manifest::new("hills", "Hills"));
     let mut put = |kind: &str, id: &str, r: Value| {
@@ -33,6 +38,9 @@ pub(crate) fn world(land: &[(&str, Value)]) -> (tempfile::TempDir, Editing) {
         "goods/crate",
         json!({"name": "Crate", "makes": {"item": "goods/still"}}),
     );
+    for (id, item) in items {
+        put("items", id, item.clone());
+    }
     let wolf = json!({"name": "Wolf", "skinnable": true,
         "loot": {"items": [{"item": "goods/fang", "chance": 0.5}]}});
     put("creatures", "wolf", wolf);
@@ -171,6 +179,13 @@ fn a_recipe_works_when_everything_it_uses_comes_from_somewhere() {
         spare.left.as_deref(),
         Some("only if needed, and something else gives Brew")
     );
+}
+
+#[test]
+fn an_item_that_teaches_a_recipe_makes_it_learnable() {
+    let scroll = json!({"name": "Scroll", "teaches": "brewing/tonic"});
+    let (_dir, e) = world_with(&[trader(&["vial", "crate"])], &[("goods/scroll", scroll)]);
+    assert!(recipe(&reports(&e), "tonic").learnable);
 }
 
 #[test]

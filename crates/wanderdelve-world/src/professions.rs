@@ -255,6 +255,7 @@ pub(crate) fn read_professions(
         match read_profession(source, id, changes.remove(id)) {
             Ok(mut p) if collection_id(name) => {
                 p.id = name.clone();
+                p.teach_as_named(id);
                 out.insert(name.clone(), p);
             }
             Ok(_) => tracing::warn!("worlds: skipping profession {name}: it can't be called that"),
@@ -343,6 +344,17 @@ impl Profession {
     /// Whether it gathers from `from`: node, corpse or water.
     pub fn gathers_from(&self, from: &str) -> bool {
         self.gathers.as_ref().is_some_and(|g| g.from == from)
+    }
+
+    /// Names the recipes its items teach by the profession's name in the World, its id: they come
+    /// named by `was`, the profession as the World lists it.
+    fn teach_as_named(&mut self, was: &str) {
+        let was = format!("{was}/");
+        for it in self.items.iter_mut().flatten() {
+            if let Some(recipe) = it.teaches.strip_prefix(&was) {
+                it.teaches = format!("{}/{recipe}", self.id);
+            }
+        }
     }
 
     /// Leaves out the recipes whose needs and without the world's professions don't fit, and with
@@ -467,6 +479,12 @@ mod tests {
                 .is_some_and(|m| m.item.starts_with("stock-gameplay:tailoring/"))),
             "its own items are named with its package"
         );
+        let teaches: Vec<&str> = t.items.iter().flatten().map(|it| it.teaches.as_str()).collect();
+        assert!(
+            teaches.iter().any(|r| r.starts_with("tailoring/")),
+            "its items teach its recipes as the World names it"
+        );
+        assert!(!teaches.iter().any(|r| r.contains(':')), "{teaches:?}");
         let items = profession_items(&mut ps);
         assert!(!items["stock-gameplay:tailoring"].is_empty());
         assert!(ps["tailoring"].items.is_empty());
