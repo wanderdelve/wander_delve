@@ -2,7 +2,8 @@
 
   python3 -I check.py FOLDER [--zone ZONE]
 
-FOLDER holds quest records (each with a `text`) or dialogue records (each with `lines`). Exits 1
+FOLDER holds quest records (each with a `text`) or dialogue records (each with `lines`). With
+--zone, only quests in that zone are measured, or dialogues spoken by someone placed in it. Exits 1
 when any text is out of bounds.
 """
 import glob
@@ -64,7 +65,35 @@ def faults(kind, text):
     return out
 
 
+def inside(point, outline):
+    """Whether X,Z `point` is inside polygon `outline`."""
+    x, z = point
+    found = False
+    for (x1, z1), (x2, z2) in zip(outline, outline[1:] + outline[:1]):
+        if (z1 > z) != (z2 > z) and x < x1 + (z - z1) * (x2 - x1) / (z2 - z1):
+            found = not found
+    return found
+
+
+def spoken_in(folder, zone):
+    """The dialogues spoken by someone placed in `zone`, on the package's Lands round `folder`."""
+    package = os.path.dirname(os.path.dirname(os.path.abspath(folder)))
+    said = set()
+    for land in glob.glob(os.path.join(package, "lands", "*", "records")):
+        outline = os.path.join(land, "zones", f"{zone}.json")
+        if not os.path.exists(outline):
+            continue
+        points = json.load(open(outline))["points"]
+        for f in glob.glob(os.path.join(land, "spawns", "*.json")):
+            spawn = json.load(open(f))
+            at = spawn.get("at") or []
+            if spawn.get("dialogue") and len(at) == 3 and inside((at[0], at[2]), points):
+                said.add(spawn["dialogue"])
+    return said
+
+
 def texts(folder, zone):
+    spoken = None
     for f in sorted(glob.glob(os.path.join(folder, "*.json"))):
         r = json.load(open(f))
         if "text" in r:
@@ -74,6 +103,10 @@ def texts(folder, zone):
                 if r["text"].get(k):
                     yield f"{r.get('id', os.path.basename(f))} {k}", k, r["text"][k]
         elif "lines" in r:
+            if zone:
+                spoken = spoken_in(folder, zone) if spoken is None else spoken
+                if r.get("id", os.path.basename(f)[:-5]) not in spoken:
+                    continue
             for key, line in r["lines"].items():
                 if line.get("text"):
                     yield f"{r.get('id', os.path.basename(f))} {key}", "line", line["text"]
