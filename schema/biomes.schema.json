@@ -212,6 +212,11 @@
             "minimum": 0
           },
           "description": "a share of full density in each sub-biome, by id; full in one not named"
+        },
+        "stands": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "feet across its stands: each set grows where its own noise is strongest, so like grows with like, mixing at the stands' edges; every set as likely anywhere if left out"
         }
       },
       "additionalProperties": false

@@ -44,6 +44,7 @@ fn kinds(name: &str) -> Vec<String> {
         "spruce" => vec!["spruce-a".into(), "spruce-b".into(), "spruce-c".into()],
         "bush" => vec!["bush".into()],
         "boulder" => vec!["boulder".into()],
+        "birch" => vec!["birch".into()],
         _ => Vec::new(),
     }
 }
@@ -344,4 +345,40 @@ fn a_fill_keeps_clear_of_what_stands_and_isnt_allowed_and_runs_scatters_in_order
     let first = both.iter().position(|p| p.kind == "boulder").expect("boulders");
     assert!(first > 0);
     assert!(both[first..].iter().all(|p| p.kind == "boulder"));
+}
+
+#[test]
+fn a_scatter_with_stands_groups_each_set_with_its_own_kind() {
+    // How often a thing's nearest neighbour is of its own set: about half when the two are mixed
+    // evenly, most of the time in stands.
+    let alike = |stands: Option<f64>| {
+        let s = Scatter {
+            scale: Some([1.0, 1.0]),
+            stands,
+            ..scatter(&["bush", "birch"], 40.0)
+        };
+        let placed = fill(vec![s], Options::default());
+        let d = |p: &Planned, q: &Planned| (p.at[0] - q.at[0]).hypot(p.at[1] - q.at[1]);
+        let same = placed
+            .iter()
+            .filter(|p| {
+                let near = placed
+                    .iter()
+                    .filter(|q| !std::ptr::eq(*p, *q))
+                    .min_by(|a, b| d(p, a).total_cmp(&d(p, b)))
+                    .unwrap();
+                near.kind == p.kind
+            })
+            .count();
+        let birches = placed.iter().filter(|p| p.kind == "birch").count();
+        (
+            same as f64 / placed.len() as f64,
+            birches as f64 / placed.len() as f64,
+        )
+    };
+    let (mixed, _) = alike(None);
+    let (stood, birches) = alike(Some(300.0));
+    assert!(mixed < 0.6, "mixed evenly, {mixed} beside their own kind");
+    assert!(stood > 0.8, "in stands, {stood} beside their own kind");
+    assert!(birches > 0.25 && birches < 0.75, "both grow: {birches} birches");
 }

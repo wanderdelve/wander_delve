@@ -16,14 +16,16 @@
 //! sub-biome id, full for one not named. Scatters run in their biome's order, big trees first, the
 //! first of every biome's, then the second, and so on, so smaller things fill round them. The same
 //! area, biomes and seed give the same layout: each 64 ft chunk draws its own numbers, from the
-//! seed, the biome, the scatter and where the chunk is.
+//! seed, the biome, the scatter and where the chunk is. A scatter with `stands` grows each of its
+//! sets where that set's own fractal noise, `stands` feet across, is strongest, so the kinds stand
+//! together in groves rather than mixed evenly.
 
 use std::collections::{BTreeSet, HashMap};
 
 use serde::Deserialize;
 use wanderdelve_ground::CELL_FT;
 
-use crate::noise::hash2;
+use crate::noise::{fbm, hash2};
 use crate::walking::WALK_DEG;
 
 /// How far round a place its floor, the lowest ground, is looked for.
@@ -64,6 +66,33 @@ pub struct Scatter {
     /// A share of full density by sub-biome id.
     #[serde(default)]
     pub sub_biomes: HashMap<String, f64>,
+    /// Feet across its stands: each set grows where its own noise is strongest, so like grows with
+    /// like, mixing only at the stands' edges. Every set's as likely anywhere if none.
+    pub stands: Option<f64>,
+}
+
+/// How far a set's noise is rolled up or down where it's picked, so stands' edges mix.
+const STAND_MIX: f64 = 0.25;
+
+impl Scatter {
+    /// Which of `count` sets grows at (x, z), `roll` from 0 to 1 drawn for it: one picked evenly,
+    /// or with stands, the one whose noise there, rolled up or down a little, is strongest.
+    fn set_at(&self, count: usize, x: f64, z: f64, salt: i32, roll: f64) -> usize {
+        let even = ((roll * count as f64) as usize).min(count - 1);
+        let Some(across) = self.stands.filter(|s| *s > 0.0 && count > 1) else {
+            return even;
+        };
+        let mut best = (even, f64::NEG_INFINITY);
+        for set in 0..count {
+            let seed = salt.wrapping_add((set as i32 + 1).wrapping_mul(0x2545_f491));
+            let jitter = (hash2(set as i32, 0, seed ^ (roll * 1e6) as i32) - 0.5) * STAND_MIX;
+            let strength = fbm(x, z, seed, across, 2) + jitter;
+            if strength > best.1 {
+                best = (set, strength);
+            }
+        }
+        best.0
+    }
 }
 
 impl Scatter {
@@ -533,7 +562,7 @@ pub fn plan(fill: &Fill<'_>, progress: &mut dyn FnMut(f64)) -> Vec<Planned> {
                         if cell.biome != def.id || take * peak >= scatter.share(&cell) {
                             continue;
                         }
-                        let kinds = &sets[(pick_set * sets.len() as f64) as usize];
+                        let kinds = &sets[scatter.set_at(sets.len(), x, z, salt, pick_set)];
                         let kind = &kinds[(pick_kind * kinds.len() as f64) as usize];
                         let scale = s0 + (s1 - s0) * size;
                         let reach = (fill.reach)(kind, x, z, scale);
