@@ -56,6 +56,21 @@ fn tattoos_and_angular_bands_are_the_last_stripe_styles() {
 }
 
 #[test]
+fn seams_and_cracks_are_lines_the_shader_draws_round_pieces_of_skin() {
+    let p = painter(
+        json!({"skin": {"color": "skin", "marks": [
+            {"kind": "seams", "color": "thread", "width": 0.01, "gap": 0.09},
+            {"kind": "cracks", "color": "glow", "width": 0.01, "gap": 0.04, "break": 0.3},
+        ]}}),
+        json!({}),
+    );
+    let marks = p.shader_marks_of("skin");
+    assert_eq!((marks[0].style, marks[1].style), (15, 16));
+    assert!((marks[0].scale - 0.1).abs() < 1e-9 && (marks[0].a - 0.1).abs() < 1e-9);
+    assert!((marks[1].a - 0.2).abs() < 1e-9 && (marks[1].b - 0.3).abs() < 1e-9);
+}
+
+#[test]
 fn a_tattoos_often_says_how_many_units_wear_it_all_over() {
     let a = |mark: serde_json::Value| {
         let p = painter(json!({"skin": {"color": "skin", "marks": [mark]}}), json!({}));

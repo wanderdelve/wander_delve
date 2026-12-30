@@ -382,13 +382,16 @@ pub const STRIPE_STYLES: [&str; 7] = [
     "tiger", "mackerel", "bands", "brindle", "dorsal", "angular", "tattoo",
 ];
 
-/// A mark's style's number for the shader: spots 1-4, patches 5-7, stripes 8-14. None for a
+/// A mark's style's number for the shader: spots 1-4, patches 5-7, stripes 8-14, seams 15 and
+/// cracks 16. None for a
 /// mark the shader doesn't draw.
 fn shader_kind(mark: &Value) -> Option<u32> {
     let (styles, first): (&[&str], u32) = match mark.get("kind").and_then(Value::as_str)? {
         "spots" => (&SPOT_STYLES, 1),
         "patches" => (&PATCH_STYLES, 5),
         "stripes" => (&STRIPE_STYLES, 8),
+        "seams" => return Some(15),
+        "cracks" => return Some(16),
         _ => return None,
     };
     let style = mark.get("style").and_then(Value::as_str).unwrap_or(styles[0]);
@@ -484,6 +487,9 @@ const MARK_RANGE: f64 = 32.0;
 ///   `break` of each broken off.
 /// - tattoos also take `often`, the share of units that wear one all over (the rest wear a few
 ///   patches).
+/// - seams, skin sewn back together with stitches across, and cracks, skin split and shining in
+///   its own light, are lines `width` wide around pieces `width` and `gap` across, `break` of a
+///   crack's whole. The shader alone draws them.
 pub fn marked(mark: &Value, at: V3, unit: f64, seed: i64) -> bool {
     let [x, y, z] = at;
     let num = |key: &str| mark.get(key).and_then(Value::as_f64);

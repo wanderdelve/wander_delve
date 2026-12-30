@@ -354,6 +354,39 @@ fn motif(q: vec3<f32>, by: vec4<f32>) -> vec2<f32> {
     }
 }
 
+// Where `q` is against the nearest edge between two cells: how far across it (signed), how far
+// along it, and 1 where there's an edge near at all.
+fn edge(q: vec3<f32>, cover: f32) -> vec3<f32> {
+    let home = vec3<i32>(floor(q));
+    var m1 = vec3<f32>(0.0);
+    var m2 = vec3<f32>(0.0);
+    var d1 = 1.0e3;
+    var d2 = 1.0e3;
+    for (var dx = -1; dx <= 1; dx++) {
+        for (var dy = -1; dy <= 1; dy++) {
+            for (var dz = -1; dz <= 1; dz++) {
+                let c = home + vec3<i32>(dx, dy, dz);
+                let middle = vec3<f32>(c) + 0.25 + 0.5 * cell_hash(c);
+                let d = length(q - middle);
+                if d < d1 {
+                    d2 = d1;
+                    m2 = m1;
+                    d1 = d;
+                    m1 = middle;
+                } else if d < d2 {
+                    d2 = d;
+                    m2 = middle;
+                }
+            }
+        }
+    }
+    let n = normalize(m2 - m1);
+    let from_mid = q - (m1 + m2) * 0.5;
+    let across = dot(from_mid, n);
+    let side = normalize(cross(n, normalize(vec3<f32>(0.31, 1.0, 0.17))));
+    return vec3<f32>(across, dot(from_mid, side), select(0.0, 1.0, d2 < 1.0e3));
+}
+
 // How much of the mark's color goes on at rest point `p` (0 to 1), and how far it is blurred
 // to its average where it's smaller than pixels. Styles: spots 1 round, 2 rosette, 3 dapple,
 // 4 reticulated; patches 5 piebald, 6 mottled, 7 splash; stripes 8 tiger, 9 mackerel,
@@ -462,6 +495,23 @@ fn marked(p_in: vec3<f32>, scale: f32, by: vec4<f32>, up: f32) -> f32 {
             m = t.x;
             average = t.y;
         }
+        case 15u: {
+            // Seams: the skin sewn back together from pieces, each piece's edge a thin line,
+            // short stitches across it.
+            let e = edge(q, 1.0);
+            let line = inside(abs(e.x) - by.y * 0.22);
+            let stitch = inside(abs(e.x) - by.y * 1.0) * inside(abs(fract(e.y * 3.0) - 0.5) - 0.12);
+            m = max(line * 0.45, stitch) * e.z;
+            average = by.y * 0.2;
+        }
+        case 16u: {
+            // Cracks: the skin split along warped edges, some edges whole.
+            let w = q + 0.35 * vec3<f32>(noise(q * 1.9), noise(q * 1.9 + 7.0), noise(q * 1.9 + 13.0));
+            let e = edge(w, 1.0);
+            let open = step(by.z, cell_hash(vec3<i32>(floor(w * 0.5))).x);
+            m = inside(abs(e.x) - by.y * (0.25 + 0.2 * noise(w * 6.0))) * open * e.z;
+            average = by.y * 0.15;
+        }
         case 12u: {
             // One stripe down the middle of the back.
             m = inside(abs(p_in.x) / scale - by.y * 1.5) * smoothstep(0.1, 0.5, up);
@@ -485,6 +535,20 @@ fn with_mark(color: vec3<f32>, mark: vec4<u32>, unit: u32, p: vec3<f32>, up: f32
     let ab = unpack2x16unorm(mark.z) * 32.0;
     let tint = pow(bytes.rgb, vec3<f32>(2.2));
     return mix(color, tint, marked(p, scale, vec4<f32>(style, ab.x, ab.y, f32((mark.w + unit) % 997u)), up));
+}
+
+// `shaded` with a packed mark that shines by itself, a crack's, drawn over it in its own light.
+fn shining(shaded: vec3<f32>, mark: vec4<u32>, unit: u32, p: vec3<f32>, up: f32) -> vec3<f32> {
+    let bytes = unpack4x8unorm(mark.x);
+    let style = round(bytes.w * 255.0);
+    let scale = bitcast<f32>(mark.y);
+    if style != 16.0 || scale <= 0.0 {
+        return shaded;
+    }
+    let ab = unpack2x16unorm(mark.z) * 32.0;
+    let tint = pow(bytes.rgb, vec3<f32>(2.2));
+    let m = marked(p, scale, vec4<f32>(style, ab.x, ab.y, f32((mark.w + unit) % 997u)), up);
+    return mix(shaded, tint * 1.6, m);
 }
 
 // A flowing surface's corner (flame 1, lava 2): its pattern rising along it, brighter toward its
@@ -551,6 +615,9 @@ fn drawn(in: FigureOut) -> vec4<f32> {
     }
     var shaded = lit_inside(color, normal, in.day, INDOOR_SKY)
         + color * in.placed * air_facing(in.way, normal);
+    // Cracks shine by themselves, whatever light falls on them.
+    shaded = shining(shaded, in.mark_a, in.mark_seed, in.rest, up);
+    shaded = shining(shaded, in.mark_b, in.mark_seed, in.rest, up);
     let dark = frame.sky_misc.w;
     let near = smoothstep(RIM_GONE_FT, RIM_FULL_FT, distance(frame.camera.xyz, in.at));
     let rim = RIM_STRENGTH * near * (1.0 - RIM_DARK_CUT * dark)

@@ -83,7 +83,7 @@
       "required": ["kind", "color"],
       "properties": {
         "kind": {
-          "enum": ["speckled", "spots", "patches", "stripes"]
+          "enum": ["speckled", "spots", "patches", "stripes", "seams", "cracks"]
         },
         "color": {
           "type": "string"
