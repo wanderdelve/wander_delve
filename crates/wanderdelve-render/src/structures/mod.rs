@@ -48,7 +48,7 @@ use crate::structures::fixtures::fixture_faces;
 use crate::structures::hulls::hull_faces;
 use crate::structures::marks::{glass_faces, slab_mark_faces, slab_scatter, wall_mark_faces, wall_marks};
 use crate::structures::openings::{InWall, frame_faces, leaf_faces, portcullis_faces, window_faces};
-use crate::structures::roofs::sloped_roof_faces;
+use crate::structures::roofs::{roof_horn_faces, sloped_roof_faces};
 use crate::structures::shapes::{difference, intersection, rings, slab_fine};
 use crate::structures::slopes::{flight_faces, step_faces};
 use crate::structures::themes::{opening_style, theme_in};
@@ -265,6 +265,7 @@ pub fn build(structure: &Structure, recipes: Recipes<'_>) -> Faces {
                     (f, worn.unwrap_or(&woodgrain))
                 }),
             );
+            roof_horn_faces(&mut faces, roof, &shape, &trim_surface(outside));
         }
     }
     faces.settle_day(day.as_ref(), &Ambient::of(structure));

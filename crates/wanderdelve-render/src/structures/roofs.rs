@@ -5,7 +5,7 @@
 use serde_json::Value;
 use wanderdelve_ground::{RoofEnd, RoofFace, RoofShape, StructureRoof, height_on};
 
-use crate::slabs::mesh::{V3, cross, dot, scale};
+use crate::slabs::mesh::{V3, add, cross, dot, scale};
 use crate::structures::faces::Faces;
 use crate::structures::pieces::on_face;
 use crate::structures::themes::Frame;
@@ -283,6 +283,120 @@ fn lifted_end(end: &RoofEnd, lift_at: &dyn Fn([f64; 2]) -> f64) -> RoofEnd {
             .map(|a| [a, plain(a) + lift_at(at(a))])
             .collect(),
         ..end.clone()
+    }
+}
+
+/// How many lengths a horn's drawn in, and how many sides round it is.
+const HORN_STEPS: usize = 12;
+const HORN_SIDES: usize = 6;
+
+/// The two ends of a sloped roof's ridge, where its faces are highest: none for a roof that peaks
+/// at a point, as a square hip or a cone does.
+fn ridge_ends(shape: &RoofShape) -> Option<[[f64; 2]; 2]> {
+    let tops: Vec<([f64; 2], f64)> = shape
+        .faces
+        .iter()
+        .flat_map(|f| f.points.iter().map(|&p| (p, height_on(f.plane, p[0], p[1]))))
+        .collect();
+    let top = tops.iter().map(|t| t.1).fold(f64::NEG_INFINITY, f64::max);
+    let ridge: Vec<[f64; 2]> = tops.iter().filter(|t| top - t.1 < 0.01).map(|t| t.0).collect();
+    let mut best: Option<([[f64; 2]; 2], f64)> = None;
+    for (n, &a) in ridge.iter().enumerate() {
+        for &b in &ridge[n + 1..] {
+            let d = (b[0] - a[0]).hypot(b[1] - a[1]);
+            if best.is_none_or(|(_, far)| d > far) {
+                best = Some(([a, b], d));
+            }
+        }
+    }
+    best.filter(|(_, d)| *d >= 1.0).map(|(ends, _)| ends)
+}
+
+/// A roof's horns, `roof.horns` ft long, wearing `surface`: one at each end of its ridge, rising
+/// from its top and curving out along the ridge and up, as a crescent, tapering to a point. Only
+/// drawn: nothing stands on them.
+pub fn roof_horn_faces(faces: &mut Faces, roof: &StructureRoof, shape: &RoofShape, surface: &Value) {
+    let length = roof.horns;
+    if length <= 0.0 || shape.flat {
+        return;
+    }
+    let Some(ends) = ridge_ends(shape) else {
+        return;
+    };
+    let lifted = RoofLift::of(roof, shape);
+    let top = |p: [f64; 2]| {
+        let plane = shape
+            .faces
+            .iter()
+            .map(|f| height_on(f.plane, p[0], p[1]))
+            .fold(f64::NEG_INFINITY, f64::max);
+        plane + lifted.as_ref().map_or(0.0, |l| l.lift_at(shape, p)) + shape.thickness
+    };
+    for (at, other) in [(ends[0], ends[1]), (ends[1], ends[0])] {
+        let span = (at[0] - other[0]).hypot(at[1] - other[1]);
+        let out = [(at[0] - other[0]) / span, (at[1] - other[1]) / span];
+        horn(faces, surface, [at[0], top(at), at[1]], out, length);
+    }
+}
+
+/// One horn from `base`, `length` ft long, curving out along `out` and up.
+fn horn(faces: &mut Faces, surface: &Value, base: V3, out: [f64; 2], length: f64) {
+    // Its line, out and up in the plane through `out`: from a little inside the roof, out, then
+    // up, its tip curling back a little over its foot, as a crescent.
+    let controls =
+        [[-0.06, -0.06], [0.45, 0.05], [0.8, 0.45], [0.6, 1.0]].map(|[a, u]| [a * length, u * length]);
+    let bezier = |t: f64| {
+        let w = [
+            (1.0 - t).powi(3),
+            3.0 * t * (1.0 - t).powi(2),
+            3.0 * t * t * (1.0 - t),
+            t.powi(3),
+        ];
+        let [a, u] = (0..4).fold([0.0, 0.0], |c, k| {
+            [c[0] + w[k] * controls[k][0], c[1] + w[k] * controls[k][1]]
+        });
+        [base[0] + out[0] * a, base[1] + u, base[2] + out[1] * a]
+    };
+    let side: V3 = [-out[1], 0.0, out[0]];
+    let thick = (length * 0.09).clamp(0.25, 0.8);
+    let rings: Vec<(V3, V3, f64)> = (0..=HORN_STEPS)
+        .map(|n| {
+            let t = n as f64 / HORN_STEPS as f64;
+            let (c, ahead) = (bezier(t), bezier((t + 0.01).min(1.0)));
+            let behind = bezier((t - 0.01).max(0.0));
+            let way = [ahead[0] - behind[0], ahead[1] - behind[1], ahead[2] - behind[2]];
+            let n = cross(way, side);
+            let n = scale(n, 1.0 / dot(n, n).sqrt().max(1e-12));
+            (c, n, thick * (1.0 - t) + 0.04 * t)
+        })
+        .collect();
+    let round = |k: usize, (c, n, r): (V3, V3, f64)| {
+        let a = std::f64::consts::TAU * k as f64 / HORN_SIDES as f64;
+        let way = add(scale(side, a.cos()), scale(n, a.sin()));
+        (add(c, scale(way, r)), way)
+    };
+    for w in rings.windows(2) {
+        for k in 0..HORN_SIDES {
+            let (p0, n0) = round(k, w[0]);
+            let (p1, n1) = round(k + 1, w[0]);
+            let (q0, m0) = round(k, w[1]);
+            let (q1, m1) = round(k + 1, w[1]);
+            let (u0, u1) = (k as f64, k as f64 + 1.0);
+            faces.smooth_tri(
+                surface,
+                [p0, p1, q1],
+                [[u0, 0.0], [u1, 0.0], [u1, 1.0]],
+                [n0, n1, m1],
+                true,
+            );
+            faces.smooth_tri(
+                surface,
+                [p0, q1, q0],
+                [[u0, 0.0], [u1, 1.0], [u0, 1.0]],
+                [n0, m1, m0],
+                true,
+            );
+        }
     }
 }
 

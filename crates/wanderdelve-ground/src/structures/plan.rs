@@ -272,6 +272,8 @@ pub struct StructureRoof {
     /// Feet from each corner its upsweep eases over: three times its overhang, 4 at least, if none.
     #[serde(rename = "upsweepReach")]
     pub upsweep_reach: Option<f64>,
+    /// Feet long the horn curving up and out from each end of its ridge is, as drawn; none if 0.
+    pub horns: f64,
     pub thickness: Option<f64>,
     pub edge: String,
     /// What it wears in place of its theme's roof, as a slab's surface is written.

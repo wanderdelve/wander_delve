@@ -1138,6 +1138,11 @@
           "exclusiveMinimum": 0,
           "description": "feet from each corner its upsweep eases over; three times its overhang, 4 at least, if none"
         },
+        "horns": {
+          "type": "number",
+          "minimum": 0,
+          "description": "feet long a gable's or hip's horns are, one curving up and out from each end of its ridge in its theme's trim, as drawn; none if 0"
+        },
         "thickness": {
           "$ref": "#/$defs/thickness"
         },

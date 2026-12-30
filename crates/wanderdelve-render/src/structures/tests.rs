@@ -1092,6 +1092,55 @@ fn an_upswept_square_hip_rises_only_at_its_corners() {
     assert!(swept(-10.9, -22.9) - plain(-10.9, -22.9) > 3.5, "a corner");
 }
 
+/// The cottage, its roof changed by `change`: its highest corner wearing its trim past each end
+/// of its ridge, which runs east-west at z 12 from x 0 to 32.
+fn horn_tops(change: impl Fn(&mut wanderdelve_ground::StructureRoof)) -> (f64, f64) {
+    let mut plan = plan("cottage");
+    change(&mut plan.roofs[0]);
+    let theme = crate::structures::themes::theme_in(plan.looks, &plan.theme);
+    let trim = super::edges::trim_surface(theme);
+    let faces = build(&plan);
+    let top = |west: bool| {
+        faces
+            .parts
+            .iter()
+            .filter(|p| p.surface == trim)
+            .flat_map(|p| corners(&p.corners))
+            .flatten()
+            .filter(|c| (c[2] - 12.0).abs() < 6.0 && if west { c[0] < 0.0 } else { c[0] > 32.0 })
+            .map(|c| c[1])
+            .fold(f64::NEG_INFINITY, f64::max)
+    };
+    (top(true), top(false))
+}
+
+#[test]
+fn a_roofs_horns_curve_up_from_both_ends_of_its_ridge() {
+    let ridge = cottage_roof(|_| {})(16.0, 12.0);
+    let (west, east) = horn_tops(|r| r.horns = 6.0);
+    // Each rises about its length over the ridge's top, out past its end.
+    for top in [west, east] {
+        assert!(top > ridge + 4.0 && top < ridge + 7.0, "{top} over {ridge}");
+    }
+    assert_eq!(
+        horn_tops(|_| {}),
+        (f64::NEG_INFINITY, f64::NEG_INFINITY),
+        "none without"
+    );
+}
+
+#[test]
+fn a_roof_peaking_at_a_point_has_no_ridge_for_horns() {
+    let mut plan = plan("cottage");
+    let r = &mut plan.roofs[0];
+    r.style = "hip".into();
+    r.outline = vec![vec![0.0, 0.0], vec![24.0, 0.0], vec![24.0, 24.0], vec![0.0, 24.0]];
+    r.horns = 6.0;
+    let with = build(&plan).triangles();
+    plan.roofs[0].horns = 0.0;
+    assert_eq!(with, build(&plan).triangles());
+}
+
 #[test]
 fn an_upswept_hip_stays_closed_along_its_hips() {
     let mut plan = plan("cottage");
