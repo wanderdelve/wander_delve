@@ -280,6 +280,7 @@ fn read_profession(
         let mut v = source
             .other_record(slug, "professions", own)
             .ok_or_else(|| format!("no package has {id}"))?;
+        source.seen(slug, "professions", &mut v);
         source.own_parts_seen(slug, own, &mut v);
         let p: Profession = serde_json::from_value(v).map_err(|e| format!("{id}: {e}"))?;
         (p, change)
@@ -488,5 +489,29 @@ mod tests {
         let items = profession_items(&mut ps);
         assert!(!items["stock-gameplay:tailoring"].is_empty());
         assert!(ps["tailoring"].items.is_empty());
+    }
+
+    #[test]
+    fn what_another_packages_profession_uses_of_its_others_is_named_with_its_package() {
+        let (_dir, files) = TestWorld::new("{}", &[]).source();
+        let listed: BTreeMap<String, String> = [
+            ("cooking", "stock-gameplay:cooking"),
+            ("fishing", "stock-gameplay:fishing"),
+        ]
+        .into_iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect();
+        let ps = read_professions(&files, &listed);
+        let used: Vec<&str> = ps["cooking"]
+            .recipes
+            .iter()
+            .flat_map(|r| &r.reagents)
+            .map(|u| u.item.as_str())
+            .collect();
+        assert!(
+            used.iter().any(|i| i.starts_with("stock-gameplay:fishing/")),
+            "a fish cooked"
+        );
+        assert!(!used.iter().any(|i| i.starts_with("fishing/")), "{used:?}");
     }
 }
