@@ -41,6 +41,7 @@ pub fn picks(look: &Look, key: &str, value: &str) -> bool {
         "eyeStyle" => is(super::rules::eye_style_of(look)),
         "lowerArms" => is(&look.lower_arms),
         "lower" => is(&look.lower),
+        "headless" => look.headless && is("carried"),
         "face" => look.face.iter().any(|f| is(f)),
         "jewelry" => look.jewelry.iter().any(|j| is(j)),
         "trappings" => look.trappings.iter().any(|t| is(t)),
@@ -158,6 +159,8 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
     // The parts picked options worn together leave whole where their own limb's cut, with
     // the bones they'd be cut at.
     let mut keeps: Vec<(String, Vec<String>)> = Vec::new();
+    // What a picked option carries in a hand, such as a headless body's head.
+    let mut carry = None;
     for o in x["options"].as_array().into_iter().flatten() {
         let (Some(key), Some(value)) = (o["key"].as_str(), o["value"].as_str()) else {
             continue;
@@ -182,6 +185,9 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
             if let Some(i) = model.parts.iter().position(|p| p.name == name) {
                 on.insert(name.split('|').next().unwrap_or(name).to_string(), i);
             }
+        }
+        if let Some(c) = super::body::Carry::from_value(&o["carries"]) {
+            carry = Some(c);
         }
         if key == "flesh" {
             bare = o["bare"].as_bool().unwrap_or(false);
@@ -486,6 +492,9 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
         out.patterns = patterns;
     }
     out.frame_painting = frame;
+    if let Some(c) = &carry {
+        out.carry(c);
+    }
     out
 }
 

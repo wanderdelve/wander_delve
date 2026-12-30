@@ -19,6 +19,9 @@
 //! - A flesh's wear and whether it wears clothes go on as the file is read, so a flesh's variants
 //!   are only the parts it reshapes. Its option has its `wear` and whether it's `bare`, its
 //!   clothes the skin's colors.
+//! - An option that carries a bone's corners in a hand, as a headless body carries its head,
+//!   has a `carries` (`Carry`): a reader moves every corner that bone or one below it moves most
+//!   into the hand, after putting the rest together.
 //! - Clips are sampled from the plain look's rig 30 times a second. A bone a clip leaves where it
 //!   rests has no channel for it; a bone only an option adds rests through every clip. Each
 //!   clip's speed, and when it breathes, are in the model's extras under `clips`.
@@ -115,6 +118,11 @@ pub fn choices() -> Vec<Choice> {
     one(&mut out, "hands", &look::HANDS, "hands");
     one(&mut out, "lowerArms", &look::LOWER_ARMS, "none");
     one(&mut out, "lower", &look::LOWER, "legs");
+    out.push(Choice {
+        key: "headless".into(),
+        value: "carried".into(),
+        patch: json!({"headless": true}),
+    });
     for (key, values) in [("face", &look::FACE[..]), ("jewelry", &look::JEWELRY[..])] {
         for v in values {
             out.push(Choice {
@@ -671,6 +679,7 @@ pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Ba
             by_paint: false,
             covering: None,
             cuts: None,
+            carries: None,
             together: &[],
         },
     )
@@ -701,6 +710,7 @@ pub fn export_built(body: &str, look: &Look, mesh: BodyMesh, baked: Option<&Bake
         by_paint: false,
         covering: None,
         cuts: None,
+        carries: None,
         together: &[],
     };
     export_with(body, &plain_raw, &made, &[], &clips, how)
@@ -763,6 +773,11 @@ pub(super) fn export_person_on(
         by_paint: true,
         covering: Some(("armor:head", &["hair", "jewelry"])),
         cuts: Some(&|raw: &Value| super::toon::cut_bones(&Look::from_value(raw))),
+        carries: Some(&|raw: &Value| {
+            let look = Look::from_value(raw);
+            let carry = super::toon::undead::carry_of(&super::toon::shape_of(&look));
+            look.headless.then(|| carry.to_value())
+        }),
         together,
     };
     let mut model = export_with("humanoid", &plain_raw, &person, choices, &clips, how);
@@ -772,6 +787,9 @@ pub(super) fn export_person_on(
 
 /// The bones a raw look cuts away.
 type Cuts = dyn Fn(&Value) -> Vec<String>;
+
+/// What a raw look carries in a hand, as a model keeps it (`Carry`), if anything.
+type Carries = dyn Fn(&Value) -> Option<Value>;
 
 /// What an option put on: the options it's made of, by key and value, the parts it took away and
 /// those it put in their place.
@@ -798,6 +816,8 @@ struct How<'a> {
     covering: Option<(&'a str, &'a [&'a str])>,
     /// The bones a raw look takes away, each with all below it, such as a limb given up.
     cuts: Option<&'a Cuts>,
+    /// What a raw look carries in a hand, such as a headless body's head.
+    carries: Option<&'a Carries>,
     /// Options worn together, by key and value, each set as some look wears them.
     together: &'a [Vec<(String, String)>],
 }
@@ -819,6 +839,7 @@ fn export_with(
         by_paint,
         covering,
         cuts,
+        carries,
         together,
     } = how;
     let plain_raw = plain_raw.clone();
@@ -1052,6 +1073,9 @@ fn export_with(
                 option["cuts"] = json!(named);
             }
         }
+        if let Some(carry) = carries.and_then(|c| c(&raw)) {
+            option["carries"] = carry;
+        }
         // The parts others add that it takes away, worn together.
         if covering.is_some_and(|(key, _)| key == choice.key) {
             let mut covers: Vec<String> = Vec::new();
@@ -1069,7 +1093,10 @@ fn export_with(
         if flesh {
             let wears: Vec<Value> = with.wear_list.iter().map(wear_value).collect();
             option["wear"] = wears.first().cloned().unwrap_or(Value::Null);
-            option["bare"] = json!(super::body::UNCLOTHED.contains(&choice.value.as_str()));
+            // The dead keep their clothes, torn, as a person's builder dresses them.
+            let flesh = choice.value.as_str();
+            option["bare"] =
+                json!(super::body::UNCLOTHED.contains(&flesh) && !super::toon::undead::DEAD.contains(&flesh));
         }
         options.push(option);
     }

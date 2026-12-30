@@ -431,7 +431,7 @@ fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64, seed: u32) -
         let items = super::weapons::items_from(&look, &kit.weapons);
         let colored = super::toon::colored(&look, &kit.bodies);
         // A person's put together from the model of their body type where the kit has one that
-        // offers all they have; the undead's bones and the like aren't in it, so they're built.
+        // offers all they have; clawed hands aren't in it, so they're built.
         let apart = super::toon::undead::built_apart(&colored);
         let model = super::people::BODY_TYPES
             .iter()
@@ -722,6 +722,8 @@ fn offers_all(model: &super::gltf::Model, look: &Look) -> bool {
         ("tusks", &look.tusks, "none"),
         ("muzzle", &look.muzzle, "none"),
         ("lower", &look.lower, "legs"),
+        ("flesh", &look.flesh, "living"),
+        ("headless", if look.headless { "carried" } else { "" }, ""),
     ];
     look.trappings.iter().all(|t| offers("trappings", t) || shapes(t))
         && features.iter().all(|(k, v, plain)| v == plain || offers(k, v))

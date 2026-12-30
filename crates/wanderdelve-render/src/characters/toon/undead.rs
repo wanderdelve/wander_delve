@@ -6,6 +6,7 @@
 
 use glam::Vec3;
 
+use super::super::body::Carry;
 use super::super::look::Look;
 use super::{
     Armor, BODY, BODY_PART, Build, CHEST, Colors, HEAD, HEAD_PART, Joints, LEATHER, Shape, Skin, Style, bone,
@@ -13,7 +14,7 @@ use super::{
 };
 
 /// The flesh of the dead, who wear their clothes torn.
-const DEAD: [&str; 8] = [
+pub(crate) const DEAD: [&str; 8] = [
     "bone", "rotting", "stitched", "drowned", "bog", "wrapped", "shadow", "spirit",
 ];
 
@@ -22,10 +23,10 @@ pub(super) fn is_dead(look: &Look) -> bool {
     DEAD.contains(&look.flesh.as_str())
 }
 
-/// Whether a look has something of the undead's that a person's model hasn't, so it's built
-/// rather than put together from the model.
+/// Whether a look has something that a person's model hasn't, so it's built rather than put
+/// together from the model.
 pub fn built_apart(look: &Look) -> bool {
-    is_dead(look) || trails(look) || look.headless || look.hands == "claws"
+    look.hands == "claws"
 }
 
 /// Whether a look is built as bare bones.
@@ -759,26 +760,20 @@ pub(super) fn hood(b: &mut Build, shape: &Shape, j: &Joints, c: &Colors) {
     b.part = BODY_PART;
 }
 
-/// The head a headless body carries in its left hand, built as its own head is and moved there.
-pub(super) fn carried(b: &mut Build, head_build: Build, j: &Joints, shape: &Shape) {
-    let hand = bone("hand_l");
-    let at = j.wrist + j.fore * (shape.hand * 0.9) + Vec3::Z * (shape.head * 0.25);
-    let from = j.head + Vec3::Y * (shape.head * 0.5);
-    let n = head_build.corners.len();
-    for i in 0..n {
-        b.corners.push(head_build.corners[i] - from + at);
-        b.colors.push(head_build.colors[i]);
-        b.skins.push(one(hand));
-        b.parts.push(head_build.parts[i]);
-        b.regions.push(BODY);
-        b.wears.push(0);
-        b.mails.push(head_build.mails[i]);
-        b.glows.push(head_build.glows[i]);
-        if !b.flows.is_empty() {
-            b.flows.push([0.0; 6]);
-        }
+/// How a headless body carries its head in its left hand, its head built in place and then moved
+/// there.
+pub fn carry_of(shape: &Shape) -> Carry {
+    Carry {
+        bone: "head".into(),
+        hand: "hand_l".into(),
+        reach: f64::from(shape.hand * 0.9),
+        out: f64::from(shape.head * 0.25),
+        up: f64::from(shape.head * 0.5),
     }
-    // A stump at the top of the neck.
+}
+
+/// The stump at the top of a headless body's neck.
+pub(super) fn stump(b: &mut Build, j: &Joints) {
     let neck = bone("neck_01");
     b.ball(
         j.head + Vec3::Y * 0.02,

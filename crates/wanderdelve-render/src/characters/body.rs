@@ -19,7 +19,7 @@ use super::look::{Look, held, held_by};
 use super::math::{V3, add, cross, dot, hypot, js_max, mul, norm, sub};
 use super::mesh::{Bones, MeshOut, Paint, PathOpts, Ring, TubeOpts, Wear, bone, path_rings};
 use super::paint::Painter;
-pub use wanderdelve_models::body::{BodyMesh, Bone};
+pub use wanderdelve_models::body::{BodyMesh, Bone, Carry};
 
 /// A 6ft body's joints, before the look shapes it: name, parent, position. Bones ending in _l are
 /// mirrored to _r.

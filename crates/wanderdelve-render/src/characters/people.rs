@@ -233,11 +233,13 @@ pub fn trapping_choices(trappings: &[&str]) -> Vec<Choice> {
 }
 
 /// What each person's body wears together, by option key and value, a set for each of its
-/// loadouts: its trappings, its hands where they're bare, and each piece of armor.
+/// loadouts: its trappings, the dead's flesh, a body trailing away below the hips or carrying its
+/// head, its hands where they're bare, and each piece of armor, its own where it has no loadouts.
 pub fn worn_together(bodies: &Bodies) -> Vec<Vec<(String, String)>> {
     let mut out = Vec::new();
     for (_, body) in bodies.iter().filter(|(_, b)| b.skeleton == "humanoid") {
         let look = &body.look;
+        let text = |key: &str| look.get(key).and_then(Value::as_str);
         let mut worn: Vec<(String, String)> = look
             .get("trappings")
             .and_then(Value::as_array)
@@ -246,14 +248,19 @@ pub fn worn_together(bodies: &Bodies) -> Vec<Vec<(String, String)>> {
             .filter_map(Value::as_str)
             .map(|t| ("trappings".to_string(), t.to_string()))
             .collect();
+        if let Some(flesh) = text("flesh").filter(|f| super::toon::undead::DEAD.contains(f)) {
+            worn.push(("flesh".into(), flesh.into()));
+        }
+        if let Some(lower) = text("lower").filter(|l| *l == "vortex") {
+            worn.push(("lower".into(), lower.into()));
+        }
+        if look.get("headless").and_then(Value::as_bool) == Some(true) {
+            worn.push(("headless".into(), "carried".into()));
+        }
         if worn.is_empty() {
             continue;
         }
-        if let Some(hands) = look
-            .get("hands")
-            .and_then(Value::as_str)
-            .filter(|h| *h != "hands")
-        {
+        if let Some(hands) = text("hands").filter(|h| *h != "hands") {
             worn.push(("hands".into(), hands.into()));
         }
         // A body wears its eyes with all it wears, each style it can have: a creature's plain
@@ -274,22 +281,17 @@ pub fn worn_together(bodies: &Bodies) -> Vec<Vec<(String, String)>> {
             .and_then(Value::as_array)
             .map(|l| l.iter().collect())
             .unwrap_or_default();
-        if loadouts.is_empty() {
-            out.push(worn.clone());
-        }
-        for loadout in loadouts {
-            let mut set = worn.clone();
-            for (slot, piece) in loadout["armor"].as_object().into_iter().flatten() {
-                let Some(kind) = piece["type"].as_str() else {
-                    continue;
-                };
-                let value = match piece["style"].as_str() {
-                    Some(style) if look::ARMOR_STYLES[1..].contains(&style) => format!("{kind}-{style}"),
-                    _ => kind.to_string(),
-                };
-                set.push((format!("armor:{slot}"), value));
+        let armors: Vec<&Value> = if loadouts.is_empty() {
+            vec![look.get("armor").unwrap_or(&Value::Null)]
+        } else {
+            loadouts.iter().map(|l| &l["armor"]).collect()
+        };
+        for armor in armors {
+            for pieces in armor_sets(armor) {
+                let mut set = worn.clone();
+                set.extend(pieces);
+                out.push(set);
             }
-            out.push(set);
         }
         let sets: Vec<Vec<(String, String)>> = out.drain(first..).collect();
         for set in sets {
@@ -301,6 +303,42 @@ pub fn worn_together(bodies: &Bodies) -> Vec<Vec<(String, String)>> {
         }
     }
     out
+}
+
+/// Each way `armor` can be worn, by option key and value: a piece whose style is a list is worn
+/// in each of them.
+fn armor_sets(armor: &Value) -> Vec<Vec<(String, String)>> {
+    let mut sets = vec![Vec::new()];
+    for (slot, piece) in armor.as_object().into_iter().flatten() {
+        let Some(kind) = piece["type"].as_str() else {
+            continue;
+        };
+        let styles: Vec<&str> = match &piece["style"] {
+            Value::Array(a) => a.iter().filter_map(Value::as_str).collect(),
+            Value::String(s) => vec![s.as_str()],
+            _ => vec!["fine"],
+        };
+        let values: Vec<String> = styles
+            .iter()
+            .map(|style| match *style {
+                style if look::ARMOR_STYLES[1..].contains(&style) => format!("{kind}-{style}"),
+                _ => kind.to_string(),
+            })
+            .collect();
+        let mut values = values;
+        values.dedup();
+        sets = sets
+            .iter()
+            .flat_map(|set| {
+                values.iter().map(move |v| {
+                    let mut with = set.clone();
+                    with.push((format!("armor:{slot}"), v.clone()));
+                    with
+                })
+            })
+            .collect();
+    }
+    sets
 }
 
 /// A place an item rides, in meters.

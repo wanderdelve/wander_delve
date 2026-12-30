@@ -375,6 +375,48 @@ fn what_a_body_wears_together_is_its_trappings_bare_hands_each_loadouts_armor_an
 }
 
 #[test]
+fn the_dead_wear_their_flesh_trail_and_carried_head_together_with_their_own_armor_in_each_style() {
+    use super::bodies::{Bodies, BodyDef};
+    let mut bodies = Bodies::new();
+    let body = |v: Value| BodyDef::from_value(&v);
+    bodies.insert(
+        "lich",
+        body(json!({"look": {"flesh": "bone", "lower": "vortex", "armor": {
+            "chest": {"type": "cloth", "style": ["fine", "tattered"]},
+            "shoulders": {"type": "plate", "style": "fine"},
+        }}})),
+    );
+    bodies.insert(
+        "knight",
+        body(json!({"look": {"flesh": "rotting", "headless": true}})),
+    );
+    // A living flesh isn't the dead's, and wears nothing together.
+    bodies.insert("golem", body(json!({"look": {"flesh": "stone"}})));
+    let pair = |k: &str, v: &str| (k.to_string(), v.to_string());
+    let lich = |chest: &str| {
+        vec![
+            pair("flesh", "bone"),
+            pair("lower", "vortex"),
+            pair("armor:chest", chest),
+            pair("armor:shoulders", "plate"),
+            pair("eyeStyle", "glare"),
+        ]
+    };
+    assert_eq!(
+        super::people::worn_together(&bodies),
+        vec![
+            vec![
+                pair("flesh", "rotting"),
+                pair("headless", "carried"),
+                pair("eyeStyle", "glare")
+            ],
+            lich("cloth"),
+            lich("cloth-tattered"),
+        ]
+    );
+}
+
+#[test]
 fn a_cultists_files_read_back_with_what_they_wear_together_and_the_limb_they_gave_up() {
     let mut some: Vec<Choice> = choices()
         .into_iter()

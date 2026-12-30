@@ -1027,7 +1027,11 @@ fn is(piece: Option<Piece>, kind: Kind) -> bool {
 
 /// A person's body for a look.
 pub fn person_mesh(look: &Look) -> BodyMesh {
-    person_regions(look).0
+    let mut mesh = person_regions(look).0;
+    if look.headless {
+        mesh.carry(&undead::carry_of(&shape_of(look)));
+    }
+    mesh
 }
 
 /// A person's body for a look, its skin carrying the marks its body's coloration has the shader
@@ -1405,14 +1409,9 @@ fn parts(shape: &Shape, look: &Look, armor: &Armor, c: &Colors) -> Build {
     if undead::hooded(look) {
         undead::hood(&mut b, shape, &j, c);
     } else if look.headless {
-        let mut head = Build {
-            styles: b.styles.clone(),
-            bare: b.bare,
-            ..Build::default()
-        };
-        head.part = HEAD_PART;
-        head_parts(&mut head, shape, look, &j, armor.head, c);
-        undead::carried(&mut b, head, &j, shape);
+        // Built in place; it's carried as the body's put together (`person_mesh`).
+        head_parts(&mut b, shape, look, &j, armor.head, c);
+        undead::stump(&mut b, &j);
     } else if look.trappings.iter().any(|t| t == "ettin") {
         // Two heads side by side on the shoulders, the right one smaller.
         for (s, k) in [(1.0f32, 1.0f32), (-1.0, 0.82)] {

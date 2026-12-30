@@ -89,3 +89,91 @@ impl BodyMesh {
         out
     }
 }
+
+/// A bone's corners carried in a hand, as a headless body carries its head: every corner a bone
+/// or one below it moves most, moved so the bone's place, `up` feet above it, sits `reach` feet on
+/// past the hand along its forearm and `out` feet ahead of it, and held to the hand alone.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Carry {
+    pub bone: String,
+    pub hand: String,
+    pub reach: f64,
+    pub out: f64,
+    pub up: f64,
+}
+
+impl Carry {
+    /// A carry as a model keeps it: `{"bone", "hand", "reach", "out", "up"}`.
+    pub fn from_value(v: &serde_json::Value) -> Option<Carry> {
+        Some(Carry {
+            bone: v["bone"].as_str()?.to_string(),
+            hand: v["hand"].as_str()?.to_string(),
+            reach: v["reach"].as_f64()?,
+            out: v["out"].as_f64()?,
+            up: v["up"].as_f64()?,
+        })
+    }
+
+    /// The carry as a model keeps it.
+    pub fn to_value(&self) -> serde_json::Value {
+        serde_json::json!({
+            "bone": self.bone,
+            "hand": self.hand,
+            "reach": self.reach,
+            "out": self.out,
+            "up": self.up,
+        })
+    }
+}
+
+impl BodyMesh {
+    /// Its corners `carry` takes moved into its hand. Nothing moves where it lacks either bone or
+    /// the hand's parent.
+    pub fn carry(&mut self, carry: &Carry) {
+        let find = |name: &str| self.bones.iter().position(|b| b.name == name);
+        let (Some(bone), Some(hand)) = (find(&carry.bone), find(&carry.hand)) else {
+            return;
+        };
+        let Some(arm) = self.bones[hand].parent.as_deref().and_then(find) else {
+            return;
+        };
+        let (h, a) = (self.bones[hand].at, self.bones[arm].at);
+        let fore = super::math::norm(super::math::sub(h, a));
+        let at = super::math::add(
+            super::math::add(h, super::math::mul(fore, carry.reach)),
+            [0.0, 0.0, carry.out],
+        );
+        let from = super::math::add(self.bones[bone].at, [0.0, carry.up, 0.0]);
+        let by = super::math::sub(at, from).map(|v| v as f32);
+        // The bone and every bone below it.
+        let below: Vec<bool> = (0..self.bones.len())
+            .map(|i| {
+                let mut at = Some(i);
+                while let Some(b) = at {
+                    if b == bone {
+                        return true;
+                    }
+                    at = self.bones[b].parent.as_deref().and_then(find);
+                }
+                false
+            })
+            .collect();
+        for c in 0..self.positions.len() / 3 {
+            let most = (0..4)
+                .max_by(|&x, &y| self.skin_weight[c * 4 + x].total_cmp(&self.skin_weight[c * 4 + y]))
+                .unwrap_or(0);
+            if !below
+                .get(self.skin_index[c * 4 + most] as usize)
+                .copied()
+                .unwrap_or(false)
+            {
+                continue;
+            }
+            for k in 0..3 {
+                self.positions[c * 3 + k] += by[k];
+            }
+            self.skin_index[c * 4..c * 4 + 4].copy_from_slice(&[hand as u16, 0, 0, 0]);
+            self.skin_weight[c * 4..c * 4 + 4].copy_from_slice(&[1.0, 0.0, 0.0, 0.0]);
+        }
+    }
+}

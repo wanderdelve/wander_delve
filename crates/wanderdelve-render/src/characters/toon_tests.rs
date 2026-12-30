@@ -862,24 +862,36 @@ fn the_undead_are_built_on_a_persons_bones_each_its_own_way() {
 }
 
 #[test]
-fn only_the_undead_are_built_apart_from_a_persons_model() {
+fn only_clawed_hands_are_built_apart_from_a_persons_model() {
     use super::toon::undead::built_apart;
+    assert!(built_apart(&look(json!({"hands": "claws"}))));
     for v in [
+        json!({}),
         json!({"flesh": "bone"}),
         json!({"flesh": "drowned"}),
         json!({"lower": "vortex"}),
         json!({"headless": true}),
-        json!({"hands": "claws"}),
-    ] {
-        assert!(built_apart(&look(v.clone())), "{v}");
-    }
-    for v in [
-        json!({}),
         json!({"flesh": "stone"}),
         json!({"bodyType": "female"}),
     ] {
         assert!(!built_apart(&look(v.clone())), "{v}");
     }
+}
+
+#[test]
+fn a_headless_body_carries_its_head_in_its_left_hand() {
+    let headed = person_mesh(&look(json!({"hair": "long"})));
+    let headless = person_mesh(&look(json!({"hair": "long", "headless": true})));
+    let bone = |m: &BodyMesh, name: &str| m.bones.iter().position(|b| b.name == name).unwrap() as u16;
+    let on = |m: &BodyMesh, b: u16| {
+        (0..m.positions.len() / 3)
+            .filter(|&c| m.skin_index[c * 4] == b)
+            .count()
+    };
+    // The head and its hair go to the hand, all but the stump on the neck.
+    assert!(on(&headed, bone(&headed, "head")) > 100);
+    assert_eq!(on(&headless, bone(&headless, "head")), 0);
+    assert!(on(&headless, bone(&headless, "hand_l")) > on(&headed, bone(&headed, "hand_l")) + 100);
 }
 
 #[test]

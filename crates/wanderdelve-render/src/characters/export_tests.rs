@@ -678,3 +678,41 @@ fn a_marked_skin_put_together_from_a_model_carries_the_marks_it_does_as_built() 
         marked(&want)
     );
 }
+
+#[test]
+fn a_headless_body_put_together_from_a_model_carries_its_head_where_its_built() {
+    use super::bodies::Bodies;
+    use super::export::export_person_on;
+    let some: Vec<Choice> = choices()
+        .into_iter()
+        .filter(|c| c.key == "headless" || (c.key == "hair" && c.value == "long"))
+        .collect();
+    let model = read(&write(&export_person_on("male", &some, &[], &["build"], None))).unwrap();
+    let option = model.extras["options"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["key"] == "headless")
+        .unwrap();
+    assert_eq!(option["carries"]["bone"], "head");
+    assert_eq!(option["carries"]["hand"], "hand_l");
+    let look = Look::from_value(&json!({"hair": "long", "headless": true}));
+    let got = super::assemble::put_together(&model, &look, &Bodies::new());
+    let want = super::toon::person_mesh(&look);
+    // Its head and hair are in its hand as built: their middles meet.
+    let middle = |m: &super::body::BodyMesh| {
+        let hand = m.bones.iter().position(|b| b.name == "hand_l").unwrap() as u16;
+        let held: Vec<usize> = (0..m.positions.len() / 3)
+            .filter(|&c| m.skin_index[c * 4] == hand && m.skin_weight[c * 4] == 1.0)
+            .collect();
+        let sum = held.iter().fold([0.0f32; 3], |a, &c| {
+            [0, 1, 2].map(|k| a[k] + m.positions[c * 3 + k])
+        });
+        (sum.map(|v| v / held.len() as f32), held.len())
+    };
+    let ((g, gn), (w, wn)) = (middle(&got), middle(&want));
+    assert!(gn > 100 && wn > 100, "{gn} {wn}");
+    for k in 0..3 {
+        assert!((g[k] - w[k]).abs() < 0.05, "{g:?} {w:?}");
+    }
+}
