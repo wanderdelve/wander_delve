@@ -11,7 +11,7 @@ use wanderdelve_source::PackageSet;
 use super::bodies::{Bodies, BodyDef};
 use super::clips::{Baked, Clip, Rig, Stood, above_waist, attack_group, role_clips, stride_rate};
 use super::figures::{Figure, FigureMesh};
-use super::frames::{self, Roles, role};
+use super::frames::{Roles, role};
 use super::gltf::Model;
 use super::look::Look;
 
@@ -440,15 +440,25 @@ impl Cast {
     }
 }
 
-/// The kit's model a creature on a frame is drawn from, if any. A rebuilt animal is built from
-/// code unless its package carries a model of its new body, whose marks the shader draws; older
-/// packages' models of it are the old client's.
-fn drawn_model<'a>(kit: &'a Kit, look: &Look) -> Option<&'a super::gltf::Model> {
+/// The body a look's creature is drawn on, if it's a creature's other than a person's: its
+/// body's skeleton is its model's own.
+fn creature_body<'a>(kit: &'a Kit, look: &Look) -> Option<(String, &'a super::bodies::BodyDef)> {
     let name = look.body.strip_prefix("core:").unwrap_or(&look.body);
-    let rebuilt = frames::rebuilt(name, &kit.bodies);
-    kit.models
-        .get(name)
-        .filter(|m| !rebuilt || m.extras["shaderMarks"] == true)
+    let body = kit.bodies.get(name).filter(|b| b.skeleton != "humanoid")?;
+    Some((body.model_of(name).to_string(), body))
+}
+
+/// Says `said` once for good, by `key`, however often it's met.
+fn warn_once(key: String, said: impl FnOnce() -> String) {
+    static SAID: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> =
+        std::sync::OnceLock::new();
+    let mut seen = SAID
+        .get_or_init(Default::default)
+        .lock()
+        .expect("the warnings' lock");
+    if seen.insert(key) {
+        tracing::warn!("{}", said());
+    }
 }
 
 /// The figure of unit `id`'s look `from`: a person's body, or a creature's on its frame, each from
@@ -456,33 +466,28 @@ fn drawn_model<'a>(kit: &'a Kit, look: &Look) -> Option<&'a super::gltf::Model> 
 /// `seed` picks its own shades of its eyes and skin, and where its marks fall.
 fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64, seed: u32) -> Option<Drawn> {
     let mut random = seeded(look_seed(id, npc, variants));
-    let native = |look: &Look, bodies: &super::bodies::Bodies| {
-        frames::frame_of_look(look, bodies)?;
-        drawn_model(kit, look)
-            .and_then(|m| super::assemble::native_height(m, look))
-            .or_else(|| frames::native_height(look, bodies))
+    let native = |look: &Look, _: &super::bodies::Bodies| {
+        let (model, _) = creature_body(kit, look)?;
+        super::assemble::native_height(kit.models.get(&model)?, look)
     };
     let look = wanderdelve_models::recipe::resolve_recipe(from, &kit.bodies, &native, &mut random);
     let mut clips_from = None;
-    let (mut body, rig, roles, items) = if frames::frame_of_look(&look, &kit.bodies).is_some() {
-        let name = look.body.strip_prefix("core:").unwrap_or(&look.body);
-        let model = drawn_model(kit, &look);
-        let body = match model {
-            Some(model) => super::assemble::put_together(model, &look, &kit.bodies),
-            None => frames::mesh(&look, &kit.bodies)?,
+    let (mut body, rig, roles, items) = if let Some((name, _)) = creature_body(kit, &look) {
+        // A creature is drawn from its model, and plays the clips its model names for its roles.
+        let Some(model) = kit.models.get(&name) else {
+            warn_once(format!("model {name}"), || {
+                format!("no package has the model {name}, so {} isn't drawn", look.body)
+            });
+            return None;
         };
-        let rig = frames::rig_of(&body);
-        // Its roles and clips are its model's where the model names them.
-        let roles = match model.and_then(super::clips::model_roles) {
-            Some(roles) => {
-                clips_from = Some(name.to_string());
-                roles
-                    .iter()
-                    .map(|(role, clip)| (interned(role), Some(interned(clip))))
-                    .collect()
-            }
-            None => frames::roles(&look, &kit.bodies),
-        };
+        let body = super::assemble::put_together(model, &look, &kit.bodies);
+        let rig = Rig::scaled(&body.bones, body.scale);
+        clips_from = Some(name);
+        let roles = super::clips::model_roles(model)
+            .unwrap_or_default()
+            .iter()
+            .map(|(role, clip)| (interned(role), Some(interned(clip))))
+            .collect();
         (body, rig, Some(roles), Vec::new())
     } else {
         // Only people and creatures on a person's skeleton hold things, and they're all built on
@@ -648,8 +653,6 @@ impl Drawn {
             let model = self.clips_from.as_ref().and_then(|m| kit.models.get(m));
             let clip = if let Some(model) = model {
                 self.rig.model_clip(model, name)
-            } else if self.roles.is_some() {
-                frames::clip(&self.look, &kit.bodies, &self.rig, name)
             } else {
                 kit.baked.as_ref().and_then(|b| self.rig.clip(b, name))
             };

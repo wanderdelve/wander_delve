@@ -3,8 +3,8 @@ use serde_json::{Value, json};
 use super::cast::{Act, Cast, Kit, Stance, Unit, Way, look_seed, mark_seed};
 use super::clips::SWINGS;
 
-/// A package holding the test bodies' orc, a slime, a body on a skeleton no frame builds, and the
-/// sample clips, read as a kit.
+/// A package holding the test bodies' orc, a slime and its model, a wolf with no model, the
+/// sample clips and a sword, read as a kit.
 fn kit() -> (tempfile::TempDir, Kit) {
     let dir = tempfile::tempdir().unwrap();
     let package = dir.path().join("stock-models");
@@ -55,6 +55,19 @@ fn kit() -> (tempfile::TempDir, Kit) {
     std::fs::write(
         weapons.join("sword-fine.json"),
         r#"{"name": "Fine sword", "file": "sword-fine.glb"}"#,
+    )
+    .unwrap();
+    let models = package.join("assets/models");
+    std::fs::create_dir_all(&models).unwrap();
+    let slime: Value =
+        serde_json::from_slice(&std::fs::read(testdata.join("creatures/slime.body.json")).unwrap()).unwrap();
+    let mut bodies = super::bodies::Bodies::new();
+    bodies.insert("slime", super::bodies::BodyDef::from_value(&slime));
+    let model = super::export::export("slime", &bodies, &[], None);
+    std::fs::write(models.join("slime.glb"), super::gltf::write(&model)).unwrap();
+    std::fs::write(
+        models.join("slime.json"),
+        r#"{"name": "slime", "file": "slime.glb"}"#,
     )
     .unwrap();
     let set = wanderdelve_source::PackageSet::in_folder(dir.path()).unwrap();
@@ -139,10 +152,9 @@ fn everyone_is_drawn_once_made_and_moves_as_they_go() {
         unit(-9, &slime, running.clone()),
     ];
     let figures = cast.frame(&kit, &units, 0.1);
-    // A body on a skeleton no frame builds stands as a person; the slime is built on its own.
-    assert_eq!(figures.len(), 4);
-    assert_eq!(figures[1].matrices.len(), figures[2].matrices.len());
-    assert_eq!(figures[3].matrices.len(), 6, "the slime's bones");
+    // A creature with no model isn't drawn; the slime is drawn on its own bones.
+    assert_eq!(figures.len(), 3);
+    assert_eq!(figures[2].matrices.len(), 6, "the slime's bones");
     let again = cast.frame(&kit, &units, 0.1);
     assert_eq!(again[0].mesh.id, figures[0].mesh.id, "made once");
     assert_ne!(again[1].matrices, figures[1].matrices, "the orc runs on");
@@ -240,27 +252,16 @@ fn a_person_is_put_together_from_the_model_of_their_body_type_where_the_kit_has_
 }
 
 #[test]
-fn a_creature_is_put_together_from_its_model_where_the_kit_has_one() {
+fn a_creature_is_drawn_only_from_its_model() {
     let (_dir, mut kit) = kit();
     let slime = json!({"body": "slime", "build": 0.7});
     let units = [unit(-9, &slime, Stance::default())];
-    let built = Cast::default().frame(&kit, &units, 0.1);
-    let model = super::export::export("slime", &kit.bodies, &[], None);
-    kit.models.insert(
-        "slime".into(),
-        super::gltf::read(&super::gltf::write(&model)).unwrap(),
-    );
     let made = Cast::default().frame(&kit, &units, 0.1);
-    assert_eq!(made[0].mesh.bones, built[0].mesh.bones);
-    assert_eq!(made[0].mesh.vertices.len(), built[0].mesh.vertices.len());
-    let off = made[0]
-        .matrices
-        .iter()
-        .flatten()
-        .zip(built[0].matrices.iter().flatten())
-        .map(|(a, b)| (a - b).abs())
-        .fold(0.0, f32::max);
-    assert!(off < 1e-3, "posed {off} apart");
+    let model = kit.models["slime"].clone();
+    let drawn = super::assemble::put_together(&model, &super::look::Look::from_value(&slime), &kit.bodies);
+    assert_eq!(made[0].mesh.bones, drawn.bones.len());
+    kit.models.remove("slime");
+    assert!(Cast::default().frame(&kit, &units, 0.1).is_empty());
 }
 
 #[test]
