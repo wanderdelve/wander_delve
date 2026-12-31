@@ -131,3 +131,23 @@ fn keeps_out_from_under_low_rock() {
     }
     assert!(split > 0, "no floor triangle was split round low rock");
 }
+
+#[test]
+fn a_point_is_in_rock_under_the_ground_outside_a_caves_air() {
+    let g = fixture_ground();
+    let (x, z) = (540.0, 350.0);
+    let air = g.baked_air(x, z).unwrap();
+    let span = air.first().expect("the fixture's tunnel").span;
+    let ground = g.height_at(x, z).unwrap().unwrap();
+    let middle = (span.floor + span.ceiling) / 2.0;
+    assert!(!g.in_rock(x, middle, z).unwrap(), "in the tunnel's air");
+    assert!(g.in_rock(x, span.floor, z).unwrap(), "level with its floor");
+    assert!(g.in_rock(x, span.floor - 10.0, z).unwrap(), "under its floor");
+    assert!(!g.in_rock(x, ground + 5.0, z).unwrap(), "over the ground");
+    let (x, z) = (60.0, 60.0);
+    let ground = g.height_at(x, z).unwrap().unwrap();
+    assert!(
+        g.in_rock(x, ground - 5.0, z).unwrap(),
+        "under the ground, with no cave"
+    );
+}

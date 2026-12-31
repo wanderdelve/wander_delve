@@ -206,6 +206,15 @@ impl Scene {
     fn look(&mut self, gpu: &crate::Gpu, view: &View, (w, h): (u32, u32)) -> Camera {
         let height = |x: f64, z: f64| self.ground.height_at(x, z).ok().flatten().unwrap_or(EMPTY_FT);
         let camera = view.camera(w as f32 / h as f32, height);
+        let at = camera.at.as_dvec3();
+        if self.ground.in_rock(at.x, at.y, at.z).unwrap_or(false) {
+            let name = view.name.clone().unwrap_or_else(|| "a view".into());
+            eprintln!(
+                "{name}'s camera at [{:.0}, {:.0}, {:.0}] is in rock or under the ground, so the rock \
+                 looks holed: move it into the air, a foot or more clear of the floor",
+                at.x, at.y, at.z
+            );
+        }
         self.renderer.settle(gpu, &camera);
         camera
     }

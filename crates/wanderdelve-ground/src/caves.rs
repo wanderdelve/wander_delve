@@ -61,6 +61,8 @@ pub(crate) const BAKE_REACH_FT: f64 = BAKE_SPILL_FT + 3.0 * VOXEL_FT;
 /// How far under the ground's top a character has to be to be in a cave
 /// (client/src/play/music.js's UNDERGROUND_FT).
 const UNDERGROUND_FT: f64 = 4.0;
+/// How far inside a cave's air, clear of its floor and ceiling, a point is to be out of the rock.
+const IN_AIR_FT: f64 = 1.0;
 /// How far under the ground feet can be and still be on it.
 const GROUND_SLACK_FT: f64 = 2.0;
 
@@ -929,6 +931,20 @@ impl Ground {
             .into_iter()
             .find(|s| s.span.floor - 1.0 <= y && y < s.span.ceiling)
             .map(|s| s.net))
+    }
+
+    /// Whether (x, y, z) is in rock: under the ground's top and in no cave's air, or within
+    /// IN_AIR_FT of a cave's floor or ceiling. A camera there sees the backs of the rock's faces,
+    /// which aren't drawn, so the rock looks holed.
+    pub fn in_rock(&self, x: f64, y: f64, z: f64) -> Result<bool> {
+        match self.height_at(x, z)? {
+            Some(ground) if y < ground => {}
+            _ => return Ok(false),
+        }
+        let air = self.baked_air(x, z)?;
+        Ok(!air
+            .iter()
+            .any(|s| s.span.floor + IN_AIR_FT <= y && y <= s.span.ceiling - IN_AIR_FT))
     }
 
     /// The baked networks' air at (x, z) (client/src/model/caveBakes.js's columnAt).
