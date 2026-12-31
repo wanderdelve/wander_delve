@@ -1070,7 +1070,7 @@ pub fn export_with(
 }
 
 /// Where an item rides, as the model's extras hold it.
-fn place_value(p: &super::weapons::Place) -> Value {
+fn place_value(p: &wanderdelve_models::held::Place) -> Value {
     json!({"bone": p.bone, "at": p.at, "turn": p.turn})
 }
 
@@ -1083,7 +1083,7 @@ pub fn export_weapon(kind: &str, style: &str) -> Option<Model> {
     let plain = Look::default();
     let defaults: HashMap<&str, [f64; 3]> = ["steel", "wood", "metal", "paint"]
         .into_iter()
-        .zip(super::weapons::weapon_mesh_colors(&plain))
+        .zip(wanderdelve_models::held::weapon_mesh_colors(&plain))
         .collect();
     let mut g = Gathered {
         bones: vec![Bone {

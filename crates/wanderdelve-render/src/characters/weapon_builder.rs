@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use super::look::Look;
 use super::math::V3;
 use super::mesh::{MeshOut, Paint, PathOpts, Ring, TubeOpts, Wear};
-use super::weapons::{Item, items_with};
+use wanderdelve_models::held::{Item, items_with};
 
 /// The items a humanoid look holds, built, each placed as the game places them.
 pub fn items(look: &Look) -> Vec<Item> {

@@ -8,6 +8,7 @@ pub mod body;
 pub mod clips;
 pub mod files;
 pub mod gltf;
+pub mod held;
 pub mod look;
 pub mod math;
 pub mod mesh;
