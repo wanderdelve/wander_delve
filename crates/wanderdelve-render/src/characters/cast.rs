@@ -521,10 +521,9 @@ fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64, seed: u32) -
         let colored = wanderdelve_models::bodies::colored(&look, &kit.bodies);
         // A person's put together from the model of their body type, without what it doesn't
         // offer.
-        let id = wanderdelve_models::offers::PERSON_MODELS
-            .iter()
-            .find(|(t, _)| *t == look.body_type)
-            .map_or("person-broad", |(_, id)| id);
+        let id = wanderdelve_models::offers::person_model(&look.people, &look.body_type)
+            .unwrap_or_else(|| "person-broad".to_string());
+        let id = id.as_str();
         let Some(model) = kit.models.get(id) else {
             warn_once(format!("model {id}"), || {
                 format!("no package has the model {id}, so its people aren't drawn")

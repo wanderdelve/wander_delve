@@ -40,6 +40,25 @@ pub const PERSON_MODELS: [(&str, &str); 3] = [
     ("female", "person-curved"),
 ];
 
+/// The person model a look of set `people` and body type `body_type` is drawn on: `person-broad`
+/// and its siblings for the `person` set, `person-<people>-broad` and its siblings for another,
+/// or none for a body type no person model draws.
+pub fn person_model(people: &str, body_type: &str) -> Option<String> {
+    let (_, id) = PERSON_MODELS.iter().find(|(t, _)| *t == body_type)?;
+    Some(match people {
+        "person" | "" => id.to_string(),
+        _ => id.replacen("person-", &format!("person-{people}-"), 1),
+    })
+}
+
+/// The set of person models body `body` is drawn on: the one its look names, or `person`.
+pub fn people_of(body: &BodyDef) -> &str {
+    body.look
+        .get("people")
+        .and_then(Value::as_str)
+        .unwrap_or("person")
+}
+
 /// Whether model `model` has option `key` `value`.
 pub fn offers(model: &Model, key: &str, value: &str) -> bool {
     model.extras["options"]
@@ -175,7 +194,8 @@ pub fn preset_of<'a>(
         (Some(m), _) => model(m).and_then(|m| preset(m, p)),
         (None, true) => PERSON_MODELS
             .iter()
-            .find_map(|(_, id)| model(id).and_then(|m| preset(m, p))),
+            .filter_map(|(t, _)| person_model(people_of(body), t))
+            .find_map(|id| model(&id).and_then(|m| preset(m, p))),
         (None, false) => model(name).and_then(|m| preset(m, p)),
     }
 }
@@ -211,10 +231,14 @@ pub fn unoffered_by<'a>(
             .get("bodyType")
             .map(picked)
             .unwrap_or_else(|| vec![json!("male")]);
+        let people = laid
+            .look
+            .get("people")
+            .and_then(Value::as_str)
+            .unwrap_or("person");
         let ids = types
             .iter()
-            .filter_map(|t| PERSON_MODELS.iter().find(|(n, _)| Some(*n) == t.as_str()))
-            .map(|(_, id)| id.to_string())
+            .filter_map(|t| t.as_str().and_then(|t| person_model(people, t)))
             .collect();
         (&laid.look, ids)
     } else if body.preset.is_some() {
@@ -222,8 +246,13 @@ pub fn unoffered_by<'a>(
     } else {
         return out;
     };
+    let named = person && people_of(&laid) != "person";
     for id in drawn_on {
         let Some(m) = model(&id) else {
+            // A people it names has to be there; the plain one's models may come from elsewhere.
+            if named {
+                out.push(format!("no package it's played among has the model {id}"));
+            }
             continue;
         };
         for missing in unoffered_in_recipe(m, look) {

@@ -248,7 +248,7 @@ fn changes(package: &Package) -> Vec<String> {
 /// preset, or an option of its look. Of each model id, the last package's is the one read.
 fn unoffered(package: &Package, set: &PackageSet) -> Vec<String> {
     use wanderdelve_models::bodies::BodyDef;
-    use wanderdelve_models::offers::{PERSON_MODELS, unoffered_by};
+    use wanderdelve_models::offers::{PERSON_MODELS, people_of, person_model, unoffered_by};
     let slug = &package.manifest.slug;
     let bodies = match set.assets(slug, &["bodies"]) {
         Ok(assets) => assets,
@@ -270,6 +270,9 @@ fn unoffered(package: &Package, set: &PackageSet) -> Vec<String> {
         PERSON_MODELS.iter().map(|(_, id)| id.to_string()).collect();
     for (name, body) in &files {
         wanted.insert(body.model_of(name).to_string());
+        for (t, _) in PERSON_MODELS {
+            wanted.extend(person_model(people_of(body), t));
+        }
     }
     let mut models = std::collections::HashMap::new();
     for member in set.members() {

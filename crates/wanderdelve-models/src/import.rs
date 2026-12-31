@@ -392,7 +392,8 @@ fn moved_into(mut part: Part, from: &Model, into: &mut Model) -> Part {
 }
 
 /// The package person model for each body in people source folder `from`, as `people` writes
-/// it, by its id: `person-<body>`, the body with each of its pieces as options of its slot, as
+/// it, by its id: `person-<body>`, or `person-<people>-<body>` for a body of another set than
+/// `person` (offers::person_model), the body with each of its pieces as options of its slot, as
 /// `armor:<slot>` `<type>` or `<type>-<style>`. The model's `person` is the body type as looks
 /// name it.
 pub fn people(from: &Path) -> anyhow::Result<Vec<(String, Model)>> {
@@ -461,7 +462,10 @@ pub fn people(from: &Path) -> anyhow::Result<Vec<(String, Model)>> {
             .into_iter()
             .partition(|o| o["key"].as_str().is_some_and(|k| k.contains('+')));
         model.extras["options"] = json!(alone.into_iter().chain(together).collect::<Vec<_>>());
-        out.push((format!("person-{name}"), model));
+        let people = body["people"].as_str().unwrap_or("person");
+        let id = super::offers::person_model(people, look_name)
+            .ok_or_else(|| anyhow!("{name} is no body type"))?;
+        out.push((id, model));
     }
     Ok(out)
 }

@@ -229,6 +229,26 @@ fn a_person_is_put_together_from_the_model_of_their_body_type_and_isnt_drawn_wit
 }
 
 #[test]
+fn a_look_naming_its_people_is_drawn_on_that_peoples_model_for_its_body_type() {
+    let (_dir, mut kit) = kit();
+    let orc = json!({"bodyType": "female", "people": "orc", "hair": "bald", "weapon": "sword",
+        "armor": {"chest": {"type": "plate", "colors": ["#808080", "#404040"]}}});
+    let units = [unit(1, &orc, Stance::default())];
+    // Its people has no models, so it isn't drawn, even with the plain people's there.
+    assert!(Cast::default().frame(&kit, &units, 0.1).is_empty());
+    // On its people's model, which here has plate the plain one lacks.
+    kit.models.insert(
+        "person-orc-curved".into(),
+        crate::testing::model("person-curved-dressed"),
+    );
+    let made = Cast::default().frame(&kit, &units, 0.1);
+    let plain = json!({"bodyType": "female", "hair": "bald", "weapon": "sword",
+        "armor": {"chest": {"type": "plate", "colors": ["#808080", "#404040"]}}});
+    let plain = Cast::default().frame(&kit, &[unit(1, &plain, Stance::default())], 0.1);
+    assert_ne!(made[0].mesh.vertices, plain[0].mesh.vertices, "in plate");
+}
+
+#[test]
 fn a_creature_is_drawn_only_from_its_model() {
     let (_dir, mut kit) = kit();
     let slime = json!({"body": "slime", "build": 0.7});

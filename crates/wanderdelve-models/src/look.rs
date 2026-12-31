@@ -209,6 +209,9 @@ pub struct Look {
     pub hair: String,
     /// One of BODY_TYPES.
     pub body_type: String,
+    /// The set of person models it's drawn on, `person` for players and plain people
+    /// (offers::person_model).
+    pub people: String,
     pub beard: String,
     pub expression: String,
     pub lips: String,
@@ -360,6 +363,7 @@ impl Look {
             rear: num("rear", 0.3),
             hair: text("hair", "short"),
             body_type: text("bodyType", "male"),
+            people: text("people", "person"),
             beard: text("beard", "none"),
             expression: text("expression", "neutral"),
             lips: text("lips", "default"),

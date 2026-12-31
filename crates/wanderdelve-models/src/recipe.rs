@@ -319,6 +319,14 @@ pub fn resolve_recipe_value(
     {
         look.insert("eyeStyle".into(), e.into());
     }
+    // So is a people of its own, which names the person models it's drawn on.
+    if let Some(p) = recipe
+        .get("people")
+        .and_then(Value::as_str)
+        .filter(|p| !p.is_empty() && *p != "person")
+    {
+        look.insert("people".into(), p.into());
+    }
     let trappings: Vec<Value> = recipe
         .get("trappings")
         .and_then(Value::as_array)

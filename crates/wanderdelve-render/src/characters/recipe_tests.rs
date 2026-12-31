@@ -169,6 +169,16 @@ fn trappings_are_kept_as_given_even_ones_no_list_knows_and_youth_only_when_given
 }
 
 #[test]
+fn a_people_is_kept_only_where_its_named_and_isnt_the_plain_one() {
+    let bodies = sample_bodies();
+    let mut random = lcg(3);
+    let mut resolved = |v: Value| resolve_recipe_value(&v, &bodies, &mut random);
+    assert_eq!(resolved(json!({"people": "orc"}))["people"], "orc");
+    assert!(resolved(json!({"people": "person"})).get("people").is_none());
+    assert!(resolved(json!({})).get("people").is_none());
+}
+
+#[test]
 fn an_orcs_eyes_and_trappings_are_kept_only_when_given() {
     let bodies = sample_bodies();
     let mut random = lcg(3);

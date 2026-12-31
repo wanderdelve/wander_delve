@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 use super::bodies::BodyDef;
 use super::gltf::Model;
 use super::look::Look;
-use super::offers::{unoffered, unoffered_by};
+use super::offers::{person_model, unoffered, unoffered_by};
 
 /// A model offering `options`, each `[key, value]`, with `extras` besides.
 fn model(options: &[[&str; 2]], extras: Value) -> Model {
@@ -109,5 +109,50 @@ fn a_body_is_checked_against_the_models_its_drawn_from() {
     assert_eq!(
         check("grey", json!({"skeleton": "canine", "model": "fox"})),
         ["no package it's played among has the model fox"]
+    );
+}
+
+#[test]
+fn a_look_is_drawn_on_its_peoples_model_for_its_body_type() {
+    assert_eq!(person_model("person", "male").as_deref(), Some("person-broad"));
+    assert_eq!(
+        person_model("orc", "female").as_deref(),
+        Some("person-orc-curved")
+    );
+    assert_eq!(person_model("cult", "andro").as_deref(), Some("person-cult-even"));
+    assert_eq!(person_model("orc", "dragon"), None);
+}
+
+#[test]
+fn a_body_naming_its_people_is_checked_against_that_peoples_models() {
+    let plain = model(&[["hair", "bun"]], json!({}));
+    let orc = model(
+        &[["trappings", "muscle"]],
+        json!({"presets": {"brute": {"look": {}}}}),
+    );
+    let models = |id: &str| match id {
+        "person-broad" => Some(&plain),
+        "person-orc-broad" => Some(&orc),
+        _ => None,
+    };
+    let check = |v: Value| unoffered_by("grunt", &BodyDef::from_value(&v), &models);
+    let orcish = json!({"skeleton": "humanoid", "look": {"people": "orc", "trappings": ["muscle"]}});
+    assert!(check(orcish).is_empty());
+    // A plain body isn't drawn on the orcs' model, so what only it offers is missing.
+    assert_eq!(
+        check(json!({"skeleton": "humanoid", "look": {"trappings": ["muscle"]}})),
+        ["person-broad doesn't offer trappings=muscle"]
+    );
+    // Its preset is found in its own people's models.
+    let preset = json!({"skeleton": "humanoid", "preset": "brute", "look": {"people": "orc"}});
+    assert!(check(preset).is_empty());
+    // A people with no models in the packages.
+    assert_eq!(
+        check(json!({"skeleton": "humanoid", "look": {"people": "ogre"}})),
+        ["no package it's played among has the model person-ogre-broad"]
+    );
+    assert_eq!(
+        check(json!({"skeleton": "humanoid", "preset": "brute", "look": {"people": "ogre"}})),
+        ["no model it's drawn from has the preset brute"]
     );
 }

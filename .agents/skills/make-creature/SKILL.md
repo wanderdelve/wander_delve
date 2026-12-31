@@ -45,6 +45,7 @@ delvedit creature add $W --name "Marsh Skulker" --packages $P --fields '{
 
 - Use the smallest change that gives the look: a body as it is, then `coloration`, then `scale`, 0.5 to 2. New colours for a body go in the package's `colorations` records.
 - A creature needs a body that exists. If none fits, say so, and offer the nearest.
+- A body on a person's skeleton is drawn on its people's person models: `people` in its look names them, so `"people": "orc"` draws it on `person-orc-broad`, `-even` or `-curved` by body type. Players and plain people leave it out, for `person-broad` and its siblings. The package check refuses a body whose people has no models, or whose look names an option they don't offer.
 - `variants` is how many looks its mobs have: 1 for slimes, snakes and bugs, 3 for other beasts. Leave it out where gear varies.
 
 ### Its numbers
