@@ -40,9 +40,9 @@ pub fn build() -> Vec<Made> {
     }));
     all.extend(set(NAME, "half deck", 2, |s, k| half_deck(s, [10., 15.][k - 1])));
     all.extend(set(NAME, "tree hut", 2, |s, k| tree_hut(s, [7., 9.][k - 1])));
-    // Each collar fits a deck: ring decks 1 to 3, then a structure's 30 ft deck.
+    // Each collar fits a deck: ring decks 1 to 3, then a structure's 42 ft deck.
     for m in set(NAME, "deck collar", 4, |_, k| {
-        let [trunk, rim] = [[5., 13.], [9., 19.], [14., 26.], [12., 30.]][k - 1];
+        let [trunk, rim] = [[5., 13.], [9., 19.], [14., 26.], [12., 42.]][k - 1];
         deck_collar(trunk, rim)
     }) {
         all.push(m.walk_through());
@@ -341,7 +341,7 @@ fn deck_collar(trunk: f64, rim: f64) -> Vec<Piece> {
     let top = EAVE_FT + (eave - round) * COLLAR_PITCH.to_radians().tan();
     let high = top + 6.;
     let full = [0., 1.];
-    let n = ((eave * TAU / 7.).round() as usize).clamp(12, 32);
+    let n = ((eave * TAU / 7.).round() as usize).clamp(12, 40);
     let at = |i: usize, half: bool| (i as f64 + if half { 0.5 } else { 0. }) / n as f64 * TAU;
     // Shingle boards from the collar down to the eave, wider at the eave, overlapping a little,
     // in two tones by turns; each turns up at its end.
