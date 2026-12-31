@@ -519,7 +519,9 @@ pub enum Command {
     /// caveNetworks. A passage takes from and to as point or entrance ids or [x,y,z], width
     /// 16–64 ft and height 16–48 ft. These work on one copy of the Land, saved when the list
     /// ends or another command comes, with location overlaps checked then. Other commands save
-    /// as they go, so an operation that fails stops the list with those before it done.
+    /// as they go, so an operation that fails stops the list with those before it done. Then it
+    /// prints what each before it did, and which of those went unsaved with the copy, and says
+    /// which failed and why.
     Run {
         #[command(flatten)]
         at: InFlow,
@@ -947,6 +949,23 @@ impl Printed {
         })
     }
 }
+
+/// Why a command stopped partway, with what it did before, to print before the reason.
+#[derive(Debug)]
+pub struct Stopped {
+    /// What it did before it stopped, printed as a command's output is.
+    pub done: String,
+    /// Why it stopped.
+    pub why: String,
+}
+
+impl std::fmt::Display for Stopped {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.why)
+    }
+}
+
+impl std::error::Error for Stopped {}
 
 /// Runs a command: what it prints.
 pub fn run(cli: Cli) -> Result<Printed> {

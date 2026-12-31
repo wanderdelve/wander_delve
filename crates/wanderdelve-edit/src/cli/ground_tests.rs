@@ -396,6 +396,14 @@ fn run_exchanges_outlines_and_refuses_a_final_overlap_without_saving() {
     assert!(placed[0]["region"].is_array());
     let error=batch(dir.path(),json!([{"op":"raise","at":[800,800],"radius":80,"height":10},{"op":"locationSet","id":"east","points":a}])).unwrap_err();
     assert!(error.to_string().contains("overlaps"));
+    let stopped = error.downcast_ref::<super::Stopped>().expect("stopped partway");
+    assert!(
+        stopped.why.starts_with("saving operations 1 to 2:"),
+        "{}",
+        stopped.why
+    );
+    let told: Value = serde_json::from_str(&stopped.done).unwrap();
+    assert_eq!(told["unsaved"].as_array().unwrap().len(), 2, "{told}");
     assert_eq!(placed, list());
     assert_eq!(heights_at(dir.path(), &["800,800"]), [json!(10.)]);
 }

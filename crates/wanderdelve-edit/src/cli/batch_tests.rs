@@ -75,6 +75,60 @@ fn run_says_which_command_failed_and_why() {
     assert!(format!("{unknown:#}").contains("nothing here"), "{unknown:#}");
 }
 
+/// What a run of `ops` that stops partway told of what it did, and why it stopped.
+fn stopped(dir: &std::path::Path, ops: serde_json::Value) -> (serde_json::Value, String) {
+    let refused = batch(dir, ops).unwrap_err();
+    let stopped = refused.downcast_ref::<super::Stopped>().expect("stopped partway");
+    (serde_json::from_str(&stopped.done).unwrap(), stopped.why.clone())
+}
+
+#[test]
+fn a_run_that_fails_at_a_command_tells_what_each_before_it_did() {
+    let dir = hills();
+    let was = heights_at(dir.path(), &["800,800"]);
+    let (told, why) = stopped(
+        dir.path(),
+        json!([
+            {"op": "graveyard add", "name": "Hill Yard", "at": [700, 700]},
+            {"op": "raise", "at": [800, 800], "radius": 80, "height": 20},
+            {"op": "graveyard add", "name": "Lost"},
+        ]),
+    );
+    assert!(why.starts_with("operation 3:"), "{why}");
+    let yards = delvedit(&["graveyard", "list", dir.path().to_str().unwrap()]).unwrap();
+    assert_eq!(told["done"][0]["operation"], 1, "{told}");
+    assert_eq!(told["done"][0]["changed"]["id"], yards[0]["id"], "{told}");
+    assert_eq!(told["done"][1]["operation"], 2, "{told}");
+    assert!(told.get("unsaved").is_none(), "{told}");
+    assert_ne!(
+        heights_at(dir.path(), &["800,800"]),
+        was,
+        "saved before the command"
+    );
+}
+
+#[test]
+fn a_run_that_fails_at_a_ground_operation_tells_which_went_unsaved_with_it() {
+    let dir = hills();
+    let was = heights_at(dir.path(), &["800,800"]);
+    let (told, why) = stopped(
+        dir.path(),
+        json!([
+            {"op": "graveyard add", "name": "Hill Yard", "at": [700, 700]},
+            {"op": "raise", "at": [800, 800], "radius": 80, "height": 20},
+            {"op": "ridge", "point": ["400,1000", "800,1000,1,2", "1200,1000"]},
+        ]),
+    );
+    assert!(why.starts_with("operation 3:"), "{why}");
+    assert_eq!(told["done"].as_array().unwrap().len(), 1, "{told}");
+    assert_eq!(told["unsaved"][0]["operation"], 2, "{told}");
+    assert_eq!(
+        heights_at(dir.path(), &["800,800"]),
+        was,
+        "the raise wasn't saved"
+    );
+}
+
 #[test]
 fn a_command_named_as_a_ground_operation_is_that_command_unless_it_is_the_same() {
     for name in super::batch::SAME_AS_COMMANDS {

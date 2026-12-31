@@ -239,7 +239,9 @@ pub(super) fn erode(
 
 /// Runs a list of operations in order. The ground, location and cave operations work on one copy
 /// of the Land, saved once after every one has succeeded. Any other command runs as it would on
-/// its own and saves as it goes, so the copy is saved before one runs and read again after.
+/// its own and saves as it goes, so the copy is saved before one runs and read again after. One
+/// that fails stops the list: what each saved before it did is printed, with those whose copy
+/// went unsaved, then which failed and why.
 pub(super) fn run_ops(at: &InFlow, among: &Among, list: Vec<Value>) -> Result<Printed> {
     let folder = at.land.folder.to_string_lossy().into_owned();
     let packages = among.packages.as_ref().map(|p| p.to_string_lossy().into_owned());
@@ -258,6 +260,8 @@ pub(super) fn run_ops(at: &InFlow, among: &Among, list: Vec<Value>) -> Result<Pr
         Ok(())
     };
     let mut changed = vec![];
+    // How many of `changed` are saved: those before the open copy.
+    let mut saved = 0;
     for (i, v) in list.into_iter().enumerate() {
         let apply = || -> Result<Value> {
             let action = v["op"].as_str().ok_or_else(|| anyhow!("give an op"))?;
@@ -265,6 +269,7 @@ pub(super) fn run_ops(at: &InFlow, among: &Among, list: Vec<Value>) -> Result<Pr
                 let words = super::batch::command_words(action)
                     .ok_or_else(|| anyhow!("there's no operation or command {action:?}"))?;
                 close(&mut open)?;
+                saved = i;
                 return super::batch::command(&words, &v, &given);
             }
             if open.is_none() {
@@ -284,15 +289,39 @@ pub(super) fn run_ops(at: &InFlow, among: &Among, list: Vec<Value>) -> Result<Pr
             op.check().map_err(anyhow::Error::msg)?;
             Ok(json!(e.apply(&op).map_err(anyhow::Error::msg)?))
         };
-        changed.push(apply().map_err(|err| anyhow!("operation {}: {err:#}", i + 1))?);
+        match apply() {
+            Ok(done) => {
+                changed.push(done);
+                if open.is_none() {
+                    saved = changed.len();
+                }
+            }
+            Err(err) => return Err(stopped(&changed, saved, format!("operation {}: {err:#}", i + 1))),
+        }
     }
-    close(&mut open)?;
+    if let Err(err) = close(&mut open) {
+        let why = format!("saving operations {} to {}: {err:#}", saved + 1, changed.len());
+        return Err(stopped(&changed, saved, why));
+    }
     let value = if changed.len() == 1 {
         changed.remove(0)
     } else {
         Value::Array(changed)
     };
     Printed::json(&json!({"changed":value}))
+}
+
+/// A list stopped for `why`, with what its operations did, the first `saved` of them saved.
+fn stopped(changed: &[Value], saved: usize, why: String) -> anyhow::Error {
+    let number = |(i, changed): (usize, &Value)| json!({"operation": i + 1, "changed": changed});
+    let done: Vec<Value> = changed.iter().enumerate().take(saved).map(number).collect();
+    let unsaved: Vec<Value> = changed.iter().enumerate().skip(saved).map(number).collect();
+    let mut printed = json!({ "done": done });
+    if !unsaved.is_empty() {
+        printed["unsaved"] = Value::Array(unsaved);
+    }
+    let done = serde_json::to_string_pretty(&printed).unwrap_or_default();
+    super::Stopped { done, why }.into()
 }
 
 /// A ridge operation with the `ridge` command's `point` words, each as `--point` takes it, turned

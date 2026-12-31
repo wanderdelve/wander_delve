@@ -11,6 +11,9 @@ fn main() {
             }
         }
         Err(e) => {
+            if let Some(stopped) = e.downcast_ref::<wanderdelve_edit::cli::Stopped>() {
+                println!("{}", stopped.done);
+            }
             eprintln!("delvedit: {e:#}");
             std::process::exit(1);
         }
