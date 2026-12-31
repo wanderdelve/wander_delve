@@ -1,4 +1,4 @@
-use super::waterfalls::build;
+use super::waterfalls::{SECTION_FT, STEPS, VARIANTS, WIDE_FT, build};
 use std::collections::BTreeMap;
 
 /// Every object in the collection, and its old height.
@@ -65,11 +65,38 @@ fn waterfalls_keep_their_old_heights() {
             (m.name, d["height"].as_f64().unwrap())
         })
         .collect();
-    assert_eq!(heights.len(), OLD.len());
+    assert_eq!(heights.len(), OLD.len() + 2 * STEPS.len() * VARIANTS);
     let off: Vec<String> = OLD
         .iter()
         .filter(|(name, high)| (heights[*name] - high).abs() > (high * 0.12).max(0.1))
         .map(|(name, high)| format!("{name}: {} for {high}", heights[*name]))
         .collect();
     assert!(off.is_empty(), "{off:#?}");
+}
+
+#[test]
+fn step_cascades_stand_their_drop_high_and_repeat_across_a_river() {
+    let all = STEPS.iter().flat_map(|&h| (1..=VARIANTS).map(move |k| (h, k)));
+    let all = all.flat_map(|(h, k)| [("", SECTION_FT, h, k), ("wide ", WIDE_FT, h, k)]);
+    for (wide, across, h, k) in all {
+        let name = format!("{wide}step cascade {h} ft {k}");
+        let m = build().into_iter().find(|m| m.name == name).expect(&name);
+        let mut d = m.definition().unwrap_or_else(|e| panic!("{e}"));
+        wanderdelve_edit::catalog_objects::prepare_object(&mut d, None)
+            .unwrap_or_else(|e| panic!("{name}: {e}"));
+        let high = d["height"].as_f64().unwrap();
+        let drop = f64::from(h);
+        assert!(high >= drop && high < drop + 1.2, "{name} is {high} ft high");
+        assert_eq!(d["step"], serde_json::json!([across, 0.0, 0.0]), "{name}");
+        assert_eq!(d["walkThrough"], serde_json::json!(true), "{name}");
+        let pieces = d["pieces"].as_array().unwrap();
+        assert!(
+            pieces.iter().all(|p| p["repeat"] == "each"),
+            "{name} has a piece that doesn't repeat"
+        );
+        assert!(
+            m.tags.contains(&"waterfall") && m.tags.contains(&"step"),
+            "{name}"
+        );
+    }
 }
