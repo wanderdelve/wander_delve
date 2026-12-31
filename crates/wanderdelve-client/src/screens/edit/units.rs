@@ -849,6 +849,9 @@ impl EditScreen {
     fn leash(&mut self, ui: &mut egui::Ui, u: &Unit) {
         let leash = u.leash();
         ui.label(match &leash {
+            None if self.has_switches() => {
+                "No leash region: it chases till those it fights leave or die".to_string()
+            }
             None => "No leash region: it gives up 150 ft from home".to_string(),
             Some(l) => format!("A leash region of {} corners", l.corners.len()),
         });

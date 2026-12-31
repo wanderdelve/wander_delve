@@ -224,11 +224,15 @@ pub const LEASH_FT: f64 = 150.0;
 
 impl<S: CombatState> Combat<S> {
     /// Whether a fighting mob standing at `at` is still where it may fight: inside its placement's
-    /// leash, or with none, within LEASH_FT of home. Where its target is doesn't count.
+    /// leash, or with none, within LEASH_FT of home, or anywhere for one that chases anywhere.
+    /// Where its target is doesn't count.
     pub(crate) fn leashed(&self, m: i64, at: [f64; 3], home: [f64; 3]) -> bool {
-        match self.mob_of(m).and_then(|d| d.placing.leash.as_ref()) {
+        let Some(d) = self.mob_of(m) else {
+            return distance(at, home) <= LEASH_FT;
+        };
+        match &d.placing.leash {
             Some(leash) => leash.holds(at),
-            None => distance(at, home) <= LEASH_FT,
+            None => d.placing.chases_anywhere || distance(at, home) <= LEASH_FT,
         }
     }
 }

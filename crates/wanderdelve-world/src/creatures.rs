@@ -449,6 +449,10 @@ pub struct Placed {
     /// Once dead it stays dead, as a boss in a dungeon's copy does for the copy's life.
     #[serde(skip)]
     pub stays_dead: bool,
+    /// With no leash of its own it chases as far as its target goes, never giving up for its
+    /// distance from home, as a mob in a dungeon's copy does.
+    #[serde(skip)]
+    pub chases_anywhere: bool,
     /// How far it strays from where it spawned, or None for the default: 30 ft for a mob, none
     /// for an NPC.
     pub wander: Option<f64>,

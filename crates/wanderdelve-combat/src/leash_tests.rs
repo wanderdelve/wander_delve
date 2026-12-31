@@ -93,10 +93,20 @@ fn fen() -> Fen {
 /// A boss placed at `home`, held by `leash`, fighting a player standing at `them` from the start,
 /// half its health gone.
 fn boss(fen: &Fen, home: [f64; 3], leash: Leash, them: [f64; 3]) -> (Fight, i64) {
+    boss_placed(fen, home, them, |p| p.leash = Some(leash))
+}
+
+/// The boss, placed at `home` as `place` changes its placing, fighting a player at `them`.
+fn boss_placed(
+    fen: &Fen,
+    home: [f64; 3],
+    them: [f64; 3],
+    place: impl FnOnce(&mut wanderdelve_world::Placed),
+) -> (Fight, i64) {
     let mut f = Fight::new();
     f.cm.state.grounds.insert("main".to_string(), fen.ground.clone());
     let mut p = placing("boss", "gobl0001", home, 1);
-    p.leash = Some(leash);
+    place(&mut p);
     f.cm.add_placed(BOSS, &p, Arc::new(goblin("gobl0001", "Boss", "hostile")), None);
     let id = f.enter(1, Some(class_of(frost())), 1);
     f.teleport(id, "main", them);
@@ -235,5 +245,42 @@ fn a_boss_in_a_cave_goes_home_along_its_floor_and_heals() {
             "at {at:?} it's off its cave's floor"
         );
     }
+    healed_at_home(&f, home);
+}
+
+#[test]
+fn one_that_chases_anywhere_follows_past_the_usual_distance_till_its_target_leaves() {
+    let fen = fen();
+    let home = [40.0, 20.0, 20.0];
+    let (mut f, id) = boss_placed(&fen, home, [40.0, 20.0, 380.0], |p| p.chases_anywhere = true);
+    for _ in 0..600 {
+        f.pass(0.05);
+    }
+    assert_eq!(f.mind(BOSS).mode, "fight", "it gave up");
+    let away = horizontal(f.at(BOSS), home);
+    assert!(away > 300.0, "it's only {away} ft from home");
+    f.teleport(id, "elsewhere", [0.0, 0.0, 0.0]);
+    let r = run(&mut f);
+    assert!(!r.went.is_empty(), "it never went home");
+    healed_at_home(&f, home);
+}
+
+#[test]
+fn one_that_chases_anywhere_with_a_leash_goes_home_at_its_leashs_edge() {
+    let fen = fen();
+    let home = [40.0, 20.0, 20.0];
+    let (mut f, _) = boss_placed(&fen, home, [40.0, 20.0, 380.0], |p| {
+        p.chases_anywhere = true;
+        p.leash = Some(Leash {
+            corners: square(0.0, 0.0, 80.0, 100.0),
+            heights: None,
+        });
+    });
+    let r = run(&mut f);
+    let furthest = r.fought.iter().map(|a| a[2]).fold(0.0, f64::max);
+    assert!(
+        (96.0..105.0).contains(&furthest),
+        "it fought as far as z {furthest}, not up to its leash's edge at 100"
+    );
     healed_at_home(&f, home);
 }

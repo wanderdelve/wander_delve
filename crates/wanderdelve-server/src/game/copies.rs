@@ -264,6 +264,8 @@ impl Game {
                 false => &p.classification,
             };
             p.stays_dead = classification == "boss";
+            // It chases till those it fights leave the copy or die, unless it has a leash.
+            p.chases_anywhere = true;
             self.combat.state.last_mob_id -= 1;
             let id = self.combat.state.last_mob_id;
             // Built for the group the dungeon is for, unless the placement says its own.

@@ -159,6 +159,19 @@ fn a_mob_in_a_copy_of_an_instanced_land_keeps_its_spawns_leash() {
 }
 
 #[test]
+fn a_mob_in_a_copy_of_an_instanced_land_chases_anywhere() {
+    let mut fen = fen();
+    let game = &mut fen.game;
+    let key = game.make_copy(FEN, Owner::People([1].into())).unwrap();
+    let ms = mobs(game, &key);
+    assert!(!ms.is_empty());
+    for m in ms {
+        let p = &game.combat.get(m).unwrap().mob.as_ref().unwrap().placing;
+        assert!(p.chases_anywhere, "{} doesn't", p.id);
+    }
+}
+
+#[test]
 fn a_copys_mobs_stay_dead_as_long_as_its_instanced_land_says_unless_their_own_placing_says() {
     let respawns = |said: Option<f64>, own: Option<f64>| {
         let mut fen = fen_changed(|package| {

@@ -200,3 +200,16 @@ fn a_bosss_spot_is_placed_by_a_click_on_the_floor_and_cleared() {
         "cleared"
     );
 }
+
+#[test]
+fn a_mob_with_no_leash_region_in_a_dungeon_chases_till_those_it_fights_leave() {
+    let (_dir, mut h) = cellar(Harness::builder());
+    h.state_mut().0.brush.tool = Tool::Unit;
+    h.state_mut().0.uniting.markers.picked = Some("goblin0".into());
+    h.run_ok();
+    assert!(
+        h.query_by_label_contains("it chases till those it fights leave or die")
+            .is_some(),
+        "it doesn't say how it leashes in a dungeon"
+    );
+}
