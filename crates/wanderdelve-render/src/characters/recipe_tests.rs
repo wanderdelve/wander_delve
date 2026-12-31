@@ -12,25 +12,6 @@ pub(super) fn fixture(name: &str) -> Value {
 
 pub(super) use crate::testing::sample_bodies;
 
-/// A fixture number, NaN where the old client's was not a number (null in JSON).
-pub(super) fn num(v: &Value) -> f64 {
-    v.as_f64().unwrap_or(f64::NAN)
-}
-
-/// Whether two numbers match within `tol` of the larger's size, NaN matching NaN.
-pub(super) fn near(a: f64, b: f64, tol: f64) -> bool {
-    (a.is_nan() && b.is_nan()) || (a - b).abs() <= tol * a.abs().max(b.abs()).max(1.0)
-}
-
-/// Sums weighted by place, as the fixture's script makes them, leaving out what isn't a number.
-pub(super) fn sum(values: impl Iterator<Item = f64>, width: usize) -> f64 {
-    values
-        .enumerate()
-        .filter(|(_, v)| !v.is_nan())
-        .map(|(i, v)| (((i / width) % 97) + 1) as f64 * v)
-        .sum()
-}
-
 /// The fixtures' random numbers: a Park-Miller generator from a seed.
 pub(super) fn lcg(seed: u64) -> impl FnMut() -> f64 {
     let mut s = seed;

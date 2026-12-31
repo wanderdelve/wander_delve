@@ -136,8 +136,8 @@ pub const GOBLIN_TRAPPINGS: [&str; 25] = [
 ];
 
 /// The ogres' trappings, which the look's `trappings` lists beside TRAPPINGS.
-/// What a cultist of the void wears, carries and has given up (toon/cult.rs); toon.rs sews shut
-/// the eyes and mouth and opens an eye in the brow.
+/// What a cultist of the void wears, carries and has given up (character-models' toon/cult.rs);
+/// its toon.rs sews shut the eyes and mouth and opens an eye in the brow.
 pub const CULT_TRAPPINGS: [&str; 38] = [
     "void-eye",
     "lidless",
@@ -212,7 +212,7 @@ pub const OGRE_TRAPPINGS: [&str; 30] = [
     "mud-club",
 ];
 
-/// What a troll grows or carries on a person's body (toon/troll.rs).
+/// What a troll grows or carries on a person's body (character-models' toon/troll.rs).
 pub const TRAPPINGS: [&str; 23] = [
     "moss",
     "trees",

@@ -23,7 +23,7 @@ pub struct BodyDef {
     pub colorations: Vec<Value>,
     /// Its own groups of areas, each a list of areas and other groups.
     pub groups: Map<String, Value>,
-    /// The shape its skeleton's frame builds it from (`frames`), for a creature.
+    /// The shape its skeleton's frame builds it from (monster-models' `frames`), for a creature.
     pub shape: Map<String, Value>,
     /// The model it's drawn from, by its id, where it names one: its own name's otherwise.
     pub model: Option<String>,

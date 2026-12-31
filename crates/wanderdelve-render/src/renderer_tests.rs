@@ -2812,13 +2812,13 @@ fn creatures_stand_and_walk_on_their_own_frames() {
     let gpu = Gpu::headless().unwrap();
     let testdata = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/characters");
     let mut kit = Kit::default();
-    let names = [
-        "wolf", "bear", "spider", "dragon", "snake", "eagle", "slime", "raptor",
-    ];
+    // The creatures the test models have, each drawn from its model.
+    let names = ["wolf", "slime"];
     for name in names {
         let text = std::fs::read_to_string(testdata.join(format!("creatures/{name}.body.json"))).unwrap();
         kit.bodies
             .insert(name, crate::characters::bodies::BodyDef::parse(&text).unwrap());
+        kit.models.insert(name.into(), crate::testing::model(name));
     }
     kit.baked = Some(Baked::parse(&std::fs::read_to_string(testdata.join("clips.json")).unwrap()).unwrap());
     let looks: Vec<serde_json::Value> = names.iter().map(|n| serde_json::json!({"body": n})).collect();
@@ -2892,6 +2892,14 @@ fn people_and_creatures_fight_standing_and_on_the_move() {
     let wolf = std::fs::read_to_string(testdata.join("creatures/wolf.body.json")).unwrap();
     kit.bodies
         .insert("wolf", crate::characters::bodies::BodyDef::parse(&wolf).unwrap());
+    kit.models.insert("wolf".into(), crate::testing::model("wolf"));
+    // The test packages' people, and the test models' one weapon, a fine sword.
+    for (body_type, id) in wanderdelve_models::offers::PERSON_MODELS {
+        kit.models
+            .insert(id.into(), crate::testing::person_model(body_type));
+    }
+    kit.weapons
+        .insert("sword-fine".into(), crate::testing::model("sword-fine"));
     kit.baked = Some(Baked::parse(&std::fs::read_to_string(testdata.join("clips.json")).unwrap()).unwrap());
     let running = || Stance {
         speed: 21.0,
