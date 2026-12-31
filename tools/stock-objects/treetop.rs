@@ -39,12 +39,20 @@ pub fn build() -> Vec<Made> {
     }));
     all.extend(set(NAME, "half deck", 2, |s, k| half_deck(s, [10., 15.][k - 1])));
     all.extend(set(NAME, "tree hut", 2, |s, k| tree_hut(s, [7., 9.][k - 1])));
+    // Each collar fits a deck: ring decks 1 to 3, then a structure's 30 ft deck.
+    for m in set(NAME, "deck collar", 4, |_, k| {
+        let [trunk, rim, rise] = [[5., 13., 16.], [9., 19., 22.], [14., 26., 26.], [12., 30., 28.]][k - 1];
+        deck_collar(trunk, rim, rise)
+    }) {
+        all.push(m.see_through().walk_through());
+    }
     all.push(canopy_walk());
     all.push(rope_ladder());
     all.push(bough_lantern());
     for m in &mut all {
         let tags: &[&'static str] = match m.name.as_str() {
             n if n.starts_with("ring deck") || n.starts_with("half deck") => &["elven", "treehouse", "deck"],
+            n if n.starts_with("deck collar") => &["elven", "treehouse", "deck"],
             n if n.starts_with("tree hut") => &["elven", "treehouse", "hut"],
             "canopy walk" => &["elven", "treehouse", "bridge"],
             "elven rope ladder" => &["elven", "treehouse", "ladder"],
@@ -314,6 +322,49 @@ fn rope_ladder() -> Made {
     .repeating([0., RUNG_FT, 0.])
     .ladder([0., 0., 1.5], [0., 0., -2.])
     .walk_through()
+}
+
+/// A collar lashed round a trunk `rise` ft over a deck whose trunk is `trunk` ft round there, and
+/// the ropes it hangs the deck by, fanning down to its rim `rim` ft out. Its origin is the deck's
+/// top at the trunk's middle, so it's placed on the deck.
+fn deck_collar(trunk: f64, rim: f64, rise: f64) -> Vec<Piece> {
+    let round = trunk + 0.5;
+    let full = [0., 1.];
+    let ropes_n = ((rim * TAU / 6.).round() as usize).clamp(10, 28);
+    let ropes: Vec<Tube> = (0..ropes_n)
+        .map(|i| {
+            let a = (i as f64 + 0.5) / ropes_n as f64 * TAU;
+            let (c, sn) = (a.cos(), a.sin());
+            // A little sag midway, as a rope under load still has.
+            let mid = (round + rim - 0.6) / 2.;
+            tube(vec![
+                [c * round, rise - 0.6, sn * round, 0.09],
+                [c * mid, rise / 2. - 0.25, sn * mid, 0.08],
+                [c * (rim - 0.6), 0.2, sn * (rim - 0.6), 0.09],
+            ])
+        })
+        .collect();
+    let lashing: Vec<Tube> = (0..3)
+        .map(|k| arc(rise - 1.1 + k as f64 * 0.55, round + 0.15, 0.07, full))
+        .collect();
+    let toggles: Vec<Tube> = (0..ropes_n)
+        .map(|i| {
+            let a = (i as f64 + 0.5) / ropes_n as f64 * TAU;
+            let (c, sn) = (a.cos(), a.sin());
+            let r = rim - 0.6;
+            tube(vec![[c * r, 0., sn * r, 0.2], [c * r, 0.45, sn * r, 0.16]])
+        })
+        .collect();
+    vec![
+        tubes(
+            &[arc(rise, round, 0.45, full), arc(rise - 1.6, round, 0.4, full)],
+            TIMBER,
+            Section::POLE,
+        ),
+        tubes(&lashing, CORD, Section::POLE),
+        tubes(&ropes, CORD, Section::POLE),
+        tubes(&toggles, TRIM, Section::POLE),
+    ]
 }
 
 /// A lantern hanging from a bough by a long cord, with its light.

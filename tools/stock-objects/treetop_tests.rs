@@ -27,7 +27,7 @@ fn top(name: &str) -> f64 {
 #[test]
 fn every_treetop_object_builds_tagged_elven_in_its_piece_limit() {
     let all = build();
-    assert_eq!(all.len(), 10);
+    assert_eq!(all.len(), 14);
     for m in &all {
         let mut d = m.definition().unwrap_or_else(|e| panic!("{e}"));
         wanderdelve_edit::catalog_objects::prepare_object(&mut d, None)
@@ -91,4 +91,18 @@ fn the_lantern_hangs_below_its_origin_and_lights_and_the_ladder_repeats() {
     let ladder = prepared("elven rope ladder");
     assert!(ladder.contains_key("step") && ladder.contains_key("ladder"));
     assert!(prepared("canopy walk").contains_key("step"));
+}
+
+#[test]
+fn a_deck_collar_stands_its_ropes_over_its_deck_up_to_the_collar() {
+    for (name, rise) in [("deck collar 1", 16.), ("deck collar 4", 28.)] {
+        let high = top(name);
+        assert!((high - rise).abs() < 1.0, "{name} tops at {high}");
+        let low = find(name)
+            .pieces
+            .iter()
+            .map(|p| p.at[1] - p.size[1] / 2.)
+            .fold(f64::MAX, f64::min);
+        assert!(low > -0.3, "{name} reaches down to {low}");
+    }
 }
