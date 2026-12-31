@@ -266,6 +266,25 @@ fn copy(from: &std::path::Path, to: &std::path::Path) {
     }
 }
 
+/// Installs the test set's stock-models, with its person models, as a release in packages folder
+/// `to`: for a test that draws someone.
+pub fn install_stock_models(to: &std::path::Path) {
+    crate::release::build(&folder().join("stock-models"))
+        .expect("the test stock-models builds")
+        .write_to(to)
+        .expect("the test stock-models is installed");
+}
+
+/// Has the package source in folder `package` depend on stock-models, as one drawing people does.
+pub fn depend_on_stock_models(package: &std::path::Path) {
+    let at = package.join(crate::manifest::MANIFEST);
+    let mut manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&at).expect("a manifest")).expect("a manifest read");
+    let deps = manifest["dependencies"].as_array_mut().expect("its dependencies");
+    deps.push(serde_json::json!({"slug": "stock-models", "version": "1.0"}));
+    std::fs::write(&at, serde_json::to_vec_pretty(&manifest).unwrap()).expect("a manifest written");
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

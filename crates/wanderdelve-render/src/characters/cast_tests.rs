@@ -4,7 +4,7 @@ use super::cast::{Act, Cast, Kit, Stance, Unit, Way, look_seed, mark_seed};
 use super::clips::SWINGS;
 
 /// A package holding the test bodies' orc, a slime and its model, a wolf with no model, the
-/// sample clips and a sword, read as a kit.
+/// test packages' person models, the sample clips and a sword, read as a kit.
 fn kit() -> (tempfile::TempDir, Kit) {
     let dir = tempfile::tempdir().unwrap();
     let package = dir.path().join("stock-models");
@@ -70,6 +70,11 @@ fn kit() -> (tempfile::TempDir, Kit) {
         r#"{"name": "slime", "file": "slime.glb"}"#,
     )
     .unwrap();
+    // The test packages' person models, with no options.
+    let people = wanderdelve_source::testing::folder().join("stock-models/assets/models");
+    for entry in std::fs::read_dir(people).unwrap().flatten() {
+        std::fs::copy(entry.path(), models.join(entry.file_name())).unwrap();
+    }
     let set = wanderdelve_source::PackageSet::in_folder(dir.path()).unwrap();
     let kit = Kit::read(&set).unwrap();
     (dir, kit)
@@ -209,46 +214,29 @@ fn a_person_has_their_own_body_whatever_model_the_kit_has() {
 }
 
 #[test]
-fn a_person_is_put_together_from_the_model_of_their_body_type_where_the_kit_has_one() {
+fn a_person_is_put_together_from_the_model_of_their_body_type_and_isnt_drawn_without_one() {
     let (_dir, mut kit) = kit();
     let person = json!({"bodyType": "female", "hair": "bald", "weapon": "sword", "build": 0.8,
         "armor": {"chest": {"type": "plate", "colors": ["#808080", "#404040"]}}});
     let units = [unit(1, &person, Stance::default())];
-    let built = Cast::default().frame(&kit, &units, 0.1);
-    let plate: Vec<_> = super::export::armor_choices(&[])
+    // The test model has no plate, so it's left off.
+    let plain = Cast::default().frame(&kit, &units, 0.1);
+    let plate: Vec<_> = super::export::armor_choices(&["fine"])
         .into_iter()
         .filter(|c| c.key == "armor:chest" && c.value == "plate")
         .collect();
+    assert_eq!(plate.len(), 1);
     let model = super::export::export_person("female", &plate, None);
-    kit.models.insert(
-        "person-broad".into(),
-        super::gltf::read(&super::gltf::write(&super::export::export_person(
-            "male",
-            &[],
-            None,
-        )))
-        .unwrap(),
-    );
-    let only_broad = Cast::default().frame(&kit, &units, 0.1);
-    assert_eq!(only_broad[0].mesh.vertices, built[0].mesh.vertices);
     kit.models.insert(
         "person-curved".into(),
         super::gltf::read(&super::gltf::write(&model)).unwrap(),
     );
     let made = Cast::default().frame(&kit, &units, 0.1);
-    assert_eq!(made[0].mesh.bones, built[0].mesh.bones);
-    let off = made[0]
-        .matrices
-        .iter()
-        .flatten()
-        .zip(built[0].matrices.iter().flatten())
-        .map(|(a, b)| (a - b).abs())
-        .fold(0.0, f32::max);
-    assert!(off < 1e-3, "posed {off} apart");
-    // It's from the model, which has only some of the options the look picks.
-    assert_ne!(made[0].mesh.vertices, built[0].mesh.vertices);
-    let (got, want) = (made[0].mesh.vertices.len(), built[0].mesh.vertices.len());
-    assert!(got * 10 > want * 9 && got <= want, "{got} corners for {want}");
+    assert_eq!(made[0].mesh.bones, plain[0].mesh.bones);
+    assert_ne!(made[0].mesh.vertices, plain[0].mesh.vertices, "in plate");
+    // The other body types' models don't stand in for it.
+    kit.models.remove("person-curved");
+    assert!(Cast::default().frame(&kit, &units, 0.1).is_empty());
 }
 
 #[test]
@@ -532,12 +520,10 @@ fn a_person_runs_carrying_a_two_handed_weapon_or_holding_a_one_handed_one_drawn_
 }
 
 #[test]
-fn a_cultist_is_put_together_from_the_model_only_where_it_offers_all_they_wear() {
+fn a_cultist_is_drawn_without_what_their_model_doesnt_offer() {
     let (_dir, mut kit) = kit();
-    let cultist = json!({"bodyType": "female", "hair": "bald", "hands": "bare",
-        "trappings": ["cowl", "ritual-knife"]});
-    let units = [unit(1, &cultist, Stance::default())];
-    let built = Cast::default().frame(&kit, &units, 0.1);
+    let look = |trappings: &[&str]| json!({"bodyType": "female", "hair": "bald", "hands": "bare", "trappings": trappings});
+    let (both, cowl) = (look(&["cowl", "ritual-knife"]), look(&["cowl"]));
     let offered = |values: &[&str]| {
         let mut choices: Vec<_> = super::export::choices()
             .into_iter()
@@ -553,17 +539,19 @@ fn a_cultist_is_put_together_from_the_model_only_where_it_offers_all_they_wear()
         )))
         .unwrap()
     };
-    // Without the knife, it's built as it was.
+    let mesh = |kit: &Kit, look: &Value| {
+        Cast::default().frame(kit, &[unit(1, look, Stance::default())], 0.1)[0]
+            .mesh
+            .vertices
+            .clone()
+    };
+    // Without the knife in the model, it's left off.
     kit.models.insert("person-curved".into(), offered(&["cowl"]));
-    let made = Cast::default().frame(&kit, &units, 0.1);
-    assert_eq!(made[0].mesh.vertices, built[0].mesh.vertices);
-    // With it, it's put together from the model, every corner the builder makes there.
+    assert_eq!(mesh(&kit, &both), mesh(&kit, &cowl));
+    // With it, it's worn.
     kit.models
         .insert("person-curved".into(), offered(&["cowl", "ritual-knife"]));
-    let made = Cast::default().frame(&kit, &units, 0.1);
-    assert_eq!(made[0].mesh.bones, built[0].mesh.bones);
-    assert_ne!(made[0].mesh.vertices, built[0].mesh.vertices);
-    assert_eq!(made[0].mesh.vertices.len(), built[0].mesh.vertices.len());
+    assert_ne!(mesh(&kit, &both), mesh(&kit, &cowl));
 }
 
 #[test]

@@ -2,9 +2,12 @@ use super::*;
 use wanderdelve_render::ground::TileSource;
 
 /// Package "hills" with a chest 4 ft wide, 2 ft tall and 3 ft deep, and a template of two of them,
-/// 10 ft apart.
+/// 10 ft apart, played among the test stock-models.
 fn chests() -> (tempfile::TempDir, Catalog, Subject, Subject) {
     let dir = crate::cli_tests::hills();
+    // It's played among the test person models, so someone can stand beside it.
+    wanderdelve_source::testing::depend_on_stock_models(dir.path());
+    wanderdelve_source::testing::install_stock_models(&dir.path().join("packages"));
     let mut c = Catalog::open(dir.path()).unwrap();
     c.read_among(&[dir.path().join("packages")]).unwrap();
     let mut add = |kind, name: &str, fields: Value| {

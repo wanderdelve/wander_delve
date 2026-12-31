@@ -14,7 +14,11 @@ fn window() -> (tempfile::TempDir, Window) {
 }
 
 fn window_from(builder: HarnessBuilder<(Library, Shared)>) -> (tempfile::TempDir, Window) {
-    let (dir, mut lib, shared) = workshop(Kind::Object);
+    let (dir, _, shared) = workshop(Kind::Object);
+    // Someone stands beside it for scale, drawn from the test person models.
+    wanderdelve_source::testing::install_stock_models(&shared.folders.packages());
+    wanderdelve_source::testing::depend_on_stock_models(dir.path());
+    let mut lib = Library::open(dir.path(), Kind::Object, &shared).unwrap();
     for (id, name, kind) in [
         ("sign0001", "Anchor sign", "decal"),
         ("wood0001", "Planks", "tiled"),

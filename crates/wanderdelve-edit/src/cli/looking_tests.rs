@@ -201,6 +201,8 @@ fn render_stands_the_lands_people_and_creatures_where_they_spawn() {
 #[cfg(unix)]
 fn render_stands_an_instanced_land_s_creatures_on_it_and_refuses_a_land_there_isnt() {
     let dir = hills();
+    // Its goblin's a person, drawn from the test person models.
+    wanderdelve_source::testing::depend_on_stock_models(dir.path());
     let mut package = Package::read(dir.path()).unwrap();
     let Value::Object(goblin) = json!({"id": "goblin", "name": "Goblin"}) else {
         unreachable!()

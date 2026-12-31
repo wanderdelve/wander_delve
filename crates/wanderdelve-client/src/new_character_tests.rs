@@ -87,9 +87,15 @@ fn a_character_is_made_by_origin_then_class_then_look() {
     assert!(harness.query_by_role_and_label(Role::Button, "Knight").is_some());
 }
 
-/// Picks Elf, then Cleric, reaching the Look step.
+/// Picks Elf, then Cleric, reaching the Look step, with the test person models installed to draw
+/// the character from.
 fn to_the_look_step() -> Harness<'static, App> {
-    let mut harness = harness(two_origins());
+    let mut shared = crate::testing::fileless();
+    shared.folders = crate::Folders::at(tempfile::tempdir().unwrap().keep());
+    std::fs::create_dir_all(shared.folders.packages()).unwrap();
+    wanderdelve_source::testing::install_stock_models(&shared.folders.packages());
+    shared.worlds = std::sync::Arc::new(two_origins());
+    let mut harness = crate::testing::harness(App::new(crate::screens::play::PlayScreen::default(), shared));
     wait_for(&mut harness, "Emberwake");
     click(&mut harness, "Emberwake");
     wait_for_enabled(&mut harness, "New character");

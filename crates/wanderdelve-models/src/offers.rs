@@ -73,7 +73,7 @@ fn feature<'a>(look: &'a Look, key: &str) -> &'a str {
     }
 }
 
-/// What look `look` has that model `model` doesn't offer, each as `key=value`. A trapping that
+/// What look `look` has that model `model` doesn't offer, each as `key=value`, its armor among it. A trapping that
 /// shapes the body is a slider of the model's, and being young is its slider too.
 pub fn unoffered(model: &Model, look: &Look) -> Vec<String> {
     let shapes = |t: &str| model.extras["sliders"].get(t).is_some();
@@ -94,6 +94,16 @@ pub fn unoffered(model: &Model, look: &Look) -> Vec<String> {
             if !offers(model, key, v) && !(key == "trappings" && shapes(v)) {
                 out.push(format!("{key}={v}"));
             }
+        }
+    }
+    // A worn piece is its slot's option: its type, then its style unless it's fine.
+    for (slot, piece) in &look.armor {
+        let value = match piece.style.as_str() {
+            style if super::look::ARMOR_STYLES[1..].contains(&style) => format!("{}-{style}", piece.kind),
+            _ => piece.kind.clone(),
+        };
+        if !offers(model, &format!("armor:{slot}"), &value) {
+            out.push(format!("armor:{slot}={value}"));
         }
     }
     if look.headless && !offers(model, "headless", "carried") {

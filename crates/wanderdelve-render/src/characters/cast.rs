@@ -493,18 +493,25 @@ fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64, seed: u32) -
         // Only people and creatures on a person's skeleton hold things, and they're all built on
         // the same bodies, held upright as they stand.
         let items = super::weapons::items_from(&look, &kit.weapons);
-        let colored = super::toon::colored(&look, &kit.bodies);
-        // A person's put together from the model of their body type where the kit has one that
-        // offers all they have.
-        let model = super::people::BODY_TYPES
+        let colored = wanderdelve_models::bodies::colored(&look, &kit.bodies);
+        // A person's put together from the model of their body type, without what it doesn't
+        // offer.
+        let id = wanderdelve_models::offers::PERSON_MODELS
             .iter()
-            .find(|(_, t)| *t == look.body_type)
-            .and_then(|(name, _)| kit.models.get(&format!("person-{name}")))
-            .filter(|m| offers_all(m, &colored));
-        let body = match model {
-            Some(model) => super::assemble::put_together(model, &colored, &kit.bodies),
-            None => super::toon::marked_person_mesh(&colored, &kit.bodies),
+            .find(|(t, _)| *t == look.body_type)
+            .map_or("person-broad", |(_, id)| id);
+        let Some(model) = kit.models.get(id) else {
+            warn_once(format!("model {id}"), || {
+                format!("no package has the model {id}, so its people aren't drawn")
+            });
+            return None;
         };
+        for missing in wanderdelve_models::offers::unoffered(model, &colored) {
+            warn_once(format!("{id} {missing}"), || {
+                format!("{id} doesn't offer {missing}, so it's left off")
+            });
+        }
+        let body = super::assemble::put_together(model, &colored, &kit.bodies);
         let mut rig = Rig::new(&body.bones, &look);
         if let Some(baked) = &kit.baked {
             rig = rig.upright(baked);
@@ -781,10 +788,4 @@ impl Drawn {
         }
         rig.stood(Some(clip), self.time)
     }
-}
-
-/// Whether person model `model` has an option for each of `look`'s trappings, and for its hands
-/// where they're not plain ones.
-fn offers_all(model: &super::gltf::Model, look: &Look) -> bool {
-    wanderdelve_models::offers::unoffered(model, look).is_empty()
 }

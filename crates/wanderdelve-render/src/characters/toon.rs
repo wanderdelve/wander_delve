@@ -157,39 +157,7 @@ impl Shape {
     }
 }
 
-/// A look with its body's coloration put into its colors: each of the coloration's colors on
-/// the slot its pattern paints with it, then the look's own paints over them.
-pub fn colored(look: &Look, bodies: &super::bodies::Bodies) -> Look {
-    let mut out = look.clone();
-    let name = look.body.strip_prefix("core:").unwrap_or(&look.body);
-    let mut put = |slot: &str, hex: &str| match out.colors.iter_mut().find(|(k, _)| k == slot) {
-        Some((_, v)) => *v = hex.to_string(),
-        None => out.colors.push((slot.to_string(), hex.to_string())),
-    };
-    if let Some(body) = bodies.get(name) {
-        let picked = body
-            .colorations
-            .iter()
-            .find(|c| c["name"].as_str() == look.coloration.as_deref())
-            .or(body.colorations.first());
-        if let Some(picked) = picked {
-            let pattern = picked["pattern"].as_str().and_then(|p| body.patterns.get(p));
-            for slot in ["skin", "hair", "eyes", "horn", "leaf"] {
-                // The color a pattern paints a slot's area with, by name, or the slot's own name.
-                let by = pattern
-                    .and_then(|p| p["areas"].get(slot))
-                    .map_or(slot, |a| a.as_str().or(a["color"].as_str()).unwrap_or(slot));
-                if let Some(hex) = picked["colors"][by].as_str() {
-                    put(slot, hex);
-                }
-            }
-        }
-    }
-    for (slot, hex) in &look.paints {
-        put(slot, hex);
-    }
-    out
-}
+pub use wanderdelve_models::bodies::colored;
 
 /// A look's shape: its body type's, moved by its sliders, then grown to its height.
 pub fn shape_of(look: &Look) -> Shape {

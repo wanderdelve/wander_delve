@@ -834,3 +834,35 @@ fn a_model_carries_its_bodys_look_as_a_preset_and_its_source_file_does_in_meters
     assert_eq!(filed["x"]["look"]["bodyType"], "curved");
     assert_eq!(super::source::presets_from_files(&filed), tall);
 }
+
+/// Where the test packages keep their person models.
+fn test_person_models() -> std::path::PathBuf {
+    wanderdelve_source::testing::folder().join("stock-models/assets/models")
+}
+
+/// Writes the test packages' person models: one of each body type, with no options or clips.
+/// Run with `--ignored` after the person builder changes.
+#[test]
+#[ignore]
+fn write_the_test_packages_person_models() {
+    let to = test_person_models();
+    std::fs::create_dir_all(&to).unwrap();
+    for (body_type, id) in wanderdelve_models::offers::PERSON_MODELS {
+        let model = super::export::export_person(body_type, &[], None);
+        std::fs::write(to.join(format!("{id}.glb")), super::gltf::write(&model)).unwrap();
+        let meta = json!({"name": id, "file": format!("{id}.glb")});
+        std::fs::write(to.join(format!("{id}.json")), format!("{meta:#}\n")).unwrap();
+    }
+}
+
+#[test]
+fn the_test_packages_person_models_are_as_the_builder_makes_them() {
+    for (body_type, id) in wanderdelve_models::offers::PERSON_MODELS {
+        let kept = std::fs::read(test_person_models().join(format!("{id}.glb"))).unwrap();
+        let made = super::gltf::write(&super::export::export_person(body_type, &[], None));
+        assert!(
+            kept == made,
+            "{id} is out of date: run write_the_test_packages_person_models"
+        );
+    }
+}
