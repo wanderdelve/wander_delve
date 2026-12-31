@@ -1,6 +1,7 @@
 //! The Land's biomes as the editor changes them: painting biomes on squares, its climates and
 //! their picks, and working its cells' terrain out again from them, each with undo.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
@@ -311,59 +312,105 @@ impl Editing {
     /// Works out again the terrain of every cell of the Land, as part of the stroke being made.
     /// How many cells changed.
     pub fn bake_biomes(&mut self) -> Result<usize, String> {
+        Ok(self.bake_every_biome()?.len())
+    }
+
+    /// The same, giving the cells that changed.
+    pub fn bake_every_biome(&mut self) -> Result<Vec<(i64, i64)>, String> {
         let auto = self.automatic()?;
         let chunks: Vec<(i32, i32)> = self.terrain.read(|g| g.chunks().collect());
         let tiles = (wanderdelve_source::grid::CELLS / wanderdelve_ground::TILE_CELLS) as i64;
-        let mut changed = 0;
+        let mut changed = Vec::new();
         for (cx, cz) in chunks {
             let from = (i64::from(cx) * tiles, i64::from(cz) * tiles);
-            changed += self.bake_tiles(&auto, from, (from.0 + tiles, from.1 + tiles));
+            changed.extend(self.bake_tiles_where(&auto, from, (from.0 + tiles, from.1 + tiles), &|_| true));
         }
         Ok(changed)
     }
 
-    /// Works out again the terrain of the cells inside zone `id`'s outline only, as part of the
-    /// stroke being made, so the ground of the zones round it stays as it is. How many cells
-    /// changed.
+    /// How many of `cells` are in each of the Land's zones, by id, those with any, and how many
+    /// are in none.
+    pub fn cells_by_zone(&self, cells: &[(i64, i64)]) -> (BTreeMap<String, usize>, usize) {
+        let zones = self.zones();
+        let cell = wanderdelve_ground::CELL_FT;
+        let (mut by, mut outside) = (BTreeMap::new(), 0);
+        for &(gx, gz) in cells {
+            let at = [(gx as f64 + 0.5) * cell, (gz as f64 + 0.5) * cell];
+            match zones
+                .iter()
+                .find(|z| z.points.len() >= 3 && crate::outlines::inside(&z.points, at))
+            {
+                Some(z) => *by.entry(z.id.clone()).or_insert(0) += 1,
+                None => outside += 1,
+            }
+        }
+        (by, outside)
+    }
+
+    /// Works out again the terrain of the cells inside zone `id`'s outline, as part of the stroke
+    /// being made, dithered into the old terrain across its edge (`bake_outline_biomes`). How
+    /// many cells changed.
     pub fn bake_zone_biomes(&mut self, id: &str) -> Result<usize, String> {
         let outline = self.zone(id)?.points;
         if outline.len() < 3 {
             return Err(format!("zone {id} has no outline"));
         }
+        self.bake_outline_biomes(&outline)
+    }
+
+    /// The same for area `id`.
+    pub fn bake_area_biomes(&mut self, id: &str) -> Result<usize, String> {
+        let outline = self.area(id)?.points;
+        if outline.len() < 3 {
+            return Err(format!("area {id} has no outline"));
+        }
+        self.bake_outline_biomes(&outline)
+    }
+
+    /// Works out again the terrain of the cells inside `outline`, leaving the ground round it as
+    /// it is. Across its edge, from EDGE_FT inside to EDGE_FT outside, fresh cells thin out and
+    /// the old show through, dithered, so the two meet without a straight line.
+    fn bake_outline_biomes(&mut self, outline: &[[f64; 2]]) -> Result<usize, String> {
         let auto = self.automatic()?;
         let tile = |ft: f64| (ft / wanderdelve_ground::TILE_FT).floor() as i64;
         let (mut from, mut to) = ((i64::MAX, i64::MAX), (i64::MIN, i64::MIN));
-        for [x, z] in &outline {
-            (from.0, from.1) = (from.0.min(tile(*x)), from.1.min(tile(*z)));
-            (to.0, to.1) = (to.0.max(tile(*x) + 1), to.1.max(tile(*z) + 1));
+        for [x, z] in outline {
+            (from.0, from.1) = (from.0.min(tile(x - EDGE_FT)), from.1.min(tile(z - EDGE_FT)));
+            (to.0, to.1) = (to.0.max(tile(x + EDGE_FT) + 1), to.1.max(tile(z + EDGE_FT) + 1));
         }
         let cell = wanderdelve_ground::CELL_FT;
-        let within = |(gx, gz): (i64, i64)| {
+        let fresh = |(gx, gz): (i64, i64)| {
             let at = [(gx as f64 + 0.5) * cell, (gz as f64 + 0.5) * cell];
-            crate::outlines::inside(&outline, at)
+            let inside = crate::outlines::inside(outline, at);
+            let away = edge_distance(outline, at);
+            if away >= EDGE_FT {
+                return inside;
+            }
+            let into = if inside { away } else { -away };
+            dither(gx, gz) < (into + EDGE_FT) / (2.0 * EDGE_FT)
         };
-        Ok(self.bake_tiles_where(&auto, from, to, &within))
+        Ok(self.bake_tiles_where(&auto, from, to, &fresh).len())
     }
 
     /// Works out again the terrain of tiles `from` to before `to`, as part of the stroke being
     /// made; how many cells changed.
     fn bake_tiles(&mut self, auto: &Automatic, from: Tile, to: Tile) -> usize {
-        self.bake_tiles_where(auto, from, to, &|_| true)
+        self.bake_tiles_where(auto, from, to, &|_| true).len()
     }
 
     /// Works out again the terrain of the cells of tiles `from` to before `to` that `keep` takes,
-    /// as part of the stroke being made; how many cells changed.
+    /// as part of the stroke being made; the cells that changed.
     fn bake_tiles_where(
         &mut self,
         auto: &Automatic,
         from: Tile,
         to: Tile,
         keep: &dyn Fn((i64, i64)) -> bool,
-    ) -> usize {
+    ) -> Vec<(i64, i64)> {
         let mut changes = self.terrain.read(|ground| bake(ground, auto, from, to));
         changes.retain(|&(at, _)| keep(at));
         if changes.is_empty() {
-            return 0;
+            return Vec::new();
         }
         let stroke = self.stroke.get_or_insert_with(Default::default);
         self.terrain.edit(|ground| {
@@ -373,7 +420,7 @@ impl Editing {
                 .map(|&(at, _)| at)
                 .collect()
         });
-        changes.len()
+        changes.into_iter().map(|(at, _)| at).collect()
     }
 
     /// The Land's climate where no area says another.
@@ -511,4 +558,34 @@ fn reached(squares: &[Square]) -> Option<(Tile, Tile)> {
         tile((z1 + 1) as f64 * 64.0 + reach) + 1,
     );
     Some((from, to))
+}
+
+/// How far each side of a zone's or area's edge its bake dithers into the ground round it.
+const EDGE_FT: f64 = 32.0;
+
+/// How far `at` is from the nearest edge of `outline`, feet.
+fn edge_distance(outline: &[[f64; 2]], at: [f64; 2]) -> f64 {
+    let mut best = f64::INFINITY;
+    for (i, a) in outline.iter().enumerate() {
+        let b = outline[(i + 1) % outline.len()];
+        let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
+        let long = dx * dx + dz * dz;
+        let t = if long > 0.0 {
+            (((at[0] - a[0]) * dx + (at[1] - a[1]) * dz) / long).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        best = best.min((at[0] - a[0] - t * dx).hypot(at[1] - a[1] - t * dz));
+    }
+    best
+}
+
+/// A number in [0, 1) for cell (gx, gz), the same every time, scattered from cell to cell.
+fn dither(gx: i64, gz: i64) -> f64 {
+    let mut h =
+        (gx as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (gz as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
+    h ^= h >> 31;
+    h = h.wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    h ^= h >> 29;
+    (h >> 11) as f64 / (1u64 << 53) as f64
 }

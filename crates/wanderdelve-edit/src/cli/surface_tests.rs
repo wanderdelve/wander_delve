@@ -250,3 +250,32 @@ fn gather_lists_removes_and_clears_points() {
     assert_eq!(cleared["removed"], 0);
     assert!(delvedit(&["gather", "remove", f, "--id", "nopoint1"]).is_err());
 }
+
+#[test]
+fn a_whole_land_bake_warns_of_each_zone_it_changed_much_of() {
+    let (dir, installed) = crate::surface_tests::package();
+    let mut editing = crate::Editing::open(&dir.path().join("hills"), None).unwrap();
+    editing.read_biomes(&[installed]).unwrap();
+    let cells = |x0: i64, n: i64| -> Vec<(i64, i64)> { (0..n).map(|k| (x0 + k % 20, k / 20)).collect() };
+    assert!(
+        super::surface::rebaked_warnings(&editing, &cells(0, 1200)).is_empty(),
+        "a Land with no zones yet"
+    );
+    let id = editing
+        .add_zone("West", &[[0.0, 0.0], [200.0, 0.0], [200.0, 512.0], [0.0, 512.0]])
+        .unwrap()
+        .zone
+        .id;
+    // Cells 0 to 19 across are in the zone; from 40 they're outside it.
+    let few = super::surface::rebaked_warnings(&editing, &cells(0, 999));
+    assert!(few.is_empty(), "{few:?}");
+    let mut both = cells(0, 1000);
+    both.extend(cells(40, 1000));
+    let lines = super::surface::rebaked_warnings(&editing, &both);
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert!(
+        lines[0].contains(&format!("1000 cells in zone {id}")),
+        "{lines:?}"
+    );
+    assert!(lines[1].contains("1000 cells outside any zone"), "{lines:?}");
+}

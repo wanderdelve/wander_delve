@@ -57,9 +57,13 @@ pub enum BiomeCommand {
     Bake {
         #[command(flatten)]
         on: Surfaced,
-        /// Only the cells inside this zone, by id, leaving the ground of every other as it is.
-        #[arg(long)]
+        /// Only the cells inside this zone, by id, dithered into the ground round it across its
+        /// edge, leaving the rest as it is.
+        #[arg(long, conflicts_with = "area")]
         zone: Option<String>,
+        /// The same for this area, by id.
+        #[arg(long)]
+        area: Option<String>,
     },
 }
 
@@ -348,14 +352,41 @@ pub(super) fn biome(command: BiomeCommand) -> Result<Printed> {
             let biome = (!erase).then_some(biome).flatten();
             paint_biome(&on, &shape, &only, biome.as_deref().map(|b| (b, sparse)))
         }
-        BiomeCommand::Bake { on, zone } => {
+        BiomeCommand::Bake { on, zone, area } => {
             let mut editing = surfaced(&on)?;
-            let changed = match zone {
-                Some(id) => editing.bake_zone_biomes(&id),
-                None => editing.bake_biomes(),
+            let changed = match (zone, area) {
+                (Some(id), _) => editing.bake_zone_biomes(&id),
+                (_, Some(id)) => editing.bake_area_biomes(&id),
+                _ => editing.bake_every_biome().map(|cells| {
+                    for line in rebaked_warnings(&editing, &cells) {
+                        eprintln!("{line}");
+                    }
+                    cells.len()
+                }),
             }
             .map_err(anyhow::Error::msg)?;
             saved(editing, json!({ "changed": changed }))
         }
     }
+}
+
+/// How many cells a whole-Land bake has to change in a zone, or outside them all, to warn.
+const REBAKED_CELLS: usize = 1000;
+
+/// A warning for each zone a whole-Land bake changed REBAKED_CELLS or more of `cells` in, and one
+/// for those outside any zone, when the Land has zones.
+pub(crate) fn rebaked_warnings(editing: &crate::Editing, cells: &[(i64, i64)]) -> Vec<String> {
+    let (by, outside) = editing.cells_by_zone(cells);
+    let undo = "undo it if that wasn't meant, and bake one zone with --zone";
+    let mut lines: Vec<String> = by
+        .into_iter()
+        .filter(|&(_, n)| n >= REBAKED_CELLS)
+        .map(|(id, n)| format!("the bake changed {n} cells in zone {id}: {undo}"))
+        .collect();
+    if outside >= REBAKED_CELLS && !editing.zones().is_empty() {
+        lines.push(format!(
+            "the bake changed {outside} cells outside any zone: {undo}"
+        ));
+    }
+    lines
 }

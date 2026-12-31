@@ -305,5 +305,55 @@ fn baking_a_zone_works_out_its_cells_alone_and_leaves_the_rest_as_they_were() {
     assert!(changed > 0);
     assert_eq!(terrain(&editing, 100.0, 100.0), snow, "inside the zone");
     assert_eq!(terrain(&editing, 300.0, 100.0), grass, "outside it");
+    // Across its east edge, at x 200, the fresh snow is dithered into the old grass.
+    let column = |x: f64| -> Vec<u16> {
+        (0..40)
+            .map(|k| terrain(&editing, x, 100.0 + f64::from(k) * 8.0))
+            .collect()
+    };
+    for x in [100.0, 164.0] {
+        assert!(
+            column(x).iter().all(|&t| t == snow),
+            "all snow {} ft in",
+            200.0 - x
+        );
+    }
+    for x in [236.0, 300.0] {
+        assert!(
+            column(x).iter().all(|&t| t == grass),
+            "all grass {} ft out",
+            x - 200.0
+        );
+    }
+    // 20 ft in, mostly snow with some grass; 20 ft out, mostly grass with some snow.
+    for (x, mostly, some) in [(180.0, snow, grass), (220.0, grass, snow)] {
+        let c = column(x);
+        let n = c.iter().filter(|&&t| t == mostly).count();
+        assert!(n > c.len() / 2 && c.contains(&some), "at x {x}: {c:?}");
+    }
     assert!(editing.bake_zone_biomes("nowhere").is_err());
+}
+
+#[test]
+fn baking_an_area_works_out_its_cells_and_leaves_the_rest() {
+    let (dir, installed) = package();
+    let mut editing = open(&dir, &installed);
+    let id = editing
+        .add_area(&[[0.0, 0.0], [200.0, 0.0], [200.0, 512.0], [0.0, 512.0]], None)
+        .unwrap()
+        .id;
+    let grass = editing.biome_code("bio:grass", false).unwrap();
+    editing.save().unwrap();
+    let folder = dir.path().join("hills");
+    let mut package = Package::read(&folder).unwrap();
+    let land = package.lands.get_mut("main").unwrap();
+    land.settings.insert("climate".into(), json!("cold"));
+    package.write(&folder).unwrap();
+    let mut editing = Editing::open(&folder, None).unwrap();
+    editing.read_biomes(std::slice::from_ref(&installed)).unwrap();
+    let snow = editing.biome_code("bio:snow", false).unwrap();
+    assert!(editing.bake_area_biomes(&id).unwrap() > 0);
+    assert_eq!(terrain(&editing, 100.0, 100.0), snow, "inside the area");
+    assert_eq!(terrain(&editing, 300.0, 100.0), grass, "outside it");
+    assert!(editing.bake_area_biomes("nowhere").is_err());
 }
