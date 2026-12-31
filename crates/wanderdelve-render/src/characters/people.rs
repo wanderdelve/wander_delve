@@ -31,8 +31,7 @@ use super::paint::Painter;
 use super::rules::HEIGHTS;
 use super::source::{Coloration, LICENSE, METERS, gltf};
 
-/// The body types, by the names the files have and the names looks have for them.
-pub const BODY_TYPES: [(&str, &str); 3] = [("broad", "male"), ("even", "andro"), ("curved", "female")];
+pub use wanderdelve_models::files::BODY_TYPES;
 
 /// The colors a piece of each type is shown in by itself: its main color, then its trim's.
 const PIECE_COLORS: [(&str, [&str; 2]); 4] = [

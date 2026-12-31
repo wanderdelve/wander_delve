@@ -7,9 +7,9 @@ use std::sync::{Arc, Mutex};
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Quat, Vec3};
 
-use super::body::BodyMesh;
 use super::math::cross;
 use super::weapons::Item;
+use wanderdelve_models::body::BodyMesh;
 
 /// One corner of a body: where it rests, its color (linear), the bones it follows and how much
 /// each carries, whether it's chain mail, and its normal smoothed across the faces meeting there,

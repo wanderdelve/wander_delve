@@ -6,6 +6,7 @@ pub mod assemble;
 pub mod bodies;
 pub mod body;
 pub mod clips;
+pub mod files;
 pub mod gltf;
 pub mod look;
 pub mod math;

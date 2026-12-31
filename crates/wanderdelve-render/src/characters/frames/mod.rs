@@ -175,9 +175,7 @@ pub fn clip_names(look: &Look, bodies: &Bodies) -> Vec<String> {
     posed(look, bodies).into_iter().map(|p| p.name).collect()
 }
 
-/// The clip for each creature role (clips.rs's ROLES) a look plays on its frame, None where it
-/// has none, in the order the frame gives them.
-pub type Roles = Vec<(&'static str, Option<&'static str>)>;
+pub use wanderdelve_models::clips::{Roles, role};
 
 /// The roles' clips of a look on its frame.
 pub fn roles(look: &Look, bodies: &Bodies) -> Roles {
@@ -198,11 +196,6 @@ pub fn roles(look: &Look, bodies: &Bodies) -> Roles {
         Some(Frame::Giant) => giant::roles(look, bodies),
         None => Vec::new(),
     }
-}
-
-/// The clip a role plays, if the roles give one.
-pub fn role(roles: &Roles, role: &str) -> Option<&'static str> {
-    roles.iter().find(|(r, _)| *r == role).and_then(|(_, c)| *c)
 }
 
 /// A body's own height in feet, as its frame shapes it before scaling it to a look's height

@@ -11,9 +11,9 @@ use wanderdelve_source::PackageSet;
 use super::bodies::{Bodies, BodyDef};
 use super::clips::{Baked, Clip, Rig, Stood, above_waist, attack_group, role_clips, stride_rate};
 use super::figures::{Figure, FigureMesh};
-use super::frames::{Roles, role};
 use super::gltf::Model;
 use super::look::Look;
+use wanderdelve_models::clips::{Roles, role};
 
 /// What characters are made from: the bodies, baked clips and models the packages hold, the
 /// stock-models package's `bodies`, `clips`, `models` and `weapons` assets.

@@ -16,9 +16,9 @@ use std::path::Path;
 use anyhow::{Context, anyhow};
 use serde_json::{Map, Value, json};
 
-use super::export::{BODY_SHAPES, SLIDERS};
 use super::gltf::{Model, Part, clips, extras_of, skeleton};
-use super::source::METERS;
+use wanderdelve_models::files::METERS;
+use wanderdelve_models::files::{BODY_SHAPES, BODY_TYPES, MARKS, SLIDERS};
 
 /// A meter in feet.
 fn feet(v: f32) -> f32 {
@@ -115,7 +115,7 @@ fn marked_bases(glb: &[u8]) -> anyhow::Result<std::collections::HashMap<usize, [
         .flatten()
         .enumerate()
         .filter_map(|(i, m)| {
-            let base = m["extensions"][super::source::MARKS]["base"].as_array()?;
+            let base = m["extensions"][MARKS]["base"].as_array()?;
             let c = |k: usize| base.get(k).and_then(Value::as_f64).unwrap_or(1.0) as f32;
             Some((i, [c(0), c(1), c(2)]))
         })
@@ -325,7 +325,7 @@ pub fn import(glb: &[u8], meta: &Value) -> anyhow::Result<Model> {
             "joints": joints,
             "clips": game["clips"],
             "roles": meta["roles"],
-            "presets": super::source::presets_from_files(&meta["presets"]),
+            "presets": wanderdelve_models::files::presets_from_files(&meta["presets"]),
             "uneven": [],
         }),
     })
@@ -408,7 +408,7 @@ pub fn people(from: &Path) -> anyhow::Result<Vec<(String, Model)>> {
         let name = body["name"]
             .as_str()
             .ok_or_else(|| anyhow!("a body with no name"))?;
-        let Some((_, look_name)) = super::people::BODY_TYPES.iter().find(|(n, _)| *n == name) else {
+        let Some((_, look_name)) = BODY_TYPES.iter().find(|(n, _)| *n == name) else {
             return Err(anyhow!("{name} is no body type"));
         };
         let file = |e: &Value, k: &str| e[k].as_str().unwrap_or_default().to_string();

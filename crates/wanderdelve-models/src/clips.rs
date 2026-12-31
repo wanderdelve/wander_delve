@@ -883,3 +883,12 @@ pub fn model_roles(model: &super::gltf::Model) -> Option<Vec<(String, String)>> 
             .collect(),
     )
 }
+
+/// The clip for each creature role (clips.rs's ROLES) a look plays on its frame, None where it
+/// has none, in the order the frame gives them.
+pub type Roles = Vec<(&'static str, Option<&'static str>)>;
+
+/// The clip a role plays, if the roles give one.
+pub fn role(roles: &Roles, role: &str) -> Option<&'static str> {
+    roles.iter().find(|(r, _)| *r == role).and_then(|(_, c)| *c)
+}

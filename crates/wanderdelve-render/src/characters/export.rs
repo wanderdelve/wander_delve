@@ -45,31 +45,7 @@ use super::look::{self, Look};
 use super::mesh::{Paint, Wear};
 use super::rules::{HEIGHTS, slider};
 
-/// The sliders, by their name in a look, each a morph target at either end.
-pub const SLIDERS: [&str; 18] = [
-    "build",
-    "limbs",
-    "shoulders",
-    "waist",
-    "hips",
-    "jaw",
-    "arms",
-    "legs",
-    "head",
-    "faceLength",
-    "chin",
-    "eyeSize",
-    "feet",
-    "hornThickness",
-    "snout",
-    "brow",
-    "bust",
-    "rear",
-];
-
-/// What shapes a person's whole body, which a person's model has as sliders of the same name, so
-/// what's worn isn't held again for each: the trappings `muscle` and `fat`, and being young.
-pub const BODY_SHAPES: [&str; 3] = ["muscle", "fat", "young"];
+pub use wanderdelve_models::files::{BODY_SHAPES, SLIDERS};
 
 /// An option: its key, its value, and what it sets in a look.
 #[derive(Debug, Clone, PartialEq)]
