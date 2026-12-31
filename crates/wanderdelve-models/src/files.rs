@@ -83,3 +83,19 @@ fn presets_turned(presets: &Value, by: f64, named: &dyn Fn(&str) -> Option<&'sta
     }
     out
 }
+
+/// Options as a model file keeps them, `by` times their sizes: what a carry moves a bone by, its
+/// `reach`, `out` and `up`. A model file has them in meters, the game in feet.
+pub fn options_sized(options: &serde_json::Value, by: impl Fn(f64) -> f64) -> serde_json::Value {
+    let mut out = options.clone();
+    for o in out.as_array_mut().into_iter().flatten() {
+        if let Some(carry) = o.get_mut("carries").and_then(serde_json::Value::as_object_mut) {
+            for key in ["reach", "out", "up"] {
+                if let Some(v) = carry.get(key).and_then(serde_json::Value::as_f64) {
+                    carry.insert(key.into(), serde_json::json!(by(v)));
+                }
+            }
+        }
+    }
+    out
+}

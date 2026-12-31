@@ -321,7 +321,7 @@ pub fn import(glb: &[u8], meta: &Value) -> anyhow::Result<Model> {
             "painter": game["painter"],
             "paints": lists.paints,
             "wears": lists.wears,
-            "options": game["options"],
+            "options": wanderdelve_models::files::options_sized(&game["options"], |v| even(v / f64::from(METERS))),
             "joints": joints,
             "clips": game["clips"],
             "roles": meta["roles"],

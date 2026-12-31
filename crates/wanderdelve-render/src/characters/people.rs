@@ -142,7 +142,7 @@ fn meta(name: &str, file: &str, model: &Model, what: Value) -> Value {
             "shaderMarks": e["shaderMarks"],
             "paints": e["paints"],
             "wears": e["wears"],
-            "options": e["options"],
+            "options": wanderdelve_models::files::options_sized(&e["options"], |v| v * f64::from(METERS)),
             "joints": joints,
             "clips": e["clips"],
         },

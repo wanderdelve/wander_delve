@@ -485,3 +485,34 @@ fn every_person_model_carries_each_creature_on_a_persons_skeleton_as_a_preset() 
     }
     assert!(presets.get("wolf").is_none() && presets.get("humanoid").is_none());
 }
+
+#[test]
+fn a_carried_heads_move_is_written_in_meters_and_read_back_in_feet() {
+    let some: Vec<Choice> = choices().into_iter().filter(|c| c.key == "headless").collect();
+    let bodies = sample_bodies();
+    let model = super::export::export_person_with("male", &some, &[], None);
+    let carry_of = |options: &Value| {
+        options
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|o| o["key"] == "headless")
+            .map(|o| o["carries"].clone())
+            .unwrap()
+    };
+    let feet = carry_of(&model.extras["options"]);
+    let root = tempfile::tempdir().unwrap();
+    let files = super::people::person_files(&bodies, &model, "broad", &Default::default());
+    let written = carry_of(&files[0].meta["game"]["options"]);
+    for key in ["reach", "out", "up"] {
+        let (f, m) = (feet[key].as_f64().unwrap(), written[key].as_f64().unwrap());
+        assert!((m - f * f64::from(METERS)).abs() < 1e-9, "{key}: {m} for {f} ft");
+    }
+    super::people::write_these(files, root.path()).unwrap();
+    let imported = super::import::people(root.path()).unwrap().remove(0).1;
+    let back = carry_of(&imported.extras["options"]);
+    for key in ["reach", "out", "up"] {
+        let (f, b) = (feet[key].as_f64().unwrap(), back[key].as_f64().unwrap());
+        assert!((b - f).abs() < 1e-5, "{key}: {b} back for {f} ft");
+    }
+}
