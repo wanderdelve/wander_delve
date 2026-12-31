@@ -416,6 +416,15 @@ pub fn picture(graph: &Graph, name: &str, spare: &[Spare]) -> RgbaImage {
             }
         }
     }
+    let gated: std::collections::HashSet<[&str; 2]> = graph
+        .paths
+        .iter()
+        .filter(|p| p.gate)
+        .flat_map(|p| {
+            let [a, b] = [p.between[0].as_str(), p.between[1].as_str()];
+            [[a, b], [b, a]]
+        })
+        .collect();
     let count = graph.routes.len() as f32;
     for (i, route) in graph.routes.iter().enumerate() {
         let shift = (i as f32 - (count - 1.0) / 2.0) * 6.0;
@@ -423,7 +432,8 @@ pub fn picture(graph: &Graph, name: &str, spare: &[Spare]) -> RgbaImage {
         let at = |id: &String| laid.spaces.get(id).map(|[x, y]| [x + shift, y + shift]);
         for step in route.spaces.windows(2) {
             if let (Some(a), Some(b)) = (at(&step[0]), at(&step[1])) {
-                c.line(a, b, color, 4.0, false);
+                let gate = gated.contains(&[step[0].as_str(), step[1].as_str()]);
+                c.line(a, b, color, 4.0, gate);
             }
         }
     }

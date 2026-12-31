@@ -203,3 +203,36 @@ fn spare_rooms_float_in_grey_joined_to_the_spaces_their_markings_reach() {
     );
     assert!(with.pixels().any(|p| p.0[..3] == [214, 214, 214]), "they're grey");
 }
+
+/// How many of the pixels along the middle of the line from space `a` to space `b` are `colour`,
+/// of how many looked at.
+fn along(image: &image::RgbaImage, g: &Graph, a: &str, b: &str, colour: [u8; 3]) -> (usize, usize) {
+    let laid = layout(g);
+    let (a, b) = (laid.spaces[a], laid.spaces[b]);
+    let mut seen = (0, 0);
+    for k in 30..=70 {
+        let t = k as f32 / 100.0;
+        let (x, y) = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
+        let p = image.get_pixel(x.round() as u32, y.round() as u32).0;
+        seen.1 += 1;
+        if [p[0], p[1], p[2]] == colour {
+            seen.0 += 1;
+        }
+    }
+    seen
+}
+
+#[test]
+fn a_route_along_a_gated_path_is_dashed_as_the_path_is() {
+    let mut g = castle();
+    g.routes[0].spaces = ["gate", "yard", "keep"].map(String::from).to_vec();
+    let image = picture(&g, "The castle", &[]);
+    let blue = [36, 110, 185];
+    let (on, of) = along(&image, &g, "yard", "keep", blue);
+    assert_eq!(on, of, "solid along the open path from the yard to the keep");
+    let (on, of) = along(&image, &g, "gate", "yard", blue);
+    assert!(
+        on > of / 4 && on < of * 3 / 4,
+        "dashed along the gated one: {on} of {of}"
+    );
+}
