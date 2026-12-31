@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Builds the app's release on a Mac: bin/release v0.1.0 [--publish <notes.md>]
 # The tag is v and the app's version in crates/wanderdelve/Cargo.toml. Out comes, in
-# target/release-builds/<tag>/, a .dmg holding an app for Apple silicon and Intel and an APK for
-# Android phones, built by bin/android-apk. None carries packages: the app downloads what a World
-# needs. The Linux app, cross-built by bin/linux-app, stays out until it's been tried on Linux.
+# target/release-builds/<tag>/, a .dmg holding an app for Apple silicon and Intel, an APK for
+# Android phones, built by bin/android-apk, and a .tar.gz of the game server for x86_64 Linux, to
+# host a Game on. None carries packages: the app downloads what a World needs. The Linux app,
+# cross-built by bin/linux-app, stays out until it's been tried on Linux.
 #
 # --publish needs a clean tree. It tags HEAD if the tag isn't there, pushes the tag, and makes a
 # GitHub pre-release of it with the builds, its notes from the file given.
 #
-# Needs: the aarch64-apple-darwin and x86_64-apple-darwin Rust targets, cargo-packager, and what
-# bin/android-apk needs.
+# Needs: the aarch64-apple-darwin, x86_64-apple-darwin and x86_64-unknown-linux-gnu Rust targets,
+# cargo-packager, zig, cargo-zigbuild, and what bin/android-apk needs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -32,14 +33,14 @@ if [[ "${2:-}" == --publish ]]; then
 elif [[ $# -gt 1 ]]; then
   echo "usage: bin/release v<version> [--publish <notes.md>]" >&2; exit 64
 fi
-for tool in cargo-packager gh; do
+for tool in cargo-packager cargo-zigbuild zig gh; do
   command -v "$tool" >/dev/null || { echo "bin/release: $tool is missing" >&2; exit 1; }
 done
 
 work="$PWD/target/release-builds"
 out="$work/$tag"
-rm -rf "$work/mac" "$out"
-mkdir -p "$work/mac" "$out"
+rm -rf "$work/mac" "$work/server" "$out"
+mkdir -p "$work/mac" "$work/server" "$out"
 
 # macOS: one binary for both kinds of Mac, then the app and the disk image.
 cargo build --release -p wanderdelve --target aarch64-apple-darwin
@@ -61,6 +62,29 @@ mv "$work/mac/WanderDelve.app" "$work/mac/image/"
 ln -s /Applications "$work/mac/image/Applications"
 hdiutil create -quiet -volname WanderDelve -srcfolder "$work/mac/image" -format UDZO \
   "$out/WanderDelve-$version-mac.dmg"
+
+# The server for x86_64 Linux, cross-built with zig as the C compiler and linker. It draws and
+# plays nothing, so it needs only glibc 2.35 (Ubuntu 22.04, Debian 12 and newer).
+server="WanderDelve-$version-server-linux-x86_64"
+mkdir "$work/server/$server"
+cargo zigbuild --release -p wanderdelve-server --target x86_64-unknown-linux-gnu.2.35
+cp target/x86_64-unknown-linux-gnu/release/wanderdelve-server "$work/server/$server/"
+cat > "$work/server/$server/README.txt" <<README
+The WanderDelve $version game server, for x86_64 Linux.
+
+It hosts a Game for players of the WanderDelve $version app. It needs glibc 2.35 or newer
+(Ubuntu 22.04, Debian 12, Fedora 36 and later), and nothing else.
+
+Run it in a data folder holding packages/, the World's release zip and every package it needs:
+
+  ./wanderdelve-server game new "Our world" --world packages/<World release zip>
+  ./wanderdelve-server players admin <game> <your name>
+  ./wanderdelve-server serve --game games/<game> --hostname <the name players reach it by>
+
+./wanderdelve-server --help lists the rest: game, players, cache and more. The full guide is in
+"Running the server", in .agents/workflows.md at https://github.com/wanderdelve/wander_delve.
+README
+tar -czf "$out/$server.tar.gz" -C "$work/server" "$server"
 
 # Android: phones download what they play, like the rest.
 bin/android-apk "$out/WanderDelve-$version-android.apk"

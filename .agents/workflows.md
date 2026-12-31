@@ -82,11 +82,11 @@ With Options' Frame rate and Measure on, a line at the top of the screen shows t
 bin/release v<version> [--publish <notes.md>]
 ```
 
-It builds the app at the version in `crates/wanderdelve/Cargo.toml` into `target/release-builds/v<version>/`: a `.dmg` with one Mac app for Apple silicon and Intel, signed ad hoc so macOS offers Open Anyway; a `.tar.gz` for x86_64 Linux; and the Android APK. None holds packages: the app downloads what a World needs. Bump the version first.
+It builds the app at the version in `crates/wanderdelve/Cargo.toml` into `target/release-builds/v<version>/`: a `.dmg` with one Mac app for Apple silicon and Intel, signed ad hoc so macOS offers Open Anyway; the Android APK; and a `.tar.gz` of `wanderdelve-server` for x86_64 Linux, to host a Game on, with a README on starting one. None holds packages: the app downloads what a World needs. Bump the version first.
 
-`bin/linux-app` cross-builds the Linux app on the Mac with `cargo zigbuild`, against glibc 2.35. It links ALSA and libdbus from Ubuntu 22.04's packages, which it fetches once into `target/linux-sysroot` and checks by hash. It needs `zig`, `zstd`, `cargo-zigbuild` and the `x86_64-unknown-linux-gnu` target. The Mac app needs `cargo-packager` and both Mac targets.
+The server is cross-built with `cargo zigbuild` against glibc 2.35, and needs `zig`, `cargo-zigbuild` and the `x86_64-unknown-linux-gnu` target. The Linux app stays out of releases until it's been tried on Linux. `bin/linux-app` cross-builds it on the Mac with `cargo zigbuild`, against glibc 2.35. It links ALSA and libdbus from Ubuntu 22.04's packages, which it fetches once into `target/linux-sysroot` and checks by hash. It also needs `zstd`. The Mac app needs `cargo-packager` and both Mac targets.
 
-`--publish` needs a clean tree. It tags HEAD `v<version>`, pushes the tag, and makes a GitHub pre-release of it with the three builds and the notes. The APK's names, for reading its crashes, stay in `target/release-builds/android-v<version>.names`. Publishing pushes, so ask first.
+`--publish` needs a clean tree. It tags HEAD `v<version>`, pushes the tag, and makes a GitHub pre-release of it with the builds and the notes. The APK's names, for reading its crashes, stay in `target/release-builds/android-v<version>.names`. Publishing pushes, so ask first.
 
 ## Running the server
 
