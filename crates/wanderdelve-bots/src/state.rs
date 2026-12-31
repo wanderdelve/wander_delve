@@ -8,6 +8,9 @@ use std::sync::Arc;
 use wanderdelve_protocol::messages::{Character, ServerMessage};
 use wanderdelve_rules::combat::{Build, Class};
 
+/// What the server's refusal says when the bot can't see what it's used on, as combat has it.
+const CANT_SEE: &str = "can't see";
+
 #[derive(Default)]
 pub struct State {
     pub me: Option<Character>,
@@ -21,6 +24,8 @@ pub struct State {
     /// When each ability's ready, and when the server last refused it.
     pub cooldowns: BTreeMap<String, f64>,
     pub refused: BTreeMap<String, f64>,
+    /// When the server last refused something because the bot couldn't see its target.
+    pub unseen: Option<f64>,
     pub gcd_until: f64,
     pub cast_until: f64,
     /// Who the server has it auto-attacking.
@@ -149,6 +154,9 @@ impl State {
             }
             M::Refused(r) => {
                 self.refused.insert(r.ability.clone(), self.now);
+                if r.why.to_lowercase().contains(CANT_SEE) {
+                    self.unseen = Some(self.now);
+                }
             }
             M::Attacking(a) => self.attacking = a.target,
             M::Resources(r) => {

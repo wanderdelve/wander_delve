@@ -327,6 +327,10 @@ impl Strategy for Fight {
             c.move_toward(target.at[0] + dx * stand, target.at[2] + dz * stand, 1.0, None);
             self.wait_till = 0.0;
             return;
+        } else if s.unseen.is_some_and(|at| now - at < REFUSED_FOR) {
+            // Refused for sight, as from round a corner: it goes right up to its target by the
+            // way, till it sees it.
+            c.walk_to(target.at, BOT_BODY_FT);
         } else if !self.in_reach(s, c, &target, d, now) {
             // Closer in than it needs, so the target can move a little before it has to follow.
             c.walk_to(target.at, stand * 0.75);

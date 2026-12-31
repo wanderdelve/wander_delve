@@ -426,3 +426,27 @@ fn the_bot_steps_out_of_a_mobs_harmful_area_before_it_fights() {
     acts(&mut f, &mut s, &mut c, 0.2);
     assert!(c.goal.as_ref().is_none_or(|g| g.x > -8.0), "back to the goblin");
 }
+
+#[test]
+fn fight_refused_for_sight_walks_in_by_the_way_till_it_sees() {
+    let (mut s, mut c) = arena();
+    s.others.get_mut(&-1).unwrap().at = [6.0, 0.0, 0.0];
+    let mut f = fight(json!({"abilities": ["strike"]}));
+    assert_eq!(
+        acts(&mut f, &mut s, &mut c, 0.0),
+        [Act::Attack(-1), used("strike", -1)]
+    );
+    assert_eq!(c.forward, 0, "in reach, it stands");
+    hear(
+        &mut s,
+        0.2,
+        json!({"type": "refused", "ability": "strike", "why": "you can't see that"}),
+    );
+    acts(&mut f, &mut s, &mut c, 0.3);
+    assert_eq!(c.forward, 1, "refused for sight, it stood where it was");
+    let w = c.walk.as_ref().expect("it walks by the way");
+    assert_eq!(w.to, [6.0, 0.0, 0.0]);
+    // Once it's heard no more such refusals for a while, it stands and fights again.
+    acts(&mut f, &mut s, &mut c, 1.5);
+    assert_eq!(c.forward, 0);
+}

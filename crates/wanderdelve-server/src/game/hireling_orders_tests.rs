@@ -156,3 +156,15 @@ fn a_dead_hireling_is_revived_where_it_lies_for_what_a_death_costs_in_repairs() 
     run(game, &clock, 0.2);
     assert!(!hired(game, wren).dead);
 }
+
+#[test]
+fn told_to_attack_a_goblin_round_a_doorway_a_hireling_goes_till_it_sees_it_and_hits_it() {
+    let (mut cellar, clock, wren, goblins) = party();
+    let game = &mut cellar.game;
+    pull(game);
+    let z = |g: &i64| (game.combat.get(*g).unwrap().body.at[2] - 124.0).abs();
+    let goblin = *goblins.iter().min_by(|a, b| z(a).total_cmp(&z(b))).unwrap();
+    order(game, 1, wren, "attack", |m| m.target = goblin).unwrap();
+    run(game, &clock, 10.0);
+    assert!(hit(game, goblin, wren), "it never hit its goblin");
+}
