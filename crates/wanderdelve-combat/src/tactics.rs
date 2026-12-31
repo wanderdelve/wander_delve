@@ -79,12 +79,17 @@ impl<S: CombatState> Combat<S> {
         let Some(c) = self.mob_of(m).and_then(|d| d.creature.clone()) else {
             return false;
         };
-        let known = self
+        let ability = self
             .units
             .get(&m)
             .and_then(|u| u.fighter.as_ref())
             .and_then(|f| f.class.as_ref())
-            .is_some_and(|class| class.ability(id).is_some());
+            .and_then(|class| class.ability(id).cloned());
+        let Some(ability) = ability else {
+            return false;
+        };
+        // A summon whose creatures came this fight is left for the next.
+        let known = !self.summons_spent(m, &ability);
         let built = self.mob_of(m).map_or(1, |d| d.built);
         if id == c.on_death || !known || !c.has_for(id, built) {
             return false;

@@ -366,6 +366,8 @@ pub struct Mind {
     pub chase_re: i64,
     /// Where it is in its creature's phases.
     pub phasing: crate::phases::Phasing,
+    /// The creatures its summons have brought this fight, by id: each comes once a fight.
+    pub summoned: BTreeSet<String>,
 }
 
 /// A player's breath and fatigue (water.go).

@@ -279,3 +279,73 @@ fn an_add_worth_its_kill_lies_as_long_as_any_body_and_never_comes_back() {
     f.tick();
     assert!(f.cm.get(add).is_none(), "the add came back or its body stayed");
 }
+
+/// Passes `seconds` with player `p` kept alive, so the fight goes on, giving every add seen.
+fn fight_on(f: &mut Fight, p: i64, seconds: f64) -> std::collections::BTreeSet<i64> {
+    let most = f.cm.get(p).unwrap().max_health;
+    let mut seen = std::collections::BTreeSet::new();
+    for _ in 0..(seconds / 0.05) as i64 {
+        f.cm.set_health(p, most);
+        f.pass(0.05);
+        seen.extend(adds(f));
+    }
+    assert_eq!(f.mind(BOSS).mode, "fight", "the boss gave up");
+    seen
+}
+
+/// A fight with the boss calling one imp, and a player whose Newt turns a mob into a newt till
+/// damage breaks it.
+fn newt_fight() -> (Fight, i64) {
+    let class = crate::harness::frost_with(
+        json!([{"id": "newt0001", "name": "Newt", "kind": "debuff", "duration": 30,
+            "breaksOn": ["damage"], "effects": [{"type": "control", "control": "incapacitate"}]}]),
+        json!([{"id": "newt", "target": "enemy", "range": 90,
+            "effects": [{"type": "status", "affects": "target", "status": "newt0001"}]}]),
+    );
+    let mut f = Fight::goblins_alone(0.99, summoner(json!({"type": "summon", "creature": "imp0001"})));
+    f.cm.set_creatures(&[Arc::new(goblin("imp0001", "Imp", "hostile"))]);
+    let p = f.enter(1, Some(class), 1);
+    (f, p)
+}
+
+#[test]
+fn a_summoner_newted_and_freed_again_and_again_brings_its_add_once() {
+    let (mut f, p) = newt_fight();
+    pull(&mut f, p);
+    let mut seen: std::collections::BTreeSet<i64> = adds(&f).into_iter().collect();
+    assert_eq!(seen.len(), 1);
+    for _ in 0..3 {
+        f.use_on(p, "newt", BOSS);
+        seen.extend(fight_on(&mut f, p, 31.0));
+    }
+    assert_eq!(
+        seen.len(),
+        1,
+        "it brought its add again as it came out of Newt: {seen:?}"
+    );
+}
+
+#[test]
+fn a_summoner_whose_add_dies_brings_no_other_that_fight() {
+    let (mut f, p) = add_fight(json!({"type": "summon", "creature": "imp0001"}));
+    pull(&mut f, p);
+    let add = adds(&f)[0];
+    kill_add(&mut f, p, add);
+    let seen = fight_on(&mut f, p, 65.0);
+    assert!(seen.iter().all(|&m| m == add), "it brought another: {seen:?}");
+}
+
+#[test]
+fn a_summoner_brings_its_add_again_in_its_next_fight() {
+    let (mut f, p) = add_fight(json!({"type": "summon", "creature": "imp0001"}));
+    pull(&mut f, p);
+    let now = f.now();
+    f.cm.give_up(BOSS, now);
+    assert!(f.mind(BOSS).summoned.is_empty(), "giving up forgot nothing");
+    pass(&mut f, 0.3);
+    assert!(adds(&f).is_empty());
+    let mind = &mut f.mind_mut(BOSS);
+    mind.mode = String::new();
+    pull(&mut f, p);
+    assert_eq!(adds(&f).len(), 1, "a new fight brought no add");
+}

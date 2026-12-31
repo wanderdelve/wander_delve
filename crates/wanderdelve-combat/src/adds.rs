@@ -33,12 +33,20 @@ impl<S: CombatState> Combat<S> {
     }
 
     /// Brings the adds a `summon` effect with a creature says, where its mob stands or spread round
-    /// it at its `radius`, already fighting whoever it fights.
+    /// it at its `radius`, already fighting whoever it fights. Each creature comes once a fight,
+    /// however often its summon is used: killed, it isn't brought again till the next fight.
     pub(crate) fn summon_adds(&mut self, u: i64, e: &Effect, now: Time) {
         let Some(c) = self.creatures.get(&e.creature).cloned() else {
             self.debug_line(u, format!("summon: there's no creature {:?}", e.creature));
             return;
         };
+        if self.brought(u, &e.creature) {
+            self.debug_line(u, format!("summon: {:?} came this fight", e.creature));
+            return;
+        }
+        if let Some(d) = self.mob_mut(u) {
+            d.mind.summoned.insert(e.creature.clone());
+        }
         let Some(v) = self.units.get(&u) else {
             return;
         };
@@ -81,6 +89,20 @@ impl<S: CombatState> Combat<S> {
             }
             self.join_summoners_fight(id, now);
         }
+    }
+
+    /// Whether mob `m`'s summons have brought creature `creature` this fight.
+    pub(crate) fn brought(&self, m: i64, creature: &str) -> bool {
+        self.mob_of(m).is_some_and(|d| d.mind.summoned.contains(creature))
+    }
+
+    /// Whether ability `a` does nothing but bring creatures mob `m` has brought this fight.
+    pub(crate) fn summons_spent(&self, m: i64, a: &wanderdelve_rules::combat::Ability) -> bool {
+        let brings = |e: &Effect| e.r#type == "summon" && !e.creature.is_empty();
+        !a.effects.is_empty()
+            && a.effects
+                .iter()
+                .all(|e| brings(e) && self.brought(m, &e.creature))
     }
 
     /// The mob that summoned an add, while it's the one that did.
