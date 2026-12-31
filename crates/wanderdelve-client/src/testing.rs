@@ -83,11 +83,13 @@ pub fn click(harness: &mut Harness<'_, App>, label: &str) {
 }
 
 /// Clicks the button labelled `label`, for a label that shows elsewhere too, and runs as `click`
-/// does.
+/// does. Waits for it to show first, as it may not while work on another thread ends.
 pub fn press(harness: &mut Harness<'_, App>, label: &str) {
-    harness
-        .get_by_role_and_label(egui::accesskit::Role::Button, label)
-        .click();
+    let role = egui::accesskit::Role::Button;
+    wait_until(harness, label, "showed", |h| {
+        h.query_by_role_and_label(role, label).is_some()
+    });
+    harness.get_by_role_and_label(role, label).click();
     settle(harness);
 }
 
