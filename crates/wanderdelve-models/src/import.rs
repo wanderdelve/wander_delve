@@ -391,10 +391,31 @@ fn moved_into(mut part: Part, from: &Model, into: &mut Model) -> Part {
     part
 }
 
+/// Whether the body manifest entry `body` wears the piece entry `piece`: every piece, unless it
+/// lists the pieces its people wear, each `<slot>-<type>`.
+fn wears(body: &Value, piece: &Value) -> bool {
+    let Some(listed) = body["pieces"].as_array() else {
+        return true;
+    };
+    let name = format!(
+        "{}-{}",
+        piece["slot"].as_str().unwrap_or(""),
+        piece["type"].as_str().unwrap_or("")
+    );
+    listed.iter().any(|p| p.as_str() == Some(name.as_str()))
+}
+
+/// Whether armor piece `piece` goes on body `body`: its skeleton is the body's, or the start of it,
+/// where a people's body has bones besides, for tails or wings, after every person's.
+fn fits(piece: &Model, body: &Model) -> bool {
+    piece.bones.len() <= body.bones.len()
+        && piece.bones.iter().zip(&body.bones).all(|(p, b)| p.name == b.name)
+}
+
 /// The package person model for each body in people source folder `from`, as `people` writes
 /// it, by its id: `person-<body>`, or `person-<people>-<body>` for a body of another set than
 /// `person` (offers::person_model), the body with each of its pieces as options of its slot, as
-/// `armor:<slot>` `<type>` or `<type>-<style>`. The model's `person` is the body type as looks
+/// `armor:<slot>` `<type>` or `<type>-<style>`: those its entry's `pieces` list, where it has one. The model's `person` is the body type as looks
 /// name it.
 pub fn people(from: &Path) -> anyhow::Result<Vec<(String, Model)>> {
     let read = |path: &str| -> anyhow::Result<Vec<u8>> {
@@ -419,7 +440,7 @@ pub fn people(from: &Path) -> anyhow::Result<Vec<(String, Model)>> {
         let mut options: Vec<Value> = model.extras["options"].as_array().cloned().unwrap_or_default();
         for entry in listed
             .iter()
-            .filter(|e| e["kind"] == "piece" && e["body"] == name)
+            .filter(|e| e["kind"] == "piece" && e["body"] == name && wears(body, e))
         {
             let meta = json(&file(entry, "meta"))?;
             let (Some(slot), Some(kind)) = (meta["slot"].as_str(), meta["type"].as_str()) else {
@@ -427,12 +448,7 @@ pub fn people(from: &Path) -> anyhow::Result<Vec<(String, Model)>> {
             };
             let piece = import(&read(&file(entry, "model"))?, &meta)
                 .with_context(|| format!("piece {slot}-{kind} of {name}"))?;
-            if piece
-                .bones
-                .iter()
-                .map(|b| &b.name)
-                .ne(model.bones.iter().map(|b| &b.name))
-            {
+            if !fits(&piece, &model) {
                 return Err(anyhow!("{slot}-{kind} isn't on {name}'s skeleton"));
             }
             let key = format!("armor:{slot}");
@@ -573,4 +589,46 @@ fn write_models(from: &Path, out: &Path) -> anyhow::Result<Vec<std::path::PathBu
         written.push(put(out, "models", name, &made)?);
     }
     Ok(written)
+}
+
+#[cfg(test)]
+mod fits_tests {
+    use super::super::body::Bone;
+    use super::super::gltf::Model;
+    use super::{fits, wears};
+    use serde_json::json;
+
+    #[test]
+    fn a_body_listing_its_peoples_pieces_wears_only_those() {
+        let plate = json!({"kind": "piece", "slot": "chest", "type": "plate"});
+        let cloth = json!({"kind": "piece", "slot": "legs", "type": "cloth"});
+        let everyone = json!({"kind": "body", "name": "broad"});
+        let orc = json!({"kind": "body", "name": "broad", "people": "orc", "pieces": ["chest-plate"]});
+        assert!(wears(&everyone, &plate) && wears(&everyone, &cloth));
+        assert!(wears(&orc, &plate) && !wears(&orc, &cloth));
+    }
+
+    fn on(names: &[&str]) -> Model {
+        Model {
+            bones: names
+                .iter()
+                .map(|n| Bone {
+                    name: (*n).to_string(),
+                    parent: None,
+                    at: Default::default(),
+                })
+                .collect(),
+            ..Model::default()
+        }
+    }
+
+    #[test]
+    fn a_piece_goes_on_a_body_whose_skeleton_starts_with_its_own() {
+        let piece = on(&["root", "spine", "head"]);
+        assert!(fits(&piece, &on(&["root", "spine", "head"])));
+        // A tail's bones come after every person's.
+        assert!(fits(&piece, &on(&["root", "spine", "head", "tail_01"])));
+        assert!(!fits(&piece, &on(&["root", "tail_01", "spine", "head"])));
+        assert!(!fits(&piece, &on(&["root", "spine"])));
+    }
 }
