@@ -181,7 +181,13 @@ pub struct Unit<'a> {
     pub hidden: bool,
     /// Drawn see-through.
     pub stealthed: bool,
+    /// How much bigger or smaller its statuses make it, 0 or 1 being its own size. Its body eases
+    /// to a new one.
+    pub size: f64,
 }
+
+/// How long a body takes to grow or shrink most of the way to a new size, s.
+pub const SIZE_EASE_S: f64 = 0.3;
 
 /// A unit as drawn: the look it was made from, its figure's mesh, its rig, a creature's roles'
 /// clips (None for a person), its clips made so far, and the clip playing, how far through and
@@ -204,6 +210,8 @@ struct Drawn {
     /// How its bones stood when last drawn.
     stood: Option<Stood>,
     fading: Option<Fading>,
+    /// The size it's drawn at, easing to its unit's, or 0 till it's first drawn.
+    size: f64,
 }
 
 /// An act as a body shows it: which go, and whether with all of it or only above the waist.
@@ -414,17 +422,20 @@ impl Cast {
             let timed = crate::timing::part("posing bodies");
             let pose = drawn.play(kit, &unit.stance, unit.act, dt);
             drop(timed);
+            let size = eased_size(drawn.size, unit.size, dt);
+            drawn.size = size;
             if unit.hidden {
                 continue;
             }
             out.push(Figure {
                 stealthed: unit.stealthed,
                 seed: drawn.seed,
-                ..Figure::placed(
+                ..Figure::placed_at(
                     drawn.mesh.clone(),
                     &pose,
                     unit.at.map(|v| v as f32),
                     unit.yaw as f32,
+                    size as f32,
                 )
             });
         }
@@ -438,6 +449,20 @@ impl Cast {
             queue.wanted.is_empty() && queue.building.is_none()
         })
     }
+}
+
+/// The size a body's drawn at after `dt` s, from `shown` easing to `size`, 0 being 1; at once
+/// when it's first drawn.
+pub fn eased_size(shown: f64, size: f64, dt: f64) -> f64 {
+    let size = if size > 0.0 { size } else { 1.0 };
+    if shown <= 0.0 {
+        return size;
+    }
+    let left = shown - size;
+    if left.abs() < 0.001 {
+        return size;
+    }
+    size + left * (-dt.max(0.0) / SIZE_EASE_S).exp()
 }
 
 /// The body a look's creature is drawn on, if it's a creature's other than a person's: its
@@ -534,6 +559,7 @@ fn made(kit: &Kit, id: i64, from: &Value, npc: bool, variants: i64, seed: u32) -
         acting: None,
         stood: None,
         fading: None,
+        size: 0.0,
     })
 }
 

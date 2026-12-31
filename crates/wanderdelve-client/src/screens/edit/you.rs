@@ -209,6 +209,7 @@ impl EditScreen {
             act: None,
             hidden: b.rig.first_person() || b.in_rock(),
             stealthed: false,
+            size: 0.0,
         };
         let figures = body.cast.frame(kit, &[unit], dt);
         *body.figures.lock().expect("the figures' lock") = figures;

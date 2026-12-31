@@ -105,3 +105,14 @@ fn a_flowing_corner_carries_its_surface_and_where_it_is_on_it() {
     let still = (0..mesh.vertices.len()).find(|i| !flowing.contains(i)).unwrap();
     assert!(mesh.vertices[still].flags[1] <= 1.0, "the rest isn't flowing");
 }
+
+#[test]
+fn a_figure_placed_at_a_size_grows_about_its_feet() {
+    let identity = glam::Mat4::IDENTITY.to_cols_array();
+    let mesh = std::sync::Arc::new(FigureMesh::of(&crate::testing::person(&Look::default())));
+    let figure = Figure::placed_at(mesh, &[identity], [10.0, 2.0, -5.0], 0.0, 2.0);
+    let m = glam::Mat4::from_cols_array(&figure.matrices[0]);
+    let p = m.transform_point3(glam::Vec3::new(0.0, 3.0, 0.0));
+    assert!((p - glam::Vec3::new(10.0, 8.0, -5.0)).length() < 1e-5, "{p}");
+    assert_eq!(figure.foot, [10.0, 2.0, -5.0], "its feet stay put");
+}

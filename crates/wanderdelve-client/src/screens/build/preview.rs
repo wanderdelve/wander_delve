@@ -362,6 +362,7 @@ impl Preview {
             act: None,
             hidden: false,
             stealthed: false,
+            size: 0.0,
         };
         let figures = self
             .cast
@@ -440,6 +441,7 @@ impl Preview {
             act: None,
             hidden: false,
             stealthed: false,
+            size: 0.0,
         };
         let dt = ui.input(|i| i.stable_dt).min(0.1);
         let figures = self.cast.frame(&kit, &[unit], f64::from(dt));

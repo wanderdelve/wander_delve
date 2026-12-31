@@ -2842,6 +2842,7 @@ fn creatures_stand_and_walk_on_their_own_frames() {
                 act: None,
                 hidden: false,
                 stealthed: false,
+                size: 0.0,
             })
             .collect();
         let mut cast = Cast::default();
@@ -2948,6 +2949,7 @@ fn people_and_creatures_fight_standing_and_on_the_move() {
                     }),
                     hidden: false,
                     stealthed: false,
+                    size: 0.0,
                 };
                 figures = cast.frame(&kit, &[unit], 1.0 / 30.0);
             }

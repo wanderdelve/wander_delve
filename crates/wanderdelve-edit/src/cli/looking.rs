@@ -397,6 +397,7 @@ pub(super) fn placed_figures(
             act: None,
             hidden: false,
             stealthed: false,
+            size: 0.0,
         })
         .collect();
     Ok(Cast::default().frame(&kit, &units, 0.0))

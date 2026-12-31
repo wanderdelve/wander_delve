@@ -468,3 +468,17 @@ fn an_ability_you_pressed_says_whether_it_went_off_for_a_moment() {
     scene.hear(&ServerMessage::Attacking(AttackingFromServer::default()));
     assert_eq!(scene.answer_to(crate::bars::ATTACK), None);
 }
+
+#[test]
+fn a_units_size_keeps_up_with_its_statuses() {
+    use wanderdelve_protocol::messages::SizeFromServer;
+    let mut scene = welcomed();
+    scene.hear(&ServerMessage::Appear(AppearFromServer {
+        character: named(2, "Bob"),
+    }));
+    for (id, size) in [(1, 0.5), (2, 1.3)] {
+        scene.hear(&ServerMessage::Size(SizeFromServer { id, size }));
+    }
+    assert_eq!(scene.you.as_ref().unwrap().size, 0.5);
+    assert_eq!(scene.near[&2].size, 1.3);
+}

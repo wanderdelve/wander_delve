@@ -374,6 +374,7 @@ impl Posed {
             act: self.act,
             hidden: false,
             stealthed: false,
+            size: 0.0,
         };
         self.cast.frame(kit, &[unit], dt).pop()
     }

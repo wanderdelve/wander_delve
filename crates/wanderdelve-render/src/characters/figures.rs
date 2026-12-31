@@ -170,7 +170,16 @@ impl Figure {
     /// A figure of `mesh` posed by `pose` (clips.rs's Rig::pose), standing at `at` turned `yaw`
     /// radians about up, as three.js turns an object.
     pub fn placed(mesh: Arc<FigureMesh>, pose: &[[f32; 16]], at: [f32; 3], yaw: f32) -> Figure {
-        let place = Mat4::from_rotation_translation(Quat::from_rotation_y(yaw), Vec3::from(at));
+        Figure::placed_at(mesh, pose, at, yaw, 1.0)
+    }
+
+    /// `placed`, `size` times as big about its feet.
+    pub fn placed_at(mesh: Arc<FigureMesh>, pose: &[[f32; 16]], at: [f32; 3], yaw: f32, size: f32) -> Figure {
+        let place = Mat4::from_scale_rotation_translation(
+            Vec3::splat(size),
+            Quat::from_rotation_y(yaw),
+            Vec3::from(at),
+        );
         let matrices = pose
             .iter()
             .map(|m| (place * Mat4::from_cols_array(m)).to_cols_array())

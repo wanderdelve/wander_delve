@@ -64,6 +64,7 @@ fn bodies_are_needed_yours_first_then_those_in_view_then_the_rest_nearest_first(
         act: None,
         hidden: false,
         stealthed: false,
+        size: 0.0,
     };
     let mut units = [
         unit(1, at(-5.0, 0.0)),

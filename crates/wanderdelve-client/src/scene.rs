@@ -442,6 +442,11 @@ impl Scene {
                 self.resources = m.resources.clone();
                 self.max_resources = m.max.clone();
             }
+            ServerMessage::Size(m) => {
+                if let Some(c) = self.character_mut(m.id) {
+                    c.size = m.size;
+                }
+            }
             ServerMessage::Moved(m) => {
                 if let Some(c) = self.character_mut(m.id) {
                     c.at = m.at;

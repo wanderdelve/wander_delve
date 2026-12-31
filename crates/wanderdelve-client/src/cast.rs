@@ -80,6 +80,7 @@ pub fn units<'a>(scene: &'a Scene, walking: &Walking, stage: &Stage) -> Vec<Unit
         // Seeing from your eyes, you don't see your own body.
         hidden: walking.rig.first_person(),
         stealthed: stealthed(you),
+        size: you.size,
     });
     let others = walking.others.drawn.iter().filter_map(|(id, d)| {
         let c = scene.near.get(id)?;
@@ -98,6 +99,7 @@ pub fn units<'a>(scene: &'a Scene, walking: &Walking, stage: &Stage) -> Vec<Unit
             act: stage.act(*id, scene.now()),
             hidden: false,
             stealthed: stealthed(c),
+            size: c.size,
         })
     });
     you.into_iter().chain(others).collect()

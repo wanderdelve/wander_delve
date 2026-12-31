@@ -459,6 +459,7 @@ pub(super) fn from_behind(
         act: None,
         hidden: false,
         stealthed: false,
+        size: 0.0,
     };
     let figures = Cast::default().frame(&kit, &[person], 0.0);
     let (sin, cos) = yaw.to_radians().sin_cos();

@@ -253,6 +253,7 @@ impl AbilityStage {
                 act: stage.act(c.id, clock),
                 hidden: false,
                 stealthed: false,
+                size: 0.0,
             })
             .collect()
     }

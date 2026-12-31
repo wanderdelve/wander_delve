@@ -328,6 +328,7 @@ impl LookStep {
             act: None,
             hidden: false,
             stealthed: false,
+            size: 0.0,
         };
         *self.figures.lock().expect("the figures' lock") = self.cast.frame(&kit, &[unit], dt);
 

@@ -88,6 +88,7 @@ fn unit(id: i64, look: &Value, stance: Stance) -> Unit<'_> {
         act: None,
         hidden: false,
         stealthed: false,
+        size: 0.0,
     }
 }
 
@@ -185,6 +186,7 @@ fn everyone_is_drawn_once_made_and_moves_as_they_go() {
     // One stealthed is drawn see-through.
     let stealthed = Unit {
         stealthed: true,
+        size: 0.0,
         ..unit(1, &bald, standing.clone())
     };
     assert!(!shown[0].stealthed && cast.frame(&kit, &[stealthed], 0.1)[0].stealthed);
@@ -563,4 +565,21 @@ fn a_body_naming_a_preset_is_its_models_preset_with_its_own_look_over_it() {
     assert_eq!(grey.patterns, wolf.patterns);
     // One whose preset isn't there is left as it is.
     assert!(kit.bodies.get("lost").unwrap().look.is_empty());
+}
+
+#[test]
+fn a_body_eases_to_a_new_size_and_starts_at_its_own() {
+    use super::cast::{SIZE_EASE_S, eased_size};
+    assert_eq!(eased_size(0.0, 1.5, 0.016), 1.5, "drawn first at its size");
+    assert_eq!(eased_size(0.0, 0.0, 0.016), 1.0, "0 is its own");
+    let mut shown = 1.0;
+    let mut last = shown;
+    for _ in 0..10 {
+        shown = eased_size(shown, 2.0, 0.016);
+        assert!(shown > last && shown < 2.0, "{shown}");
+        last = shown;
+    }
+    let later = eased_size(shown, 2.0, SIZE_EASE_S * 10.0);
+    assert!((later - 2.0).abs() < 0.001, "{later}");
+    assert!(eased_size(2.0, 1.0, 0.016) < 2.0, "it shrinks back too");
 }
