@@ -27,7 +27,7 @@ fn top(name: &str) -> f64 {
 #[test]
 fn every_treetop_object_builds_tagged_elven_in_its_piece_limit() {
     let all = build();
-    assert_eq!(all.len(), 22);
+    assert_eq!(all.len(), 27);
     for m in &all {
         let mut d = m.definition().unwrap_or_else(|e| panic!("{e}"));
         wanderdelve_edit::catalog_objects::prepare_object(&mut d, None)

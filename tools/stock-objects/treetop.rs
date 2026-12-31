@@ -45,9 +45,17 @@ pub fn build() -> Vec<Made> {
     }));
     all.extend(set(NAME, "half deck", 2, |s, k| half_deck(s, [10., 15.][k - 1])));
     all.extend(set(NAME, "tree hut", 2, |s, k| tree_hut(s, [7., 9.][k - 1])));
-    // Each collar fits a deck: ring decks 1 to 3, then a structure's 42 ft deck.
-    for m in set(NAME, "deck collar", 4, |_, k| {
-        let [trunk, rim] = [[5., 13.], [9., 19.], [14., 26.], [12., 42.]][k - 1];
+    // Each collar fits a deck: ring decks 1 to 3, then structures' 42, 34, 24 and 30 ft decks.
+    for m in set(NAME, "deck collar", 7, |_, k| {
+        let [trunk, rim] = [
+            [5., 13.],
+            [9., 19.],
+            [14., 26.],
+            [12., 42.],
+            [8.5, 34.],
+            [5.5, 24.],
+            [5.5, 30.],
+        ][k - 1];
         deck_collar(trunk, rim)
     }) {
         all.push(m.walk_through());
@@ -64,6 +72,8 @@ pub fn build() -> Vec<Made> {
         all.push(m.walk_through().see_through());
     }
     all.push(lantern_post());
+    all.push(made("elven bed", bed()));
+    all.push(made("elven counter", counter(8.)));
     all.push(canopy_walk());
     all.push(rope_ladder());
     all.push(bough_lantern());
@@ -605,4 +615,62 @@ fn lantern_post() -> Made {
         "light",
         json!({"color": LIGHT, "motion": "pulse", "radius": 26, "strength": 0.9, "at": [x, tip - 1.45, 0.]}),
     )
+}
+
+/// A bed, its head at -z: a low frame on tendril legs, a teal cover over it, a pale pillow, and a
+/// headboard of two rods sweeping up to a crescent.
+fn bed() -> Vec<Piece> {
+    let [w, l] = [3.8, 6.8];
+    let legs: Vec<Tube> = [[-1., -1.], [1., -1.], [-1., 1.], [1., 1.]]
+        .into_iter()
+        .map(|[x, z]| tendril([x * (w / 2. - 0.3), z * (l / 2. - 0.3)], 0.9, 0.15, 0.12))
+        .collect();
+    let head: Vec<Tube> = [-1., 1.]
+        .into_iter()
+        .map(|side| {
+            tube(
+                (0..=5)
+                    .map(|i| {
+                        let f = i as f64 / 5.;
+                        [
+                            side * (w / 2. - 0.2 - 0.6 * f * f),
+                            1.0 + f * 2.6,
+                            -l / 2. + 0.1,
+                            0.1,
+                        ]
+                    })
+                    .collect(),
+            )
+        })
+        .collect();
+    vec![
+        cuboid([w, 0.3, l], [0., 1.0, 0.], TIMBER).wearing(Material::Grain, 1.5),
+        cuboid([w - 0.3, 0.5, l - 1.6], [0., 1.4, 0.7], TEAL_CLOTH),
+        sphere([w - 0.8, 0.45, 1.3], [0., 1.45, -l / 2. + 1.0], INLAY),
+        tubes(&legs, TIMBER, Section::POLE),
+        tubes(&head, TRIM, Section::POLE),
+        cuboid([w - 0.6, 1.2, 0.15], [0., 2.2, -l / 2. + 0.1], TIMBER),
+        tubes(&crescent([0., 3.6, -l / 2. + 0.1], 0.6, 0.), TRIM, Section::POLE),
+    ]
+}
+
+/// A counter `long` ft along x, its front +z where people are served: a dark boarded front, a pale
+/// stone top, and a crescent at each end.
+fn counter(long: f64) -> Vec<Piece> {
+    let high = 3.3;
+    let half = long / 2.;
+    vec![
+        cuboid([long, high - 0.2, 2.0], [0., (high - 0.2) / 2., 0.], TIMBER).wearing(Material::Grain, 2.),
+        cuboid([long + 0.4, 0.2, 2.4], [0., high - 0.1, 0.], INLAY),
+        cuboid([long + 0.1, 0.4, 2.1], [0., 0.2, 0.], TRIM),
+        tubes(
+            &[
+                crescent([-half, high, 0.], 0.45, 90.),
+                crescent([half, high, 0.], 0.45, 90.),
+            ]
+            .concat(),
+            TRIM,
+            Section::POLE,
+        ),
+    ]
 }
