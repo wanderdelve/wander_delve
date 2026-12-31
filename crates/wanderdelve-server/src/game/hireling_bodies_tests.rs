@@ -175,7 +175,13 @@ fn a_hireling_follows_its_leader_round_the_dungeon() {
     let further = game.standing(&key, 640.0, 610.0);
     game.put(1, &key, further, 0.0);
     game.settle();
-    assert!(apart(game, 1, h) > 15.0, "Ada's walked off");
+    let at = |id| game.player(id).map(|p| p.at);
+    assert!(
+        apart(game, 1, h) > 15.0,
+        "Ada's walked off: she's at {:?}, her hireling at {:?}",
+        at(1),
+        at(h)
+    );
     for _ in 0..100 {
         millis.fetch_add(100, Ordering::Relaxed);
         game.tick();
