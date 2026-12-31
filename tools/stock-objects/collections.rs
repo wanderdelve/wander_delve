@@ -186,4 +186,8 @@ pub const ALL: &[Collection] = &[
         name: "bridge-town",
         build: crate::bridge_town::build,
     },
+    Collection {
+        name: "treetop",
+        build: crate::treetop::build,
+    },
 ];

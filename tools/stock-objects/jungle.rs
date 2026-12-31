@@ -833,11 +833,11 @@ fn roots_through_stone() -> Made {
 }
 
 /// How long each length of a rope bridge is.
-const BRIDGE_FT: f64 = 8.;
+pub(crate) const BRIDGE_FT: f64 = 8.;
 
 /// A length of rope bridge running east: weathered planks lashed across two rope stringers, rope
 /// hand rails either side, hangers between rail and deck; a pair of posts at each end.
-fn rope_bridge() -> Made {
+pub(crate) fn rope_bridge() -> Made {
     let mut s = Steady::named("jungle/rope bridge");
     let deck = 0.45;
     let mut pieces = vec![];

@@ -133,6 +133,9 @@ mod tableware_tests;
 mod trades;
 #[cfg(test)]
 mod trades_tests;
+mod treetop;
+#[cfg(test)]
+mod treetop_tests;
 mod village;
 #[cfg(test)]
 mod village_tests;

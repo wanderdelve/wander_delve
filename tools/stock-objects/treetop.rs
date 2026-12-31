@@ -1,0 +1,328 @@
+//! What forest elves build up in their great trees: decks ringing a trunk, half-decks on brackets
+//! against one, little round huts on their own decks, a canopy walk between, rope ladders, and
+//! lanterns hanging from the boughs.
+//!
+//! Everything is their dark violet timber, pale rope, a teal shingle roof that sweeps up at its
+//! eaves, and cool blue lantern light, with crescent finials. A deck's top is at y = 0, so it's
+//! placed at the height it stands at, and what holds it up reaches down from there. A ring deck's
+//! trunk stands at its middle; a half-deck's back is on its trunk at x = 0 and it reaches along +x.
+//! A hanging lantern hangs down from its origin, every piece at or below it.
+
+use crate::kit::*;
+use serde_json::json;
+use std::f64::consts::{PI, TAU};
+use wanderdelve_render::objects::tubes::Tube;
+
+const NAME: &str = "treetop";
+
+/// Their timber, dark violet, and its trim, darker.
+const TIMBER: Paint = Paint::Fixed("#4a3d52");
+const TRIM: Paint = Paint::Fixed("#2e2636");
+/// A board a shade lighter than the timber.
+const TONE: Paint = Paint::Fixed("#5a4a62");
+/// Their rope, pale.
+const CORD: Paint = Paint::Fixed("#c8c0a8");
+/// Their roofs' shingle.
+const SHINGLE: Paint = Paint::Fixed("#3f8a84");
+/// Their lanterns' glass, and the light it gives.
+const LAMP: Paint = Paint::Shining("#9fd6ff", 85);
+const LIGHT: &str = "#9fd6ff";
+/// A lantern's hood, pale wood.
+const HOOD: Paint = Paint::PaleWood;
+/// A rope ladder's rungs apart.
+const RUNG_FT: f64 = 1.2;
+
+pub fn build() -> Vec<Made> {
+    let mut all = vec![];
+    all.extend(set(NAME, "ring deck", 3, |s, k| {
+        ring_deck(s, [5., 9., 14.][k - 1], [13., 19., 26.][k - 1])
+    }));
+    all.extend(set(NAME, "half deck", 2, |s, k| half_deck(s, [10., 15.][k - 1])));
+    all.extend(set(NAME, "tree hut", 2, |s, k| tree_hut(s, [7., 9.][k - 1])));
+    all.push(canopy_walk());
+    all.push(rope_ladder());
+    all.push(bough_lantern());
+    for m in &mut all {
+        let tags: &[&'static str] = match m.name.as_str() {
+            n if n.starts_with("ring deck") || n.starts_with("half deck") => &["elven", "treehouse", "deck"],
+            n if n.starts_with("tree hut") => &["elven", "treehouse", "hut"],
+            "canopy walk" => &["elven", "treehouse", "bridge"],
+            "elven rope ladder" => &["elven", "treehouse", "ladder"],
+            _ => &["elven", "treehouse", "lantern"],
+        };
+        *m = std::mem::replace(m, made("", vec![])).tagged(tags);
+    }
+    all
+}
+
+/// `[x, z]` turned `yaw` degrees about y.
+fn yawed([x, z]: [f64; 2], yaw: f64) -> [f64; 2] {
+    let (s, c) = yaw.to_radians().sin_cos();
+    [x * c + z * s, -x * s + z * c]
+}
+
+/// A closed ring of points round y's axis at height `y`, radius `r`, its tube `t` thick, over
+/// `from` to `to` of a turn.
+fn arc(y: f64, r: f64, t: f64, [from, to]: [f64; 2]) -> Tube {
+    let n = (((to - from) * 24.).ceil() as usize).max(2);
+    tube(
+        (0..=n)
+            .map(|i| {
+                let a = (from + (to - from) * i as f64 / n as f64) * TAU;
+                [a.cos() * r, y, a.sin() * r, t]
+            })
+            .collect(),
+    )
+}
+
+/// Boards laid round a ring from `inner` to `outer` ft from the middle, over `from` to `to` of a
+/// turn, their tops at y = 0: each a curved length of the ring, edge to edge with the next, in
+/// three tones of the timber by turns.
+fn boards(_: &mut Steady, inner: f64, outer: f64, [from, to]: [f64; 2], count: usize) -> Vec<Piece> {
+    const THICK: f64 = 0.45;
+    let mid = (inner + outer) / 2.;
+    // A plank section lies flat round a level tube: half its thickness its radius, as wide as the
+    // ring for its aspect.
+    let section = Section::plank((outer - inner) / THICK);
+    let board = |i: usize| {
+        let (a0, a1) = (
+            from + (to - from) * i as f64 / count as f64,
+            from + (to - from) * (i + 1) as f64 / count as f64,
+        );
+        tube(
+            (0..=3)
+                .map(|k| {
+                    let a = (a0 + (a1 - a0) * k as f64 / 3.) * TAU;
+                    [a.cos() * mid, -THICK / 2., a.sin() * mid, THICK / 2.]
+                })
+                .collect(),
+        )
+    };
+    [TIMBER, TONE, TRIM]
+        .into_iter()
+        .enumerate()
+        .map(|(tone, paint)| {
+            let these: Vec<Tube> = (tone..count).step_by(3).map(board).collect();
+            tubes(&these, paint, section).wearing(Material::Grain, 1.5)
+        })
+        .collect()
+}
+
+/// A crescent finial standing on a post top at `[x, y, z]`: two horns curving up and out.
+fn crescent([x, y, z]: [f64; 3], size: f64, yaw: f64) -> Vec<Tube> {
+    [-1., 1.]
+        .into_iter()
+        .map(|side| {
+            tube(
+                (0..=6)
+                    .map(|i| {
+                        let f = i as f64 / 6.;
+                        let a = f * PI * 0.55;
+                        let [dx, dz] = yawed([side * a.sin() * size * 0.6, 0.], yaw);
+                        [
+                            x + dx,
+                            y + (1. - a.cos()) * size + f * size * 0.4,
+                            z + dz,
+                            0.12 * (1. - f * 0.7),
+                        ]
+                    })
+                    .collect(),
+            )
+        })
+        .collect()
+}
+
+/// A lantern hung from `[x, y, z]` on a cord `drop` ft long: its hood, its glass, its foot.
+fn lantern([x, y, z]: [f64; 3], drop: f64) -> Vec<Piece> {
+    let low = y - drop;
+    vec![
+        tubes(
+            &[tube(vec![[x, y, z, 0.05], [x, low, z, 0.05]])],
+            CORD,
+            Section::POLE,
+        ),
+        cone([0.9, 0.5, 0.9], [x, low - 0.25, z], HOOD),
+        sphere([0.6, 0.8, 0.6], [x, low - 0.85, z], LAMP),
+        cone([0.5, 0.35, 0.5], [x, low - 1.35, z], TRIM).turned([0., 0., 180.]),
+    ]
+}
+
+/// A rail round a deck's edge `r` ft out, over `span` of a turn, its posts every `every` ft with
+/// crescents on some, its top `high` up.
+fn rail(r: f64, span: [f64; 2], high: f64, every: f64) -> Vec<Piece> {
+    let posts_n = (((span[1] - span[0]) * TAU * r / every).round() as usize).max(2);
+    let mut posts = vec![];
+    let mut horns = vec![];
+    for i in 0..=posts_n {
+        let a = (span[0] + (span[1] - span[0]) * i as f64 / posts_n as f64) * TAU;
+        let (x, z) = (a.cos() * r, a.sin() * r);
+        posts.push(tube(vec![[x, 0., z, 0.16], [x, high + 0.3, z, 0.14]]));
+        if i % 2 == 0 {
+            horns.extend(crescent([x, high + 0.3, z], 0.8, -a.to_degrees() + 90.));
+        }
+    }
+    vec![
+        tubes(&posts, TRIM, Section::POLE),
+        tubes(
+            &[arc(high, r, 0.12, span), arc(high * 0.5, r, 0.06, span)],
+            CORD,
+            Section::POLE,
+        ),
+        tubes(&horns, TRIM, Section::POLE),
+    ]
+}
+
+/// Curved struts from under a deck's edge `out` ft from the trunk back down to it, `n` of them over
+/// `span` of a turn, the trunk `inner` ft round.
+fn struts(inner: f64, out: f64, span: [f64; 2], n: usize) -> Piece {
+    let all: Vec<Tube> = (0..n)
+        .map(|i| {
+            let a = (span[0] + (span[1] - span[0]) * (i as f64 + 0.5) / n as f64) * TAU;
+            tube(
+                (0..=6)
+                    .map(|k| {
+                        let f = k as f64 / 6.;
+                        let r = inner + (out - inner) * (1. - (1. - f).powi(2));
+                        let y = -0.45 - (1. - f) * (out - inner) * 0.7;
+                        [a.cos() * r, y, a.sin() * r, 0.35 - f * 0.1]
+                    })
+                    .collect(),
+            )
+        })
+        .collect();
+    tubes(&all, TIMBER, Section::POLE)
+}
+
+/// A deck ringing a trunk `inner` ft round, out to `outer`: boards on curved struts, a rail with
+/// an opening on its +z side where a ladder comes up, and two lanterns under it.
+fn ring_deck(s: &mut Steady, inner: f64, outer: f64) -> Vec<Piece> {
+    let full = [0., 1.];
+    let mut pieces = boards(s, inner, outer, full, 18);
+    pieces.push(tubes(&[arc(-0.3, outer, 0.3, full)], TRIM, Section::POLE));
+    pieces.push(struts(inner, outer - 1., full, 8));
+    // The gap in the rail faces +z, a quarter turn round from +x.
+    pieces.extend(rail(outer - 0.5, [0.29, 1.21], 3.4, 4.));
+    for a in [0.6f64, 1.1] {
+        let (x, z) = ((a * TAU).cos() * (outer - 2.), (a * TAU).sin() * (outer - 2.));
+        pieces.extend(lantern([x, -0.5, z], 1.0));
+    }
+    pieces
+}
+
+/// A half-deck on brackets against a trunk: its back at x = 0, out `out` ft along +x, its rail
+/// round its front, a lantern hung under it.
+fn half_deck(s: &mut Steady, out: f64) -> Vec<Piece> {
+    // The half turn facing +x: from a quarter back round through +x.
+    let span = [-0.25, 0.25];
+    let mut pieces = boards(s, 1.0, out, span, 10);
+    pieces.push(tubes(&[arc(-0.3, out, 0.3, span)], TRIM, Section::POLE));
+    pieces.push(struts(0.6, out - 1., span, 4));
+    pieces.extend(rail(out - 0.5, span, 3.4, 4.));
+    pieces.extend(lantern([out * 0.6, -0.5, 0.], 1.0));
+    pieces
+}
+
+/// A little round hut `wide` ft across on a deck of its own: dark boarded walls, a round door on
+/// +z and a glowing window either side, a teal roof sweeping up at its eaves with a crescent on
+/// top, struts down to the trunk it stands round, and a lantern by its door.
+fn tree_hut(s: &mut Steady, wide: f64) -> Vec<Piece> {
+    let r = wide / 2.;
+    let deck = r + 4.;
+    let wall = 8.;
+    let mut pieces = boards(s, 0.5, deck, [0., 1.], 12);
+    pieces.push(tubes(&[arc(-0.3, deck, 0.3, [0., 1.])], TRIM, Section::POLE));
+    pieces.push(struts(1.5, deck - 1., [0., 1.], 6));
+    // The walls, a drum of boards, and a darker band round their foot and head.
+    pieces.push(post(wide, wall, [0., wall / 2., 0.], TIMBER).wearing(Material::Grain, 2.));
+    pieces.push(post(wide + 0.4, 0.6, [0., 0.3, 0.], TRIM));
+    pieces.push(post(wide + 0.4, 0.5, [0., wall - 0.25, 0.], TRIM));
+    // A round-headed door on +z, and a window each side.
+    pieces.push(cuboid([2.8, 5.0, 0.3], [0., 2.5, r + 0.05], TRIM));
+    pieces.push(post(2.8, 0.3, [0., 5.0, r + 0.05], TRIM).turned([0., 90., 0.]));
+    for side in [-1., 1.] {
+        let a = side * 55f64.to_radians();
+        let (x, z) = (a.sin() * (r + 0.05), a.cos() * (r + 0.05));
+        pieces.push(cuboid([1.1, 2.4, 0.25], [x, 5.0, z], LAMP).turned([side * 55., 0., 0.]));
+    }
+    // The roof: a low cone over the eaves sweeping up, a steep one over it, and a crescent on top.
+    let eave = r + 2.4;
+    pieces.push(cone([eave * 2., 1.6, eave * 2.], [0., wall + 0.6, 0.], SHINGLE).tapered(0.55));
+    pieces.push(cone(
+        [wide * 0.95, wide * 0.9, wide * 0.95],
+        [0., wall + 1.3 + wide * 0.45, 0.],
+        SHINGLE,
+    ));
+    let up: Vec<Tube> = (0..8)
+        .map(|i| {
+            let a = i as f64 / 8. * TAU + PI / 8.;
+            let (c, sn) = (a.cos(), a.sin());
+            tube(vec![
+                [c * (eave - 1.2), wall + 0.3, sn * (eave - 1.2), 0.25],
+                [c * (eave + 0.2), wall + 0.15, sn * (eave + 0.2), 0.2],
+                [c * (eave + 0.7), wall + 0.9, sn * (eave + 0.7), 0.1],
+            ])
+        })
+        .collect();
+    pieces.push(tubes(&up, SHINGLE, Section::POLE));
+    let top = wall + 1.3 + wide * 0.9;
+    pieces.push(tubes(
+        &[
+            vec![tube(vec![[0., top - 0.4, 0., 0.15], [0., top + 0.4, 0., 0.12]])],
+            crescent([0., top + 0.4, 0.], 1.4, 0.),
+        ]
+        .concat(),
+        TRIM,
+        Section::POLE,
+    ));
+    pieces.extend(lantern([2.4, 7.0, r + 1.0], 0.8));
+    pieces
+}
+
+/// A length of canopy walk between two trees, running east: the jungle's rope bridge in elven
+/// timber and pale rope.
+fn canopy_walk() -> Made {
+    crate::jungle::rope_bridge()
+        .named("canopy walk")
+        .recoloured(&[
+            (Paint::Weathered, TIMBER),
+            (Paint::Rope, CORD),
+            (Paint::Wood, TRIM),
+            (Paint::DarkWood, TRIM),
+            (Paint::PaleWood, TRIM),
+        ])
+        .repeating([crate::jungle::BRIDGE_FT, 0., 0.])
+        .see_through()
+}
+
+/// A rope ladder a rung a segment: two pale ropes and a dark rung, its front +z.
+fn rope_ladder() -> Made {
+    made(
+        "elven rope ladder",
+        vec![
+            tubes(
+                &[
+                    tube(vec![[-0.9, 0., 0., 0.07], [-0.9, RUNG_FT, 0., 0.07]]),
+                    tube(vec![[0.9, 0., 0., 0.07], [0.9, RUNG_FT, 0., 0.07]]),
+                ],
+                CORD,
+                Section::POLE,
+            )
+            .each(),
+            cuboid([1.9, 0.18, 0.35], [0., RUNG_FT / 2., 0.], TIMBER).each(),
+        ],
+    )
+    .repeating([0., RUNG_FT, 0.])
+    .ladder([0., 0., 1.5], [0., 0., -2.])
+    .walk_through()
+}
+
+/// A lantern hanging from a bough by a long cord, with its light.
+fn bough_lantern() -> Made {
+    made("bough lantern", lantern([0., 0., 0.], 3.0))
+        .see_through()
+        .walk_through()
+        .with(
+            "light",
+            json!({"color": LIGHT, "motion": "pulse", "radius": 28, "strength": 0.9, "at": [0, -3.85, 0]}),
+        )
+}

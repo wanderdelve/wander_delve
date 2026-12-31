@@ -1,0 +1,94 @@
+use super::treetop::build;
+use crate::kit::{MOST_PIECES, Made};
+use serde_json::{Map, Value};
+
+fn find(name: &str) -> Made {
+    build()
+        .into_iter()
+        .find(|m| m.name == name)
+        .unwrap_or_else(|| panic!("no {name}"))
+}
+
+fn prepared(name: &str) -> Map<String, Value> {
+    let mut d = find(name).definition().unwrap();
+    wanderdelve_edit::catalog_objects::prepare_object(&mut d, None).unwrap();
+    d
+}
+
+/// The highest any piece reaches.
+fn top(name: &str) -> f64 {
+    find(name)
+        .pieces
+        .iter()
+        .map(|p| p.at[1] + p.size[1] / 2.)
+        .fold(f64::MIN, f64::max)
+}
+
+#[test]
+fn every_treetop_object_builds_tagged_elven_in_its_piece_limit() {
+    let all = build();
+    assert_eq!(all.len(), 10);
+    for m in &all {
+        let mut d = m.definition().unwrap_or_else(|e| panic!("{e}"));
+        wanderdelve_edit::catalog_objects::prepare_object(&mut d, None)
+            .unwrap_or_else(|e| panic!("{}: {e}", m.name));
+        assert!(
+            m.tags.contains(&"elven") && m.tags.contains(&"treehouse"),
+            "{}",
+            m.name
+        );
+        assert!(
+            m.pieces.len() <= MOST_PIECES,
+            "{} has {} pieces",
+            m.name,
+            m.pieces.len()
+        );
+    }
+}
+
+#[test]
+fn decks_stand_on_their_tops_at_their_origin_and_reach_down_from_it() {
+    for name in [
+        "ring deck 1",
+        "ring deck 2",
+        "ring deck 3",
+        "half deck 1",
+        "half deck 2",
+    ] {
+        let m = find(name);
+        // The boards are its first three pieces, flat round their middle, 0.45 ft thick.
+        for board in &m.pieces[..3] {
+            assert!(
+                (board.at[1] + 0.225).abs() < 0.05,
+                "{name}'s boards lie at {}",
+                board.at[1]
+            );
+        }
+        let rails = m.pieces[3..]
+            .iter()
+            .map(|p| p.at[1] + p.size[1] / 2.)
+            .fold(f64::MIN, f64::max);
+        assert!(rails < 5., "{name}'s rail tops at {rails}");
+    }
+    // Each ring deck is wider than the last, round a wider trunk.
+    let wide = |name: &str| prepared(name)["footprint"].to_string();
+    assert_ne!(wide("ring deck 1"), wide("ring deck 3"));
+}
+
+#[test]
+fn a_tree_hut_stands_its_walls_and_roof_on_its_deck() {
+    for (name, least) in [("tree hut 1", 16.), ("tree hut 2", 18.)] {
+        let high = top(name);
+        assert!(high > least && high < least + 10., "{name} tops at {high}");
+    }
+}
+
+#[test]
+fn the_lantern_hangs_below_its_origin_and_lights_and_the_ladder_repeats() {
+    let lantern = find("bough lantern");
+    assert!(lantern.pieces.iter().all(|p| p.at[1] + p.size[1] / 2. <= 0.01));
+    assert!(lantern.fields.contains_key("light"));
+    let ladder = prepared("elven rope ladder");
+    assert!(ladder.contains_key("step") && ladder.contains_key("ladder"));
+    assert!(prepared("canopy walk").contains_key("step"));
+}
