@@ -77,10 +77,13 @@ pub fn build() -> Vec<Made> {
     all.push(canopy_walk());
     all.push(rope_ladder());
     all.push(bough_lantern());
+    all.push(jetty());
+    all.push(jetty_head());
     for m in &mut all {
         let tags: &[&'static str] = match m.name.as_str() {
             n if n.starts_with("ring deck") || n.starts_with("half deck") => &["elven", "treehouse", "deck"],
             n if n.starts_with("deck collar") => &["elven", "treehouse", "deck"],
+            n if n.starts_with("elven jetty") => &["elven", "treehouse", "harbour", "dock", "jetty", "light"],
             n if n.starts_with("tree hut") => &["elven", "treehouse", "hut"],
             n if n.starts_with("elven") && !n.ends_with("ladder") => &["elven", "treehouse", "furniture"],
             "lantern post" => &["elven", "treehouse", "lantern", "light"],
@@ -673,4 +676,142 @@ fn counter(long: f64) -> Vec<Piece> {
             Section::POLE,
         ),
     ]
+}
+
+/// How long a jetty section is, and how wide its deck, feet.
+pub const JETTY_FT: [f64; 2] = [16., 10.];
+/// How tall a jetty's light poles stand over its deck, and how far down its piles reach under it.
+const POLE_FT: f64 = 10.;
+const PILE_FT: f64 = 12.;
+
+/// A string of lights from `[x0, y, z]` to `[x1, y, z]`, sagging `sag` ft in the middle: its cord,
+/// and a glowing bulb every 2 ft along it.
+fn string_lights(x0: f64, x1: f64, y: f64, z: f64, sag: f64) -> (Tube, Vec<Tube>) {
+    let n = 12;
+    let at = |f: f64| [x0 + (x1 - x0) * f, y - sag * 4. * f * (1. - f), z];
+    let cord = tube(
+        (0..=n)
+            .map(|i| at(i as f64 / n as f64))
+            .map(|[x, y, z]| [x, y, z, 0.04])
+            .collect(),
+    );
+    let bulbs = ((x1 - x0).abs() / 2.).round() as usize;
+    let lights = (1..bulbs)
+        .map(|i| {
+            let [x, y, z] = at(i as f64 / bulbs as f64);
+            tube(vec![
+                [x, y - 0.1, z, 0.16],
+                [x, y - 0.45, z, 0.2],
+                [x, y - 0.7, z, 0.08],
+            ])
+        })
+        .collect();
+    (cord, lights)
+}
+
+/// A light pole on a jetty's edge at `[x, z]`: a slender pole with a crescent finial.
+fn light_pole([x, z]: [f64; 2], tubes_out: &mut Vec<Tube>, horns: &mut Vec<Tube>) {
+    tubes_out.push(tube(vec![[x, -0.2, z, 0.2], [x, POLE_FT, z, 0.13]]));
+    horns.extend(crescent([x, POLE_FT, z], 0.7, 90.));
+}
+
+/// An elven jetty, a section a segment along +x: a deck of dark boards on edge beams and four
+/// piles reaching down into the water, a light pole at each side of its start, and a string of
+/// lights sagging from each to the next section's. Its deck's top is at y = 0. The last section's
+/// strings reach a jetty head's poles.
+fn jetty() -> Made {
+    let [long, wide] = JETTY_FT;
+    let side = wide / 2. - 0.4;
+    let mut poles = vec![];
+    let mut horns = vec![];
+    let mut cords = vec![];
+    let mut bulbs = vec![];
+    for z in [-side, side] {
+        light_pole([-long / 2., z], &mut poles, &mut horns);
+        let (cord, lights) = string_lights(-long / 2., long / 2., POLE_FT - 0.4, z, 1.6);
+        cords.push(cord);
+        bulbs.extend(lights);
+    }
+    let piles: Vec<Tube> = [-long / 4., long / 4.]
+        .into_iter()
+        .flat_map(|x| [-side, side].map(|z| tube(vec![[x, -0.4, z, 0.5], [x, -PILE_FT, z, 0.45]])))
+        .collect();
+    let pieces = vec![
+        cuboid([long, 0.4, wide], [0., -0.2, 0.], TIMBER).wearing(Material::Planks, 1.),
+        cuboid([long, 0.5, 0.5], [0., -0.55, -side], TRIM),
+        cuboid([long, 0.5, 0.5], [0., -0.55, side], TRIM),
+        tubes(&piles, TRIM, Section::POLE).wearing(Material::Grain, 1.5),
+        tubes(&poles, TRIM, Section::POLE),
+        tubes(&horns, TRIM, Section::POLE),
+        tubes(&cords, CORD, Section::POLE),
+        tubes(&bulbs, LAMP, Section::POLE),
+    ];
+    made("elven jetty", pieces.into_iter().map(Piece::each).collect())
+        .first(&[TIMBER, TRIM])
+        .repeating([long, 0., 0.])
+        .with(
+            "light",
+            json!({"color": LIGHT, "motion": "pulse", "radius": 22, "strength": 0.6, "at": [0., POLE_FT - 2., 0.]}),
+        )
+}
+
+/// An elven jetty's head, where it ends at sea: a square deck wider than the jetty, light poles at
+/// its near corners for the last section's strings, a tall arch of two poles and a crescent over its
+/// far edge with a lantern hanging in it, and mooring posts. Its near edge is at x = 0, so it's
+/// placed where the jetty's last section ends; its deck's top is at y = 0.
+fn jetty_head() -> Made {
+    let [_, wide] = JETTY_FT;
+    let size = 16.;
+    let side = wide / 2. - 0.4;
+    let mut poles = vec![];
+    let mut horns = vec![];
+    for z in [-side, side] {
+        light_pole([0.4, z], &mut poles, &mut horns);
+    }
+    let far = size - 1.;
+    let arch_top = POLE_FT + 4.;
+    for z in [-side, side] {
+        poles.push(tube(vec![[far, -0.2, z, 0.26], [far, arch_top, z, 0.18]]));
+    }
+    let beam = tube(
+        (0..=8)
+            .map(|i| {
+                let f = i as f64 / 8.;
+                [far, arch_top + (f * PI).sin() * 1.4, -side + 2. * side * f, 0.16]
+            })
+            .collect(),
+    );
+    horns.extend(crescent([far, arch_top + 1.4, 0.], 1.1, 90.));
+    let piles: Vec<Tube> = [
+        [2., -size / 2. + 1.],
+        [2., size / 2. - 1.],
+        [far, -size / 2. + 1.],
+        [far, size / 2. - 1.],
+    ]
+    .into_iter()
+    .map(|[x, z]| tube(vec![[x, -0.4, z, 0.55], [x, -PILE_FT, z, 0.5]]))
+    .collect();
+    let mut bollards = vec![];
+    for z in [-size / 2. + 0.8, size / 2. - 0.8] {
+        bollards.push(tube(vec![
+            [size / 2., 0., z, 0.45],
+            [size / 2., 2.2, z, 0.4],
+            [size / 2., 2.5, z, 0.55],
+        ]));
+    }
+    let mut pieces = vec![
+        cuboid([size, 0.4, size], [size / 2., -0.2, 0.], TIMBER).wearing(Material::Planks, 1.),
+        cuboid([size, 0.5, 0.5], [size / 2., -0.55, -size / 2. + 0.3], TRIM),
+        cuboid([size, 0.5, 0.5], [size / 2., -0.55, size / 2. - 0.3], TRIM),
+        tubes(&piles, TRIM, Section::POLE).wearing(Material::Grain, 1.5),
+        tubes(&poles, TRIM, Section::POLE),
+        tubes(&[beam], TRIM, Section::POLE),
+        tubes(&horns, TRIM, Section::POLE),
+        tubes(&bollards, TRIM, Section::POLE),
+    ];
+    pieces.extend(lantern([far, arch_top + 1.2, 0.], 1.2));
+    made("elven jetty head", pieces).first(&[TIMBER, TRIM]).with(
+        "light",
+        json!({"color": LIGHT, "motion": "pulse", "radius": 30, "strength": 0.9, "at": [far, arch_top - 1.5, 0.]}),
+    )
 }

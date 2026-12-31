@@ -27,7 +27,7 @@ fn top(name: &str) -> f64 {
 #[test]
 fn every_treetop_object_builds_tagged_elven_in_its_piece_limit() {
     let all = build();
-    assert_eq!(all.len(), 27);
+    assert_eq!(all.len(), 29);
     for m in &all {
         let mut d = m.definition().unwrap_or_else(|e| panic!("{e}"));
         wanderdelve_edit::catalog_objects::prepare_object(&mut d, None)
@@ -129,4 +129,27 @@ fn elven_furniture_stands_as_high_as_stock_furniture() {
         );
     }
     assert!(find("lantern post").fields.contains_key("light"));
+}
+
+#[test]
+fn an_elven_jetty_repeats_a_section_at_a_time_its_deck_at_its_origin() {
+    let d = prepared("elven jetty");
+    assert_eq!(
+        d["step"],
+        serde_json::json!([super::treetop::JETTY_FT[0], 0.0, 0.0])
+    );
+    let pieces = d["pieces"].as_array().unwrap();
+    assert!(
+        pieces.iter().all(|p| p["repeat"] == "each"),
+        "a piece doesn't repeat"
+    );
+    for name in ["elven jetty", "elven jetty head"] {
+        let deck = &find(name).pieces[0];
+        assert!(
+            (deck.at[1] + deck.size[1] / 2.).abs() < 1e-9,
+            "{name}'s deck isn't at its origin"
+        );
+        assert!(top(name) > 9.0, "{name}'s poles are short");
+        assert!(prepared(name).contains_key("light"), "{name} gives no light");
+    }
 }
