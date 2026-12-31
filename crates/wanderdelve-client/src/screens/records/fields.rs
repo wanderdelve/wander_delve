@@ -792,6 +792,12 @@ pub(super) fn effect_fields(m: &Rc<Made>, nested: bool) -> Vec<Field> {
                 .show(brings_creature),
         );
         f.push(
+            words("at")
+                .label("at spots")
+                .hint("named spots on its summoner's placement, one add at each in turn")
+                .show(brings_creature),
+        );
+        f.push(
             check("again")
                 .label("again each use")
                 .hint("brings them each time it's used, its cooldown setting the pace, not once a fight")
@@ -2090,6 +2096,7 @@ mod tests {
         assert!(kit.contains(&"creature".to_string()));
         assert!(kit.contains(&"skipRewards".to_string()));
         assert!(kit.contains(&"again".to_string()));
+        assert!(kit.contains(&"at".to_string()));
         let class = keys(&Made::of(&Obj::new()));
         assert!(
             !class.contains(&"creature".to_string()),

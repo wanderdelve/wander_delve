@@ -399,6 +399,9 @@ pub struct Effect {
     /// summon with creature: it brings its creatures each time it's used, its cooldown setting the
     /// pace, not once a fight.
     pub again: bool,
+    /// summon with creature: spots on its summoner's placement its adds arrive at, by name, one
+    /// at each in turn; `count` is how many spots there are unless it says.
+    pub at: Vec<String>,
     pub units: Vec<String>,
     pub obeys: bool,
     /// summons: your summons do it.

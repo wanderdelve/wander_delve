@@ -293,6 +293,22 @@ fn problem(code: &'static str, say: impl Into<String>) -> UnitProblem {
     }
 }
 
+/// Adds to `out` the spots each summon in ability or effect `v` brings adds at, nested ones too.
+fn spots_summoned_at(v: &Value, out: &mut Vec<String>) {
+    match v {
+        Value::Object(m) => {
+            if m.get("type").and_then(Value::as_str) == Some("summon")
+                && let Some(at) = m.get("at").and_then(Value::as_array)
+            {
+                out.extend(at.iter().filter_map(Value::as_str).map(str::to_string));
+            }
+            m.values().for_each(|v| spots_summoned_at(v, out));
+        }
+        Value::Array(list) => list.iter().for_each(|v| spots_summoned_at(v, out)),
+        _ => {}
+    }
+}
+
 /// What's wrong with how a placed creature's phases would play out from its placement: a spot
 /// they name that it lacks, or that lies outside its leash, and a phase that has it out of reach
 /// with only its health to end it, which nothing can bring down then.
@@ -750,6 +766,15 @@ impl Editing {
             && let Ok(c) = serde_json::from_value::<wanderdelve_world::Creature>(Value::Object(r.clone()))
         {
             out.extend(phase_problems(&c, &u.spots(), u.leash().as_ref()));
+            let spots = u.spots();
+            for name in self.summon_spots(&c) {
+                if !spots.contains_key(&name) {
+                    out.push(problem(
+                        "spot",
+                        format!("its summon brings adds at spot {name}, which it hasn't"),
+                    ));
+                }
+            }
         }
         if let Some(ground) = self.terrain.height_at(x, z) {
             let water = self.terrain.water_at(x, z);
@@ -807,8 +832,33 @@ impl Editing {
         out
     }
 
-    /// The spots unit `u` has or its creature's phases name, by name, each where it is or None
-    /// where it has none.
+    /// The spots creature `c`'s summons bring adds at, by name, from the abilities it picks: the
+    /// world's own, or a kit's as <kit>/<name>.
+    fn summon_spots(&mut self, c: &wanderdelve_world::Creature) -> Vec<String> {
+        let mut out = Vec::new();
+        for pick in &c.abilities {
+            let ability = match pick.id.split_once('/') {
+                Some((kit, name)) => self.among().named("kits", kit).and_then(|k| {
+                    let list = k.get("abilities")?.as_array()?;
+                    let s = list.iter().find(|s| s["id"] == name)?;
+                    Some(s["ability"].clone())
+                }),
+                None => self
+                    .among()
+                    .named("abilities", &pick.id)
+                    .map(|r| Value::Object(r.clone())),
+            };
+            if let Some(a) = ability {
+                spots_summoned_at(&a, &mut out);
+            }
+        }
+        out.sort();
+        out.dedup();
+        out
+    }
+
+    /// The spots unit `u` has or its creature's phases and summons name, by name, each where it is
+    /// or None where it has none.
     pub fn unit_spots(&mut self, u: &Unit) -> Vec<(String, Option<[f64; 3]>)> {
         let mut out: Vec<(String, Option<[f64; 3]>)> =
             u.spots().into_iter().map(|(name, at)| (name, Some(at))).collect();
@@ -824,6 +874,11 @@ impl Editing {
         for p in c.phases.iter().chain(&c.intermissions) {
             if !p.spot.is_empty() && !out.iter().any(|(n, _)| *n == p.spot) {
                 out.push((p.spot.clone(), None));
+            }
+        }
+        for name in self.summon_spots(&c) {
+            if !out.iter().any(|(n, _)| *n == name) {
+                out.push((name, None));
             }
         }
         out.sort_by(|a, b| a.0.cmp(&b.0));

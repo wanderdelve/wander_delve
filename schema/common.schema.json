@@ -1222,6 +1222,13 @@
           "type": "boolean",
           "description": "summon with creature: killing the adds gives no loot, experience, reputation or quest credit. On unless set false"
         },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "summon with creature: named spots on its summoner's placement its adds arrive at, one at each in turn. Without a count, one at each"
+        },
         "again": {
           "type": "boolean",
           "description": "summon with creature: brings its creatures each time it's used, its cooldown setting the pace, not once a fight"

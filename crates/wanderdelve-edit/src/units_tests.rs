@@ -439,3 +439,53 @@ fn a_mob_in_an_instanced_land_takes_its_dungeons_respawn() {
     let placed = editing.place_unit(&wolf(), &[100.0, 200.0], 0.0).unwrap();
     assert_eq!(placed.settings.get("respawn"), None);
 }
+
+#[test]
+fn a_summon_needs_the_spots_it_brings_adds_at_on_its_summoners_placement() {
+    let (_dir, mut editing) = open();
+    editing
+        .package
+        .records
+        .insert(
+            "abilities",
+            "feed",
+            fields(
+                json!({"id": "feed", "name": "Feed", "target": "self", "effects": [
+                {"type": "summon", "creature": "wolf", "at": ["east", "west"]}]}),
+            ),
+        )
+        .unwrap();
+    editing
+        .package
+        .records
+        .insert(
+            "creatures",
+            "kindler",
+            fields(json!({"id": "kindler", "name": "Kindler", "levels": [2, 4], "abilities": ["feed"]})),
+        )
+        .unwrap();
+    let u = editing
+        .place_unit(&Who::Creature("kindler".into()), &[200.0, 200.0], 0.0)
+        .unwrap();
+    let said: Vec<String> = editing
+        .unit_problems(&u)
+        .iter()
+        .filter(|p| p.code == "spot")
+        .map(|p| p.say.clone())
+        .collect();
+    assert_eq!(
+        said,
+        [
+            "its summon brings adds at spot east, which it hasn't",
+            "its summon brings adds at spot west, which it hasn't"
+        ]
+    );
+    assert_eq!(
+        editing.unit_spots(&u),
+        [("east".to_string(), None), ("west".to_string(), None)]
+    );
+    let ids = vec![u.id.clone()];
+    let spots = fields(json!({"spots": {"east": [220, 0, 200], "west": [180, 0, 200]}}));
+    let [u] = editing.change_units(&ids, &spots).unwrap().try_into().unwrap();
+    assert!(!editing.unit_problems(&u).iter().any(|p| p.code == "spot"));
+}

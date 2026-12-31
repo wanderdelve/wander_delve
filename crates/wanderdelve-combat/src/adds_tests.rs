@@ -375,3 +375,33 @@ fn a_summon_said_again_waits_for_its_cooldown() {
     );
     assert_eq!(fight_on(&mut f, p, 15.0).len(), 2, "the second wave didn't come");
 }
+
+#[test]
+fn a_summon_at_named_spots_brings_one_add_at_each_of_its_summoners_spots() {
+    let (mut f, p) =
+        add_fight(json!({"type": "summon", "creature": "imp0001", "at": ["east", "west", "gone"]}));
+    let spots = [("east", [30.0, 0.0, 0.0]), ("west", [-30.0, 0.0, 0.0])];
+    let placing = &mut f.cm.mob_mut(BOSS).unwrap().placing;
+    placing.spots = spots.iter().map(|(n, at)| (n.to_string(), *at)).collect();
+    let now = f.now();
+    f.cm.draw_in(BOSS, p, now);
+    for _ in 0..20 {
+        if !adds(&f).is_empty() {
+            break;
+        }
+        f.pass(0.01);
+    }
+    let came: Vec<[f64; 3]> = adds(&f).iter().map(|&m| f.at(m)).collect();
+    assert_eq!(came.len(), 3, "one for each spot named");
+    for (_, at) in spots {
+        assert!(
+            came.iter().any(|c| distance(*c, at) < 1.0),
+            "none came at {at:?}: {came:?}"
+        );
+    }
+    let boss_at = f.at(BOSS);
+    assert!(
+        came.iter().any(|c| distance(*c, boss_at) < 5.0),
+        "one at a spot the placement lacks comes where its summoner stands: {came:?}"
+    );
+}

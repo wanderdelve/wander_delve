@@ -35,7 +35,8 @@ impl<S: CombatState> Combat<S> {
     /// Brings the adds a `summon` effect with a creature says, where its mob stands or spread round
     /// it at its `radius`, already fighting whoever it fights. Each creature comes once a fight,
     /// however often its summon is used: killed, it isn't brought again till the next fight. One
-    /// that says `again` brings them each time it's used.
+    /// that says `again` brings them each time it's used. One that names spots `at` brings them
+    /// at those on its summoner's placement, one at each in turn.
     pub(crate) fn summon_adds(&mut self, u: i64, e: &Effect, now: Time) {
         let Some(c) = self.creatures.get(&e.creature).cloned() else {
             self.debug_line(u, format!("summon: there's no creature {:?}", e.creature));
@@ -58,11 +59,25 @@ impl<S: CombatState> Combat<S> {
         let level = level_of(v);
         let (continent, at, yaw, home) = (v.body.continent.clone(), v.body.at, v.body.yaw, d.home);
         let (leash, group) = (d.placing.leash.clone(), d.group);
+        let spots: Vec<Option<[f64; 3]>> = e.at.iter().map(|n| d.placing.spots.get(n).copied()).collect();
         let summoner = self.uref(u);
-        let count = e.count.max(1);
+        let count = match (e.count, spots.len()) {
+            (n, 0) => n.max(1),
+            (n, spots) if n <= 0 => spots as i64,
+            (n, _) => n,
+        };
         for i in 0..count {
             let mut spot = at;
-            if e.radius > 0.0 {
+            if !spots.is_empty() {
+                let k = i as usize % spots.len();
+                match spots[k] {
+                    Some(there) => spot = there,
+                    None => {
+                        let line = format!("summon: its placement has no spot {:?}", e.at[k]);
+                        self.debug_line(u, line);
+                    }
+                }
+            } else if e.radius > 0.0 {
                 let turn = yaw + 2.0 * PI * i as f64 / count as f64;
                 spot[0] += e.radius * turn.sin();
                 spot[2] += e.radius * turn.cos();
