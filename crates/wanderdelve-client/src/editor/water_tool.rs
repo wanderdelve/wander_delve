@@ -84,9 +84,10 @@ pub struct WaterTool {
     /// A river's line has no water to start in, or to end in.
     pub headless: bool,
     pub footless: bool,
-    /// The shape of fall to place, and the fall as it would stand at the river's foot.
+    /// The shape of fall to place, and the fall as it would stand at the river's foot: one object,
+    /// or a row of them for a fall that repeats across the river; none for no fall.
     pub fall_shape: Option<String>,
-    pub fall: Option<Placement>,
+    pub fall: Vec<Placement>,
 }
 
 impl Default for WaterTool {
@@ -123,7 +124,7 @@ impl Default for WaterTool {
             headless: false,
             footless: false,
             fall_shape: None,
-            fall: None,
+            fall: Vec::new(),
         }
     }
 }
@@ -213,7 +214,7 @@ impl WaterTool {
         self.says.clear();
         self.refused = false;
         (self.headless, self.footless) = (false, false);
-        self.fall = None;
+        self.fall.clear();
     }
 
     pub fn refuse(&mut self, why: &str) {

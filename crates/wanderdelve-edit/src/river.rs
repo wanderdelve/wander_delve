@@ -27,7 +27,7 @@ const ALONG_FT: f64 = 16.0;
 /// The step its width's measured in, feet.
 const ACROSS_FT: f64 = CELL_FT / 2.0;
 /// The least drop a fall stands at, feet.
-pub const LEAST_FALL_FT: f64 = 2.0;
+pub const LEAST_FALL_FT: f64 = 1.0;
 /// How far past its last water the water at its foot is looked for, feet.
 const LANDING_FT: f64 = 200.0;
 
@@ -83,6 +83,9 @@ pub struct FallSpot {
     pub turn: f64,
     /// How far it falls, feet.
     pub drop: f64,
+    /// How far the stretch's water reaches across its foot, feet from its line to its left and to
+    /// its right, looking downstream: its left is the way a placed object's -x points.
+    pub across: [f64; 2],
 }
 
 /// How a stretch measures up, feet.
@@ -238,11 +241,12 @@ impl River {
         let drop = foot.map(|f| feet - f.level);
         let fall = match (foot, drop) {
             (Some(foot), Some(drop)) if drop >= LEAST_FALL_FT => {
-                self.landing(draft, &wet).map(|(at, turn)| FallSpot {
+                self.landing(draft, &wet).map(|(at, turn, across)| FallSpot {
                     at,
                     level: foot.level,
                     turn,
                     drop,
+                    across,
                 })
             }
             _ => None,
@@ -282,9 +286,9 @@ impl River {
             })
     }
 
-    /// Where a fall lands at its foot, on the water past its last, or a cell past that, and the way
-    /// it runs there.
-    fn landing(&self, draft: &Draft, wet: &Mask) -> Option<(Point, f64)> {
+    /// Where a fall lands at its foot, on the water past its last, or a cell past that, the way it
+    /// runs there, and how far its water reaches to its left and right there.
+    fn landing(&self, draft: &Draft, wet: &Mask) -> Option<(Point, f64, [f64; 2])> {
         for w in self.points.windows(2).rev() {
             let length = (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
             if length == 0.0 {
@@ -305,7 +309,22 @@ impl River {
                     !wet.has(cell) && draft.wet(cell).is_some()
                 });
                 let turn = way[0].atan2(way[1]).to_degrees();
-                return Some((on(lands.map_or(CELL_FT, |s| s + CELL_FT)), turn));
+                // A placed object's +x, turned as the fall is.
+                let side = [way[1], -way[0]];
+                let reach = |sign: f64| {
+                    let mut s = 0.0;
+                    while s < 2.0 * self.reach
+                        && wet.has(cell_at([
+                            last[0] + side[0] * (s + ACROSS_FT) * sign,
+                            last[1] + side[1] * (s + ACROSS_FT) * sign,
+                        ]))
+                    {
+                        s += ACROSS_FT;
+                    }
+                    s + ACROSS_FT / 2.0
+                };
+                let across = [reach(-1.0), reach(1.0)];
+                return Some((on(lands.map_or(CELL_FT, |s| s + CELL_FT)), turn, across));
             }
         }
         None

@@ -377,11 +377,15 @@ pub(super) fn river(
     if !plan {
         said["changed"] = json!(editing.apply(&Op::River(river)).map_err(anyhow::Error::msg)?);
     }
-    if let Some(mut fall) = fall {
+    if let Some(mut falls) = fall {
         if !plan {
-            fall = editing.place_object(fall).map_err(anyhow::Error::msg)?;
+            falls = falls
+                .into_iter()
+                .map(|f| editing.place_object(f))
+                .collect::<Result<_, _>>()
+                .map_err(anyhow::Error::msg)?;
         }
-        said["fall"] = json!(fall);
+        said["falls"] = json!(falls);
     }
     if !plan {
         editing.save().map_err(anyhow::Error::msg)?;

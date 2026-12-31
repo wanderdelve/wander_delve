@@ -51,6 +51,8 @@ pub struct Objects {
     /// Each kind's name and collection, `<slug>:<collection>`, as its metadata gives them.
     names: HashMap<String, String>,
     collection_of: HashMap<String, String>,
+    /// How high each waterfall's water starts, ft, for those with flowing water.
+    drops: HashMap<String, f64>,
 }
 
 /// Where a placed tree or object stands, and how big it is.
@@ -79,6 +81,26 @@ pub struct Shelf {
 pub struct Tile {
     pub name: String,
     pub kinds: Vec<String>,
+}
+
+/// How high an object's flowing water reaches at most, ft, or None for one with none: each flowing
+/// piece's ribbons, from where the piece is.
+fn water_top(bytes: &[u8]) -> Option<f64> {
+    let object: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+    let pieces = object.get("pieces")?.as_array()?;
+    pieces
+        .iter()
+        .filter(|p| p["type"] == "flowingSurface")
+        .flat_map(|p| {
+            let y = p["at"][1].as_f64().unwrap_or(0.0);
+            let strips = p["strips"].as_array().cloned().unwrap_or_default();
+            strips
+                .into_iter()
+                .flat_map(|s| s.as_array().cloned().unwrap_or_default())
+                .filter_map(move |point| point[1].as_f64().map(|v| y + v))
+                .collect::<Vec<_>>()
+        })
+        .reduce(f64::max)
 }
 
 impl Objects {
@@ -123,6 +145,13 @@ impl Objects {
                 out.names.insert(kind.clone(), name.to_string());
                 let asset = wanderdelve_source::assets::read_one(&member.folder, "objects", &l.id)
                     .map_err(|e| e.to_string())?;
+                let falls = out
+                    .tags
+                    .get(&kind)
+                    .is_some_and(|t| t.iter().any(|t| t == "waterfall"));
+                if let Some(drop) = asset.as_ref().filter(|_| falls).and_then(|a| water_top(&a.bytes)) {
+                    out.drops.insert(kind.clone(), drop);
+                }
                 let entry = asset.and_then(|a| serde_json::from_slice::<KindEntry>(&a.bytes).ok());
                 out.entries.insert(kind, entry.unwrap_or_default());
             }
@@ -194,6 +223,12 @@ impl Objects {
     /// Kind `kind`'s height at scale 1, or 0 for one no package has.
     pub fn height(&self, kind: &str) -> f64 {
         self.entries.get(kind).map_or(0.0, |k| k.height)
+    }
+
+    /// How far kind `kind`'s water falls, ft: how high its flowing water starts, or for one with
+    /// none, its height. A fall's stones and spray can stand higher than its water.
+    pub fn water_drop(&self, kind: &str) -> f64 {
+        self.drops.get(kind).copied().unwrap_or_else(|| self.height(kind))
     }
 
     /// Kind `kind`'s size and solid, or None for one no package has.

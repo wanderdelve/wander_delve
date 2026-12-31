@@ -271,7 +271,8 @@ impl EditScreen {
                     w.fall = w
                         .fall_shape
                         .as_ref()
-                        .and_then(|s| editing.fall_at(&river, s).ok());
+                        .and_then(|s| editing.fall_at(&river, s).ok())
+                        .unwrap_or_default();
                 }
                 Op::River(river)
             }
@@ -306,7 +307,7 @@ impl EditScreen {
                 let warns = w.refused || w.headless || w.footless;
                 let said = egui::RichText::new(&w.says);
                 ui.label(if warns { said.color(REFUSED) } else { said });
-                if w.fall.is_none() {
+                if w.fall.is_empty() {
                     return;
                 }
                 let shapes = self.editing.as_mut().and_then(|e| e.objects().ok());
@@ -330,10 +331,11 @@ impl EditScreen {
         if again {
             self.work_water();
         }
-        if place && let Some(fall) = self.water.fall.take() {
+        if place && !self.water.fall.is_empty() {
+            let fall = std::mem::take(&mut self.water.fall);
             self.keep_water();
             let editing = self.editing.as_mut().expect("open");
-            self.problem = editing.place_object(fall).err();
+            self.problem = fall.into_iter().find_map(|p| editing.place_object(p).err());
             editing.end_stroke();
         }
     }

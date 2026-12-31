@@ -110,7 +110,9 @@ fn a_river_leaves_its_lake_and_a_fall_stands_where_it_drops() {
     assert!(!w.headless && !w.footless && !w.refused, "{}", w.says);
     assert!(w.says.contains("It drops 10 ft to the pond"), "{}", w.says);
     assert_eq!(w.fall_shape.as_deref(), Some("plunge"));
-    let fall = w.fall.clone().expect("a fall fits");
+    let [fall] = &w.fall[..] else {
+        panic!("one plunge fits, not {:?}", w.fall)
+    };
     assert_eq!((fall.at[1], fall.scale), (14.0, 0.83));
 
     press(&mut h, "Place the fall");
