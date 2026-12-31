@@ -156,3 +156,17 @@ fn items_are_sized_partly_to_whoever_carries_them() {
     assert!((item_size(3.4) - 0.75).abs() < 0.01, "{}", item_size(3.4));
     assert!(item_size(7.0) > 1.0);
 }
+
+#[test]
+fn an_item_with_no_model_isnt_held() {
+    use super::weapons::items_from;
+    let look = Look::from_value(&serde_json::json!({"weapon": "sword", "offhand": "shield"}));
+    let mut models = std::collections::HashMap::new();
+    models.insert(
+        "sword-fine".to_string(),
+        super::export::export_weapon("sword", "fine").unwrap(),
+    );
+    let held = items_from(&look, &models);
+    assert_eq!(held.len(), 1, "the sword, and no shield");
+    assert_eq!(held[0].in_hand, super::weapons::items(&look)[0].in_hand);
+}

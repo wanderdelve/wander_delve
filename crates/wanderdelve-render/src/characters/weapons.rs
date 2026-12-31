@@ -512,14 +512,19 @@ pub struct Place {
 }
 
 /// The items a humanoid look holds, its weapon's and its off hand's, each in hand and put away,
-/// as characterMesh.js's hold and sheathe place them.
+/// as characterMesh.js's hold and sheathe place them, built: what their models are made from.
 pub fn items(look: &Look) -> Vec<Item> {
-    items_from(look, &HashMap::new())
+    held(look, None)
 }
 
 /// The items a humanoid look holds, as `items` gives them, each made from its model in `models`
-/// (by `<kind>-<style>`) where there's one.
+/// (by `<kind>-<style>`). One with no model isn't held, and that's said once.
 pub fn items_from(look: &Look, models: &HashMap<String, super::gltf::Model>) -> Vec<Item> {
+    held(look, Some(models))
+}
+
+/// The items a look holds, from `models` if given, built otherwise.
+fn held(look: &Look, models: Option<&HashMap<String, super::gltf::Model>>) -> Vec<Item> {
     [(look.weapon.as_str(), false), (look.offhand.as_str(), true)]
         .into_iter()
         .filter_map(|(kind, offhand)| hold(look, kind, offhand, models))
@@ -586,7 +591,7 @@ fn hold(
     look: &Look,
     kind: &str,
     offhand: bool,
-    models: &HashMap<String, super::gltf::Model>,
+    models: Option<&HashMap<String, super::gltf::Model>>,
 ) -> Option<Item> {
     let held = held_by(kind, offhand)?;
     let style = if offhand {
@@ -595,9 +600,21 @@ fn hold(
         &look.weapon_style
     };
     let colors = held_colors(look, offhand);
-    let (mut positions, colors) = match models.get(&format!("{kind}-{style}")) {
-        Some(model) => from_model(model, colors),
+    let id = format!("{kind}-{style}");
+    let (mut positions, colors) = match models {
         None => weapon_mesh(kind, colors, style)?,
+        Some(models) => match models.get(&id) {
+            Some(model) => from_model(model, colors),
+            None => {
+                static SAID: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+                let mut said = SAID.lock().expect("the warnings' lock");
+                if !said.contains(&id) {
+                    tracing::warn!("no package has the weapon {id}, so it isn't held");
+                    said.push(id);
+                }
+                return None;
+            }
+        },
     };
     let size = item_size(look.height);
     positions.iter_mut().for_each(|v| *v *= size);
