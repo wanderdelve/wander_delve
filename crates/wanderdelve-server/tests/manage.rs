@@ -224,6 +224,13 @@ fn warming_a_game_keeps_every_plates_mesh_in_its_cache() {
     .unwrap();
     assert!(plates > 0);
     let seen = seen.into_inner().unwrap();
+    for pair in seen.windows(2) {
+        let ((land_a, done_a, _), (land_b, done_b, _)) = (&pair[0], &pair[1]);
+        assert!(
+            land_a != land_b || done_a < done_b,
+            "reports out of order: {seen:?}"
+        );
+    }
     assert_eq!(
         seen.last().map(|(_, done, of)| (*done, *of)),
         Some((plates, plates))

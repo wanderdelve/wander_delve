@@ -24,13 +24,15 @@ pub(crate) struct Warmer {
 
 impl Ground {
     /// Makes every plate's mesh now, on as many threads as the machine has, telling `progress` how
-    /// many of how many are made as each is. With a derived-data cache (`keep_derived`), each is
+    /// many of how many are made as each is, in order. With a derived-data cache (`keep_derived`), each is
     /// kept there, or read from it where it was made before. A package Land's plates are its ground
     /// chunks.
     pub fn make_every_mesh(&self, progress: &(dyn Fn(usize, usize) + Sync)) -> crate::Result<()> {
         use std::sync::atomic::{AtomicUsize, Ordering};
         let plates = self.package_chunks();
-        let (next, done) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        let next = AtomicUsize::new(0);
+        // Counted and told under one lock, so no report of fewer comes after one of more.
+        let done = Mutex::new(0);
         let failed = Mutex::new(None);
         let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
         std::thread::scope(|s| {
@@ -40,7 +42,9 @@ impl Ground {
                         if let Err(e) = self.plate_mesh(px, pz) {
                             failed.lock().expect("no one panics holding it").get_or_insert(e);
                         }
-                        progress(done.fetch_add(1, Ordering::Relaxed) + 1, plates.len());
+                        let mut done = done.lock().expect("no one panics holding it");
+                        *done += 1;
+                        progress(*done, plates.len());
                     }
                 });
             }
