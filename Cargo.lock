@@ -6069,7 +6069,6 @@ dependencies = [
  "gltf",
  "serde",
  "serde_json",
- "workspace-hack",
 ]
 
 [[package]]

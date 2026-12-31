@@ -11,3 +11,8 @@ platforms = [
     "x86_64-pc-windows-msvc",
     "x86_64-unknown-linux-gnu",
 ]
+
+# The shared models crate is read by the model repos and other games too, so it carries none of
+# the game's dependencies.
+[final-excludes]
+workspace-members = ["wanderdelve-models"]
