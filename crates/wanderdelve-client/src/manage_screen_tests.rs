@@ -242,6 +242,12 @@ fn manage_offers_a_newer_world_the_registries_list_and_downloads_it_to_upgrade_t
     harness.get_by_label_contains("Mine ").click();
     testing::wait_until_shows(&mut harness, "Small 0.2 is out.");
     assert!(harness.query_by_label("Upgrade…").is_none(), "not till it's here");
+    // The look for newer packages ends first: the click lands where Download is drawn, which that
+    // line moves as it goes.
+    let looking = "Looking for newer packages…";
+    testing::wait_until(&mut harness, looking, "went", |h| {
+        h.query_by_label(looking).is_none()
+    });
     harness.get_by_label_contains("Download (1 of 1 packages").click();
     testing::wait_until_shows(&mut harness, "  small 0.1 to 0.2");
     assert!(
