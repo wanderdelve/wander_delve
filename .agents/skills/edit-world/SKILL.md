@@ -90,7 +90,7 @@ A views file is a list of cameras. `above` is feet over the ground, `heading` is
 ]
 ```
 
-`at` with three numbers places the camera itself, not your feet. In a cave, put it a few feet over the floor. A camera in rock or under the ground sees the rock as holed, and `render` warns about it.
+`at` with three numbers places the camera itself, not your feet. In a cave, put it a few feet over the floor. A camera in rock or under the ground sees the rock as holed, and `render` warns about it, but not where a structure or slab could make a basement.
 
 Renders draw the ground in full within about 2,500 ft. `--no-fog` clears the air and draws the rest of the Land too, in plain colours with no trees or buildings, so a camera high up shows all of it, and `--night` draws midnight, for lights. Open every picture you make and look at it.
 

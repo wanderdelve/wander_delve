@@ -218,3 +218,33 @@ fn ground_finds_entrances_onto_decks() {
         "got {e:?}"
     );
 }
+
+/// Under the ground, a structure or a slab may be a basement, so a point there isn't in rock.
+#[test]
+fn a_point_under_the_ground_isnt_in_rock_where_something_is_built() {
+    let (_dir, g) = nav_hall_world();
+    let under = |x: f64, z: f64| g.height_at(x, z).unwrap().unwrap() - 6.0;
+    assert!(
+        !g.in_rock(450.0, under(450.0, 450.0), 450.0).unwrap(),
+        "in the hall's footprint"
+    );
+    assert!(
+        g.in_rock(100.0, under(100.0, 100.0), 100.0).unwrap(),
+        "nothing built"
+    );
+    let mut world = fixture();
+    let deep = height_at_fixture(150.0, 150.0) - 20.0;
+    let slab = json!({"id": "slab0101", "at": [150.0, deep, 150.0], "turn": [0, 0, 0],
+        "outline": [[0, 0], [20, 0], [20, 20], [0, 20]], "thickness": 1, "surface": "floorboards"});
+    let land = world.lands.get_mut("main").unwrap();
+    land.records.insert("slabs", "slab0101", map(slab)).unwrap();
+    let (_dir, g) = ground_with(&mut world);
+    assert!(
+        !g.in_rock(160.0, deep + 6.0, 160.0).unwrap(),
+        "over a buried floor"
+    );
+    assert!(
+        g.in_rock(100.0, under(100.0, 100.0), 100.0).unwrap(),
+        "far from it"
+    );
+}

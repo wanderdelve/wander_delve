@@ -483,6 +483,13 @@ impl Ground {
         Ok(out)
     }
 
+    /// Whether a slab's corners come within `by` feet of (x, z) across the ground.
+    pub(crate) fn slab_near(&self, x: f64, z: f64, by: f64) -> Result<bool> {
+        let mut found = false;
+        self.each_slab_near(x, z, by, |_| found = true)?;
+        Ok(found)
+    }
+
     /// Runs `f` on each slab whose corners come within `by` feet of (x, z) across the ground.
     fn each_slab_near(&self, x: f64, z: f64, by: f64, mut f: impl FnMut(&Slab)) -> Result<()> {
         for p in self.plates_near(x, z, by + SLAB_REACH_FT * 2.0)? {
