@@ -370,6 +370,52 @@ fn an_effect_area_goes_along_its_path_and_grows() {
 }
 
 #[test]
+fn effect_areas_with_offsets_land_side_by_side_and_sweep_on_together() {
+    let wave = |across: f64| {
+        json!({"type": "effectArea", "affects": "enemies", "radius": 4, "lasts": 4, "from": [6, across],
+            "path": [[20, 0]], "speed": 5})
+    };
+    let (mut f, p) = Fight::fighting_as(frost_with(
+        json!([]),
+        json!([{"id": "lay", "name": "Lay", "target": "self", "gcd": 0, "effects": [wave(-12.0), wave(12.0)]}]),
+    ));
+    let at = f.cm.get(p).unwrap().body.at;
+    let yaw = f.cm.get(p).unwrap().body.yaw;
+    let (dir, right) = ([yaw.sin(), yaw.cos()], [-yaw.cos(), yaw.sin()]);
+    // How far along and across from where it was used each area is now, by its across.
+    let areas = |f: &Fight| -> Vec<(f64, f64)> {
+        let mut out: Vec<(f64, f64)> =
+            f.cm.areas
+                .values()
+                .map(|z| {
+                    let crate::effect_areas::Center::Fixed { at: c, .. } = z.center else {
+                        panic!("it isn't on the ground")
+                    };
+                    let (dx, dz) = (c[0] - at[0], c[2] - at[2]);
+                    (dx * dir[0] + dz * dir[1], dx * right[0] + dz * right[1])
+                })
+                .collect();
+        out.sort_by(|a, b| a.1.total_cmp(&b.1));
+        out
+    };
+    f.use_(p, "lay");
+    f.pass(0.05);
+    let landed = areas(&f);
+    assert_eq!(landed.len(), 2);
+    for ((along, across), want) in landed.iter().zip([-12.0, 12.0]) {
+        assert!(
+            (along - 6.0).abs() < 0.6 && (across - want).abs() < 0.01,
+            "landed at {along}, {across}"
+        );
+    }
+    f.pass(1.0);
+    for (along, across) in areas(&f) {
+        assert!((along - 11.0).abs() < 0.6, "{along} ft along after 1 s, from 6");
+        assert!((across.abs() - 12.0).abs() < 0.01, "kept its gap: {across}");
+    }
+}
+
+#[test]
 fn an_effect_area_can_chase_its_target_and_be_outrun() {
     let e = json!({"type": "effectArea", "affects": "enemies", "radius": 3, "lasts": 6, "chases": true, "speed": 4});
     let (mut f, p) = Fight::fighting_as(frost_with(

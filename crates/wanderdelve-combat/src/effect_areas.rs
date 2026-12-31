@@ -315,6 +315,9 @@ impl<S: CombatState> Combat<S> {
         z.cone = e.cone;
         z.width = e.width;
         z.dir = line_way(yaw, spot, e, at);
+        if let Some([along, across]) = e.from {
+            at = self.offset_spot(&continent, at, z.dir, along, across);
+        }
         z.mobs_avoid = e.mobs_avoid;
         z.sight = e.sight;
         z.full = [e.radius, e.width];
@@ -368,6 +371,20 @@ impl<S: CombatState> Combat<S> {
                 ),
             );
         }
+    }
+
+    /// The spot so many feet along `dir` and across to its right from `at`, on the ground there
+    /// where there's ground, at `at`'s height where there isn't.
+    fn offset_spot(&self, continent: &str, at: [f64; 3], dir: [f64; 2], along: f64, across: f64) -> [f64; 3] {
+        let mut out = at;
+        out[0] += dir[0] * along - dir[1] * across;
+        out[2] += dir[1] * along + dir[0] * across;
+        if let Some(g) = self.state.ground(continent)
+            && let Ok(Some(s)) = g.at(out[0], out[2])
+        {
+            out[1] = wanderdelve_nav::standing_on(&*g, &s, at[1]);
+        }
+        out
     }
 
     #[allow(clippy::too_many_arguments)]

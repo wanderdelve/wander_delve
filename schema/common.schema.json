@@ -1446,6 +1446,15 @@
           "minItems": 1,
           "description": "effectArea: where it goes once it lands, at speed: each point so many ft along the way it faces and so many across to its right, from where it landed"
         },
+        "from": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "effectArea: where it lands, so many ft along the way it faces and so many across to its right from where its ability lands. Its path runs from there, so several with offsets lay a broken line that sweeps on together"
+        },
         "sight": {
           "type": "boolean",
           "description": "effectArea: it reaches only those who can be seen from its middle (a sphere's centre, a line's or tube's axis, a cone's point), so they can hide behind things from it"
