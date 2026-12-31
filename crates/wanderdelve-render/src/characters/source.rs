@@ -538,7 +538,7 @@ pub fn grow(model: &mut Model, k: f64) {
 
 /// `model` as a `.glb` in meters, its scene named `scene`, with a material variant for each of
 /// `colorations`.
-pub(super) fn gltf(model: &Model, scene: &str, colorations: &[Coloration]) -> Vec<u8> {
+pub fn gltf(model: &Model, scene: &str, colorations: &[Coloration]) -> Vec<u8> {
     let extras = &model.extras;
     let paints: Vec<Value> = extras["paints"].as_array().cloned().unwrap_or_default();
     let wears: Vec<Value> = extras["wears"].as_array().cloned().unwrap_or_default();
