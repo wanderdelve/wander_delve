@@ -94,15 +94,22 @@ fn the_lantern_hangs_below_its_origin_and_lights_and_the_ladder_repeats() {
 }
 
 #[test]
-fn a_deck_collar_stands_its_ropes_over_its_deck_up_to_the_collar() {
-    for (name, rise) in [("deck collar 1", 16.), ("deck collar 4", 28.)] {
-        let high = top(name);
-        assert!((high - rise).abs() < 1.0, "{name} tops at {high}");
-        let low = find(name)
+fn a_deck_collar_hangs_its_ropes_straight_down_to_the_rim_under_a_roof() {
+    for name in ["deck collar 1", "deck collar 4"] {
+        let m = find(name);
+        let low = m
             .pieces
             .iter()
             .map(|p| p.at[1] - p.size[1] / 2.)
             .fold(f64::MAX, f64::min);
         assert!(low > -0.3, "{name} reaches down to {low}");
+        // The hangers, sixth, stand straight from the deck to the eave.
+        let hangers = &m.pieces[5];
+        assert!(
+            hangers.size[1] > 10. && hangers.size[1] < 11.5,
+            "{name}'s hangers are {} tall",
+            hangers.size[1]
+        );
+        assert!(top(name) > 14., "{name}'s roof tops at {}", top(name));
     }
 }

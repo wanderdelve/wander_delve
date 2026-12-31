@@ -24,6 +24,7 @@ const TONE: Paint = Paint::Fixed("#5a4a62");
 const CORD: Paint = Paint::Fixed("#c8c0a8");
 /// Their roofs' shingle.
 const SHINGLE: Paint = Paint::Fixed("#3f8a84");
+const SHINGLE_DARK: Paint = Paint::Fixed("#347670");
 /// Their lanterns' glass, and the light it gives.
 const LAMP: Paint = Paint::Shining("#9fd6ff", 85);
 const LIGHT: &str = "#9fd6ff";
@@ -41,10 +42,10 @@ pub fn build() -> Vec<Made> {
     all.extend(set(NAME, "tree hut", 2, |s, k| tree_hut(s, [7., 9.][k - 1])));
     // Each collar fits a deck: ring decks 1 to 3, then a structure's 30 ft deck.
     for m in set(NAME, "deck collar", 4, |_, k| {
-        let [trunk, rim, rise] = [[5., 13., 16.], [9., 19., 22.], [14., 26., 26.], [12., 30., 28.]][k - 1];
-        deck_collar(trunk, rim, rise)
+        let [trunk, rim] = [[5., 13.], [9., 19.], [14., 26.], [12., 30.]][k - 1];
+        deck_collar(trunk, rim)
     }) {
-        all.push(m.see_through().walk_through());
+        all.push(m.walk_through());
     }
     all.push(canopy_walk());
     all.push(rope_ladder());
@@ -324,45 +325,89 @@ fn rope_ladder() -> Made {
     .walk_through()
 }
 
-/// A collar lashed round a trunk `rise` ft over a deck whose trunk is `trunk` ft round there, and
-/// the ropes it hangs the deck by, fanning down to its rim `rim` ft out. Its origin is the deck's
-/// top at the trunk's middle, so it's placed on the deck.
-fn deck_collar(trunk: f64, rim: f64, rise: f64) -> Vec<Piece> {
+/// How high a deck collar's eave is over its deck, feet: headroom under its hangers' tops.
+const EAVE_FT: f64 = 11.;
+/// How steeply a deck collar's roof falls from the trunk to its eave, degrees.
+const COLLAR_PITCH: f64 = 22.;
+
+/// A roof ringing a trunk `trunk` ft round over a deck, out past its rim `rim` ft out: shingles
+/// falling from a collar on the trunk to an eave that sweeps up at its edge, ropes hanging
+/// straight down from the eave to the deck's rim, and stays from a second collar higher up out
+/// over the roof to the eave, so the roof and the deck hang from the trunk and nothing crosses the
+/// deck. Its origin is the deck's top at the trunk's middle, so it's placed on the deck.
+fn deck_collar(trunk: f64, rim: f64) -> Vec<Piece> {
     let round = trunk + 0.5;
+    let eave = rim + 1.5;
+    let top = EAVE_FT + (eave - round) * COLLAR_PITCH.to_radians().tan();
+    let high = top + 6.;
     let full = [0., 1.];
-    let ropes_n = ((rim * TAU / 6.).round() as usize).clamp(10, 28);
-    let ropes: Vec<Tube> = (0..ropes_n)
+    let n = ((eave * TAU / 7.).round() as usize).clamp(12, 32);
+    let at = |i: usize, half: bool| (i as f64 + if half { 0.5 } else { 0. }) / n as f64 * TAU;
+    // Shingle boards from the collar down to the eave, wider at the eave, overlapping a little,
+    // in two tones by turns; each turns up at its end.
+    let board = |i: usize| {
+        let a = at(i, false);
+        let (c, sn) = (a.cos(), a.sin());
+        let wide = |r: f64| r * TAU / n as f64 * 1.15;
+        let aspect = 6.;
+        let point = |r: f64, y: f64| [c * r, y, sn * r, wide(r) / aspect / 2.];
+        tube(vec![
+            point(round, top),
+            point((round + eave) / 2., (top + EAVE_FT) / 2.),
+            point(eave - 1., EAVE_FT + 0.1),
+            point(eave + 0.4, EAVE_FT + 0.6),
+        ])
+    };
+    let shingles = |tone: usize| -> Vec<Tube> { (tone..n).step_by(2).map(board).collect() };
+    let rope_r = rim - 0.6;
+    let hangers: Vec<Tube> = (0..n)
         .map(|i| {
-            let a = (i as f64 + 0.5) / ropes_n as f64 * TAU;
+            let a = at(i, true);
             let (c, sn) = (a.cos(), a.sin());
-            // A little sag midway, as a rope under load still has.
-            let mid = (round + rim - 0.6) / 2.;
             tube(vec![
-                [c * round, rise - 0.6, sn * round, 0.09],
-                [c * mid, rise / 2. - 0.25, sn * mid, 0.08],
-                [c * (rim - 0.6), 0.2, sn * (rim - 0.6), 0.09],
+                [c * rope_r, 0.2, sn * rope_r, 0.09],
+                [c * rope_r, EAVE_FT - 0.2, sn * rope_r, 0.09],
             ])
         })
         .collect();
-    let lashing: Vec<Tube> = (0..3)
-        .map(|k| arc(rise - 1.1 + k as f64 * 0.55, round + 0.15, 0.07, full))
-        .collect();
-    let toggles: Vec<Tube> = (0..ropes_n)
+    let stays: Vec<Tube> = (0..n)
+        .step_by(2)
         .map(|i| {
-            let a = (i as f64 + 0.5) / ropes_n as f64 * TAU;
+            let a = at(i, true);
             let (c, sn) = (a.cos(), a.sin());
-            let r = rim - 0.6;
-            tube(vec![[c * r, 0., sn * r, 0.2], [c * r, 0.45, sn * r, 0.16]])
+            let up = 0.9;
+            tube(vec![
+                [c * round, high - 0.5, sn * round, 0.09],
+                [c * rope_r, EAVE_FT + up, sn * rope_r, 0.09],
+            ])
         })
         .collect();
+    let toggles: Vec<Tube> = (0..n)
+        .map(|i| {
+            let a = at(i, true);
+            let (c, sn) = (a.cos(), a.sin());
+            tube(vec![
+                [c * rope_r, 0., sn * rope_r, 0.2],
+                [c * rope_r, 0.45, sn * rope_r, 0.16],
+            ])
+        })
+        .collect();
+    let lashing: Vec<Tube> = [top + 0.9, top + 1.4, high - 1.1, high - 0.6]
+        .into_iter()
+        .map(|y| arc(y, round + 0.15, 0.07, full))
+        .collect();
     vec![
+        tubes(&shingles(0), SHINGLE, Section::plank(6.)),
+        tubes(&shingles(1), SHINGLE_DARK, Section::plank(6.)),
+        tubes(&[arc(EAVE_FT + 0.05, eave - 1., 0.25, full)], TRIM, Section::POLE),
         tubes(
-            &[arc(rise, round, 0.45, full), arc(rise - 1.6, round, 0.4, full)],
+            &[arc(top + 0.4, round, 0.5, full), arc(high, round, 0.45, full)],
             TIMBER,
             Section::POLE,
         ),
         tubes(&lashing, CORD, Section::POLE),
-        tubes(&ropes, CORD, Section::POLE),
+        tubes(&hangers, CORD, Section::POLE),
+        tubes(&stays, CORD, Section::POLE),
         tubes(&toggles, TRIM, Section::POLE),
     ]
 }
