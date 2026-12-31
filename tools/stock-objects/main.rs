@@ -56,6 +56,9 @@ mod furniture_tests;
 mod goblin;
 #[cfg(test)]
 mod goblin_tests;
+mod halfling;
+#[cfg(test)]
+mod halfling_tests;
 mod harbour;
 #[cfg(test)]
 mod harbour_tests;
