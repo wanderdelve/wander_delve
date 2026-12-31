@@ -121,6 +121,9 @@ mod ruins_tests;
 mod sacred;
 #[cfg(test)]
 mod sacred_tests;
+mod sails;
+#[cfg(test)]
+mod sails_tests;
 mod street;
 #[cfg(test)]
 mod street_tests;

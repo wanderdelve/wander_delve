@@ -190,4 +190,8 @@ pub const ALL: &[Collection] = &[
         name: "treetop",
         build: crate::treetop::build,
     },
+    Collection {
+        name: "sails",
+        build: crate::sails::build,
+    },
 ];
