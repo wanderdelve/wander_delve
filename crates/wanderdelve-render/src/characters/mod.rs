@@ -14,7 +14,6 @@ pub mod extras;
 pub mod figures;
 pub mod frames;
 pub mod head;
-pub mod import;
 pub mod people;
 pub mod source;
 pub mod toon;
@@ -22,7 +21,7 @@ pub mod weapon_builder;
 pub mod weapons;
 
 pub use wanderdelve_models::{
-    assemble, bodies, clips, gltf, look, math, mesh, paint, posed, quat, rules, vary,
+    assemble, bodies, clips, gltf, import, look, math, mesh, paint, posed, quat, rules, vary,
 };
 
 pub use bodies::{Bodies, BodyDef};

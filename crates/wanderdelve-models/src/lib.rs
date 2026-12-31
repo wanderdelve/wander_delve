@@ -1,6 +1,7 @@
 //! Characters' and creatures' models as the game reads them. A body file and a look say what a
 //! character is; a glTF model, put together for the look, gives its mesh, painted by area in its
-//! colors and moved by its clips. The builders that make the models use these types too.
+//! colors and moved by its clips. `import` reads the model repos' files into package models. The
+//! builders that make the models use these types too.
 
 pub mod assemble;
 pub mod bodies;
@@ -9,6 +10,7 @@ pub mod clips;
 pub mod files;
 pub mod gltf;
 pub mod held;
+pub mod import;
 pub mod look;
 pub mod math;
 pub mod mesh;

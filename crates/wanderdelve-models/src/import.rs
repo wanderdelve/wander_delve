@@ -1,5 +1,5 @@
-//! Package models made from model source files, as `source` writes them: each body's `.glb` and
-//! the `.json` beside it read back into the model `gltf::write` writes into a package.
+//! Package models made from model source files, as the model repos keep them: each body's `.glb`
+//! and the `.json` beside it read into the model `gltf::write` writes into a package.
 //!
 //! - Meters become feet again, the body kept at its true size, and the morph targets go back to 16 bits as package models have
 //!   them.
@@ -16,9 +16,9 @@ use std::path::Path;
 use anyhow::{Context, anyhow};
 use serde_json::{Map, Value, json};
 
-use super::gltf::{Model, Part, clips, extras_of, skeleton};
-use wanderdelve_models::files::METERS;
-use wanderdelve_models::files::{BODY_SHAPES, BODY_TYPES, MARKS, SLIDERS};
+use crate::files::METERS;
+use crate::files::{BODY_SHAPES, BODY_TYPES, MARKS, SLIDERS};
+use crate::gltf::{Model, Part, clips, extras_of, skeleton};
 
 /// A meter in feet.
 fn feet(v: f32) -> f32 {
@@ -241,7 +241,7 @@ pub fn import(glb: &[u8], meta: &Value) -> anyhow::Result<Model> {
             }
             match (custom("FLOW")?, custom("FLOW_TIP")?) {
                 (Some(flow), Some(tip)) => part.flows.extend(
-                    super::gltf::joined(&flow, &tip)
+                    crate::gltf::joined(&flow, &tip)
                         .chunks(6)
                         .flat_map(|f| [f[0], f[1], feet(f[2]), f[3], feet(f[4]), f[5]]),
                 ),
@@ -321,11 +321,11 @@ pub fn import(glb: &[u8], meta: &Value) -> anyhow::Result<Model> {
             "painter": game["painter"],
             "paints": lists.paints,
             "wears": lists.wears,
-            "options": wanderdelve_models::files::options_sized(&game["options"], |v| even(v / f64::from(METERS))),
+            "options": crate::files::options_sized(&game["options"], |v| even(v / f64::from(METERS))),
             "joints": joints,
             "clips": game["clips"],
             "roles": meta["roles"],
-            "presets": wanderdelve_models::files::presets_from_files(&meta["presets"]),
+            "presets": crate::files::presets_from_files(&meta["presets"]),
             "uneven": [],
         }),
     })
@@ -514,7 +514,7 @@ pub fn weapons(from: &Path) -> anyhow::Result<Vec<(String, Model)>> {
 fn put(out: &Path, kind: &str, id: &str, model: &Model) -> anyhow::Result<std::path::PathBuf> {
     std::fs::create_dir_all(out.join(kind))?;
     let path = out.join(kind).join(format!("{id}.glb"));
-    std::fs::write(&path, super::gltf::write(model))
+    std::fs::write(&path, crate::gltf::write(model))
         .with_context(|| format!("writing {}", path.display()))?;
     let note = serde_json::to_string_pretty(&json!({"name": id, "file": format!("{id}.glb")}))?;
     std::fs::write(out.join(kind).join(format!("{id}.json")), note + "\n")?;
