@@ -27,7 +27,7 @@ fn top(name: &str) -> f64 {
 #[test]
 fn every_treetop_object_builds_tagged_elven_in_its_piece_limit() {
     let all = build();
-    assert_eq!(all.len(), 14);
+    assert_eq!(all.len(), 22);
     for m in &all {
         let mut d = m.definition().unwrap_or_else(|e| panic!("{e}"));
         wanderdelve_edit::catalog_objects::prepare_object(&mut d, None)
@@ -112,4 +112,21 @@ fn a_deck_collar_hangs_its_ropes_straight_down_to_the_rim_under_a_roof() {
         );
         assert!(top(name) > 14., "{name}'s roof tops at {}", top(name));
     }
+}
+
+#[test]
+fn elven_furniture_stands_as_high_as_stock_furniture() {
+    for (name, high) in [("elven round table 1", 2.85), ("elven low table", 1.3)] {
+        let top = find(name).pieces[0].at[1] + find(name).pieces[0].size[1] / 2.;
+        assert!((top - high).abs() < 0.05, "{name}'s top is at {top}");
+    }
+    for name in ["elven chair", "elven bench"] {
+        let seat = &find(name).pieces[0];
+        assert!(
+            (seat.at[1] - 1.5).abs() < 0.1,
+            "{name}'s seat is at {}",
+            seat.at[1]
+        );
+    }
+    assert!(find("lantern post").fields.contains_key("light"));
 }

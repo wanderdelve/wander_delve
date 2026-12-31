@@ -25,6 +25,11 @@ const CORD: Paint = Paint::Fixed("#c8c0a8");
 /// Their roofs' shingle.
 const SHINGLE: Paint = Paint::Fixed("#3f8a84");
 const SHINGLE_DARK: Paint = Paint::Fixed("#347670");
+/// Their pale stone, inlaid.
+const INLAY: Paint = Paint::Fixed("#b8c8b0");
+/// Their cushions' cloth.
+const TEAL_CLOTH: Paint = Paint::Fixed("#5fa8a0");
+const VIOLET_CLOTH: Paint = Paint::Fixed("#8a6a9a");
 /// Their lanterns' glass, and the light it gives.
 const LAMP: Paint = Paint::Shining("#9fd6ff", 85);
 const LIGHT: &str = "#9fd6ff";
@@ -47,6 +52,18 @@ pub fn build() -> Vec<Made> {
     }) {
         all.push(m.walk_through());
     }
+    all.extend(set(NAME, "elven round table", 2, |_, k| {
+        round_table([4.6, 6.4][k - 1], 2.85)
+    }));
+    all.push(made("elven low table", round_table(3.6, 1.3)));
+    all.push(made("elven chair", chair()).see_through());
+    all.push(made("elven bench", bench(7.)).see_through());
+    for m in set(NAME, "elven cushion", 2, |_, k| {
+        cushion([TEAL_CLOTH, VIOLET_CLOTH][k - 1])
+    }) {
+        all.push(m.walk_through().see_through());
+    }
+    all.push(lantern_post());
     all.push(canopy_walk());
     all.push(rope_ladder());
     all.push(bough_lantern());
@@ -55,6 +72,8 @@ pub fn build() -> Vec<Made> {
             n if n.starts_with("ring deck") || n.starts_with("half deck") => &["elven", "treehouse", "deck"],
             n if n.starts_with("deck collar") => &["elven", "treehouse", "deck"],
             n if n.starts_with("tree hut") => &["elven", "treehouse", "hut"],
+            n if n.starts_with("elven") && !n.ends_with("ladder") => &["elven", "treehouse", "furniture"],
+            "lantern post" => &["elven", "treehouse", "lantern", "light"],
             "canopy walk" => &["elven", "treehouse", "bridge"],
             "elven rope ladder" => &["elven", "treehouse", "ladder"],
             _ => &["elven", "treehouse", "lantern"],
@@ -421,4 +440,169 @@ fn bough_lantern() -> Made {
             "light",
             json!({"color": LIGHT, "motion": "pulse", "radius": 28, "strength": 0.9, "at": [0, -3.85, 0]}),
         )
+}
+
+/// A leg curving like a tendril from under a top at `[x, z]`, `high` up, down to the floor,
+/// swept out `out` ft further from the middle at its foot and curled back up a little there.
+fn tendril([x, z]: [f64; 2], high: f64, out: f64, thick: f64) -> Tube {
+    let r = x.hypot(z).max(0.01);
+    let (c, sn) = (x / r, z / r);
+    tube(
+        (0..=6)
+            .map(|i| {
+                let f = i as f64 / 6.;
+                let reach = r + out * f.powf(1.6);
+                let y = high * (1. - f);
+                [c * reach, y.max(0.12), sn * reach, thick * (1. - f * 0.45)]
+            })
+            .chain(std::iter::once([
+                c * (r + out + 0.25),
+                0.3,
+                sn * (r + out + 0.25),
+                thick * 0.45,
+            ]))
+            .collect(),
+    )
+}
+
+/// A round table `wide` ft across and `high` tall: a dark top with a pale stone inlay and a
+/// darker rim, on three tendril legs.
+fn round_table(wide: f64, high: f64) -> Vec<Piece> {
+    let r = wide / 2.;
+    let legs: Vec<Tube> = (0..3)
+        .map(|i| {
+            let a = i as f64 / 3. * TAU + PI / 6.;
+            tendril(
+                [a.cos() * r * 0.45, a.sin() * r * 0.45],
+                high - 0.25,
+                r * 0.35,
+                0.16,
+            )
+        })
+        .collect();
+    vec![
+        post(wide, 0.25, [0., high - 0.125, 0.], TIMBER).wearing(Material::Grain, 1.5),
+        post(wide * 0.6, 0.1, [0., high - 0.03, 0.], INLAY),
+        tubes(&[arc(high - 0.18, r, 0.1, [0., 1.])], TRIM, Section::POLE),
+        tubes(&legs, TIMBER, Section::POLE),
+    ]
+}
+
+/// A chair, its back at -z: a cushioned seat on four slender curving legs, and a tall back of two
+/// rods sweeping up and out to a crescent.
+fn chair() -> Vec<Piece> {
+    let seat = 1.55;
+    let legs: Vec<Tube> = [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]]
+        .into_iter()
+        .map(|at| tendril(at, seat - 0.1, 0.18, 0.09))
+        .collect();
+    let back: Vec<Tube> = [-1., 1.]
+        .into_iter()
+        .map(|side| {
+            tube(
+                (0..=5)
+                    .map(|i| {
+                        let f = i as f64 / 5.;
+                        [side * (0.5 + 0.3 * f * f), seat + f * 2.4, -0.6 - 0.25 * f, 0.08]
+                    })
+                    .collect(),
+            )
+        })
+        .collect();
+    let mut pieces = vec![
+        cuboid([1.5, 0.22, 1.5], [0., seat - 0.05, 0.], TIMBER),
+        sphere([1.4, 0.3, 1.4], [0., seat + 0.12, 0.], TEAL_CLOTH),
+        tubes(&legs, TIMBER, Section::POLE),
+        tubes(&back, TRIM, Section::POLE),
+        cuboid([1.0, 0.9, 0.12], [0., seat + 1.1, -0.72], TIMBER).turned([0., -6., 0.]),
+    ];
+    pieces.push(tubes(
+        &crescent([0., seat + 2.2, -0.82], 0.6, 0.),
+        TRIM,
+        Section::POLE,
+    ));
+    pieces
+}
+
+/// A bench `long` ft along x, its back at -z: a cushioned seat on tendril legs, and a low back
+/// rail that sweeps up at each end to a crescent.
+fn bench(long: f64) -> Vec<Piece> {
+    let seat = 1.55;
+    let half = long / 2.;
+    let legs: Vec<Tube> = [-half + 0.5, 0., half - 0.5]
+        .into_iter()
+        .flat_map(|x| [[x, -0.5], [x, 0.5]])
+        .map(|[x, z]| {
+            let t = tendril([0.01, z], seat - 0.1, 0.25, 0.1);
+            tube(t.points.iter().map(|p| [p[0] + x, p[1], p[2], p[3]]).collect())
+        })
+        .collect();
+    let rail = tube(
+        (0..=8)
+            .map(|i| {
+                let f = i as f64 / 8. * 2. - 1.;
+                [f * (half - 0.2), seat + 1.6 + 0.45 * f.powi(6), -0.65, 0.1]
+            })
+            .collect(),
+    );
+    let posts: Vec<Tube> = [-half + 0.3, -half / 3., half / 3., half - 0.3]
+        .into_iter()
+        .map(|x| tube(vec![[x, seat, -0.6, 0.08], [x, seat + 1.6, -0.65, 0.08]]))
+        .collect();
+    vec![
+        cuboid([long, 0.22, 1.5], [0., seat - 0.05, 0.], TIMBER).wearing(Material::Grain, 1.5),
+        cuboid([long - 0.3, 0.25, 1.3], [0., seat + 0.12, 0.], VIOLET_CLOTH),
+        tubes(&legs, TIMBER, Section::POLE),
+        tubes(&[vec![rail], posts].concat(), TRIM, Section::POLE),
+        tubes(
+            &[
+                crescent([-half + 0.2, seat + 2.05, -0.65], 0.3, 0.),
+                crescent([half - 0.2, seat + 2.05, -0.65], 0.3, 0.),
+            ]
+            .concat(),
+            TRIM,
+            Section::POLE,
+        ),
+    ]
+}
+
+/// A floor cushion in `cloth`, tufted, a pale tassel at each corner.
+fn cushion(cloth: Paint) -> Vec<Piece> {
+    let mut pieces = vec![
+        sphere([2.2, 0.55, 2.2], [0., 0.27, 0.], cloth),
+        post(0.3, 0.1, [0., 0.52, 0.], INLAY),
+    ];
+    for [x, z] in [[0.8, 0.8], [-0.8, 0.8], [0.8, -0.8], [-0.8, -0.8]] {
+        pieces.push(sphere([0.22, 0.22, 0.22], [x, 0.2, z], INLAY));
+    }
+    pieces
+}
+
+/// A slender post with a crescent hook at its head, a lantern hanging from it, and its light.
+fn lantern_post() -> Made {
+    let high = 9.;
+    let hook = tube(
+        (0..=6)
+            .map(|i| {
+                let a = i as f64 / 6. * PI * 0.8;
+                [(1. - a.cos()) * 0.9, high + a.sin() * 0.9, 0., 0.09]
+            })
+            .collect(),
+    );
+    let mut pieces = vec![
+        tubes(
+            &[tube(vec![[0., 0., 0., 0.28], [0., high, 0., 0.16]])],
+            TIMBER,
+            Section::POLE,
+        ),
+        post(1.2, 0.3, [0., 0.15, 0.], TRIM),
+        tubes(&[hook], TRIM, Section::POLE),
+    ];
+    let x = (1. - (PI * 0.8).cos()) * 0.9;
+    let tip = high + (PI * 0.8).sin() * 0.9;
+    pieces.extend(lantern([x, tip, 0.], 0.6));
+    made("lantern post", pieces).see_through().with(
+        "light",
+        json!({"color": LIGHT, "motion": "pulse", "radius": 26, "strength": 0.9, "at": [x, tip - 1.45, 0.]}),
+    )
 }
