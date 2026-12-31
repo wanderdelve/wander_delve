@@ -349,3 +349,29 @@ fn a_summoner_brings_its_add_again_in_its_next_fight() {
     pull(&mut f, p);
     assert_eq!(adds(&f).len(), 1, "a new fight brought no add");
 }
+
+#[test]
+fn a_summon_said_again_brings_its_adds_each_time_its_used() {
+    let (mut f, p) = add_fight(json!({"type": "summon", "creature": "imp0001", "again": true}));
+    pull(&mut f, p);
+    let first = adds(&f);
+    assert_eq!(first.len(), 1);
+    kill_add(&mut f, p, first[0]);
+    let seen = fight_on(&mut f, p, 65.0);
+    assert!(
+        seen.iter().any(|m| !first.contains(m)),
+        "no new wave came: {seen:?}"
+    );
+}
+
+#[test]
+fn a_summon_said_again_waits_for_its_cooldown() {
+    let (mut f, p) = add_fight(json!({"type": "summon", "creature": "imp0001", "again": true}));
+    pull(&mut f, p);
+    assert_eq!(
+        fight_on(&mut f, p, 20.0).len(),
+        1,
+        "it came again before its 30 s cooldown"
+    );
+    assert_eq!(fight_on(&mut f, p, 15.0).len(), 2, "the second wave didn't come");
+}

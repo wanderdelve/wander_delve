@@ -34,13 +34,14 @@ impl<S: CombatState> Combat<S> {
 
     /// Brings the adds a `summon` effect with a creature says, where its mob stands or spread round
     /// it at its `radius`, already fighting whoever it fights. Each creature comes once a fight,
-    /// however often its summon is used: killed, it isn't brought again till the next fight.
+    /// however often its summon is used: killed, it isn't brought again till the next fight. One
+    /// that says `again` brings them each time it's used.
     pub(crate) fn summon_adds(&mut self, u: i64, e: &Effect, now: Time) {
         let Some(c) = self.creatures.get(&e.creature).cloned() else {
             self.debug_line(u, format!("summon: there's no creature {:?}", e.creature));
             return;
         };
-        if self.brought(u, &e.creature) {
+        if !e.again && self.brought(u, &e.creature) {
             self.debug_line(u, format!("summon: {:?} came this fight", e.creature));
             return;
         }
@@ -96,9 +97,10 @@ impl<S: CombatState> Combat<S> {
         self.mob_of(m).is_some_and(|d| d.mind.summoned.contains(creature))
     }
 
-    /// Whether ability `a` does nothing but bring creatures mob `m` has brought this fight.
+    /// Whether ability `a` does nothing but bring creatures mob `m` has brought this fight, once
+    /// each.
     pub(crate) fn summons_spent(&self, m: i64, a: &wanderdelve_rules::combat::Ability) -> bool {
-        let brings = |e: &Effect| e.r#type == "summon" && !e.creature.is_empty();
+        let brings = |e: &Effect| e.r#type == "summon" && !e.creature.is_empty() && !e.again;
         !a.effects.is_empty()
             && a.effects
                 .iter()

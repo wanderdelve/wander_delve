@@ -1222,6 +1222,10 @@
           "type": "boolean",
           "description": "summon with creature: killing the adds gives no loot, experience, reputation or quest credit. On unless set false"
         },
+        "again": {
+          "type": "boolean",
+          "description": "summon with creature: brings its creatures each time it's used, its cooldown setting the pace, not once a fight"
+        },
         "units": {
           "type": "array",
           "items": {

@@ -396,6 +396,9 @@ pub struct Effect {
     pub creature: String,
     /// summon with creature: whether killing the adds gives nothing, as it does unless false.
     pub skip_rewards: Option<bool>,
+    /// summon with creature: it brings its creatures each time it's used, its cooldown setting the
+    /// pace, not once a fight.
+    pub again: bool,
     pub units: Vec<String>,
     pub obeys: bool,
     /// summons: your summons do it.

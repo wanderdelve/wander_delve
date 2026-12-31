@@ -791,6 +791,12 @@ pub(super) fn effect_fields(m: &Rc<Made>, nested: bool) -> Vec<Field> {
                 .default(true)
                 .show(brings_creature),
         );
+        f.push(
+            check("again")
+                .label("again each use")
+                .hint("brings them each time it's used, its cooldown setting the pace, not once a fight")
+                .show(brings_creature),
+        );
     }
     f.extend([
         select("unit", m.units.clone())
@@ -2083,6 +2089,7 @@ mod tests {
         let kit = keys(&Made::of_kit(&Obj::new(), creatures));
         assert!(kit.contains(&"creature".to_string()));
         assert!(kit.contains(&"skipRewards".to_string()));
+        assert!(kit.contains(&"again".to_string()));
         let class = keys(&Made::of(&Obj::new()));
         assert!(
             !class.contains(&"creature".to_string()),
