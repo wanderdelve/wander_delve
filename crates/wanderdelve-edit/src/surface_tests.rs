@@ -279,3 +279,31 @@ fn a_cells_biome_says_the_looks_it_gives_its_ground() {
         "off the ground"
     );
 }
+
+#[test]
+fn baking_a_zone_works_out_its_cells_alone_and_leaves_the_rest_as_they_were() {
+    let (dir, installed) = package();
+    let mut editing = open(&dir, &installed);
+    let id = editing
+        .add_zone("West", &[[0.0, 0.0], [200.0, 0.0], [200.0, 512.0], [0.0, 512.0]])
+        .unwrap()
+        .zone
+        .id;
+    let grass = editing.biome_code("bio:grass", false).unwrap();
+    editing.save().unwrap();
+    // The climate changes outside the editor, so nothing's worked out again yet.
+    let folder = dir.path().join("hills");
+    let mut package = Package::read(&folder).unwrap();
+    let land = package.lands.get_mut("main").unwrap();
+    land.settings.insert("climate".into(), json!("cold"));
+    package.write(&folder).unwrap();
+    let mut editing = Editing::open(&folder, None).unwrap();
+    editing.read_biomes(std::slice::from_ref(&installed)).unwrap();
+    let snow = editing.biome_code("bio:snow", false).unwrap();
+    assert_eq!(terrain(&editing, 300.0, 100.0), grass);
+    let changed = editing.bake_zone_biomes(&id).unwrap();
+    assert!(changed > 0);
+    assert_eq!(terrain(&editing, 100.0, 100.0), snow, "inside the zone");
+    assert_eq!(terrain(&editing, 300.0, 100.0), grass, "outside it");
+    assert!(editing.bake_zone_biomes("nowhere").is_err());
+}

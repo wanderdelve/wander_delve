@@ -57,6 +57,9 @@ pub enum BiomeCommand {
     Bake {
         #[command(flatten)]
         on: Surfaced,
+        /// Only the cells inside this zone, by id, leaving the ground of every other as it is.
+        #[arg(long)]
+        zone: Option<String>,
     },
 }
 
@@ -345,9 +348,13 @@ pub(super) fn biome(command: BiomeCommand) -> Result<Printed> {
             let biome = (!erase).then_some(biome).flatten();
             paint_biome(&on, &shape, &only, biome.as_deref().map(|b| (b, sparse)))
         }
-        BiomeCommand::Bake { on } => {
+        BiomeCommand::Bake { on, zone } => {
             let mut editing = surfaced(&on)?;
-            let changed = editing.bake_biomes().map_err(anyhow::Error::msg)?;
+            let changed = match zone {
+                Some(id) => editing.bake_zone_biomes(&id),
+                None => editing.bake_biomes(),
+            }
+            .map_err(anyhow::Error::msg)?;
             saved(editing, json!({ "changed": changed }))
         }
     }

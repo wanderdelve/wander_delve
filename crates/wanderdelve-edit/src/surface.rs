@@ -322,10 +322,46 @@ impl Editing {
         Ok(changed)
     }
 
+    /// Works out again the terrain of the cells inside zone `id`'s outline only, as part of the
+    /// stroke being made, so the ground of the zones round it stays as it is. How many cells
+    /// changed.
+    pub fn bake_zone_biomes(&mut self, id: &str) -> Result<usize, String> {
+        let outline = self.zone(id)?.points;
+        if outline.len() < 3 {
+            return Err(format!("zone {id} has no outline"));
+        }
+        let auto = self.automatic()?;
+        let tile = |ft: f64| (ft / wanderdelve_ground::TILE_FT).floor() as i64;
+        let (mut from, mut to) = ((i64::MAX, i64::MAX), (i64::MIN, i64::MIN));
+        for [x, z] in &outline {
+            (from.0, from.1) = (from.0.min(tile(*x)), from.1.min(tile(*z)));
+            (to.0, to.1) = (to.0.max(tile(*x) + 1), to.1.max(tile(*z) + 1));
+        }
+        let cell = wanderdelve_ground::CELL_FT;
+        let within = |(gx, gz): (i64, i64)| {
+            let at = [(gx as f64 + 0.5) * cell, (gz as f64 + 0.5) * cell];
+            crate::outlines::inside(&outline, at)
+        };
+        Ok(self.bake_tiles_where(&auto, from, to, &within))
+    }
+
     /// Works out again the terrain of tiles `from` to before `to`, as part of the stroke being
     /// made; how many cells changed.
     fn bake_tiles(&mut self, auto: &Automatic, from: Tile, to: Tile) -> usize {
-        let changes = self.terrain.read(|ground| bake(ground, auto, from, to));
+        self.bake_tiles_where(auto, from, to, &|_| true)
+    }
+
+    /// Works out again the terrain of the cells of tiles `from` to before `to` that `keep` takes,
+    /// as part of the stroke being made; how many cells changed.
+    fn bake_tiles_where(
+        &mut self,
+        auto: &Automatic,
+        from: Tile,
+        to: Tile,
+        keep: &dyn Fn((i64, i64)) -> bool,
+    ) -> usize {
+        let mut changes = self.terrain.read(|ground| bake(ground, auto, from, to));
+        changes.retain(|&(at, _)| keep(at));
         if changes.is_empty() {
             return 0;
         }

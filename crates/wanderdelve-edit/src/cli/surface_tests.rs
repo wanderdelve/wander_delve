@@ -14,6 +14,17 @@ fn biome_paint_and_bake_change_the_lands_cells_and_say_how_many() {
         baked["changed"], 0,
         "reading a Land that listed no biomes worked its cells out"
     );
+    let zone = [
+        "biome",
+        "bake",
+        hills,
+        "--zone",
+        "nowhere",
+        "--packages",
+        installed,
+    ];
+    let refused = delvedit(&zone).unwrap_err();
+    assert!(refused.to_string().contains("no zone nowhere"), "{refused}");
     let list = std::fs::read_to_string(dir.path().join("hills/lands/main/biomes.json")).unwrap();
     assert!(list.contains("bio:grass"), "and saving listed them: {list}");
     let circle = ["--at", "2048,2048", "--radius", "300", "--packages", installed];

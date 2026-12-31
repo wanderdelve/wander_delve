@@ -161,6 +161,7 @@ delvedit clear-scatter $W --at 900,900 --radius 40 --packages $P
 
 - Paint with plain shapes. Borders mix on their own.
 - The ground commands leave biomes as they were, so `biome bake` after you reshape.
+- `biome bake` works out every cell of the Land, which can change built zones. On a Land with built zones, bake only the one you're working in, with `--zone ID`.
 - `fill` places trees and rocks. It clears what it placed there before and keeps what was placed by hand. It doesn't keep off roads, structures or slabs, so fill before you build, or clear after.
 - `paint` puts down one look, such as rock or sand, over what the biome gives. Paint last.
 
