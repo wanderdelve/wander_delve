@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Builds the app's release on a Mac: bin/release v0.1.0 [--publish <notes.md>]
 # The tag is v and the app's version in crates/wanderdelve/Cargo.toml. Out comes, in
-# target/release-builds/<tag>/, a .dmg holding an app for Apple silicon and Intel, a .tar.gz of
-# the app for x86_64 Linux, cross-built by bin/linux-app, and an APK for Android phones, built by
-# bin/android-apk. None carries packages: the app downloads what a World needs.
+# target/release-builds/<tag>/, a .dmg holding an app for Apple silicon and Intel and an APK for
+# Android phones, built by bin/android-apk. None carries packages: the app downloads what a World
+# needs. The Linux app, cross-built by bin/linux-app, stays out until it's been tried on Linux.
 #
 # --publish needs a clean tree. It tags HEAD if the tag isn't there, pushes the tag, and makes a
-# GitHub pre-release of it with the three builds, its notes from the file given.
+# GitHub pre-release of it with the builds, its notes from the file given.
 #
 # Needs: the aarch64-apple-darwin and x86_64-apple-darwin Rust targets, cargo-packager, and what
-# bin/linux-app and bin/android-apk need.
+# bin/android-apk needs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -38,8 +38,8 @@ done
 
 work="$PWD/target/release-builds"
 out="$work/$tag"
-rm -rf "$work/mac" "$work/linux" "$out"
-mkdir -p "$work/mac" "$work/linux" "$out"
+rm -rf "$work/mac" "$out"
+mkdir -p "$work/mac" "$out"
 
 # macOS: one binary for both kinds of Mac, then the app and the disk image.
 cargo build --release -p wanderdelve --target aarch64-apple-darwin
@@ -61,19 +61,6 @@ mv "$work/mac/WanderDelve.app" "$work/mac/image/"
 ln -s /Applications "$work/mac/image/Applications"
 hdiutil create -quiet -volname WanderDelve -srcfolder "$work/mac/image" -format UDZO \
   "$out/WanderDelve-$version-mac.dmg"
-
-# Linux: the app, its icon and a line on what it needs, in a folder of their own.
-linux="WanderDelve-$version-linux-x86_64"
-mkdir "$work/linux/$linux"
-bin/linux-app "$work/linux/$linux/wanderdelve" >/dev/null
-cp crates/wanderdelve/icon/window.png "$work/linux/$linux/wanderdelve.png"
-cat > "$work/linux/$linux/README.txt" <<README
-WanderDelve $version for x86_64 Linux.
-
-Run ./wanderdelve. It needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 and later),
-ALSA and libdbus, which desktops have, and Vulkan, Wayland or X11 to draw with.
-README
-tar -czf "$out/$linux.tar.gz" -C "$work/linux" "$linux"
 
 # Android: phones download what they play, like the rest.
 bin/android-apk "$out/WanderDelve-$version-android.apk"
