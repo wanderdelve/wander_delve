@@ -4,7 +4,8 @@ use super::look::Look;
 use super::math::hex;
 use super::quat::rotate;
 use super::recipe_tests::fixture;
-use super::weapons::{items, sheath_of, weapon_mesh};
+use super::weapon_builder::{items, weapon_mesh};
+use super::weapons::sheath_of;
 
 fn near(a: &[f64], b: &[f64], tolerance: f64) -> bool {
     a.iter()
@@ -168,5 +169,5 @@ fn an_item_with_no_model_isnt_held() {
     );
     let held = items_from(&look, &models);
     assert_eq!(held.len(), 1, "the sword, and no shield");
-    assert_eq!(held[0].in_hand, super::weapons::items(&look)[0].in_hand);
+    assert_eq!(held[0].in_hand, super::weapon_builder::items(&look)[0].in_hand);
 }

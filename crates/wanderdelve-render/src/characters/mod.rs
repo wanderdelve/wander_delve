@@ -16,6 +16,7 @@ pub mod import;
 pub mod people;
 pub mod source;
 pub mod toon;
+pub mod weapon_builder;
 pub mod weapons;
 
 pub use wanderdelve_models::{

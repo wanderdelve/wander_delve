@@ -2537,7 +2537,7 @@ fn figures_picture(
                 seed / 2147483647.0
             };
             let look: Look = resolve_recipe(look, &Bodies::new(), &mut random);
-            let items = crate::characters::weapons::items(&look);
+            let items = crate::characters::weapon_builder::items(&look);
             let body = body_mesh(&look, &Bodies::new());
             let mesh = std::sync::Arc::new(FigureMesh::holding(&body, &items, !look.sheathed));
             let rig = Rig::new(&skeleton(&look), &look);

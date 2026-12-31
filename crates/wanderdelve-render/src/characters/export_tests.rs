@@ -175,7 +175,7 @@ fn an_exported_weapon_is_the_weapon_built_painted_by_area() {
     let sword = read(&write(&super::export::export_weapon("sword", "fine").unwrap())).unwrap();
     let plain = Look::default();
     let colors = super::weapons::weapon_mesh_colors(&plain);
-    let (positions, rgb) = super::weapons::weapon_mesh("sword", colors, "fine").unwrap();
+    let (positions, rgb) = super::weapon_builder::weapon_mesh("sword", colors, "fine").unwrap();
     let part = &sword.parts[0];
     assert_eq!(
         part.positions,

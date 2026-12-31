@@ -1154,7 +1154,7 @@ fn place_value(p: &super::weapons::Place) -> Value {
 /// and put away, in the main hand and, for an off-hand item, in the off hand.
 pub fn export_weapon(kind: &str, style: &str) -> Option<Model> {
     let areas = ["steel", "wood", "metal", "paint"].map(Paint::area);
-    let mesh = super::weapons::painted_weapon(kind, areas, style, true)?;
+    let mesh = super::weapon_builder::painted_weapon(kind, areas, style, true)?;
     let plain = Look::default();
     let defaults: HashMap<&str, [f64; 3]> = ["steel", "wood", "metal", "paint"]
         .into_iter()
@@ -1220,7 +1220,7 @@ pub fn export_weapon(kind: &str, style: &str) -> Option<Model> {
         if hand == "off" && !look::OFFHANDS.contains(&kind) {
             continue;
         }
-        if let Some(item) = super::weapons::items(&Look::from_value(&raw)).first() {
+        if let Some(item) = super::weapon_builder::items(&Look::from_value(&raw)).first() {
             places.insert(
                 hand.into(),
                 json!({"inHand": place_value(&item.in_hand), "away": place_value(&item.away)}),

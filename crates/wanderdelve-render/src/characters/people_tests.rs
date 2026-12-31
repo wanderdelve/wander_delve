@@ -147,7 +147,7 @@ fn a_weapons_file_is_its_fine_style_with_the_others_as_options_and_where_it_ride
     assert_eq!(options.len(), 2);
     assert_eq!(options[0]["hides"], json!(["sword"]));
     assert_eq!(sword.meta["hands"], json!(["main", "off"]));
-    let feet = super::weapons::items(&super::look::Look::from_value(
+    let feet = super::weapon_builder::items(&super::look::Look::from_value(
         &json!({"weapon": "sword", "offhand": "none"}),
     ))[0]
         .in_hand
