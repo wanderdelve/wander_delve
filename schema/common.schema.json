@@ -1431,7 +1431,12 @@
           },
           "minItems": 2,
           "maxItems": 2,
-          "description": "effectArea: its size when it lands and when it ends, as shares of its radius and width, changing evenly between"
+          "description": "effectArea: its size when it lands and when it ends, as shares of its radius and width, changing between as growth says"
+        },
+        "growth": {
+          "type": "string",
+          "enum": ["even", "easeIn", "easeOut", "pulse"],
+          "description": "effectArea: how its size goes between the two of grows: evenly (the default), easeIn slow then fast, easeOut fast then slow, or pulse, out to the second halfway through its life and back"
         },
         "path": {
           "type": "array",

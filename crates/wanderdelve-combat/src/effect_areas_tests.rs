@@ -370,6 +370,34 @@ fn an_effect_area_goes_along_its_path_and_grows() {
 }
 
 #[test]
+fn an_effect_area_grows_by_its_curve() {
+    // Its radius a quarter and halfway through its 4 s life, growing from 2 to 8 ft.
+    let sizes = |growth: &str| {
+        let (mut f, p) =
+            effect_area_fight(json!({"radius": 4, "lasts": 4, "grows": [0.5, 2], "growth": growth}));
+        f.use_(p, "lay");
+        f.pass(1.0);
+        let quarter = the_area(&f).1;
+        f.pass(1.0);
+        (quarter, the_area(&f).1)
+    };
+    let (even, even_half) = sizes("");
+    assert!(
+        (even - 3.5).abs() < 0.3 && (even_half - 5.0).abs() < 0.3,
+        "{even} {even_half}"
+    );
+    let (slow, _) = sizes("easeIn");
+    assert!(slow < even - 0.5, "easing in, it starts slow: {slow}");
+    let (fast, _) = sizes("easeOut");
+    assert!(fast > even + 0.5, "easing out, it starts fast: {fast}");
+    let (_, pulse_half) = sizes("pulse");
+    assert!(
+        pulse_half > 7.5,
+        "a pulse is at its biggest halfway: {pulse_half}"
+    );
+}
+
+#[test]
 fn effect_areas_with_offsets_land_side_by_side_and_sweep_on_together() {
     let wave = |across: f64| {
         json!({"type": "effectArea", "affects": "enemies", "radius": 4, "lasts": 4, "from": [6, across],

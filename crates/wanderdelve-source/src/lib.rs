@@ -37,7 +37,7 @@ pub use set::{Member, PackageSet};
 /// upgraded to this one before it's read. Bump it whenever what defines the format changes,
 /// which `the_format_moves_with_what_defines_it` checks: the record schemas in `schema/`, the
 /// records file's tables and the manifest's fields.
-pub const FORMAT: Version = Version { major: 3, minor: 6 };
+pub const FORMAT: Version = Version { major: 3, minor: 7 };
 
 /// Refused where this app can't read a package in format `format`: one newer than this app's, or
 /// one of an older major, which has to be upgraded first.
@@ -129,8 +129,8 @@ mod tests {
 
     /// The format `FORMAT_HASH` was taken in, and the hash of what defined it then.
     const FORMAT_HASH: (&str, &str) = (
-        "3.6",
-        "6e965064cd37866ce6c98f805ed3a3890df9a9be7f66e3ad80b451c5e84c2604",
+        "3.7",
+        "2b25b88b55128d584f0b2dc98f007115a625de3d6e60728b5e3bcdf98b3bc1b0",
     );
 
     /// The schemas that aren't a package's: the messages client and server speak.

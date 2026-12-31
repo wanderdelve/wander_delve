@@ -479,6 +479,10 @@ pub struct Effect {
     /// effectArea: its size at first and at the end, as shares of its radius and width, growing or
     /// shrinking evenly between.
     pub grows: Option<[f64; 2]>,
+    /// effectArea: how its size goes from the first of `grows` to the second: evenly (the
+    /// default), `easeIn` slow then fast, `easeOut` fast then slow, or `pulse`, out to the second
+    /// halfway through its life and back.
+    pub growth: String,
     /// effectArea: where it goes from where it lands, each point so many feet along the way it
     /// faces and across to its right, at `speed`.
     pub path: Vec<[f64; 2]>,

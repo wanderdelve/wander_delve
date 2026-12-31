@@ -79,6 +79,7 @@ pub struct EffectArea {
     pub sight: bool,
     /// Its size at first and at the end, as shares; its radius and width at full size.
     pub grows: Option<[f64; 2]>,
+    pub growth: String,
     pub full: [f64; 2],
     /// Where it goes once it lands, in order, and how fast; or whom it chases.
     pub path: Vec<[f64; 2]>,
@@ -322,6 +323,7 @@ impl<S: CombatState> Combat<S> {
         z.sight = e.sight;
         z.full = [e.radius, e.width];
         z.grows = e.grows;
+        z.growth = e.growth.clone();
         if let Some([from, _]) = e.grows {
             (z.radius, z.width) = (e.radius * from, e.width * from);
         }
@@ -428,6 +430,7 @@ impl<S: CombatState> Combat<S> {
             mobs_avoid: false,
             sight: false,
             grows: None,
+            growth: String::new(),
             full: [radius, 0.0],
             path: Vec::new(),
             speed: 0.0,
@@ -733,7 +736,7 @@ impl<S: CombatState> Combat<S> {
         let size = z.grows.map(|[from, end]| {
             let long = secs(z.until.sub(z.lands)).max(1e-9);
             let t = (secs(now.sub(z.lands)) / long).clamp(0.0, 1.0);
-            from + (end - from) * t
+            from + (end - from) * grown(&z.growth, t)
         });
         let tell = secs(now.sub(z.told)) >= TELL_EVERY;
         let Some(z) = self.areas.get_mut(&key) else {
@@ -1034,4 +1037,15 @@ pub(crate) fn line_way(yaw: f64, spot: Option<[f64; 3]>, e: &Effect, from: [f64;
         }
     }
     [yaw.sin(), yaw.cos()]
+}
+
+/// How far an area growing by `growth` has gone from its first size to its second, 0 to 1, a
+/// share `t` of the way through its life.
+fn grown(growth: &str, t: f64) -> f64 {
+    match growth {
+        "easeIn" => t * t,
+        "easeOut" => 1.0 - (1.0 - t) * (1.0 - t),
+        "pulse" => (t * std::f64::consts::PI).sin(),
+        _ => t,
+    }
 }
