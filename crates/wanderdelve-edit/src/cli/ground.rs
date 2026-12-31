@@ -280,7 +280,7 @@ pub(super) fn run_ops(at: &InFlow, among: &Among, list: Vec<Value>) -> Result<Pr
                     .map_err(anyhow::Error::msg)?;
                 return Ok(super::clockwise::caves(done));
             }
-            let op: Op = serde_json::from_value(v)?;
+            let op: Op = serde_json::from_value(ridge_words(v)?)?;
             op.check().map_err(anyhow::Error::msg)?;
             Ok(json!(e.apply(&op).map_err(anyhow::Error::msg)?))
         };
@@ -293,6 +293,32 @@ pub(super) fn run_ops(at: &InFlow, among: &Among, list: Vec<Value>) -> Result<Pr
         Value::Array(changed)
     };
     Printed::json(&json!({"changed":value}))
+}
+
+/// A ridge operation with the `ridge` command's `point` words, each as `--point` takes it, turned
+/// into the points the operation reads. Any other is as it was.
+fn ridge_words(mut v: Value) -> Result<Value> {
+    if v["op"] != "ridge" {
+        return Ok(v);
+    }
+    let Some(words) = v.as_object_mut().and_then(|o| o.remove("point")) else {
+        return Ok(v);
+    };
+    let words = match words {
+        Value::Array(list) => list,
+        one => vec![one],
+    };
+    let points = words
+        .iter()
+        .map(|w| {
+            let w = w
+                .as_str()
+                .ok_or_else(|| anyhow!("give each point as the ridge command does"))?;
+            super::peak(w).map_err(anyhow::Error::msg)
+        })
+        .collect::<Result<Vec<_>>>()?;
+    v["points"] = serde_json::to_value(points)?;
+    Ok(v)
 }
 
 /// Whether `action` with options `v` is one of the locations' operations.

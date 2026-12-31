@@ -87,6 +87,18 @@ fn ridge_raises_a_crest_along_its_points_and_saves_it() {
 }
 
 #[test]
+fn run_raises_a_ridge_from_the_ridge_commands_point_words() {
+    let dir = hills();
+    let ops = json!([{"op": "ridge", "point": ["400,1000", "800,1000,110,30,60,30,60", "1200,1000"]}]);
+    let said = batch(dir.path(), ops).unwrap();
+    assert!(said["changed"].as_u64().unwrap() > 100, "{said}");
+    assert_eq!(heights_at(dir.path(), &["800,1000"]), [json!(110.0)]);
+    let bad = json!([{"op": "ridge", "point": ["400,1000", "800,1000,1,2", "1200,1000"]}]);
+    let refused = batch(dir.path(), bad).unwrap_err();
+    assert!(format!("{refused:#}").contains("X,Z,HEIGHT"), "{refused:#}");
+}
+
+#[test]
 fn erode_wears_an_area_or_all_the_land_and_saves_it() {
     let dir = hills();
     let at = dir.path().to_str().unwrap();
