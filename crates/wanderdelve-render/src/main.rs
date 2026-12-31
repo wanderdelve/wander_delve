@@ -53,39 +53,7 @@ enum Command {
         #[arg(long, env = "DELVE_PACKAGES")]
         packages: Option<PathBuf>,
     },
-    /// Writes every character body and weapon as a glTF model, from the bodies and clips in a
-    /// package such as stock-models.
-    Models {
-        /// The package, a folder.
-        package: PathBuf,
-        /// Where the models go: a package's `assets` folder.
-        #[arg(long)]
-        out: PathBuf,
-    },
-    /// Writes every creature as model source files: plain glTF in meters, with its colorations
-    /// as material variants, into `models/<family>/<body>.glb` with a `.json` beside each, and a
-    /// `manifest.json` listing them.
-    Sources {
-        /// The packages whose bodies are written, folders or zips; later ones win.
-        packages: Vec<PathBuf>,
-        /// Where the files go, such as the model source repository.
-        #[arg(long)]
-        out: PathBuf,
-    },
-    /// Writes every person as model source files, as modular pieces: a body for each body type
-    /// in `bodies/`, a piece for each armor slot and type on each in `pieces/`, each weapon in
-    /// `weapons/`, and `manifest.json` listing them.
-    People {
-        /// The packages whose clips the bodies carry, folders or zips; later ones win.
-        packages: Vec<PathBuf>,
-        /// A folder of origin records, whose looks are the bodies' presets.
-        #[arg(long)]
-        origins: PathBuf,
-        /// Where the files go, such as the model source repository.
-        #[arg(long)]
-        out: PathBuf,
-    },
-    /// Makes package models from model source files, as `sources` and `people` write them: each
+    /// Makes package models from model source files, as the model repos keep them: each
     /// body the source folder's `manifest.json` lists becomes `models/<body>.glb` in folder `out`,
     /// and with a `people` folder each person's body and pieces become `models/person-<body>.glb`
     /// and each weapon's style `weapons/<kind>-<style>.glb`, each with a `.json` beside it.
@@ -120,62 +88,6 @@ fn times_line(view: &str, times: &[(&str, f64)]) -> String {
 
 fn main() -> anyhow::Result<()> {
     match Args::parse().command {
-        Command::Models { package, out } => {
-            use wanderdelve_render::characters::{cast::Kit, export};
-            let set = wanderdelve_source::PackageSet::open(&[package])?;
-            let kit = Kit::read(&set)?;
-            let written = wanderdelve_render::characters::beast_export::write_all(
-                &kit.bodies,
-                kit.baked.as_ref(),
-                &export::choices(),
-                &out,
-            )?;
-            let bytes: u64 = written
-                .iter()
-                .filter_map(|p| std::fs::metadata(p).ok())
-                .map(|m| m.len())
-                .sum();
-            println!(
-                "{} models, {:.1} MB, in {}",
-                written.len(),
-                bytes as f64 / 1e6,
-                out.display()
-            );
-            Ok(())
-        }
-        Command::Sources { packages, out } => {
-            use wanderdelve_render::characters::cast::Kit;
-            let set = wanderdelve_source::PackageSet::open(&packages)?;
-            let kit = Kit::read(&set)?;
-            let written = wanderdelve_render::characters::creature_source::write_all(
-                &kit.bodies,
-                kit.baked.as_ref(),
-                &out,
-            )?;
-            println!("{} models in {}", written, out.display());
-            Ok(())
-        }
-        Command::People {
-            packages,
-            origins,
-            out,
-        } => {
-            use wanderdelve_render::characters::{cast::Kit, people};
-            let set = wanderdelve_source::PackageSet::open(&packages)?;
-            let kit = Kit::read(&set)?;
-            let mut records = Vec::new();
-            for entry in std::fs::read_dir(&origins)? {
-                let path = entry?.path();
-                if path.extension().is_some_and(|e| e == "json") {
-                    records.push(serde_json::from_slice(&std::fs::read(&path)?)?);
-                }
-            }
-            records.sort_by(|a: &serde_json::Value, b| a["id"].as_str().cmp(&b["id"].as_str()));
-            let origins = people::origins_of(&records);
-            let written = people::write(&kit.bodies, kit.baked.as_ref(), &origins, &out)?;
-            println!("{} models in {}", written, out.display());
-            Ok(())
-        }
         Command::Import { from, out } => {
             let written = wanderdelve_render::characters::import::write_all(&from, &out)?;
             println!("{} models in {}", written.len(), out.display());
