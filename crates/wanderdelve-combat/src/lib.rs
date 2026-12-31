@@ -16,6 +16,7 @@
 //! comes in through hooks on the state or on combat, marked where they are.
 
 mod adds;
+mod allies;
 mod amounts;
 pub mod bags;
 mod casting;
@@ -86,6 +87,8 @@ pub mod xp;
 
 #[cfg(test)]
 mod adds_tests;
+#[cfg(test)]
+mod allies_tests;
 #[cfg(test)]
 mod amounts_tests;
 #[cfg(test)]

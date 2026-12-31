@@ -368,6 +368,9 @@ pub struct Mind {
     pub phasing: crate::phases::Phasing,
     /// The creatures its summons have brought this fight, by id: each comes once a fight.
     pub summoned: BTreeSet<String>,
+    /// The ally its tactics would aim at but can't reach, to walk to till it's this near, or 0.
+    pub approach: i64,
+    pub approach_ft: f64,
 }
 
 /// A player's breath and fatigue (water.go).

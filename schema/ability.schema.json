@@ -146,9 +146,18 @@
     "castWhileMoving": {
       "type": "boolean"
     },
-    "whileCasting": {
-      "type": "boolean",
-      "description": "you can use it while casting something else"
+    "aim": {
+      "enum": [
+        "summoner",
+        "hurt",
+        "creature"
+      ],
+      "description": "a creature's ally ability: who it aims at. summoner: the boss that brought it; hurt: the most hurt ally near, itself too; creature: the nearest mob of aimCreature. It walks into range first"
+    },
+    "aimCreature": {
+      "$ref": "common.schema.json#/$defs/id",
+      "description": "with aim creature: the creature it aims at",
+      "x-refers": "creature"
     },
     "keepsStealth": {
       "type": "boolean",

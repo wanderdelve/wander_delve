@@ -1232,6 +1232,7 @@ pub(super) fn ability_fields(m: &Rc<Made>) -> Vec<Field> {
         &["attack", "bigAttack", "shoot", "cast", "castBig", "castChannel"],
     );
     let aimed = |a: &Obj| !matches!(word(a, "target").as_str(), "self" | "none");
+    let kit = !m.creatures.is_empty();
     let channel = {
         let m = m.clone();
         group("channel", move || {
@@ -1325,8 +1326,7 @@ pub(super) fn ability_fields(m: &Rc<Made>) -> Vec<Field> {
         )
         .adv("look and sound")
     };
-    let mut f =
-        vec![
+    let mut f = vec![
         text("name"),
         whole("level").min(1.0),
         area("description"),
@@ -1349,8 +1349,14 @@ pub(super) fn ability_fields(m: &Rc<Made>) -> Vec<Field> {
         number("cooldown").label("cooldown s").min(0.0),
         cost,
         effects,
-        multi("schools", school_lists()).label("or schools").adv("targeting"),
-        number("minRange").label("min range").min(0.0).show(aimed).adv("targeting"),
+        multi("schools", school_lists())
+            .label("or schools")
+            .adv("targeting"),
+        number("minRange")
+            .label("min range")
+            .min(0.0)
+            .show(aimed)
+            .adv("targeting"),
         check("facing")
             .label("must face")
             .default(true)
@@ -1361,15 +1367,41 @@ pub(super) fn ability_fields(m: &Rc<Made>) -> Vec<Field> {
             .min(0.0)
             .hint("leave it out for one that lands at once")
             .adv("targeting"),
-        multi("creatureTypes", creature_types()).label("only on").adv("targeting"),
+        multi("creatureTypes", creature_types())
+            .label("only on")
+            .adv("targeting"),
+        select(
+            "aim",
+            form::named(&[
+                ("summoner", "its summoner"),
+                ("hurt", "the most hurt"),
+                ("creature", "a creature"),
+            ]),
+        )
+        .none("its target")
+        .hint("a creature's ally ability: who it goes on, walking into range first")
+        .show(move |a| kit && word(a, "target") == "ally")
+        .adv("targeting"),
+        select("aimCreature", m.creatures.clone())
+            .none("pick one")
+            .label("aim at")
+            .show(move |a| kit && word(a, "aim") == "creature")
+            .adv("targeting"),
         conditions(m, "requires", 2).adv("targeting"),
         channel,
         check("castWhileMoving").label("cast moving").adv("casting"),
         check("whileCasting").label("use while casting").adv("casting"),
         check("keepsStealth").label("keeps stealth").adv("casting"),
         check("noCrit").label("never crits").adv("casting"),
-        number("gcd").label("GCD s").min(0.0).hint("1.5 by default, 0 is off it").adv("casting"),
-        check("gcdHasted").label("GCD hasted").default(true).adv("casting"),
+        number("gcd")
+            .label("GCD s")
+            .min(0.0)
+            .hint("1.5 by default, 0 is off it")
+            .adv("casting"),
+        check("gcdHasted")
+            .label("GCD hasted")
+            .default(true)
+            .adv("casting"),
         whole("charges").min(1.0).adv("casting"),
         check("cooldownHasted").label("cooldown hasted").adv("casting"),
         check("whileControlled").label("while controlled").adv("casting"),
@@ -1377,7 +1409,9 @@ pub(super) fn ability_fields(m: &Rc<Made>) -> Vec<Field> {
             .label("cooldown group")
             .hint("abilities in one group share a cooldown")
             .adv("casting"),
-        select("replaces", m.abilities.clone()).none("nothing").adv("casting"),
+        select("replaces", m.abilities.clone())
+            .none("nothing")
+            .adv("casting"),
         check("byQuest")
             .label("taught by a quest")
             .hint("known only once a quest that teaches it is handed in, or from its level if no quest does")
@@ -2087,6 +2121,33 @@ mod tests {
 
     fn keys(m: &Rc<Made>) -> Vec<String> {
         effect_fields(m, false).into_iter().map(|f| f.key).collect()
+    }
+
+    #[test]
+    fn only_a_creatures_ally_ability_says_who_it_aims_at() {
+        let shown = |m: &Rc<Made>, a: serde_json::Value| -> Vec<String> {
+            let a = a.as_object().unwrap().clone();
+            ability_fields(m)
+                .into_iter()
+                .filter(|f| f.shows(&a))
+                .map(|f| f.key)
+                .collect()
+        };
+        let creatures = form::owned(vec![("imp".into(), "Imp".into())]);
+        let kit = Made::of_kit(&Obj::new(), creatures);
+        let aim = |s: &Vec<String>, key: &str| s.contains(&key.to_string());
+        let ally = shown(&kit, json!({"target": "ally"}));
+        assert!(aim(&ally, "aim") && !aim(&ally, "aimCreature"));
+        assert!(aim(
+            &shown(&kit, json!({"target": "ally", "aim": "creature"})),
+            "aimCreature"
+        ));
+        assert!(
+            !aim(&shown(&kit, json!({"target": "enemy"})), "aim"),
+            "an enemy ability aims"
+        );
+        let class = shown(&Made::of(&Obj::new()), json!({"target": "ally"}));
+        assert!(!aim(&class, "aim"), "a class's ability aims");
     }
 
     #[test]

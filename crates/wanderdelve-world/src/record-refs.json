@@ -95,6 +95,9 @@
       "ability.schema.json#": {
         "what": "An ability",
         "props": {
+          "aimCreature": {
+            "refers": "creature"
+          },
           "channel": {
             "props": {
               "costPerTick": {
@@ -844,6 +847,9 @@
       "ability.schema.json#": {
         "what": "An ability",
         "props": {
+          "aimCreature": {
+            "refers": "creature"
+          },
           "channel": {
             "props": {
               "costPerTick": {
@@ -1251,6 +1257,9 @@
       "ability.schema.json#": {
         "what": "An ability",
         "props": {
+          "aimCreature": {
+            "refers": "creature"
+          },
           "channel": {
             "props": {
               "costPerTick": {

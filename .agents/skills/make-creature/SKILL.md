@@ -83,6 +83,7 @@ Fight in one of these styles, or have a reason not to:
 - `abilities` name a kit's, as `<kit>/<ability>`, with the package in front when it's another's. Any creature can use any kit. `params` size an ability where the kit lets it.
 - `tactics` picks between them: at random unless you give `priority` or `rotation`.
 - A kit ability's `summon` effect with a `creature` brings that creature as adds, `count` of them, spread `radius` ft round the summoner. They fight its foes inside its leash, go when it gives up, and give no rewards unless `skipRewards` is false. Each creature comes once a fight, unless the summon says `again`: then it comes each time the ability's used, its cooldown setting the pace of the waves. A summon that names spots `at` brings one add at each of those spots on its summoner's placement, in turn. Place the spots in Build's units panel. `unit check` flags a spot the placement lacks.
+- A creature's ally ability goes on itself unless it says `aim`: `summoner` for the boss that brought it, `hurt` for the most hurt ally within 100 ft, itself too, or `creature` for the nearest mob of `aimCreature`. The mob walks into range of that ally before it casts, and with no such ally it fights on.
 - Add `onDeath`, `aggroRadius`, `speed` or `resists` only when the idea needs them.
 - Loot is gold, junk and rolled gear unless the request says. `loot-table` makes a table to share.
 

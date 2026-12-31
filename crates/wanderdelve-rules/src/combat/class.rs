@@ -229,6 +229,29 @@ impl Class {
     }
 }
 
+/// Which ally a creature aims an ability at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Aim {
+    /// The mob that summoned it.
+    Summoner,
+    /// The most hurt ally near, itself too.
+    Hurt,
+    /// The nearest mob of this creature.
+    Creature(String),
+}
+
+impl Ability {
+    /// Which ally a creature aims it at, if it says.
+    pub fn aimed_at(&self) -> Option<Aim> {
+        match self.aim.as_str() {
+            "summoner" => Some(Aim::Summoner),
+            "hurt" => Some(Aim::Hurt),
+            "creature" => Some(Aim::Creature(self.aim_creature.clone())),
+            _ => None,
+        }
+    }
+}
+
 /// What the game needs of an ability.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -251,6 +274,10 @@ pub struct Ability {
     pub creature_types: Vec<String>,
     pub cast_time: f64,
     pub cast_while_moving: bool,
+    /// A creature's ally ability: who it aims at, walking into range first: summoner, hurt or
+    /// creature, the nearest of `aim_creature`.
+    pub aim: String,
+    pub aim_creature: String,
     pub keeps_stealth: bool,
     /// Known only once a quest teaches it.
     pub by_quest: bool,

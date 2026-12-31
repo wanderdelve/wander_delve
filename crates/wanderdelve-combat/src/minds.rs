@@ -399,6 +399,11 @@ impl<S: CombatState> Combat<S> {
                     if self.use_tactics(m, t, now) {
                         return;
                     }
+                    if let Some((a, short)) = self.approaching(m) {
+                        let a_at = self.units[&a].body.at;
+                        self.walk(m, a_at, RUN_FT * speed_of(&c), short, "run", dt, now);
+                        return;
+                    }
                 }
                 let reach = self.reach_to(m, t);
                 // One that shoots from range comes round what's between them till it sees them.

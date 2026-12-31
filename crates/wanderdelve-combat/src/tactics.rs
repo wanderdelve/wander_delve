@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use wanderdelve_protocol::messages::{Move, ServerMessage, UsedFromServer};
 
-use crate::combat::Combat;
+use crate::combat::{CANT_SEE, Combat};
 use crate::minds::still;
 use crate::state::CombatState;
 use crate::time::Time;
@@ -20,6 +20,9 @@ impl<S: CombatState> Combat<S> {
     /// Has a fighting mob use an ability on its target now, as its tactics pick, and says whether
     /// it did (tactics.go's useAbility).
     pub(crate) fn use_tactics(&mut self, m: i64, t: i64, now: Time) -> bool {
+        if let Some(d) = self.mob_mut(m) {
+            d.mind.approach = 0;
+        }
         let Some(d) = self.mob_of(m) else {
             return false;
         };
@@ -29,7 +32,15 @@ impl<S: CombatState> Combat<S> {
         let tactics = d.mind.phasing.tactics(&c).clone();
         match tactics.r#type.as_str() {
             "priority" => {
-                return tactics.abilities.iter().any(|id| self.try_ability(m, t, id, now));
+                for id in &tactics.abilities {
+                    if self.try_ability(m, t, id, now) {
+                        return true;
+                    }
+                    if self.approaching(m).is_some() {
+                        return false; // it goes to the ally first
+                    }
+                }
+                return false;
             }
             "rotation" => {
                 if tactics.abilities.is_empty() {
@@ -76,27 +87,29 @@ impl<S: CombatState> Combat<S> {
     /// Whether a mob could use an ability on its target now, standing and facing it, as it would
     /// to cast.
     pub(crate) fn can_use(&mut self, m: i64, t: i64, id: &str, now: Time) -> bool {
-        let Some(c) = self.mob_of(m).and_then(|d| d.creature.clone()) else {
-            return false;
-        };
+        self.usable_on(m, t, id, now).is_some()
+    }
+
+    /// Who a mob would use an ability on now, its target or the ally it aims at, standing and
+    /// facing them as it would to cast, or None if it can't. One aimed at an ally out of its
+    /// range or sight has it go there.
+    fn usable_on(&mut self, m: i64, t: i64, id: &str, now: Time) -> Option<i64> {
+        let c = self.mob_of(m).and_then(|d| d.creature.clone())?;
         let ability = self
             .units
             .get(&m)
             .and_then(|u| u.fighter.as_ref())
             .and_then(|f| f.class.as_ref())
             .and_then(|class| class.ability(id).cloned());
-        let Some(ability) = ability else {
-            return false;
-        };
+        let ability = ability?;
         // A summon whose creatures came this fight is left for the next.
         let known = !self.summons_spent(m, &ability);
         let built = self.mob_of(m).map_or(1, |d| d.built);
         if id == c.on_death || !known || !c.has_for(id, built) {
-            return false;
+            return None;
         }
-        let Some(t_at) = self.units.get(&t).map(|u| u.body.at) else {
-            return false;
-        };
+        let t = self.aimed(m, t, &ability)?;
+        let t_at = self.units.get(&t).map(|u| u.body.at)?;
         let u = self.units.get_mut(&m).expect("a mob");
         let face = (t_at[0] - u.body.at[0]).atan2(t_at[2] - u.body.at[2]);
         let (moving, yaw) = (u.body.mv.clone(), u.body.yaw);
@@ -105,28 +118,35 @@ impl<S: CombatState> Combat<S> {
             ..Move::default()
         };
         u.body.yaw = face;
-        let ok = self
-            .check(
-                m,
-                &Use {
-                    ability: id.to_string(),
-                    target: t,
-                    spot: None,
-                },
-                now,
-            )
-            .is_ok();
+        let checked = self.check(
+            m,
+            &Use {
+                ability: id.to_string(),
+                target: t,
+                spot: None,
+            },
+            now,
+        );
         if let Some(u) = self.units.get_mut(&m) {
             (u.body.mv, u.body.yaw) = (moving, yaw);
         }
-        ok
+        match checked {
+            Ok(_) => Some(t),
+            Err(why) => {
+                let far = why == "out of range" || why == CANT_SEE;
+                if far && ability.aimed_at().is_some() && t != m {
+                    self.approach(m, t, &ability);
+                }
+                None
+            }
+        }
     }
 
     /// Has a mob stop, turn to its target and use an ability if it can, and says whether it did.
     pub(crate) fn try_ability(&mut self, m: i64, t: i64, id: &str, now: Time) -> bool {
-        if !self.can_use(m, t, id, now) {
+        let Some(t) = self.usable_on(m, t, id, now) else {
             return false;
-        }
+        };
         let (at, t_at) = (self.units[&m].body.at, self.units[&t].body.at);
         let face = (t_at[0] - at[0]).atan2(t_at[2] - at[2]);
         self.say(m, at, face, still(), now);

@@ -536,7 +536,7 @@ impl Field {
         capital(&words)
     }
 
-    fn shows(&self, value: &Obj) -> bool {
+    pub fn shows(&self, value: &Obj) -> bool {
         self.show.as_ref().is_none_or(|s| s(value))
     }
 }
