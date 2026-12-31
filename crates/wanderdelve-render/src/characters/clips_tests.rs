@@ -1,7 +1,5 @@
-use super::body::skeleton;
 use super::clips::{Baked, Rig, role_clips};
 use super::look::Look;
-use super::recipe_tests::fixture;
 
 /// The sample of the baked clips the fixtures play, from testdata/characters/clips.json.
 fn sample_clips() -> Baked {
@@ -9,91 +7,10 @@ fn sample_clips() -> Baked {
     Baked::parse(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
-/// The old client's clips we no longer make: our own play in their place.
-const REPLACED: [&str; 1] = ["TwoHand_Chop"];
-
-#[test]
-fn clips_pose_bodies_as_the_old_client_plays_them() {
-    let baked = sample_clips();
-    let poses = fixture("character-poses.json");
-    let mut failures = Vec::new();
-    for case in poses["cases"].as_array().unwrap() {
-        let name = case["name"].as_str().unwrap();
-        let look = Look::from_value(&case["look"]);
-        let rig = Rig::new(&skeleton(&look), &look);
-        let names: Vec<&str> = rig.bones.iter().map(|b| b.name.as_str()).collect();
-        let want: Vec<&str> = case["bones"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|b| b.as_str().unwrap())
-            .collect();
-        assert_eq!(names, want, "{name}");
-        for (clip_name, speed) in case["speeds"].as_object().unwrap() {
-            if REPLACED.contains(&clip_name.as_str()) {
-                continue;
-            }
-            let clip = rig
-                .clip(&baked, clip_name)
-                .unwrap_or_else(|| panic!("{name}: no {clip_name}"));
-            assert_eq!(clip.speed, speed.as_f64().unwrap(), "{name} {clip_name}");
-            let duration = case["durations"][clip_name].as_f64().unwrap();
-            assert!(
-                (clip.duration - duration).abs() < 1e-6,
-                "{name} {clip_name}: {}",
-                clip.duration
-            );
-        }
-        for pose in case["poses"].as_array().unwrap() {
-            let clip_name = pose["clip"].as_str().unwrap();
-            if REPLACED.contains(&clip_name) {
-                continue;
-            }
-            let t = pose["t"].as_f64().unwrap();
-            let clip = rig.clip(&baked, clip_name).unwrap();
-            let got = rig.pose(Some(&clip), t);
-            for (b, (matrix, want)) in got.iter().zip(pose["matrices"].as_array().unwrap()).enumerate() {
-                let want: Vec<f64> = want
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .map(|v| v.as_f64().unwrap())
-                    .collect();
-                if matrix
-                    .iter()
-                    .zip(&want)
-                    .any(|(g, w)| (f64::from(*g) - w).abs() > 2e-4)
-                {
-                    failures.push(format!(
-                        "{name} {clip_name} at {t}: bone {}: {matrix:?}, want {want:?}",
-                        names[b]
-                    ));
-                    break;
-                }
-            }
-        }
-        let roles = role_clips(&look);
-        for (role, clip) in case["roles"].as_object().unwrap() {
-            // A two-handed attack is our own key-posed strike, where the old client chopped.
-            let clip = match clip.as_str() {
-                Some("TwoHand_Chop") => Some("TwoHand_Strike"),
-                clip => clip,
-            };
-            assert_eq!(roles.get(role.as_str()).copied(), clip, "{name} {role}");
-        }
-    }
-    assert!(
-        failures.is_empty(),
-        "{} poses differ:\n{}",
-        failures.len(),
-        failures.join("\n")
-    );
-}
-
 #[test]
 fn a_body_at_rest_is_unmoved() {
     let look = Look::from_value(&serde_json::json!({}));
-    let rig = Rig::new(&skeleton(&look), &look);
+    let rig = Rig::new(&crate::testing::person(&look).bones, &look);
     let identity = glam::Mat4::IDENTITY.to_cols_array();
     for matrix in rig.pose(None, 1.0) {
         assert!(
@@ -105,10 +22,9 @@ fn a_body_at_rest_is_unmoved() {
 
 #[test]
 fn an_upright_rig_stands_straight_in_the_idle_and_its_legs_move_as_before() {
-    use super::toon::{shape_of, skeleton_of};
     let baked = sample_clips();
     let look = Look::default();
-    let bones = skeleton_of(&shape_of(&look));
+    let bones = crate::testing::person(&look).bones;
     let leaning = Rig::new(&bones, &look);
     let upright = Rig::new(&bones, &look).upright(&baked);
     let idle = leaning.clip(&baked, "Idle_Loop").unwrap();

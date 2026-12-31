@@ -31,8 +31,8 @@ pub mod shapes;
 pub mod sky;
 pub mod slabs;
 pub mod structures;
-#[cfg(any(test, feature = "testing"))]
-pub mod testing;
+#[cfg(test)]
+mod testing;
 pub mod thumbnails;
 pub mod timing;
 pub mod views;

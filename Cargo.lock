@@ -6116,7 +6116,6 @@ dependencies = [
  "wanderdelve-formats",
  "wanderdelve-ground",
  "wanderdelve-models",
- "wanderdelve-render",
  "wanderdelve-source",
  "wanderdelve-world",
  "wgpu",

@@ -1,9 +1,7 @@
 use serde_json::json;
 
-use super::body::body_mesh;
 use super::clips::{Baked, Rig};
 use super::look::Look;
-use super::recipe_tests::sample_bodies;
 use super::swing_check::{Weapon, check};
 
 /// A greatsword in the right hand, as the posed clips hold one.
@@ -28,7 +26,7 @@ fn sample() -> Baked {
 fn rig() -> Rig {
     let mut look = Look::from_value(&json!({"body": "humanoid", "hair": "bald"}));
     look.steady = true;
-    let mesh = body_mesh(&look, &sample_bodies());
+    let mesh = crate::testing::person(&look);
     Rig::new(&mesh.bones, &look)
 }
 

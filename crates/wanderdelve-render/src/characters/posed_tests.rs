@@ -1,17 +1,15 @@
 use glam::{DMat4, DVec3};
 use serde_json::json;
 
-use super::body::body_mesh;
 use super::clips::{Baked, Rig};
 use super::look::Look;
-use super::recipe_tests::sample_bodies;
 
 /// How far the right hand wanders over clip `name`, end to end, ft.
 fn hand_wander(name: &str) -> f64 {
     let baked = Baked::parse(r#"{"fps": 30, "bones": [], "clips": {}}"#).unwrap();
     let mut look = Look::from_value(&json!({"body": "humanoid", "hair": "bald"}));
     look.steady = true;
-    let mesh = body_mesh(&look, &sample_bodies());
+    let mesh = crate::testing::person(&look);
     let rig = Rig::new(&mesh.bones, &look);
     let clip = rig.clip(&baked, name).unwrap();
     let hand = mesh.bones.iter().position(|b| b.name == "hand_r").unwrap();

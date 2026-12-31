@@ -50,7 +50,7 @@ fn kit() -> (tempfile::TempDir, Kit) {
     );
     let weapons = package.join("assets/weapons");
     std::fs::create_dir_all(&weapons).unwrap();
-    let sword = super::export::export_weapon("sword", "fine").unwrap();
+    let sword = crate::testing::model("sword-fine");
     std::fs::write(weapons.join("sword-fine.glb"), super::gltf::write(&sword)).unwrap();
     std::fs::write(
         weapons.join("sword-fine.json"),
@@ -59,11 +59,7 @@ fn kit() -> (tempfile::TempDir, Kit) {
     .unwrap();
     let models = package.join("assets/models");
     std::fs::create_dir_all(&models).unwrap();
-    let slime: Value =
-        serde_json::from_slice(&std::fs::read(testdata.join("creatures/slime.body.json")).unwrap()).unwrap();
-    let mut bodies = super::bodies::Bodies::new();
-    bodies.insert("slime", super::bodies::BodyDef::from_value(&slime));
-    let model = super::beast_export::export("slime", &bodies, &[], None);
+    let model = crate::testing::model("slime");
     std::fs::write(models.join("slime.glb"), super::gltf::write(&model)).unwrap();
     std::fs::write(
         models.join("slime.json"),
@@ -200,17 +196,13 @@ fn a_person_has_their_own_body_whatever_model_the_kit_has() {
     let person = json!({"hair": "bald", "weapon": "sword", "build": 0.8});
     let units = [unit(1, &person, Stance::default())];
     let built = Cast::default().frame(&kit, &units, 0.1);
-    let model = super::beast_export::export("humanoid", &kit.bodies, &[], None);
-    kit.models.insert(
-        "humanoid".into(),
-        super::gltf::read(&super::gltf::write(&model)).unwrap(),
-    );
+    // A model named for the humanoid skeleton doesn't stand in for the person's own.
+    kit.models
+        .insert("humanoid".into(), crate::testing::model("slime"));
     let made = Cast::default().frame(&kit, &units, 0.1);
     assert_eq!(made[0].matrices, built[0].matrices);
     assert_eq!(made[0].mesh.vertices.len(), built[0].mesh.vertices.len());
-    let look = super::look::Look::from_value(&person);
-    let bones = super::toon::skeleton_of(&super::toon::shape_of(&look));
-    assert_eq!(made[0].mesh.bones, bones.len());
+    assert_eq!(made[0].mesh.bones, built[0].mesh.bones);
 }
 
 #[test]
@@ -221,15 +213,10 @@ fn a_person_is_put_together_from_the_model_of_their_body_type_and_isnt_drawn_wit
     let units = [unit(1, &person, Stance::default())];
     // The test model has no plate, so it's left off.
     let plain = Cast::default().frame(&kit, &units, 0.1);
-    let plate: Vec<_> = super::export::armor_choices(&["fine"])
-        .into_iter()
-        .filter(|c| c.key == "armor:chest" && c.value == "plate")
-        .collect();
-    assert_eq!(plate.len(), 1);
-    let model = super::export::export_person("female", &plate, None);
+    // The dressed test model has.
     kit.models.insert(
         "person-curved".into(),
-        super::gltf::read(&super::gltf::write(&model)).unwrap(),
+        crate::testing::model("person-curved-dressed"),
     );
     let made = Cast::default().frame(&kit, &units, 0.1);
     assert_eq!(made[0].mesh.bones, plain[0].mesh.bones);
@@ -257,7 +244,7 @@ fn a_creature_plays_the_clips_its_model_names_for_its_roles() {
     let (_dir, mut kit) = kit();
     let slime = json!({"body": "slime"});
     let units = [unit(-9, &slime, Stance::default())];
-    let mut model = super::beast_export::export("slime", &kit.bodies, &[], None);
+    let mut model = kit.models["slime"].clone();
     let idle = model.extras["roles"]["idle"].as_str().unwrap().to_string();
     let other = model
         .clips
@@ -276,7 +263,7 @@ fn a_creature_plays_the_clips_its_model_names_for_its_roles() {
 
 /// How far apart two figures' bones named `which` are, at most.
 fn apart(a: &super::figures::Figure, b: &super::figures::Figure, which: impl Fn(&str) -> bool) -> f32 {
-    let bones = super::body::skeleton(&super::look::Look::from_value(&json!({})));
+    let bones = crate::testing::person(&super::look::Look::from_value(&json!({}))).bones;
     bones
         .iter()
         .enumerate()
@@ -524,20 +511,15 @@ fn a_cultist_is_drawn_without_what_their_model_doesnt_offer() {
     let (_dir, mut kit) = kit();
     let look = |trappings: &[&str]| json!({"bodyType": "female", "hair": "bald", "hands": "bare", "trappings": trappings});
     let (both, cowl) = (look(&["cowl", "ritual-knife"]), look(&["cowl"]));
+    // The dressed test model offers both; without the knife is that model with its knife taken out.
     let offered = |values: &[&str]| {
-        let mut choices: Vec<_> = super::export::choices()
-            .into_iter()
-            .filter(|c| c.key == "hands" && c.value == "bare")
-            .collect();
-        choices.extend(values.iter().map(|t| super::export::Choice {
-            key: "trappings".into(),
-            value: (*t).into(),
-            patch: json!({"trappings": [t]}),
-        }));
-        super::gltf::read(&super::gltf::write(&super::export::export_person(
-            "female", &choices, None,
-        )))
-        .unwrap()
+        let mut model = crate::testing::model("person-curved-dressed");
+        if !values.contains(&"ritual-knife") {
+            model.parts.retain(|p| !p.name.contains("trappings=ritual-knife"));
+            let options = model.extras["options"].as_array_mut().unwrap();
+            options.retain(|o| o["value"] != "ritual-knife");
+        }
+        model
     };
     let mesh = |kit: &Kit, look: &Value| {
         Cast::default().frame(kit, &[unit(1, look, Stance::default())], 0.1)[0]
@@ -556,14 +538,10 @@ fn a_cultist_is_drawn_without_what_their_model_doesnt_offer() {
 
 #[test]
 fn a_body_naming_a_preset_is_its_models_preset_with_its_own_look_over_it() {
-    let bodies = crate::testing::creature_bodies();
-    let wolf = bodies.get("wolf").unwrap().clone();
     let mut kit = Kit::default();
-    kit.models.insert(
-        "wolf".into(),
-        super::beast_export::export("wolf", &bodies, &[], None),
-    );
+    kit.models.insert("wolf".into(), crate::testing::model("wolf"));
     let body = |v: Value| super::bodies::BodyDef::from_value(&v);
+    let wolf = body(json!({"skeleton": "canine"})).over(&kit.models["wolf"].extras["presets"]["wolf"]);
     // A World's grey wolf: the stock wolf's preset, a little bigger built.
     kit.bodies.insert(
         "grey-wolf",

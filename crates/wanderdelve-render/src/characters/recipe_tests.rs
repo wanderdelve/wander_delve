@@ -1,7 +1,6 @@
 use serde_json::{Value, json};
 
 use super::math::{hash_at, hypot, js_round, to_int32};
-use super::recipe::resolve_recipe_value;
 
 /// A fixture from testdata.
 pub(super) fn fixture(name: &str) -> Value {
@@ -87,6 +86,15 @@ pub(super) fn close(a: &Value, b: &Value) -> bool {
         }
         _ => a == b,
     }
+}
+
+/// A look with every choice made, as JSON, no creature here sized by a model.
+fn resolve_recipe_value(
+    own: &Value,
+    bodies: &super::Bodies,
+    random: &mut dyn FnMut() -> f64,
+) -> serde_json::Map<String, Value> {
+    wanderdelve_models::recipe::resolve_recipe_value(own, bodies, &|_, _| None, random)
 }
 
 #[test]

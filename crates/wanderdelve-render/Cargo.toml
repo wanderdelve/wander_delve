@@ -35,19 +35,14 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
 wanderdelve-ground = { version = "0.1.0", path = "../wanderdelve-ground" }
 wanderdelve-models = { version = "0.1.0", path = "../wanderdelve-models" }
-# Test helpers read format 2's sample bodies through its upgrade.
-wanderdelve-formats = { version = "0.1.0", path = "../wanderdelve-formats", optional = true }
 wanderdelve-source = { version = "0.1.0", path = "../wanderdelve-source" }
 wanderdelve-world = { version = "0.1.0", path = "../wanderdelve-world" }
 wgpu = "30.0.2"
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
-[features]
-# Test helpers, public for the integration tests in tests/.
-testing = ["dep:wanderdelve-formats"]
-
 [dev-dependencies]
-wanderdelve-render = { path = ".", features = ["testing"] }
+# Test helpers read format 2's sample bodies through its upgrade.
+wanderdelve-formats = { path = "../wanderdelve-formats" }
 wanderdelve-ground = { path = "../wanderdelve-ground", features = ["testing"] }
 naga = { version = "30.0.2", features = ["wgsl-in"] }
 tempfile = "3.27.0"

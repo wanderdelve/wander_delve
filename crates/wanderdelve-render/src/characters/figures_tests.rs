@@ -1,10 +1,9 @@
-use super::body::body_mesh;
 use super::figures::{Figure, FigureMesh};
 use super::{Bodies, Look};
 
 #[test]
 fn a_figures_mesh_is_its_body_with_smooth_normals_and_linear_colors() {
-    let body = body_mesh(&Look::from_value(&serde_json::json!({})), &Bodies::new());
+    let body = crate::testing::person(&Look::default());
     let mesh = FigureMesh::of(&body);
     assert_eq!(mesh.vertices.len(), body.positions.len() / 3);
     assert_eq!(mesh.bones, body.bones.len());
@@ -28,10 +27,7 @@ fn a_figures_mesh_is_its_body_with_smooth_normals_and_linear_colors() {
 #[test]
 fn a_figure_is_placed_and_turned_in_the_world() {
     let identity = glam::Mat4::IDENTITY.to_cols_array();
-    let mesh = std::sync::Arc::new(FigureMesh::of(&body_mesh(
-        &Look::from_value(&serde_json::json!({})),
-        &Bodies::new(),
-    )));
+    let mesh = std::sync::Arc::new(FigureMesh::of(&crate::testing::person(&Look::default())));
     let figure = Figure::placed(mesh, &[identity], [10.0, 2.0, -5.0], std::f32::consts::PI);
     let m = glam::Mat4::from_cols_array(&figure.matrices[0]);
     let p = m.transform_point3(glam::Vec3::new(0.0, 0.0, 1.0));
@@ -93,14 +89,13 @@ fn faces_meeting_gently_shade_as_one_and_sharp_edges_stay_hard() {
 
 #[test]
 fn a_flowing_corner_carries_its_surface_and_where_it_is_on_it() {
-    let bodies = super::frames::tests::with_variants(super::frames::tests::creature_bodies());
-    let look = Look::from_value(&serde_json::json!({"body": "ite-hound-flame", "coloration": "abyss"}));
-    let body = super::frames::mesh(&look, &bodies).unwrap();
+    let look = Look::from_value(&serde_json::json!({"body": "tallow"}));
+    let body = super::assemble::put_together(&crate::testing::model("tallow"), &look, &Bodies::new());
     let mesh = FigureMesh::of(&body);
     let flowing: Vec<usize> = (0..body.flows.len())
         .filter(|&i| body.flows[i][0] > 0.0)
         .collect();
-    assert!(!flowing.is_empty(), "its mane and tail are flames");
+    assert!(!flowing.is_empty(), "its flesh flows as flame");
     for &i in &flowing {
         let (f, v) = (body.flows[i], mesh.vertices[i]);
         assert_eq!(v.flags[1], 1.0 + f[0], "its surface past glow");

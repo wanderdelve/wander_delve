@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 
+use super::BodyMesh;
 use super::bodies::{Bodies, BodyDef};
-use super::body::BodyMesh;
 use super::look::Look;
 use super::vary::vary;
 
@@ -19,7 +19,7 @@ fn setup(coloration: Value) -> (Bodies, Look, BodyMesh) {
     );
     let look = Look::from_value(&json!({"body": "orc"}));
     let colors = [SKIN, SKIN.map(|v| v * 0.6), EYES, CLOTH].concat();
-    let mut mesh = super::body::body_mesh(&look, &Bodies::new());
+    let mut mesh = crate::testing::person(&Look::default());
     mesh.colors = colors;
     (bodies, look, mesh)
 }

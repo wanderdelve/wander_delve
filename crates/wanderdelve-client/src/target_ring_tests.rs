@@ -117,12 +117,17 @@ fn it_follows_the_ground_or_the_floor_underfoot_but_not_over_a_ledge() {
 fn whoever_stands_in_front_of_it_hides_it() {
     use wanderdelve_render::characters::clips::Rig;
     use wanderdelve_render::characters::figures::{Figure, FigureMesh};
-    use wanderdelve_render::characters::{Bodies, Look, body_mesh, skeleton};
+    use wanderdelve_render::characters::{Bodies, Look, assemble, gltf};
     use wanderdelve_render::{Camera, Gpu, Offscreen, Renderer};
     let gpu = Gpu::headless().unwrap();
     let look = Look::from_value(&serde_json::json!({"height": 6.0}));
-    let mesh = Arc::new(FigureMesh::of(&body_mesh(&look, &Bodies::new())));
-    let pose = Rig::new(&skeleton(&look), &look).pose(None, 0.0);
+    // The test packages' person, put together as the game puts anyone together.
+    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../testdata/packages/stock-models/assets/models/person-broad.glb");
+    let model = gltf::read(&std::fs::read(file).unwrap()).unwrap();
+    let body = assemble::put_together(&model, &look, &Bodies::new());
+    let mesh = Arc::new(FigureMesh::of(&body));
+    let pose = Rig::new(&body.bones, &look).pose(None, 0.0);
     // You at 100, your target 8 ft past you, and the camera behind you.
     let you = Figure::placed(mesh, &pose, [100.0, 400.0, 100.0], 0.0);
     let ring = target_ring(

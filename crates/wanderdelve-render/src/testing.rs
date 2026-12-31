@@ -1,14 +1,10 @@
-//! Test helpers, public for the integration tests in tests/: the character bodies the tests build
-//! from, read from testdata/characters.
+//! Test helpers: the character bodies and models the tests draw from, read from
+//! testdata/characters and the test packages.
 
 use std::collections::BTreeMap;
 
-use serde_json::json;
-
-use crate::characters::assemble::put_together as person;
-use crate::characters::beast_export::export;
-use crate::characters::frames;
-use crate::characters::gltf::{read, write};
+use crate::characters::assemble::put_together;
+use crate::characters::gltf::{Model, read};
 use crate::characters::{Bodies, BodyDef, BodyMesh, Look};
 
 /// The bodies in testdata/characters/`folder`, each by its file's name.
@@ -76,58 +72,27 @@ pub fn off_by(a: &[f32], b: &[f32]) -> f32 {
     worst
 }
 
-/// Puts each of `names` together from its exported model at a few looks, held to the builder's.
-pub fn put_together_as_built(names: &[&str], bodies: &Bodies) {
-    for &body in names {
-        let model = read(&write(&export(body, bodies, &[], None))).unwrap();
-        assert!(model.extras["painter"]["unit"].as_f64().is_some(), "{body}");
-        for raw in [
-            json!({"body": body}),
-            json!({"body": body, "height": 2.5, "build": 0.8, "coloration": "black"}),
-            json!({"body": body, "height": 4.0, "coloration": "soot", "legs": 0.2, "head": 0.9}),
-        ] {
-            let mut look = Look::from_value(&raw);
-            look.steady = true;
-            let want = frames::mesh(&look, bodies).unwrap();
-            look.steady = false;
-            let got = person(&model, &look, bodies);
-            // A frame's size goes with its sliders the way they shape it, so in between their
-            // ends it's near, not exact.
-            assert!(
-                (got.scale / want.scale - 1.0).abs() < 0.005,
-                "{raw}: {} {}",
-                got.scale,
-                want.scale
-            );
-            assert_eq!(got.bones.len(), want.bones.len(), "{raw}");
-            // A worn flesh, as coalhounds' molten one, wears faces as it's put together; the
-            // builder held to it leaves it off. The rest are held to it face by face.
-            if model.extras["wears"].as_array().is_none_or(Vec::is_empty) {
-                let (got, want) = (by_part(&got), by_part(&want));
-                for (name, (at, rgb)) in &want {
-                    let (got_at, got_rgb) = &got[name];
-                    assert_eq!(at.len(), got_at.len(), "{name} in {raw}");
-                    let off = off_by(at, got_at);
-                    // Sliders are morphs from either end, so a few frames' in-betweens bend apart:
-                    // a dragon's and a duneshk's build, by a few hundredths of their height.
-                    assert!(
-                        f64::from(off) < 0.04 * look.height,
-                        "{name} in {raw} is off by {off} ft"
-                    );
-                    // A chimera's goat and snake heads keep the colors the plain look painted them.
-                    let off = off_by(rgb, got_rgb);
-                    let plain = raw.as_object().is_some_and(|o| o.len() == 1);
-                    assert!(
-                        off < 2e-3 || (body == "chimera" && !plain),
-                        "{name} in {raw} is colored off by {off}"
-                    );
-                }
-            } else {
-                assert!(
-                    got.positions.len().abs_diff(want.positions.len()) * 20 < want.positions.len(),
-                    "{raw}"
-                );
-            }
-        }
-    }
+/// Test model `id`, from testdata/characters/models: a slime, a wolf, a tallow (an ite whose
+/// flesh flows as flame), a fine sword, and a woman with plate on her chest, bare hands, a cowl
+/// and a ritual knife. The model repos' builders made them.
+pub fn model(id: &str) -> Model {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("testdata/characters/models")
+        .join(format!("{id}.glb"));
+    read(&std::fs::read(path).unwrap()).unwrap()
+}
+
+/// The test packages' person model of body type `body_type`, with no options.
+pub fn person_model(body_type: &str) -> Model {
+    let (_, id) = wanderdelve_models::offers::PERSON_MODELS
+        .iter()
+        .find(|(t, _)| *t == body_type)
+        .unwrap();
+    let path = wanderdelve_source::testing::folder().join(format!("stock-models/assets/models/{id}.glb"));
+    read(&std::fs::read(path).unwrap()).unwrap()
+}
+
+/// Person `look`'s mesh, put together from the person model of their body type.
+pub fn person(look: &Look) -> BodyMesh {
+    put_together(&person_model(&look.body_type), look, &sample_bodies())
 }

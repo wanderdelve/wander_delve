@@ -2522,7 +2522,7 @@ fn figures_picture(
 ) -> image::RgbaImage {
     use crate::characters::clips::{Baked, Rig};
     use crate::characters::figures::{Figure, FigureMesh};
-    use crate::characters::{Bodies, Look, body_mesh, resolve_recipe, skeleton};
+    use crate::characters::{Bodies, Look};
     use crate::day_night::{MIDDAY, sky_at};
     use crate::sky::Sky;
     let clips = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/characters/clips.json");
@@ -2536,11 +2536,16 @@ fn figures_picture(
                 seed = (seed * 16807.0) % 2147483647.0;
                 seed / 2147483647.0
             };
-            let look: Look = resolve_recipe(look, &Bodies::new(), &mut random);
-            let items = crate::characters::weapon_builder::items(&look);
-            let body = body_mesh(&look, &Bodies::new());
+            let look: Look =
+                wanderdelve_models::recipe::resolve_recipe(look, &Bodies::new(), &|_, _| None, &mut random);
+            let swords = std::collections::HashMap::from([(
+                "sword-fine".to_string(),
+                crate::testing::model("sword-fine"),
+            )]);
+            let items = crate::characters::weapons::items_from(&look, &swords);
+            let body = crate::testing::person(&look);
             let mesh = std::sync::Arc::new(FigureMesh::holding(&body, &items, !look.sheathed));
-            let rig = Rig::new(&skeleton(&look), &look);
+            let rig = Rig::new(&body.bones, &look);
             let clip = rig.clip(&baked, clip);
             let at = [
                 100.0 + 3.0 * (i as f32 - (looks.len() - 1) as f32 / 2.0),
@@ -2617,15 +2622,15 @@ fn figure_picture(
     set: impl FnOnce(&mut Renderer),
     name: &str,
 ) -> image::RgbaImage {
+    use crate::characters::Look;
     use crate::characters::figures::{Figure, FigureMesh};
-    use crate::characters::{Bodies, Look, body_mesh, skeleton};
     use crate::day_night::sky_at;
     use crate::sky::Sky;
     let look = Look::from_value(&serde_json::json!({"height": 6.0}));
-    let mut body = body_mesh(&look, &Bodies::new());
+    let mut body = crate::testing::person(&look);
     body.glow = shown == Shown::Glowing;
     let mesh = std::sync::Arc::new(FigureMesh::of(&body));
-    let rig = crate::characters::clips::Rig::new(&skeleton(&look), &look);
+    let rig = crate::characters::clips::Rig::new(&body.bones, &look);
     let figure = Figure {
         stealthed: shown == Shown::Stealthed,
         ..Figure::placed(mesh, &rig.pose(None, 0.0), at, std::f32::consts::PI)
@@ -2973,9 +2978,10 @@ fn characters_hold_their_weapons_or_carry_them_put_away() {
     let gpu = Gpu::headless().unwrap();
     let armed = |sheathed: bool| {
         [
-            json!({"weapon": "sword", "offhand": "shield", "sheathed": sheathed}),
-            json!({"weapon": "greatsword", "sheathed": sheathed}),
-            json!({"weapon": "bow", "sheathed": sheathed}),
+            // The test models' one weapon is a fine sword.
+            json!({"weapon": "sword", "sheathed": sheathed}),
+            json!({"weapon": "sword", "sheathed": sheathed}),
+            json!({"weapon": "sword", "sheathed": sheathed}),
         ]
     };
     let bare = [json!({}), json!({}), json!({})];
@@ -2985,8 +2991,9 @@ fn characters_hold_their_weapons_or_carry_them_put_away() {
     let changed = |a: &image::RgbaImage, b: &image::RgbaImage| {
         a.pixels().zip(b.pixels()).filter(|(p, q)| p.0 != q.0).count()
     };
-    assert!(changed(&unarmed, &held) > 1000, "weapons in hand show");
-    assert!(changed(&held, &away) > 500, "put away, they're elsewhere");
+    // Three swords, each a few hundred pixels.
+    assert!(changed(&unarmed, &held) > 300, "weapons in hand show");
+    assert!(changed(&held, &away) > 300, "put away, they're elsewhere");
 }
 
 #[test]
