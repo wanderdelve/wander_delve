@@ -133,7 +133,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let canonical = mirrored(&joints(&sp), 1.0);
     let build = 0.85 + 0.3 * look.build;
     let big = 0.85 + 0.3 * look.head;
-    let shape = crate::characters::toon::beast::strider::StriderShape {
+    let shape = crate::characters::frames::beast::strider::StriderShape {
         fat: sp.fat as f32,
         hip: sp.hip as f32,
         head: sp.head as f32,
@@ -149,7 +149,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
         height: look.height as f32,
     };
     let painter = Painter::for_frame(look, bodies, AREA_GROUPS, 1.0);
-    Some(crate::characters::toon::beast::strider::mesh(
+    Some(crate::characters::frames::beast::strider::mesh(
         &shape, &painter, &canonical,
     ))
 }

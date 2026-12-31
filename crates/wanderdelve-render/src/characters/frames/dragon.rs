@@ -178,7 +178,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
             .map_or((first.0.clone(), 0.0), |(n, w)| (n.clone(), *w as f32));
         [first, second]
     };
-    let shape = crate::characters::toon::beast::dragon::DragonShape {
+    let shape = crate::characters::frames::beast::dragon::DragonShape {
         trunk: trunk_rows
             .iter()
             .map(|(t, dy, rx, rz, bones)| {
@@ -206,7 +206,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
         s,
     };
     let painter = Painter::for_frame(look, bodies, AREA_GROUPS, look.height / s);
-    let whole = crate::characters::toon::beast::dragon::mesh(&shape, &painter, &canonical);
+    let whole = crate::characters::frames::beast::dragon::mesh(&shape, &painter, &canonical);
     Some(heads(&sp, whole))
 }
 

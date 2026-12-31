@@ -317,7 +317,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let s = look.height / kind.top();
     let painter = Painter::for_frame(look, bodies, AREA_GROUPS, 1.0);
     let glow = glows(look, bodies, &element);
-    Some(crate::characters::toon::beast::ite::mesh(
+    Some(crate::characters::frames::beast::ite::mesh(
         kind,
         &element,
         glow,

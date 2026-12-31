@@ -123,13 +123,13 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let build = (0.8 + 0.4 * look.build) as f32;
     let painter = Painter::for_frame(look, bodies, AREA_GROUPS, look.height / s);
     if sp.family == "ray" {
-        let shape = crate::characters::toon::beast::fish::RayShape {
+        let shape = crate::characters::frames::beast::fish::RayShape {
             turtle: sp.truthy("turtle"),
             build,
             swim: RAY_SWIM as f32,
             s,
         };
-        return Some(crate::characters::toon::beast::fish::ray_mesh(
+        return Some(crate::characters::frames::beast::fish::ray_mesh(
             &shape, &painter, &canonical,
         ));
     }
@@ -154,7 +154,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
         })
     };
     let pec = sp.nums("pectoral");
-    let shape = crate::characters::toon::beast::fish::FishShape {
+    let shape = crate::characters::frames::beast::fish::FishShape {
         rings: four("rings"),
         jaw: four("jaw"),
         dorsal: four("dorsal"),
@@ -170,7 +170,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
         swim: SWIM as f32,
         s,
     };
-    Some(crate::characters::toon::beast::fish::mesh(
+    Some(crate::characters::frames::beast::fish::mesh(
         &shape, &painter, &canonical,
     ))
 }

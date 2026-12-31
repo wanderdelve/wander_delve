@@ -8,7 +8,7 @@ use glam::Vec3;
 use super::super::super::body::{BodyMesh, Bone};
 use super::super::super::frames::revenant::{Kind, REACHING, SMALL_ARMS};
 use super::super::super::paint::Painter;
-use super::super::one;
+use super::super::super::toon::one;
 use super::finish;
 use super::shaug::{Kit, paint};
 

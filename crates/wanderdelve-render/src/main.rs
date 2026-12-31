@@ -124,7 +124,12 @@ fn main() -> anyhow::Result<()> {
             use wanderdelve_render::characters::{cast::Kit, export};
             let set = wanderdelve_source::PackageSet::open(&[package])?;
             let kit = Kit::read(&set)?;
-            let written = export::write_all(&kit.bodies, kit.baked.as_ref(), &export::choices(), &out)?;
+            let written = wanderdelve_render::characters::beast_export::write_all(
+                &kit.bodies,
+                kit.baked.as_ref(),
+                &export::choices(),
+                &out,
+            )?;
             let bytes: u64 = written
                 .iter()
                 .filter_map(|p| std::fs::metadata(p).ok())
@@ -139,10 +144,14 @@ fn main() -> anyhow::Result<()> {
             Ok(())
         }
         Command::Sources { packages, out } => {
-            use wanderdelve_render::characters::{cast::Kit, source};
+            use wanderdelve_render::characters::cast::Kit;
             let set = wanderdelve_source::PackageSet::open(&packages)?;
             let kit = Kit::read(&set)?;
-            let written = source::write_all(&kit.bodies, kit.baked.as_ref(), &out)?;
+            let written = wanderdelve_render::characters::creature_source::write_all(
+                &kit.bodies,
+                kit.baked.as_ref(),
+                &out,
+            )?;
             println!("{} models in {}", written, out.display());
             Ok(())
         }

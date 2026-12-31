@@ -8,7 +8,7 @@ use glam::Vec3;
 
 use super::super::super::body::{BodyMesh, Bone};
 use super::super::super::paint::Painter;
-use super::super::{Build, Skin, one, two};
+use super::super::super::toon::{Build, Skin, one, two};
 use super::{Coat, area, finish, v};
 
 /// What a slime is shaped like.

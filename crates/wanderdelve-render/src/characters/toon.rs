@@ -14,7 +14,6 @@ use super::math::{hash_at, hex};
 use super::mesh::{Paint, Wear, dent, worn};
 use super::rules::{eye_style_of, head_size, slide};
 
-pub mod beast;
 pub mod cult;
 mod extras;
 pub mod goblin;
@@ -366,13 +365,13 @@ pub fn skeleton_of(s: &Shape) -> Vec<Bone> {
 }
 
 /// A corner's bones and how much each carries.
-pub(super) type Skin = ([u16; 4], [f32; 4]);
+pub type Skin = ([u16; 4], [f32; 4]);
 
-fn one(b: u16) -> Skin {
+pub fn one(b: u16) -> Skin {
     ([b, 0, 0, 0], [1.0, 0.0, 0.0, 0.0])
 }
 
-fn two(a: u16, b: u16, wa: f32) -> Skin {
+pub fn two(a: u16, b: u16, wa: f32) -> Skin {
     ([a, b, 0, 0], [wa, 1.0 - wa, 0.0, 0.0])
 }
 
@@ -386,52 +385,52 @@ type SkinAt = Box<dyn Fn(f32, Vec3) -> Skin>;
 /// A mesh being built: each triangle's corners, its color, part and whether it's mail, and each
 /// corner's bones.
 #[derive(Default)]
-struct Build {
-    corners: Vec<Vec3>,
-    colors: Vec<[f32; 3]>,
-    skins: Vec<Skin>,
-    parts: Vec<u16>,
-    mails: Vec<bool>,
+pub struct Build {
+    pub corners: Vec<Vec3>,
+    pub colors: Vec<[f32; 3]>,
+    pub skins: Vec<Skin>,
+    pub parts: Vec<u16>,
+    pub mails: Vec<bool>,
     /// Each corner's region, as its place in REGIONS.
-    regions: Vec<u8>,
+    pub regions: Vec<u8>,
     /// The region the next faces belong to.
-    region: u8,
+    pub region: u8,
     /// The part the next faces belong to.
-    part: u16,
+    pub part: u16,
     /// Whether the next faces are mail.
-    mail: bool,
+    pub mail: bool,
     /// A push for the next tube's rings.
-    push: Option<Push>,
+    pub push: Option<Push>,
     /// Where the next tube is mail.
-    mail_at: Option<MailAt>,
+    pub mail_at: Option<MailAt>,
     /// The bones each of the next tube's corners follows, in place of its ring's.
-    skin_at: Option<SkinAt>,
+    pub skin_at: Option<SkinAt>,
     /// How each part is worn, by its place in PARTS; a part not listed is fine.
-    styles: Vec<Style>,
+    pub styles: Vec<Style>,
     /// The skin's color, left as it is whatever the part's wear.
-    bare: [f32; 3],
+    pub bare: [f32; 3],
     /// Whether the next faces are left unworn, as a savage piece's bone spikes are.
-    plain: bool,
+    pub plain: bool,
     /// Whether each corner shines by itself.
-    glows: Vec<bool>,
+    pub glows: Vec<bool>,
     /// Whether the next faces shine by themselves, as a monster's eyes do.
-    glowing: bool,
+    pub glowing: bool,
     /// Whether wear is noted for each corner, to be put on as the body is read, rather than put
     /// on here: so a body has the same corners at every slider setting.
-    steady: bool,
+    pub steady: bool,
     /// Each corner's wear, one more than its place in `wear_list`, 0 for none, when steady.
-    wears: Vec<u16>,
-    wear_list: Vec<Wear>,
+    pub wears: Vec<u16>,
+    pub wear_list: Vec<Wear>,
     /// Each corner's flow (`BodyMesh::flows`), kept only once a flowing face is made.
-    flows: Vec<[f32; 6]>,
+    pub flows: Vec<[f32; 6]>,
     /// The parts it has besides PARTS, such as each trapping's own, in the order they came.
-    own_parts: Vec<String>,
+    pub own_parts: Vec<String>,
 }
 
 /// How a piece of armor is worn: fine, tattered (faded, patched, holed, its hems torn) or savage
 /// (dented, grimy and spiked with bone).
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
-enum Style {
+pub enum Style {
     #[default]
     Fine,
     Tattered,
@@ -463,7 +462,7 @@ impl Style {
 
 impl Build {
     /// How the next faces are worn. A part of its own is worn as the body is.
-    fn style(&self) -> Style {
+    pub fn style(&self) -> Style {
         if self.plain {
             return Style::Fine;
         }
@@ -477,7 +476,7 @@ impl Build {
 
     /// The part named `name`, one of its own besides PARTS: what a trapping puts on is a part of
     /// its own, so a model shows it as an option without changing the parts under it.
-    fn own(&mut self, name: &str) -> u16 {
+    pub fn own(&mut self, name: &str) -> u16 {
         let at = match self.own_parts.iter().position(|n| n == name) {
             Some(i) => i,
             None => {
@@ -488,7 +487,7 @@ impl Build {
         (PARTS.len() + at) as u16
     }
 
-    fn tri(&mut self, p: [Vec3; 3], c: [f32; 3], b: [Skin; 3]) {
+    pub fn tri(&mut self, p: [Vec3; 3], c: [f32; 3], b: [Skin; 3]) {
         let (mut p, mut c) = (p, c);
         // Wear as a body read from a file has it put on: holes, faded and grimy faces, and dents,
         // each picked by where the face is.
@@ -533,7 +532,7 @@ impl Build {
     }
 
     /// A face of a flowing surface, glowing, each corner's flow given.
-    fn flow_tri(&mut self, p: [Vec3; 3], b: [Skin; 3], flows: [[f32; 6]; 3]) {
+    pub fn flow_tri(&mut self, p: [Vec3; 3], b: [Skin; 3], flows: [[f32; 6]; 3]) {
         if self.flows.is_empty() {
             self.flows = vec![[0.0; 6]; self.corners.len()];
         }
@@ -551,7 +550,7 @@ impl Build {
     }
 
     /// A bone spike from `base` out along `dir`, `len` long and `r` round at its root.
-    fn spike(&mut self, base: Vec3, dir: Vec3, len: f32, r: f32, bone: u16) {
+    pub fn spike(&mut self, base: Vec3, dir: Vec3, len: f32, r: f32, bone: u16) {
         let dir = dir.normalize();
         let side = if dir.y.abs() < 0.9 { Vec3::Y } else { Vec3::X };
         self.plain = true;
@@ -573,7 +572,7 @@ impl Build {
     }
 
     /// A face wound the other way round.
-    fn flipped(&mut self, p: [Vec3; 3], c: [f32; 3], b: [Skin; 3]) {
+    pub fn flipped(&mut self, p: [Vec3; 3], c: [f32; 3], b: [Skin; 3]) {
         self.tri([p[0], p[2], p[1]], c, [b[0], b[2], b[1]]);
     }
 
@@ -581,7 +580,7 @@ impl Build {
     /// radius at each by `radius` (a half-width along `side` and a half-depth across it), each
     /// ring following `bones(f)`.
     #[allow(clippy::too_many_arguments)]
-    fn tube(
+    pub fn tube(
         &mut self,
         a: Vec3,
         b: Vec3,
@@ -662,7 +661,14 @@ impl Build {
     /// A cord through `points`, `sides` round and `r(f)` thick at `f` of the way along, its rings
     /// shared where it bends, so it costs a ring a point; capped at its ends unless it closes on
     /// itself, its last point its first.
-    fn cord(&mut self, points: &[Vec3], sides: usize, r: impl Fn(f32) -> f32, color: [f32; 3], bone: u16) {
+    pub fn cord(
+        &mut self,
+        points: &[Vec3],
+        sides: usize,
+        r: impl Fn(f32) -> f32,
+        color: [f32; 3],
+        bone: u16,
+    ) {
         let n = points.len();
         if n < 2 {
             return;
@@ -725,7 +731,7 @@ impl Build {
     /// The span `from` to `to` of the tube `tube` would build from `a` to `b`, the same rings in the
     /// same places, as its own tube: so a tube can be split between regions at one of its rings.
     #[allow(clippy::too_many_arguments)]
-    fn tube_span(
+    pub fn tube_span(
         &mut self,
         a: Vec3,
         b: Vec3,
@@ -769,7 +775,7 @@ impl Build {
     /// An egg round `c`, with half-sizes `r` along `x`, `up` and `x × up`, narrower toward the
     /// bottom by `taper`, all on `bone`.
     #[allow(clippy::too_many_arguments)]
-    fn egg(
+    pub fn egg(
         &mut self,
         c: Vec3,
         r: Vec3,
@@ -800,7 +806,7 @@ impl Build {
     }
 
     /// An egg in the world's own directions, up and to the left.
-    fn ball(&mut self, c: Vec3, r: Vec3, taper: f32, color: [f32; 3], bone: u16, sides: usize) {
+    pub fn ball(&mut self, c: Vec3, r: Vec3, taper: f32, color: [f32; 3], bone: u16, sides: usize) {
         self.egg(c, r, Vec3::X, Vec3::Y, taper, color, bone, sides);
     }
 }

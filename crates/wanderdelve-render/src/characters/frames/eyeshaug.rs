@@ -66,14 +66,14 @@ fn joints() -> Vec<Joint> {
 pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let canonical = mirrored(&joints(), 1.0);
     let r = R * (0.85 + 0.3 * look.build);
-    let shape = crate::characters::toon::beast::eyeshaug::EyeshaugShape {
+    let shape = crate::characters::frames::beast::eyeshaug::EyeshaugShape {
         hover: HOVER as f32,
         r: r as f32,
         stalks: (0..STALKS).map(|i| stalk_angle(i) as f32).collect(),
         s: look.height / (HOVER + r),
     };
     let painter = Painter::for_frame(look, bodies, AREA_GROUPS, 1.0);
-    Some(crate::characters::toon::beast::eyeshaug::mesh(
+    Some(crate::characters::frames::beast::eyeshaug::mesh(
         &shape, &painter, &canonical,
     ))
 }

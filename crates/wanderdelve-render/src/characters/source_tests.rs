@@ -1,8 +1,9 @@
 use serde_json::Value;
 
-use super::export::export;
+use super::beast_export::export;
+use super::creature_source::{source, true_size, write};
 use super::figures::CREASE_DEGREES;
-use super::source::{METERS, grow, source, true_size, write};
+use super::source::{METERS, grow};
 use crate::testing::creature_bodies;
 
 /// A source file read back: the glTF crate's document, its JSON as written (the crate leaves out
@@ -345,7 +346,7 @@ fn each_creature_stands_at_its_true_size() {
 #[test]
 fn a_creature_on_a_persons_skeleton_is_written_as_the_game_builds_it() {
     let bodies = creature_bodies();
-    let s = super::source::humanoid_source("zombie", &bodies, None);
+    let s = super::creature_source::humanoid_source("zombie", &bodies, None);
     let doc = gltf::Gltf::from_slice(&s.glb).unwrap();
     assert!(doc.meshes().count() > 0);
     assert_eq!(s.meta["family"], "humanoid");

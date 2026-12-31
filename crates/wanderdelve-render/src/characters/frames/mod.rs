@@ -9,6 +9,7 @@
 //! z, positive turns +x toward +y.
 
 pub mod bat;
+pub mod beast;
 pub mod bird;
 pub mod crawler;
 pub mod dragon;

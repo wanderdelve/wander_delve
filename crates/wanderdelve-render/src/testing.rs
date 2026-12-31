@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use serde_json::json;
 
 use crate::characters::assemble::put_together as person;
-use crate::characters::export::export;
+use crate::characters::beast_export::export;
 use crate::characters::frames;
 use crate::characters::gltf::{read, write};
 use crate::characters::{Bodies, BodyDef, BodyMesh, Look};

@@ -10,7 +10,7 @@ use glam::Vec3;
 use super::super::super::body::{BodyMesh, Bone};
 use super::super::super::frames::shaug::{ARMS, FACES, HEADS, Kind, NECK, RIBS, TONGUE, WHEEL_R};
 use super::super::super::paint::Painter;
-use super::super::{Build, one, two};
+use super::super::super::toon::{Build, one, two};
 use super::eyeshaug::eyeball;
 use super::{Coat, area, finish, v};
 

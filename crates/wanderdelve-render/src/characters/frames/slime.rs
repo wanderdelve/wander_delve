@@ -88,12 +88,12 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
         return Some(scaled(out, &canonical, s, true));
     }
     let style = sp.text("style").unwrap_or("slime");
-    let shape = crate::characters::toon::beast::slime::SlimeShape {
+    let shape = crate::characters::frames::beast::slime::SlimeShape {
         style: style.to_string(),
         wide: wide as f32,
-        s: s / crate::characters::toon::beast::slime::tall(style),
+        s: s / crate::characters::frames::beast::slime::tall(style),
     };
-    Some(split_foot(crate::characters::toon::beast::slime::mesh(
+    Some(split_foot(crate::characters::frames::beast::slime::mesh(
         &shape, &painter, &canonical,
     )))
 }

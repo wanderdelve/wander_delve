@@ -3,8 +3,9 @@ use std::sync::OnceLock;
 use serde_json::{Value, json};
 
 use super::assemble::put_together as person;
+use super::beast_export::export;
 use super::body::{BodyMesh, body_mesh};
-use super::export::{choices, export};
+use super::export::choices;
 use super::gltf::{Model, read, write};
 use super::look::Look;
 use super::recipe_tests::sample_bodies;

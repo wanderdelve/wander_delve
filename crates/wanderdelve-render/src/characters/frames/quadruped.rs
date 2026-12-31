@@ -166,7 +166,7 @@ fn species_of(look: &Look, bodies: &Bodies) -> Option<Species> {
     // The new bodies' animals stand on shorter legs, but a lizard's sprawl and keep their length.
     if toon_built(&sp) && !sp.is("lizard") {
         sp.full_h = sp.h;
-        sp.h *= crate::characters::toon::beast::leg_factor(look);
+        sp.h *= crate::characters::frames::beast::leg_factor(look);
         // Small hoofed animals carry their heads lower, on shorter necks.
         if matches!(look.body.as_str(), "deer" | "goat" | "sheep") {
             sp.neck[0] *= 0.75;
@@ -532,7 +532,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
                 .map(|_| "ivoryCurved"),
         )
         .collect();
-        let shape = crate::characters::toon::beast::BeastShape {
+        let shape = crate::characters::frames::beast::BeastShape {
             family: sp.family.clone(),
             body: look.body.strip_prefix("core:").unwrap_or(&look.body).to_string(),
             k0: (sp.full_h / 2.05) as f32,
@@ -560,7 +560,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
         let painter = Painter::for_frame(look, bodies, AREA_GROUPS, tall_of(&sp));
         // Fire, molten rock, fungus and the like mark every face but the eyes.
         let wear = flesh_wear_of(&look.flesh, look.height / 6.0 / s);
-        let whole = crate::characters::toon::beast::mesh(&shape, &painter, &canonical, s, wear);
+        let whole = crate::characters::frames::beast::mesh(&shape, &painter, &canonical, s, wear);
         if sp.has("heads") {
             return Some(hydra_heads(&sp, whole));
         }

@@ -13,7 +13,7 @@ use super::super::body::{BodyMesh, Bone};
 use super::super::look::Look;
 use super::super::mesh::{Paint, Wear};
 use super::super::paint::{Painter, ShaderMark, lifted};
-use super::{Build, one, two};
+use super::super::toon::{Build, one, two};
 
 /// What the frame knows of a species, in its own feet (back height `h`).
 pub struct BeastShape {

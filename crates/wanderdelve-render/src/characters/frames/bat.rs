@@ -53,14 +53,14 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let canonical = mirrored(&joints(), 1.0);
     let build = 0.8 + 0.4 * look.build;
     let big = 0.8 + 0.4 * look.head;
-    let shape = crate::characters::toon::beast::bat::BatShape {
+    let shape = crate::characters::frames::beast::bat::BatShape {
         fingers: FINGERS.map(|f| glam::Vec3::new(f[0] as f32, f[1] as f32, f[2] as f32)),
         build: build as f32,
         big: big as f32,
         s,
     };
     let painter = Painter::for_frame(look, bodies, AREA_GROUPS, look.height / s);
-    Some(crate::characters::toon::beast::bat::mesh(
+    Some(crate::characters::frames::beast::bat::mesh(
         &shape, &painter, &canonical,
     ))
 }

@@ -96,7 +96,7 @@ fn vein(k: &mut Kit, points: &[Vec3], r: f32, bone: u16, seed: u32) {
         )
     };
     k.b.part = super::area("body");
-    let skin = super::super::one(bone);
+    let skin = super::super::super::toon::one(bone);
     for i in 0..points.len() - 1 {
         for j in 0..SIDES {
             let (a, fa) = corner(i, j);
@@ -143,7 +143,7 @@ fn tongue(
         )
     };
     k.b.part = super::area(part);
-    let skin = super::super::one(bone);
+    let skin = super::super::super::toon::one(bone);
     for i in 0..RINGS - 1 {
         for j in 0..SIDES {
             let (a, fa) = corner(i, j);
@@ -304,7 +304,7 @@ fn spout(k: &mut Kit, thick: f32, glow: bool) {
                 (r, r * 0.92)
             },
             |_| [0.5; 3],
-            move |_| super::super::one(b),
+            move |_| super::super::super::toon::one(b),
             false,
         );
         // A spiral band of spray round it.
@@ -590,7 +590,7 @@ fn spider(k: &mut Kit, thick: f32) {
                 (w, w)
             },
             |_| [0.5; 3],
-            move |_| super::super::one(bb),
+            move |_| super::super::super::toon::one(bb),
             true,
         );
     }
@@ -624,7 +624,7 @@ fn spider(k: &mut Kit, thick: f32) {
                 &[0.0, 1.0],
                 |_| (0.09, 0.09),
                 |_| [0.5; 3],
-                move |_| super::super::one(ba),
+                move |_| super::super::super::toon::one(ba),
                 false,
             );
             k.ball(pm, Vec3::splat(0.12), bm, "body", 6);
@@ -644,7 +644,7 @@ fn spider(k: &mut Kit, thick: f32) {
                     (w, w)
                 },
                 |_| [0.5; 3],
-                move |_| super::super::one(bm),
+                move |_| super::super::super::toon::one(bm),
                 true,
             );
         }
@@ -1276,7 +1276,7 @@ fn wave(k: &mut Kit, thick: f32) {
                 (r * e, r * e)
             },
             |_| [0.5; 3],
-            move |_| super::super::one(b),
+            move |_| super::super::super::toon::one(b),
             true,
         );
     }

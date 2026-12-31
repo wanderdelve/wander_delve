@@ -2,8 +2,9 @@ use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 
+use super::beast_export::export;
 use super::body::body_mesh;
-use super::export::{Choice, choices, export, export_person};
+use super::export::{Choice, choices, export_person};
 use super::gltf::{Model, read, write};
 use super::look::Look;
 use super::recipe_tests::sample_bodies;
@@ -229,7 +230,7 @@ fn every_model_is_written_into_its_folder() {
     )
     .unwrap();
     let assets = package.join("assets");
-    let written = super::export::write_all(&bodies, None, &[], &assets).unwrap();
+    let written = super::beast_export::write_all(&bodies, None, &[], &assets).unwrap();
     let name = |p: &std::path::PathBuf| p.strip_prefix(&assets).unwrap().display().to_string();
     let names: Vec<String> = written.iter().map(name).collect();
     // The goblin is a look of the person; the wolf is a creature of its own.
@@ -825,7 +826,7 @@ fn a_model_carries_its_bodys_look_as_a_preset_and_its_source_file_does_in_meters
     tweaked.look.insert("build".into(), json!(0.9));
     assert_eq!(tweaked.over(preset).look["build"], json!(0.9));
     // Through its source files and back, as it was.
-    let s = super::source::source("wolf", &bodies);
+    let s = super::creature_source::source("wolf", &bodies);
     let made = super::import::import(&s.glb, &s.meta).unwrap();
     assert_eq!(made.extras["presets"], model.extras["presets"]);
     let tall = json!({"x": {"look": {"height": [5.0, 6.0], "bodyType": "female"}}});

@@ -1,12 +1,13 @@
 use serde_json::{Value, json};
 
 use super::assemble::put_together;
+use super::beast_export::export;
 use super::body::BodyMesh;
-use super::export::export;
+use super::creature_source::{source, true_size};
 use super::gltf::{Model, read, write};
 use super::import::{import, write_all};
 use super::look::Look;
-use super::source::{self, grow, source, true_size};
+use super::source::grow;
 use crate::testing::creature_bodies;
 
 /// The creatures read back: ones of many kinds, with marks of their own, a laid-out spine and
@@ -211,7 +212,7 @@ fn every_model_a_source_folder_lists_is_written_as_a_package_model() {
     let bodies = creature_bodies();
     let dir = tempfile::tempdir().unwrap();
     let (from, out) = (dir.path().join("source"), dir.path().join("assets"));
-    source::write(&bodies, None, &["wolf", "owl", "humanoid", "zombie"], &from).unwrap();
+    super::creature_source::write(&bodies, None, &["wolf", "owl", "humanoid", "zombie"], &from).unwrap();
     let manifest: Value =
         serde_json::from_str(&std::fs::read_to_string(from.join("manifest.json")).unwrap()).unwrap();
     let listed: Vec<&str> = manifest["models"]

@@ -200,7 +200,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
             [g(hip), g(knee), g(ankle), g(foot)]
         })
         .collect();
-    let shape = crate::characters::toon::beast::crawler::CrawlerShape {
+    let shape = crate::characters::frames::beast::crawler::CrawlerShape {
         kind: sp.kind.clone(),
         y: sp.y as f32,
         legs,
@@ -213,7 +213,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
         palps: sp.palps,
     };
     let painter = Painter::for_frame(look, bodies, AREA_GROUPS, 1.0);
-    Some(crate::characters::toon::beast::crawler::mesh(
+    Some(crate::characters::frames::beast::crawler::mesh(
         &shape, &painter, &canonical,
     ))
 }

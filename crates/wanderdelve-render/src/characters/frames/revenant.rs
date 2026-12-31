@@ -166,7 +166,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let canonical = mirrored(&joints(kind), 1.0);
     let s = look.height / kind.top();
     let painter = Painter::for_frame(look, bodies, AREA_GROUPS, 1.0);
-    Some(crate::characters::toon::beast::revenant::mesh(
+    Some(crate::characters::frames::beast::revenant::mesh(
         kind,
         look.build as f32,
         s,

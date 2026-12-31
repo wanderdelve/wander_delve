@@ -131,7 +131,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
         }
     }
     let n = |k: &str| sp.n(k, 0.0) as f32;
-    let shape = crate::characters::toon::beast::bird::BirdShape {
+    let shape = crate::characters::frames::beast::bird::BirdShape {
         tilt: n("tilt"),
         body: n("body"),
         fat: n("fat") * (0.85 + 0.3 * look.build as f32),
@@ -145,7 +145,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
         flags,
     };
     let painter = Painter::for_frame(look, bodies, AREA_GROUPS, look.height / s);
-    Some(crate::characters::toon::beast::bird::mesh(
+    Some(crate::characters::frames::beast::bird::mesh(
         &shape, &painter, &canonical, s,
     ))
 }

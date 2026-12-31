@@ -5,8 +5,10 @@
 //! frame (`frames`) instead.
 
 pub mod armor;
+pub mod beast_export;
 pub mod body;
 pub mod cast;
+pub mod creature_source;
 pub mod export;
 pub mod extras;
 pub mod figures;

@@ -36,10 +36,8 @@ use serde_json::{Map, Value, json};
 
 use glam::{DMat4, DVec3};
 
-use super::bodies::Bodies;
-use super::body::{BodyMesh, Bone, body_mesh};
+use super::body::{BodyMesh, Bone};
 use super::clips::{Baked, Clip, Rig};
-use super::frames;
 use super::gltf::{Model, Part, Sampled};
 use super::look::{self, Look};
 use super::mesh::{Paint, Wear};
@@ -143,16 +141,6 @@ fn patched(base: &Value, patch: &Value) -> Value {
         out[k] = v.clone();
     }
     out
-}
-
-/// The mesh of a raw look, built steady.
-fn build(raw: &Value, bodies: &Bodies) -> BodyMesh {
-    let mut look = Look::from_value(raw);
-    look.steady = true;
-    match frames::frame_of_look(&look, bodies) {
-        Some(_) => frames::mesh(&look, bodies).expect("a frame builds"),
-        None => body_mesh(&look, bodies),
-    }
 }
 
 /// One part of a mesh, its corners gathered in order.
@@ -614,69 +602,6 @@ pub fn sample(rig: &Rig, clip: &Clip, bones: &[Bone]) -> Sampled {
     }
 }
 
-/// The clips of a raw look's mesh: a creature frame's own, or every baked and hand-posed clip
-/// made for a person's rig.
-fn clips_of(raw: &Value, mesh: &BodyMesh, bodies: &Bodies, baked: Option<&Baked>) -> (Rig, Vec<Clip>) {
-    let look = Look::from_value(raw);
-    if frames::frame_of_look(&look, bodies).is_some() {
-        let rig = frames::rig_of(mesh);
-        let clips = frames::clip_names(&look, bodies)
-            .iter()
-            .filter_map(|n| frames::clip(&look, bodies, &rig, n))
-            .collect();
-        return (rig, clips);
-    }
-    let rig = Rig::new(&mesh.bones, &look);
-    let mut names: Vec<String> = super::posed::POSED.iter().map(|n| n.to_string()).collect();
-    names.extend(baked.into_iter().flat_map(|b| b.clips.keys().cloned()));
-    names.sort();
-    names.dedup();
-    let clips = match baked {
-        Some(b) => names.iter().filter_map(|n| rig.clip(b, n)).collect(),
-        None => Vec::new(),
-    };
-    (rig, clips)
-}
-
-/// Body `body` as a model, with variants for `choices` and the clips `baked` holds or its frame
-/// poses.
-pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Baked>) -> Model {
-    let plain_raw = json!({"body": body, "hair": "bald"});
-    let made = |raw: &Value, _: bool| build(raw, bodies);
-    let clips = |mesh: &BodyMesh| clips_of(&plain_raw, mesh, bodies, baked);
-    let mut model = export_with(
-        body,
-        &plain_raw,
-        &made,
-        choices,
-        &clips,
-        How {
-            sliders: &SLIDERS,
-            shader_marks: frames::rebuilt(body, bodies),
-            by_paint: false,
-            dressed_dead: false,
-            covering: None,
-            cuts: None,
-            carries: None,
-            together: &[],
-        },
-    );
-    // Its look is a preset of its model's.
-    if let Some(p) = super::source::preset(body, bodies) {
-        model.extras["presets"] = json!({body: p});
-    }
-    // A creature on a frame names the clip it plays for each role.
-    let look = Look::from_value(&plain_raw);
-    if frames::frame_of_look(&look, bodies).is_some() {
-        let roles: Map<String, Value> = frames::roles(&look, bodies)
-            .into_iter()
-            .filter_map(|(role, clip)| Some((role.to_string(), json!(clip?))))
-            .collect();
-        model.extras["roles"] = Value::Object(roles);
-    }
-    model
-}
-
 /// A creature on a person's skeleton as a model, `mesh` as its look `look` builds it, with no
 /// sliders or variants, and the person clips `baked` holds, the rig held upright as the game holds
 /// it.
@@ -780,10 +705,10 @@ pub(super) fn export_person_on(
 }
 
 /// The bones a raw look cuts away.
-type Cuts = dyn Fn(&Value) -> Vec<String>;
+pub type Cuts = dyn Fn(&Value) -> Vec<String>;
 
 /// What a raw look carries in a hand, as a model keeps it (`Carry`), if anything.
-type Carries = dyn Fn(&Value) -> Option<Value>;
+pub type Carries = dyn Fn(&Value) -> Option<Value>;
 
 /// What an option put on: the options it's made of, by key and value, the parts it took away and
 /// those it put in their place.
@@ -797,32 +722,32 @@ type PutOn = (
 );
 
 /// How a kind of body is written as a model.
-struct How<'a> {
+pub struct How<'a> {
     /// Its sliders, each a target at either end.
-    sliders: &'a [&'a str],
+    pub sliders: &'a [&'a str],
     /// Whether its paints' marks are the shader's.
-    shader_marks: bool,
+    pub shader_marks: bool,
     /// Whether an option changes a part only where it paints it otherwise, not where it's
     /// merely shown in another color.
-    by_paint: bool,
+    pub by_paint: bool,
     /// Whether its dead keep their clothes, torn by the clothes' own wear, their flesh wearing
     /// nothing over every face, as a person's builder dresses them.
-    dressed_dead: bool,
+    pub dressed_dead: bool,
     /// The options of one key that can cover others' parts, and the keys of those they can
     /// cover: a helm, over hair and a crown.
-    covering: Option<(&'a str, &'a [&'a str])>,
+    pub covering: Option<(&'a str, &'a [&'a str])>,
     /// The bones a raw look takes away, each with all below it, such as a limb given up.
-    cuts: Option<&'a Cuts>,
+    pub cuts: Option<&'a Cuts>,
     /// What a raw look carries in a hand, such as a headless body's head.
-    carries: Option<&'a Carries>,
+    pub carries: Option<&'a Carries>,
     /// Options worn together, by key and value, each set as some look wears them.
-    together: &'a [Vec<(String, String)>],
+    pub together: &'a [Vec<(String, String)>],
 }
 
 /// A model of the look `plain_raw`, as `build` makes it (with its paints by area where asked),
 /// with variants for `choices`, targets for `how`'s sliders, and the clips `clips` makes for its
 /// plain mesh.
-fn export_with(
+pub fn export_with(
     body: &str,
     plain_raw: &Value,
     build: &dyn Fn(&Value, bool) -> BodyMesh,
@@ -1240,55 +1165,4 @@ pub fn export_weapon(kind: &str, style: &str) -> Option<Model> {
             "places": places,
         }),
     })
-}
-
-/// Writes every model into folder `out`, a package's `assets` folder, giving back the model
-/// files written. Each is a `.glb` with a `.json` beside it naming it, as package assets are:
-/// - `models/humanoid`, the person every body on the humanoid skeleton is a look of, with
-///   variants for `choices`;
-/// - `models/<body>` for each other body, a creature on a frame of its own;
-/// - `weapons/<kind>-<style>` for each weapon and off-hand item in each style.
-pub fn write_all(
-    bodies: &Bodies,
-    baked: Option<&Baked>,
-    choices: &[Choice],
-    out: &std::path::Path,
-) -> anyhow::Result<Vec<std::path::PathBuf>> {
-    use anyhow::Context;
-    for kind in ["models", "weapons"] {
-        std::fs::create_dir_all(out.join(kind))?;
-    }
-    let mut written = Vec::new();
-    let mut put = |kind: &str, id: &str, name: &str, model: &Model| -> anyhow::Result<()> {
-        let path = out.join(kind).join(format!("{id}.glb"));
-        std::fs::write(&path, super::gltf::write(model))
-            .with_context(|| format!("writing {}", path.display()))?;
-        let meta = serde_json::to_string_pretty(&json!({"name": name, "file": format!("{id}.glb")}))?;
-        std::fs::write(out.join(kind).join(format!("{id}.json")), meta + "\n")?;
-        written.push(path);
-        Ok(())
-    };
-    put(
-        "models",
-        "humanoid",
-        "Person",
-        &export("humanoid", bodies, choices, baked),
-    )?;
-    for (name, body) in bodies.iter() {
-        if body.skeleton != "humanoid" {
-            put("models", name, name, &export(name, bodies, &[], baked))?;
-        }
-    }
-    let mut kinds: Vec<&str> = look::WEAPONS.iter().chain(&look::OFFHANDS).copied().collect();
-    kinds.sort();
-    kinds.dedup();
-    for kind in kinds {
-        for style in look::WEAPON_STYLES {
-            if let Some(model) = export_weapon(kind, style) {
-                let id = format!("{kind}-{style}");
-                put("weapons", &id, &format!("{style} {kind}"), &model)?;
-            }
-        }
-    }
-    Ok(written)
 }

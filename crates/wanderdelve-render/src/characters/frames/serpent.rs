@@ -103,7 +103,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let canonical = mirrored(&joints(&sp), 1.0);
     let build = 0.8 + 0.4 * look.build;
     let big = sp.n("head", f64::NAN) * (0.8 + 0.4 * look.head);
-    let shape = crate::characters::toon::beast::serpent::SerpentShape {
+    let shape = crate::characters::frames::beast::serpent::SerpentShape {
         r: r as f32,
         build: build as f32,
         big: big as f32,
@@ -118,7 +118,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
         s,
     };
     let painter = Painter::for_frame(look, bodies, AREA_GROUPS, look.height / s);
-    Some(crate::characters::toon::beast::serpent::mesh(
+    Some(crate::characters::frames::beast::serpent::mesh(
         &shape, &painter, &canonical,
     ))
 }

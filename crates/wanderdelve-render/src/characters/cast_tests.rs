@@ -63,7 +63,7 @@ fn kit() -> (tempfile::TempDir, Kit) {
         serde_json::from_slice(&std::fs::read(testdata.join("creatures/slime.body.json")).unwrap()).unwrap();
     let mut bodies = super::bodies::Bodies::new();
     bodies.insert("slime", super::bodies::BodyDef::from_value(&slime));
-    let model = super::export::export("slime", &bodies, &[], None);
+    let model = super::beast_export::export("slime", &bodies, &[], None);
     std::fs::write(models.join("slime.glb"), super::gltf::write(&model)).unwrap();
     std::fs::write(
         models.join("slime.json"),
@@ -200,7 +200,7 @@ fn a_person_has_their_own_body_whatever_model_the_kit_has() {
     let person = json!({"hair": "bald", "weapon": "sword", "build": 0.8});
     let units = [unit(1, &person, Stance::default())];
     let built = Cast::default().frame(&kit, &units, 0.1);
-    let model = super::export::export("humanoid", &kit.bodies, &[], None);
+    let model = super::beast_export::export("humanoid", &kit.bodies, &[], None);
     kit.models.insert(
         "humanoid".into(),
         super::gltf::read(&super::gltf::write(&model)).unwrap(),
@@ -257,7 +257,7 @@ fn a_creature_plays_the_clips_its_model_names_for_its_roles() {
     let (_dir, mut kit) = kit();
     let slime = json!({"body": "slime"});
     let units = [unit(-9, &slime, Stance::default())];
-    let mut model = super::export::export("slime", &kit.bodies, &[], None);
+    let mut model = super::beast_export::export("slime", &kit.bodies, &[], None);
     let idle = model.extras["roles"]["idle"].as_str().unwrap().to_string();
     let other = model
         .clips
@@ -559,8 +559,10 @@ fn a_body_naming_a_preset_is_its_models_preset_with_its_own_look_over_it() {
     let bodies = crate::testing::creature_bodies();
     let wolf = bodies.get("wolf").unwrap().clone();
     let mut kit = Kit::default();
-    kit.models
-        .insert("wolf".into(), super::export::export("wolf", &bodies, &[], None));
+    kit.models.insert(
+        "wolf".into(),
+        super::beast_export::export("wolf", &bodies, &[], None),
+    );
     let body = |v: Value| super::bodies::BodyDef::from_value(&v);
     // A World's grey wolf: the stock wolf's preset, a little bigger built.
     kit.bodies.insert(
