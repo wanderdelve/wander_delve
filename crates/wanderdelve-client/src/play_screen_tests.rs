@@ -18,6 +18,8 @@ pub struct FakeWorlds {
     pub last: Mutex<BTreeMap<String, i64>>,
     pub characters: Vec<(String, CharacterEntry)>,
     pub details: WorldDetails,
+    /// While it's set, no world's details read, as when its packages need upgrading.
+    pub unreadable: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl Worlds for FakeWorlds {
@@ -30,6 +32,9 @@ impl Worlds for FakeWorlds {
     }
 
     fn details(&self, _id: &str) -> Result<WorldDetails, String> {
+        if self.unreadable.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err("it needs packages that aren't here".into());
+        }
         Ok(self.details.clone())
     }
 
@@ -215,4 +220,29 @@ fn a_world_that_cant_be_played_says_why() {
             .is_some()
     );
     assert!(harness.query_by_label("Enter").is_none());
+}
+
+#[test]
+fn a_world_upgraded_in_manage_is_read_again_on_coming_back() {
+    let mut ember = world("ember", "Emberwake");
+    ember.newer = Some(crate::worlds::Newer {
+        version: Some("0.2".into()),
+        game: PathBuf::from("/nowhere/ember"),
+    });
+    let worlds = FakeWorlds {
+        worlds: vec![ember],
+        ..knight_world()
+    };
+    let unreadable = worlds.unreadable.clone();
+    unreadable.store(true, std::sync::atomic::Ordering::SeqCst);
+    let mut harness = harness(worlds);
+    wait_for(&mut harness, "Emberwake");
+    harness.get_by_label("Emberwake").click();
+    testing::settle(&mut harness);
+    assert!(disabled(&harness, "New character"), "it didn't read");
+    // Manage upgrades it, and back in play it reads.
+    unreadable.store(false, std::sync::atomic::Ordering::SeqCst);
+    testing::click(&mut harness, "Manage…");
+    testing::click(&mut harness, "‹ Back");
+    testing::wait_for_enabled(&mut harness, "New character");
 }

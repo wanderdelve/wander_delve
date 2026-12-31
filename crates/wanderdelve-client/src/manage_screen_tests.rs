@@ -226,6 +226,9 @@ fn a_newer_world_shows_in_play_and_manage_offers_the_upgrade() {
     );
     let kept = data.path().join("games/mine/before-upgrade/game.toml");
     assert!(std::fs::read_to_string(kept).unwrap().contains("0.1"));
+    // Back in play, the upgraded world is read again, and a character can be made in it.
+    click(&mut harness, "‹ Back");
+    testing::wait_for_enabled(&mut harness, "New character");
 }
 
 #[test]

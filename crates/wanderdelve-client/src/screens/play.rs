@@ -67,7 +67,7 @@ impl Screen for PlayScreen {
         }
         if let Some(worlds) = self.looking.as_ref().and_then(Loading::take) {
             self.looking = None;
-            self.found(worlds);
+            self.found(ui.ctx(), shared, worlds);
         }
         if std::mem::take(&mut self.stale) {
             self.load_characters(shared);
@@ -110,17 +110,39 @@ impl PlayScreen {
         self.looking = Some(Loading::start(ctx, move || worlds.list()));
     }
 
-    /// Shows the worlds found, keeping the one picked if it's still there.
-    fn found(&mut self, worlds: Vec<WorldEntry>) {
-        let still_there = self
+    /// Shows the worlds found, keeping the one picked if it's still there, and reading it again,
+    /// since its packages may have changed, such as by an upgrade that let it be played.
+    fn found(&mut self, ctx: &egui::Context, shared: &Shared, worlds: Vec<WorldEntry>) {
+        let picked = self
             .picked
             .as_ref()
-            .is_some_and(|id| worlds.iter().any(|world| &world.id == id));
-        if !still_there {
-            self.picked = None;
-        }
+            .and_then(|id| worlds.iter().find(|world| &world.id == id))
+            .cloned();
         self.covers.clear();
         self.worlds = Some(worlds);
+        match picked {
+            // What was read shows till it's read again, unless it can't be played now.
+            Some(world) => {
+                let kept = self.details.take().filter(|_| world.problem.is_none());
+                self.read_details(ctx, shared, &world);
+                self.details = kept;
+            }
+            None => self.picked = None,
+        }
+    }
+
+    /// Starts reading `world`'s details, if it can be played; until they're read, there are none.
+    fn read_details(&mut self, ctx: &egui::Context, shared: &Shared, world: &WorldEntry) {
+        self.details = None;
+        self.reading = None;
+        if world.problem.is_none() {
+            let worlds = shared.worlds.clone();
+            let id = world.id.clone();
+            self.reading = Some(Loading::start(ctx, move || {
+                let details = worlds.details(&id);
+                (id, details)
+            }));
+        }
     }
 
     fn picked_world(&self) -> Option<&WorldEntry> {
@@ -132,17 +154,8 @@ impl PlayScreen {
         self.picked = Some(world.id.clone());
         self.name = shared.worlds.player_name(&world.id).unwrap_or_default();
         self.character = None;
-        self.details = None;
-        self.reading = None;
         self.load_characters(shared);
-        if world.problem.is_none() {
-            let worlds = shared.worlds.clone();
-            let id = world.id.clone();
-            self.reading = Some(Loading::start(ui.ctx(), move || {
-                let details = worlds.details(&id);
-                (id, details)
-            }));
-        }
+        self.read_details(ui.ctx(), shared, world);
     }
 
     /// Reads your characters from the world's save file.
