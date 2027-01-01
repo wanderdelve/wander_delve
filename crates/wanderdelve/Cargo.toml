@@ -1,6 +1,6 @@
 [package]
 name = "wanderdelve"
-version = "0.6.0"
+version = "0.7.0"
 description = "The game app: a window on the GPU showing the client's screens"
 edition.workspace = true
 rust-version.workspace = true
