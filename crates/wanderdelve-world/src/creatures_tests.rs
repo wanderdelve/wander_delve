@@ -424,3 +424,42 @@ fn another_packages_boss_names_its_own_kit_in_its_phases_as_the_world_sees_it() 
     );
     assert_eq!(fields["intermissions"][0]["enter"], "hydra-fen:fen/raiseDrowned");
 }
+
+#[test]
+fn a_placed_npc_of_another_packages_kind_is_found_among_the_worlds_own() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut mine = wanderdelve_source::Package::new(wanderdelve_source::Manifest::new("mine", "Mine"));
+    let kind = json!({"id": "captive", "name": "Captive"});
+    let kind = kind.as_object().unwrap().clone();
+    mine.records.insert("npcs", "captive", kind).unwrap();
+    mine.write(&dir.path().join("mine")).unwrap();
+    let mut manifest = wanderdelve_source::Manifest::new("town", "Town");
+    manifest.dependencies.push(wanderdelve_source::Dependency {
+        slug: "mine".into(),
+        version: Some("0.1".parse().unwrap()),
+        hash: None,
+    });
+    let mut town = wanderdelve_source::Package::new(manifest);
+    let settings = json!({"name": "Town"});
+    town.records
+        .insert("world", "settings", settings.as_object().unwrap().clone())
+        .unwrap();
+    let mayor = json!({"id": "townhall", "name": "Mayor"});
+    town.records
+        .insert("npcs", "townhall", mayor.as_object().unwrap().clone())
+        .unwrap();
+    let mut main = wanderdelve_source::Land::new("main").unwrap();
+    let spawns = [("p1", "townhall"), ("p2", "mine:captive")];
+    for (id, npc) in spawns {
+        let p = json!({"id": id, "npc": npc, "at": [0, 0, 0]});
+        main.records
+            .insert("spawns", id, p.as_object().unwrap().clone())
+            .unwrap();
+    }
+    town.lands.insert("main".into(), main);
+    town.write(&dir.path().join("town")).unwrap();
+    let set = Arc::new(wanderdelve_source::PackageSet::in_folder(dir.path()).unwrap());
+    let w = crate::World::read_package(set, "town").unwrap();
+    let placed: Vec<&str> = w.placed.iter().map(|p| p.npc.as_str()).collect();
+    assert_eq!(placed, ["townhall", "mine:captive"], "a placed NPC went missing");
+}

@@ -640,7 +640,8 @@ pub(crate) fn read_creatures(source: &Source) -> Vec<Creature> {
     out
 }
 
-/// The world's kinds of NPC, from npcs/<id>.json, its own then other packages', leaving out any it can't read.
+/// The world's kinds of NPC, from npcs/<id>.json, its own and other packages', in order of id,
+/// leaving out any it can't read.
 /// Each is friendly unless it says it's neutral: an NPC is never hostile.
 pub(crate) fn read_npcs(source: &Source) -> Vec<Creature> {
     let mut out = Vec::new();
@@ -666,6 +667,8 @@ pub(crate) fn read_npcs(source: &Source) -> Vec<Creature> {
         c.loot = None;
         out.push(c);
     }
+    // Kinds are found by id, so they're kept in its order, others' among the World's own.
+    out.sort_by(|a, b| a.id.cmp(&b.id));
     out
 }
 
