@@ -6187,6 +6187,7 @@ dependencies = [
  "tracing-subscriber",
  "wanderdelve-bots",
  "wanderdelve-combat",
+ "wanderdelve-draft",
  "wanderdelve-formats",
  "wanderdelve-game",
  "wanderdelve-ground",

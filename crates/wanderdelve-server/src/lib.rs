@@ -7,6 +7,7 @@ pub mod compact;
 pub mod connection;
 pub mod content;
 pub mod create;
+pub mod drafting;
 pub mod export;
 pub mod game;
 pub mod import;
