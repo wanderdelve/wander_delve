@@ -309,6 +309,12 @@ impl Piece {
         self.with("taper", json!(taper))
     }
 
+    /// A rounded box, its edges and corners rounded `radius` feet.
+    pub fn rounded(mut self, radius: f64) -> Piece {
+        self.kind = "roundedBox";
+        self.with("radius", json!(radius))
+    }
+
     /// Drawn as the ground or floor beneath wherever it's placed, in place of its paint.
     pub fn ground(self) -> Piece {
         self.with("ground", json!(true))

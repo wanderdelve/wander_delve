@@ -1690,17 +1690,22 @@ fn labourers_mats(s: &mut Steady, k: usize) -> Vec<Piece> {
     for (i, &z) in zs.iter().enumerate() {
         let yaw = s.next(-6., 6.);
         p.push(
-            cuboid([6., 0.15, 2.6], [0., 0.075, z], Paint::OldStraw)
+            cuboid([6., 0.35, 2.6], [0., 0.175, z], Paint::OldStraw)
+                .rounded(0.15)
                 .turned([yaw, 0., 0.])
                 .wearing(Material::Thatch, 1.),
         );
-        p.push(patch(s, 1.0, 0.8, [2.4, 0.16, z + 0.8], Paint::Straw));
+        p.push(patch(s, 1.0, 0.8, [2.4, 0.36, z + 0.8], Paint::Straw));
         p.push(zrod(0.6, 2.0, [-2.4, 0.42, z], Paint::Canvas).turned([yaw, 90., 0.]));
         if i == 0 {
             p.push(sphere([2.6, 0.7, 2.0], [0.8, 0.4, z + 0.1], Paint::Patch).turned([20., 0., 0.]));
             p.push(sphere([1.6, 0.55, 1.4], [-0.2, 0.32, z + 0.5], Paint::Patch).turned([-15., 0., 0.]));
         } else {
-            p.push(cuboid([1.8, 0.4, 1.6], [1.6, 0.35, z], Paint::Patch).turned([8., 0., 0.]));
+            p.push(
+                cuboid([1.8, 0.4, 1.6], [1.6, 0.5, z], Paint::Patch)
+                    .rounded(0.12)
+                    .turned([8., 0., 0.]),
+            );
             p.push(sphere([1.8, 0.4, 1.4], [-0.4, 0.12, z + 1.8], Paint::Patch).turned([30., 0., 10.]));
         }
     }
@@ -1894,9 +1899,9 @@ fn ladle_rack() -> Made {
     made("ladle rack", p)
 }
 
-/// Kneeling mats in a ring about an altar placed in their middle, each a red mat with an orange
-/// panel, turned to face in, a few askew and pale ash dusted where knees have pressed. The first
-/// is six mats; the second nine in a wider ring, one rolled up.
+/// Kneeling mats in a ring about an altar placed in their middle, each a plump red mat with an
+/// orange panel, turned to face in, a few askew and pale ash dusted where knees have pressed. The
+/// first is six mats; the second nine in a wider ring, one rolled up.
 fn kneeling_mats(s: &mut Steady, k: usize) -> Vec<Piece> {
     let n = [6, 9][k - 1];
     let r = [4.5, 6.5][k - 1];
@@ -1909,11 +1914,19 @@ fn kneeling_mats(s: &mut Steady, k: usize) -> Vec<Piece> {
             p.push(zrod(0.5, 1.7, [x, 0.25, z], RED).turned([yaw + 90., 90., 0.]));
             continue;
         }
-        p.push(cuboid([2.4, 0.14, 1.7], [x, 0.07, z], RED).turned([yaw, 0., 0.]));
-        p.push(cuboid([1.6, 0.16, 1.1], [x, 0.08, z], ORANGE).turned([yaw, 0., 0.]));
+        p.push(
+            cuboid([2.4, 0.3, 1.7], [x, 0.15, z], RED)
+                .rounded(0.13)
+                .turned([yaw, 0., 0.]),
+        );
+        p.push(
+            cuboid([1.6, 0.36, 1.1], [x, 0.18, z], ORANGE)
+                .rounded(0.15)
+                .turned([yaw, 0., 0.]),
+        );
         if i % 3 == 1 {
             let [dx, dz] = round(1.6, a);
-            p.push(patch(s, 1.0, 0.7, [x - dx * 0.5, 0.17, z - dz * 0.5], FINE_ASH).mark());
+            p.push(patch(s, 1.0, 0.7, [x - dx * 0.5, 0.37, z - dz * 0.5], FINE_ASH).mark());
         }
     }
     p
