@@ -111,3 +111,50 @@ fn checking_structures_lists_each_plans_own_warnings_but_not_its_older_versions(
     let after = check();
     assert_eq!((&after["checked"], warned(&after)), (&json!(2), vec![]));
 }
+
+#[test]
+fn changing_a_plans_floors_works_out_their_areas_from_their_pieces_as_adding_does() {
+    let dir = package(&[]);
+    let at = dir.path().to_str().unwrap();
+    let floors = json!({"floors": [{"id": "ground", "y": 0, "height": 12,
+        "pieces": [{"op": "add", "rect": [0, 0, 20, 10]}]}], "ground": "ground"});
+    let added = delvedit(&[
+        "structure-plan",
+        "add",
+        at,
+        "--name",
+        "Hut",
+        "--fields",
+        &floors.to_string(),
+    ])
+    .unwrap();
+    let id = added["id"].as_str().unwrap().to_string();
+    assert_eq!(
+        added["floors"][0]["areas"].as_array().unwrap().len(),
+        1,
+        "{added}"
+    );
+    // The same pieces again, and then others, each with no areas given.
+    let bigger = json!({"floors": [{"id": "ground", "y": 0, "height": 12,
+        "pieces": [{"op": "add", "rect": [0, 0, 30, 10]}]}]});
+    for fields in [floors, bigger] {
+        let changed = delvedit(&[
+            "structure-plan",
+            "change",
+            at,
+            "--id",
+            &id,
+            "--fields",
+            &fields.to_string(),
+        ])
+        .unwrap();
+        assert_eq!(
+            changed["floors"][0]["areas"].as_array().map(Vec::len),
+            Some(1),
+            "{changed}"
+        );
+        let checked = delvedit(&["structure-plan", "check", at]).unwrap();
+        let problems = checked["problems"].to_string();
+        assert!(!problems.contains("Nothing's drawn"), "{problems}");
+    }
+}

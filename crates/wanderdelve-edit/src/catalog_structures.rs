@@ -334,7 +334,13 @@ impl Catalog {
             all.push(["kind", "hull", "", "", ""].map(|k| r.get(k).cloned().unwrap_or_default()));
             Some(all)
         };
-        let reshaped = old.and_then(shape) != shape(r);
+        // Floors given whole with pieces but none of what they make are made again too.
+        let unmade = r.get("floors").and_then(Value::as_array).is_some_and(|floors| {
+            floors
+                .iter()
+                .any(|f| f["pieces"].as_array().is_some_and(|p| !p.is_empty()) && f.get("areas").is_none())
+        });
+        let reshaped = unmade || old.and_then(shape) != shape(r);
         let mut plan = Value::Object(std::mem::take(r));
         let settled = if reshaped {
             let looks = self.set().map(|set| StructureLooks::of(set, self.slug()));
