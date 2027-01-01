@@ -148,3 +148,49 @@ fn an_add_aims_at_its_summoner() {
     }
     assert!(highest > half, "its add didn't heal it");
 }
+
+/// A fight whose boss marks its allies with `called`, and whose priest heals the boss only while
+/// called, judging that as `called` says.
+fn called_fight(called: Value) -> (Fight, i64) {
+    let mut f = Fight::new();
+    let mut boss = goblin("boss0001", "Boss", "hostile");
+    boss.kit = Some(class_of(json!({"id": "creatures/boss0001",
+        "abilities": [{"id": "call", "target": "none", "gcd": 1, "cooldown": 30, "effects": [
+            {"type": "status", "affects": "allies", "radius": 120, "status": "called",
+             "when": [{"targetIs": "other"}]}]}],
+        "statuses": [{"id": "called", "name": "Called", "duration": 30}]})));
+    boss.tactics.r#type = "priority".into();
+    boss.tactics.abilities = vec!["call".into()];
+    f.cm.add_placed(
+        BOSS,
+        &placing("boss", "boss0001", [100.0, 0.0, 140.0], 1),
+        Arc::new(boss),
+        None,
+    );
+    let aim = json!({"aim": "creature", "aimCreature": "boss0001", "requires": [called]});
+    let p = placing("priest", "prst0001", [100.0, 0.0, 60.0], 1);
+    f.cm.add_placed(PRIEST, &p, Arc::new(priest("prst0001", aim)), None);
+    let p = f.enter(1, Some(class_of(frost())), 1);
+    let now = f.now();
+    f.cm.draw_in(BOSS, p, now);
+    f.cm.draw_in(PRIEST, p, now);
+    let half = f.cm.get(BOSS).unwrap().max_health / 2.0;
+    f.cm.set_health(BOSS, half);
+    (f, p)
+}
+
+#[test]
+fn a_mob_acts_on_a_status_its_boss_put_on_it_when_the_condition_counts_anyones() {
+    let (mut f, p) = called_fight(json!({"status": "called", "on": "self", "from": "anyone"}));
+    let was = f.health(BOSS);
+    assert!(
+        fight_on(&mut f, p, 8.0).boss > was,
+        "the called priest didn't heal the boss"
+    );
+    let (mut f, p) = called_fight(json!({"status": "called", "on": "self"}));
+    let was = f.health(BOSS);
+    assert!(
+        fight_on(&mut f, p, 8.0).boss <= was,
+        "the boss's status counted as the priest's own"
+    );
+}

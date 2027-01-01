@@ -220,20 +220,28 @@ pub(crate) fn unit_of(
 ) -> wanderdelve_rules::combat::Unit {
     let mut stacks = BTreeMap::new();
     let mut ends = BTreeMap::new();
+    let (mut anyones, mut anyones_ends) = (BTreeMap::new(), BTreeMap::new());
     for (key, s) in &v.statuses {
+        let left = (!s.until.is_zero()).then(|| secs(s.until.sub(now)));
         if key.from == reader {
             stacks.insert(key.id.clone(), s.stacks);
-            if !s.until.is_zero() {
-                ends.insert(key.id.clone(), secs(s.until.sub(now)));
+            if let Some(left) = left {
+                ends.insert(key.id.clone(), left);
             }
+        }
+        most(&mut anyones, &key.id, s.stacks);
+        if let Some(left) = left {
+            most(&mut anyones_ends, &key.id, left);
         }
     }
     let mut out = wanderdelve_rules::combat::Unit {
         health: v.health,
         max_health: v.max_health,
         statuses: stacks,
+        anyones,
         state,
         ends: Some(ends),
+        anyones_ends: Some(anyones_ends),
         classification: String::new(),
         attacking: Some(String::new()),
     };
@@ -364,4 +372,11 @@ pub(crate) fn posed_on(u: &Unit) -> bool {
 /// How much a unit's absorbs have left.
 pub(crate) fn absorb_on(v: &Unit) -> f64 {
     v.statuses.values().fold(0.0, |n, h| n + h.absorb)
+}
+
+/// Keeps the larger of what `by` holds for `id` and `n`.
+fn most<T: PartialOrd + Copy>(by: &mut BTreeMap<String, T>, id: &str, n: T) {
+    if by.get(id).is_none_or(|&had| n > had) {
+        by.insert(id.to_string(), n);
+    }
 }

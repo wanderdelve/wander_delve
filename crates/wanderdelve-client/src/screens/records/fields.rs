@@ -279,7 +279,7 @@ pub(super) fn write_condition(mut c: Obj) -> Value {
                 "status": get("status").unwrap_or(json!("")),
                 "on": get("on").unwrap_or(json!("self")),
             }));
-            for k in ["stacks", "endsWithin"] {
+            for k in ["stacks", "endsWithin", "from"] {
                 if let Some(v) = get(k) {
                     out.insert(k.into(), v);
                 }
@@ -381,6 +381,10 @@ fn simple_condition_fields(m: &Rc<Made>, nests: bool) -> Vec<Field> {
         number("endsWithin")
             .label("ending within s")
             .min(0.0)
+            .show(kind_is(&["status"])),
+        select("from", opts(&["anyone"]))
+            .label("put on by")
+            .none("you")
             .show(kind_is(&["status"])),
         select("health", opts(&["self", "target"])).show(kind_is(&["health"])),
         number("below")
@@ -2304,6 +2308,22 @@ mod tests {
         h.get_by_label("Add point").click();
         h.run();
         assert_eq!(h.state()["path"], json!([[10, 0], [10, 0]]));
+    }
+
+    #[test]
+    fn a_status_condition_says_whose_status_counts_and_keeps_it() {
+        let c = json!({"kind": "status", "status": "called", "on": "self", "from": "anyone"});
+        let c = c.as_object().unwrap().clone();
+        let shown: Vec<String> = simple_condition_fields(&Made::of(&Obj::new()), false)
+            .into_iter()
+            .filter(|f| f.shows(&c))
+            .map(|f| f.key)
+            .collect();
+        assert!(shown.contains(&"from".to_string()), "from has no control");
+        assert_eq!(
+            write_condition(c),
+            json!({"status": "called", "on": "self", "from": "anyone"})
+        );
     }
 
     #[test]

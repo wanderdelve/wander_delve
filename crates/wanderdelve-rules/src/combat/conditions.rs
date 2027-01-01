@@ -20,6 +20,8 @@ pub struct Condition {
     /// With status, holds while it has under this many seconds left. One that never runs out
     /// doesn't.
     pub ends_within: Option<f64>,
+    /// With status, "anyone" counts the status whoever put it on. Left out, only yours counts.
+    pub from: String,
     /// Holds while this ability of yours has a charge, waiting on no cooldown.
     pub ready: String,
     /// With resource, holds while you have all of it there is.
@@ -68,13 +70,17 @@ pub struct Condition {
 pub struct Unit {
     pub health: f64,
     pub max_health: f64,
-    /// Stacks, by id.
+    /// Stacks of the statuses you put on it, by id.
     pub statuses: BTreeMap<String, i64>,
+    /// Stacks of the statuses anyone put on it, by id: the most any one put on.
+    pub anyones: BTreeMap<String, i64>,
     /// What of a condition's `state`s are true of it.
     pub state: Vec<String>,
     /// How many seconds its statuses have left, by id, leaving out those that never run out. None
     /// when it isn't known.
     pub ends: Option<BTreeMap<String, f64>>,
+    /// And those anyone put on it, the longest any has left.
+    pub anyones_ends: Option<BTreeMap<String, f64>>,
     /// A mob's, normal when its creature says none, and empty for a player.
     pub classification: String,
     /// Whom a mob is attacking: you, other, or "" for no one. None when it isn't known, as on the
@@ -264,7 +270,11 @@ impl Condition {
         }
         if !c.status.is_empty() {
             return who.is_some_and(|w| {
-                w.statuses.get(&c.status).copied().unwrap_or(0) >= c.stacks.max(1) && ends_within(w, c)
+                let (held, ends) = match c.from == "anyone" {
+                    true => (&w.anyones, &w.anyones_ends),
+                    false => (&w.statuses, &w.ends),
+                };
+                held.get(&c.status).copied().unwrap_or(0) >= c.stacks.max(1) && ends_within(ends, c)
             });
         }
         if !c.ready.is_empty() {
@@ -321,8 +331,8 @@ impl Condition {
 }
 
 /// Whether a status's condition holds on how long it has left.
-fn ends_within(who: &Unit, c: &Condition) -> bool {
-    let (Some(within), Some(ends)) = (c.ends_within, &who.ends) else {
+fn ends_within(ends: &Option<BTreeMap<String, f64>>, c: &Condition) -> bool {
+    let (Some(within), Some(ends)) = (c.ends_within, ends) else {
         return true;
     };
     ends.get(&c.status).is_some_and(|&left| left < within)
@@ -448,6 +458,31 @@ mod tests {
         for c in cases {
             assert_eq!(c.condition.holds(&c.facts), c.holds, "{}: holds", c.name);
         }
+    }
+
+    #[test]
+    fn a_status_from_anyone_counts_whoever_put_it_on() {
+        let c = |from: &str| Condition {
+            status: "called".into(),
+            on: "self".into(),
+            from: from.into(),
+            ends_within: Some(10.0),
+            ..Condition::default()
+        };
+        let f = Facts {
+            self_: Unit {
+                anyones: BTreeMap::from([("called".to_string(), 1)]),
+                anyones_ends: Some(BTreeMap::from([("called".to_string(), 5.0)])),
+                ends: Some(BTreeMap::new()),
+                ..Unit::default()
+            },
+            ..Facts::default()
+        };
+        assert!(c("anyone").holds(&f), "another's status didn't count");
+        assert!(!c("").holds(&f), "another's status counted as yours");
+        let mut late = f.clone();
+        late.self_.anyones_ends = Some(BTreeMap::from([("called".to_string(), 20.0)]));
+        assert!(!c("anyone").holds(&late), "it had too long left");
     }
 
     #[test]

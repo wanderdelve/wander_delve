@@ -370,6 +370,12 @@
               "type": "number",
               "exclusiveMinimum": 0,
               "description": "it has under this many seconds left; one that never runs out doesn't count"
+            },
+            "from": {
+              "enum": [
+                "anyone"
+              ],
+              "description": "count the status whoever put it on; left out, only your own counts"
             }
           }
         },

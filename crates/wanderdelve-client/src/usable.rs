@@ -32,19 +32,30 @@ pub fn controls_on(c: &Character, book: &Book) -> Vec<String> {
         .collect()
 }
 
-/// What conditions ask about `c`, as you see it: the statuses you put on it, and how long they
-/// have left.
+/// What conditions ask about `c`, as you see it: the statuses you put on it and those anyone
+/// did, and how long they have left.
 fn unit_of(scene: &Scene, c: &Character, you: i64, state: Vec<String>) -> Unit {
     let mine = c.statuses.iter().filter(|s| s.from == you);
+    let (mut anyones, mut anyones_ends) = (BTreeMap::new(), BTreeMap::new());
+    for s in &c.statuses {
+        let had = anyones.entry(s.status.clone()).or_insert(s.stacks);
+        *had = (*had).max(s.stacks);
+        if let Some(left) = scene.left(c.id, s) {
+            let had = anyones_ends.entry(s.status.clone()).or_insert(left);
+            *had = had.max(left);
+        }
+    }
     Unit {
         health: c.health,
         max_health: c.max_health,
         statuses: mine.clone().map(|s| (s.status.clone(), s.stacks)).collect(),
+        anyones,
         state,
         ends: Some(
             mine.filter_map(|s| Some((s.status.clone(), scene.left(c.id, s)?)))
                 .collect(),
         ),
+        anyones_ends: Some(anyones_ends),
         classification: String::new(),
         attacking: None,
     }
