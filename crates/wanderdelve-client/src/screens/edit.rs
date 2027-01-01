@@ -217,6 +217,7 @@ pub struct EditScreen {
     /// You in the Land, once it's shown, your body as it's drawn, and what the left button's doing.
     you: Option<you::You>,
     body: you::Body,
+    unit_bodies: unit_bodies::UnitBodies,
     press: grabs::Press,
     questing: quests::Questing,
     /// The Zone flow tools' state.
@@ -318,6 +319,7 @@ mod switches;
 mod switches_tests;
 mod templates;
 mod tool_panel;
+mod unit_bodies;
 mod units;
 mod water;
 mod ways;
@@ -424,6 +426,7 @@ impl EditScreen {
             measuring: Default::default(),
             you: None,
             body: Default::default(),
+            unit_bodies: Default::default(),
             press: Default::default(),
             questing: Default::default(),
             planning: Default::default(),
@@ -863,7 +866,14 @@ impl EditScreen {
         }
         self.draw_tool(ui, shared, &camera, rect, &input, pointer.filter(|_| over));
         self.view_buttons(ui.ctx(), shared, rect);
-        let figures = self.your_body(ui.ctx(), shared.folders.packages(), f64::from(dt));
+        let bodies = !shared.options.editor.hide_bodies;
+        let figures = self.your_body(
+            ui.ctx(),
+            shared.folders.packages(),
+            &camera,
+            bodies,
+            f64::from(dt),
+        );
         let scale = ui.ctx().pixels_per_point();
         shared.view = Some(WorldView {
             size: ((rect.width() * scale) as u32, (rect.height() * scale) as u32),
@@ -1027,6 +1037,8 @@ impl EditScreen {
                         .show(ui, |ui| self.steep_box(ui, shared));
                     back.inner_margin(egui::Margin::symmetric(6, 0))
                         .show(ui, |ui| self.aggro_box(ui));
+                    back.inner_margin(egui::Margin::symmetric(6, 0))
+                        .show(ui, |ui| self.bodies_box(ui, shared));
                 });
             });
     }

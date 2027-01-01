@@ -168,12 +168,14 @@ impl EditScreen {
         }
     }
 
-    /// Your body, for what draws the view, posed as you move. Seeing from your own eyes, or in the
-    /// rock, you don't see it.
+    /// Your body, for what draws the view, posed as you move, and with `bodies` the placed units'
+    /// near `camera`. Seeing from your own eyes, or in the rock, you don't see your own.
     pub(super) fn your_body(
         &mut self,
         ctx: &egui::Context,
         packages: std::path::PathBuf,
+        camera: &wanderdelve_render::Camera,
+        bodies: bool,
         dt: f64,
     ) -> SharedFigures {
         let body = &mut self.body;
@@ -187,20 +189,36 @@ impl EditScreen {
             });
             body.read = reading.take();
         }
-        let (Some(kit), Some(you)) = (&body.read, &self.you) else {
+        let Some(kit) = body.read.clone() else {
             return body.figures.clone();
         };
-        let b = &you.builder;
-        let look = serde_json::json!({ "height": BODY_FT });
+        let mut figures = match &self.you {
+            Some(you) => body.cast.frame(&kit, &[you_unit(&you.builder)], dt),
+            None => Vec::new(),
+        };
+        match (&mut self.editing, bodies) {
+            (Some(editing), true) => figures.extend(self.unit_bodies.frame(editing, &kit, camera, dt)),
+            _ => self.unit_bodies.clear(),
+        }
+        *body.figures.lock().expect("the figures' lock") = figures;
+        body.figures.clone()
+    }
+}
+
+/// You as the cast draws you, posed as `b` moves.
+fn you_unit(b: &Builder) -> Unit<'static> {
+    static LOOK: std::sync::LazyLock<serde_json::Value> =
+        std::sync::LazyLock::new(|| serde_json::json!({ "height": BODY_FT }));
+    {
         let stance = Stance {
             // In the air they go and stay as in water.
             swimming: b.flying || b.walker.motion.swimming,
             airborne: false,
             ..crate::cast::your_stance(&b.walker)
         };
-        let unit = Unit {
+        Unit {
             id: 1,
-            look: &look,
+            look: &LOOK,
             npc: false,
             variants: 0,
             at: b.walker.at,
@@ -210,10 +228,7 @@ impl EditScreen {
             hidden: b.rig.first_person() || b.in_rock(),
             stealthed: false,
             size: 0.0,
-        };
-        let figures = body.cast.frame(kit, &[unit], dt);
-        *body.figures.lock().expect("the figures' lock") = figures;
-        body.figures.clone()
+        }
     }
 }
 

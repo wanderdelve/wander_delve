@@ -306,6 +306,8 @@ impl Default for Gameplay {
 pub struct Editor {
     /// Paints ground too steep to walk red.
     pub show_steep: bool,
+    /// Leaves the placed mobs' and NPCs' bodies out of the view, showing their markers alone.
+    pub hide_bodies: bool,
 }
 
 /// The log's size and text, as you've set them in play.

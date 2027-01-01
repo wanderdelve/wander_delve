@@ -14,7 +14,9 @@ fn open() -> (tempfile::TempDir, Editing) {
     r.insert(
         "creatures",
         "wolf",
-        fields(json!({"id": "wolf", "name": "Wolf", "levels": [2, 4]})),
+        fields(
+            json!({"id": "wolf", "name": "Wolf", "levels": [2, 4], "look": {"body": "wolf"}, "variants": 3}),
+        ),
     )
     .unwrap();
     r.insert(
@@ -488,4 +490,25 @@ fn a_summon_needs_the_spots_it_brings_adds_at_on_its_summoners_placement() {
     let spots = fields(json!({"spots": {"east": [220, 0, 200], "west": [180, 0, 200]}}));
     let [u] = editing.change_units(&ids, &spots).unwrap().try_into().unwrap();
     assert!(!editing.unit_problems(&u).iter().any(|p| p.code == "spot"));
+}
+
+#[test]
+fn a_units_look_is_its_kinds_leaning_as_it_says() {
+    let (_dir, mut editing) = open();
+    let wolf = editing.place_unit(&wolf(), &[100.0, 200.0], 0.0).unwrap();
+    assert_eq!(editing.unit_look(&wolf), Some((json!({"body": "wolf"}), 3)));
+    let town = editing
+        .place_unit(&Who::Npc("townsman".into()), &[120.0, 200.0], 0.0)
+        .unwrap();
+    assert_eq!(editing.unit_look(&town), Some((Value::Null, 0)));
+    let ids = vec![town.id.clone()];
+    let [mara] = editing
+        .change_units(&ids, &fields(json!({"lean": "feminine"})))
+        .unwrap()
+        .try_into()
+        .unwrap();
+    assert_eq!(editing.unit_look(&mara), Some((json!({"lean": "feminine"}), 0)));
+    let mut gone = wolf.clone();
+    gone.creature = "nothing".into();
+    assert_eq!(editing.unit_look(&gone), None);
 }

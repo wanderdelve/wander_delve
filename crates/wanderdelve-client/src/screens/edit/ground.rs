@@ -71,6 +71,19 @@ impl EditScreen {
         ui.checkbox(&mut self.fogged, "Fog as in play");
     }
 
+    /// The tick box for the placed units' bodies, kept in the app's options.
+    pub(super) fn bodies_box(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
+        let mut on = !shared.options.editor.hide_bodies;
+        let ticked = ui
+            .checkbox(&mut on, "Show bodies")
+            .on_hover_text("Draws each placed mob and NPC as it looks in play")
+            .changed();
+        shared.options.editor.hide_bodies = !on;
+        if ticked && let Err(e) = shared.save_options() {
+            self.problem = Some(format!("Couldn't keep that choice for next time: {e}"));
+        }
+    }
+
     /// The tick box for the overlay over ground too steep to walk, kept in the app's options.
     pub(super) fn steep_box(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
         let on = &mut shared.options.editor.show_steep;

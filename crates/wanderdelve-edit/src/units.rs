@@ -422,6 +422,29 @@ impl Editing {
         Some(UnitKind::read(id.to_string(), npc, r))
     }
 
+    /// How `u` looks in play: its kind's look, leaning the way `u` says if it does, as the game
+    /// puts it up, and how many variants its kind has. None where there's no such kind.
+    pub fn unit_look(&mut self, u: &Unit) -> Option<(Value, i64)> {
+        let kind = if u.is_npc() { "npcs" } else { "creatures" };
+        let r = self.among().named(kind, u.kind())?;
+        let mut look = r.get("look").cloned().unwrap_or(Value::Null);
+        let variants = r.get("variants").and_then(Value::as_i64).unwrap_or(0);
+        if let Some(lean) = u
+            .settings
+            .get("lean")
+            .and_then(Value::as_str)
+            .filter(|l| !l.is_empty())
+        {
+            if look.is_null() {
+                look = Value::Object(Map::new());
+            }
+            if let Value::Object(m) = &mut look {
+                m.insert("lean".into(), lean.into());
+            }
+        }
+        Some((look, variants))
+    }
+
     /// The levels `u` is put up at: its own, or else those its kind suggests, or else 1.
     pub fn unit_levels(&mut self, u: &Unit) -> [i64; 2] {
         let kind = self.unit_kind(u.is_npc(), u.kind());
