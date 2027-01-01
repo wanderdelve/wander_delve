@@ -43,6 +43,7 @@ delvedit creature add $W --name "Marsh Skulker" --packages $P --fields '{
 
 ### Its look
 
+- `look.body` is a bare id, such as `"bandit-lord"`, with no package in front. With one, no model is found.
 - Use the smallest change that gives the look: a body as it is, then `coloration`, then `scale`, 0.5 to 2. New colours for a body go in the package's `colorations` records.
 - A creature needs a body that exists. If none fits, say so, and offer the nearest.
 - A body on a person's skeleton is drawn on its people's person models: `people` in its look names them, so `"people": "orc"` draws it on `person-orc-broad`, `-even` or `-curved` by body type. Players and plain people leave it out, for `person-broad` and its siblings. The package check refuses a body whose people has no models, or whose look names an option they don't offer.
@@ -88,6 +89,8 @@ Fight in one of these styles, or have a reason not to:
 - A status condition counts only statuses its judge put on, unless it says `"from": "anyone"`. So a boss can mark an add for the add to act on: the boss puts a status on it, and the add's ability requires that status on itself from anyone. Give the add nothing else it can use while marked, with a `not` on its other abilities, or it keeps fighting instead of going.
 - A status with a `size` effect, `multiply` 1.1, makes the unit it's on 10% bigger for each stack, up to twice its size, so a creature its allies feed can grow as they do. Its reach grows with it, and its body eases to each new size.
 - Add `onDeath`, `aggroRadius`, `speed` or `resists` only when the idea needs them.
+- A ranged ability on a melee creature makes it back away to use it, and its fights drag. Leave ranged abilities off unless it's meant to kite.
+- Keep knockbacks away from drops and ledges. A knockback the server has to undo resets the fight.
 - Loot is gold, junk and rolled gear unless the request says. `loot-table` makes a table to share.
 
 ### Phases, for a boss
@@ -98,8 +101,10 @@ A boss fights as its own fields say until its `phases` take over, each in order.
 - `enter` is an ability it uses as the phase starts: a roar, a heal or a summon. For anything else, like hitting harder, have that ability put a status on it.
 - `untouchable` is how many seconds nothing can target or hurt it as the phase starts.
 - `spot` names a spot on its placement. It goes straight there and fights from there till the phase ends, using its abilities and swinging at whoever's in reach. With `away` it's out of reach there: nothing targets it, hurts it, reaches it with an area or puts a status on it. Give its placement the spots with `unit change --id ID --set '{"spots": {"perch": [X, Y, Z]}}'`, inside its leash.
+- A boss that leaves the fight for a while, to hide in a pool or climb out of reach, does it in an intermission, not a phase. Intermissions stop once a later phase starts, so one that starts at 30% health ends the hiding for good.
 - `intermissions` take the same fields. One breaks into the phase it's in and goes back when one of its `ends` triggers fires, `phaseSeconds` counting from when it began. With `every` it comes again that many seconds after it last ended.
-- `bossTrack` names the music its fight plays for those near, a boss track as `<package>:<name>` (stock-audio's are in its `assets/bosses/`, each with the moods and foes it suits) or one of the World's own by its name. Its intro plays as the fight starts, then each phase's loop in turn, the track's phases matching the boss's: its own fields are the first, each listed phase the next. Intermissions keep the phase's loop. It ends with the track's victory as the boss dies or its wipe as the fight resets, and the place's music comes back. The creature form picks it under Phases.
+- `bossTrack` names the music its fight plays for those near, a boss track as `<package>:<name>` (stock-audio's are in its `assets/bosses/`, each with the moods and foes it suits) or one of the World's own by its name. Its intro plays as the fight starts, then each phase's loop in turn, the track's phases matching the boss's: its own fields are the first, each listed phase the next. Intermissions keep the phase's loop. It ends with the track's victory as the boss dies or its wipe as the fight resets, and the place's music comes back. The creature form picks it under Phases. Pick one by its `suits` tags, such as "highway" for a bandit on a road or "den-of-teeth" for a beast's lair.
+- A sweep or wave that runs longer than the room draws the fight past the boss's leash, and it resets. Fit every area to the room it's used in.
 - An enrage is a phase that starts on `fightSeconds`, entering with an ability that puts a hard-hitting status on it.
 - To make players move, give an ability an `effectArea` that harms. It covers every surface facing up inside its `form`: a `circle` (the default, reaching `height` ft up and down, 10 when left out), a `line`, a `sphere`, a `tube` or a `cone`. Players see it as a red sheet over what it covers. `warning` shows it faintly for that many seconds before it lands, sweeping at 2, 1 and half a second left. `grows` sizes it from one share of its radius to another, evenly or by `growth` (`easeIn`, `easeOut`, or `pulse`, out and back), `path` or `chases` with `speed` move it, `areaColor` and `areaLook` (flames, mist, sparks or ripples) change how it's drawn, and `mobsAvoid` keeps the mobs it harms out of it. An area is harmful when it deals damage or puts on a debuff; `harmful` says otherwise. `from`, [along, across] in feet, lands an area that far from where its ability lands, turned the way it faces, and its `path` runs from there. Give one ability several areas with offsets and the same path to sweep a broken wave across a room, with gaps to step through.
 
@@ -115,4 +120,5 @@ Every phase starts over when the fight resets. `unit check` flags a spot the pla
 
 1. `delvedit creature check $W --packages $P` lists what's wrong with every one.
 2. Draw it from each side, beside someone 6 ft tall for size: `delvedit picture $W creature:ID --angles 4 --person --out ID.png --packages $P`. Draw it with `--pose walk`, `run` and `dead` too.
-3. Say what you made: its levels, style, abilities, and anything you picked yourself.
+3. A creature placed where its own `levels` don't fit keeps them, so set `levels`, and `classification` for a dungeon's pulls, on each placement. After a change to many placements at once, count the placements by creature and classification to confirm it, since a filter that matches nothing fails silently.
+4. Say what you made: its levels, style, abilities, and anything you picked yourself.

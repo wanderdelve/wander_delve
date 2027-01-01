@@ -60,12 +60,26 @@ Read a plan close to yours before you draw. Copying one and changing it is the s
 - Porches, yards and roof walks are `rooms` with an open theme, so they get no indoor light.
 - Shops stay plain: bare counters and shelves, so one serves any trade.
 - A ship has `"kind": "ship"` and a `hull`, its anchor the middle of the waterline and its bow to the east. Decks are 14 ft apart.
+- An opening's `along` is where it starts along its wall, not its middle, so keep `along` plus its width inside the wall.
+- An `archway` or `doorway` gets doors from the theme, and they can swing into walls. Use a `gap` for an open arcade or a way through with no door.
+- A loft with no stair up is flagged as unreached. Make the room one tall floor instead.
+- A building standing over a drop, on a bridge, a pier or stilts, needs `"foundation": "none"`. Otherwise it grows a solid base all the way down to the ground.
+- A switchback stair down a height is a structure of its own: one floor per flight, each a landing at alternate ends, joined by `stairs` connections with rails, with no walls and no foundation. Draw its posts and braces as an object kind placed on the same anchor.
+
+## Props it lacks
+
+List the theme's whole collection before you build: `delvedit object-kind list $P/stock-objects` and read the ones its collection holds. Stock often has more than you'd guess, such as cranes, pulley blocks and cart barricades.
+
+When stock has nothing close, such as a kennel or a scaffold, make an object kind in the package from a few boxes, rather than going without. Its pieces' `turn` is [yaw, pitch, roll] in degrees, so a beam tilted along z turns its second number. A lift or a rope ladder is a ladder kind: an object with `ladder` and `step`, whose rope pieces `repeat` each step and whose beam repeats at the `end`. Place it with `object place --reach`, as you would any ladder.
+
+To stand things on a table, read its height from its `.object.json`.
 
 ## Check it
 
 1. `delvedit structure-plan check $W --packages $P` lists errors and warnings. Fix every error, and every warning you can't explain.
 2. `structure-plan show --id ID --at X,Z` gives the `footholds` at a spot, the heights you can stand at. Probe each floor, and past each door.
-3. Place it on flat ground on a scratch copy, beside a placed NPC for size. Render it from each side, from the door at eye height, and from inside each room at 6 ft over its floor. Look for walls that don't meet, roofs over nothing, doors too small, and rooms with no space for the camera.
+3. On a raised walkway, a deck or a roof walk, look for gaps along every edge: between buildings, at the ends of alleys, and where a platform meets a wall. A render from straight above shows them best.
+4. Place it on flat ground on a scratch copy, beside a placed NPC for size. Render it from each side, from the door at eye height, and from inside each room at 6 ft over its floor. Look for walls that don't meet, roofs over nothing, doors too small, and rooms with no space for the camera.
 
 ## Furnish it
 
@@ -81,8 +95,13 @@ Look it over from every side before you place it: `delvedit picture $W structure
 
 A template needs tags to be found by: `template-plan change --id ID --fields '{"tags": ["house", "village"]}'`.
 
+## Place it
+
+- A floor at exactly the height of a slab flickers, the slab showing through. Place the structure 0.25 ft higher, or lift it after with `structure move --up 0.25`.
+- Place furniture from a list in the plan's own feet, turned by the placement's turn, as a `delvedit run` file made by a script. That's quick to redo in every copy. Better still, furnish the plan once as a template and place the template.
+
 ## Change one that's placed
 
-Changing a plan keeps an older version for the copies already standing. `structure upgrade --id ID` puts a copy on the newest. Never reuse an id for something else.
+Changing a plan keeps an older version for the copies already standing. `structure upgrade --id ID` puts a copy on the newest, so follow every plan change with it. Never reuse an id for something else. There's no `structure change`: move a placed one with `structure move --up` or `--by`.
 
 Run names through [check-ip](../check-ip/SKILL.md). Say what you made, and send the renders.
