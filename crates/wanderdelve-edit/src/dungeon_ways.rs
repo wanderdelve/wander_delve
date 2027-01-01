@@ -60,6 +60,42 @@ fn climb_from(ground: &Ground, from: &mut Vec<[f64; 3]>, ends: &[[[f64; 3]; 2]])
     }
 }
 
+/// How many of the places already reached are tried, nearest first, for a way to one more, besides
+/// the ways in.
+const NEAREST_TRIED: usize = 6;
+
+/// Which of `targets` can be got to from `from`, the ways in, where `walks` says whether there's a
+/// way between two places. Each place got to is a place to go on from, so a long way through a
+/// dungeon is found a room at a time, not in one search that runs out of looking.
+pub(crate) fn reached(
+    from: &[[f64; 3]],
+    targets: &[[f64; 3]],
+    walks: impl Fn([f64; 3], [f64; 3]) -> bool,
+) -> Vec<bool> {
+    let mut got = vec![false; targets.len()];
+    let mut stepped: Vec<[f64; 3]> = Vec::new();
+    loop {
+        let mut more = false;
+        for (n, &to) in targets.iter().enumerate() {
+            if got[n] {
+                continue;
+            }
+            let far = |p: &[f64; 3]| (p[0] - to[0]).hypot(p[2] - to[2]) + (p[1] - to[1]).abs();
+            let mut near: Vec<[f64; 3]> = stepped.clone();
+            near.sort_by(|a, b| far(a).total_cmp(&far(b)));
+            near.truncate(NEAREST_TRIED);
+            if near.iter().chain(from).any(|&f| walks(f, to)) {
+                got[n] = true;
+                stepped.push(to);
+                more = true;
+            }
+        }
+        if !more {
+            return got;
+        }
+    }
+}
+
 /// Unit `u`'s patrol walked over `ground`, from the height it stands at, floor by floor as the game
 /// walks it.
 fn walked_on(ground: &Ground, u: &Unit) -> Walked {
@@ -151,11 +187,26 @@ impl Editing {
             })
             .collect();
         climb_from(&ground, &mut from, &ends);
-        let gets_to = |to: [f64; 3]| {
-            from.iter()
-                .any(|&from| find_path(&ground, from, to, 0.0, FAR_FT).is_some())
-        };
         let mut out = Vec::new();
+        // Every room's places and every unit's, got to or not all together.
+        let mut rooms = Vec::new();
+        for s in self.structures() {
+            let near = ground.rooms_near(s.at[0], s.at[2], ROUND_FT, SPOTS);
+            let found = near.map_err(|e| e.to_string())?;
+            // Nobody's meant to stand on a roof.
+            let own = found.into_iter().filter(|r| r.structure == s.id);
+            rooms.extend(
+                own.filter(|r| r.area >= ROOM_SQ_FT && !r.roof)
+                    .map(|r| (s.id.clone(), r)),
+            );
+        }
+        let units = self.units();
+        let mut targets: Vec<[f64; 3]> = rooms.iter().flat_map(|(_, r)| r.spots.iter().copied()).collect();
+        targets.extend(units.iter().filter_map(|u| Some([u.at.0, u.at.1?, u.at.2])));
+        let got = reached(&from, &targets, |f, to| {
+            find_path(&ground, f, to, 0.0, FAR_FT).is_some()
+        });
+        let got_to = |at: [f64; 3]| targets.iter().zip(&got).any(|(&t, &g)| g && t == at);
         for s in self.structures() {
             let plan = self.own_plan(&s.structure);
             let plan_name = plan
@@ -175,12 +226,8 @@ impl Editing {
                     None => format!("a room in {plan_name}"),
                 }
             };
-            let near = ground.rooms_near(s.at[0], s.at[2], ROUND_FT, SPOTS);
-            let rooms = near.map_err(|e| e.to_string())?;
-            let own = rooms.into_iter().filter(|r| r.structure == s.id);
-            // Nobody's meant to stand on a roof.
-            for room in own.filter(|r| r.area >= ROOM_SQ_FT && !r.roof) {
-                if room.spots.iter().any(|&at| gets_to(at)) {
+            for (_, room) in rooms.iter().filter(|(id, _)| *id == s.id) {
+                if room.spots.iter().any(|&at| got_to(at)) {
                     continue;
                 }
                 let [x, _, z] = room.spots[0];
@@ -197,7 +244,7 @@ impl Editing {
                 });
             }
         }
-        for u in self.units() {
+        for u in units {
             let (x, Some(y), z) = u.at else { continue };
             let blocked = walked_on(&ground, &u).blocked;
             if !blocked.is_empty() {
@@ -213,7 +260,7 @@ impl Editing {
                     ..Found::default()
                 });
             }
-            if gets_to([x, y, z]) {
+            if got_to([x, y, z]) {
                 continue;
             }
             out.push(Found {

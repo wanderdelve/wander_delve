@@ -410,3 +410,25 @@ fn a_mob_on_a_ledge_is_reached_by_a_ladder_up_to_it() {
     let (_dir, e) = ledge(true);
     assert_eq!(whys(&e), []);
 }
+
+/// A long way through a dungeon is found a room at a time: each place got to is a place to go on
+/// from, though no one search reaches from the way in to the far end.
+#[test]
+fn a_long_way_in_is_walked_a_room_at_a_time() {
+    let hop = |a: [f64; 3], b: [f64; 3]| (a[0] - b[0]).hypot(a[2] - b[2]) <= 100.0;
+    let way_in = [[0.0, 0.0, 0.0]];
+    // Given far end first, so it's got to only once the rooms before it are.
+    let rooms = [
+        [400.0, 0.0, 0.0],
+        [300.0, 0.0, 0.0],
+        [200.0, 0.0, 0.0],
+        [100.0, 0.0, 0.0],
+    ];
+    let cut_off = [5000.0, 0.0, 0.0];
+    let mut targets = rooms.to_vec();
+    targets.push(cut_off);
+    assert_eq!(
+        crate::dungeon_ways::reached(&way_in, &targets, hop),
+        [true, true, true, true, false]
+    );
+}
