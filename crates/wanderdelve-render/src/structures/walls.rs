@@ -17,6 +17,7 @@ use crate::structures::faces::Faces;
 use crate::structures::openings::{curve_of, head_fill, opening_low};
 use crate::structures::shapes::{EVEN_DAY, FINE_FT};
 use crate::structures::themes::{Theme, opening_style, theme_in};
+pub use wanderdelve_draft::polygons::{in_polygon, left_of};
 use wanderdelve_ground::StructureLooks;
 
 const EPS: f64 = 1e-9;
@@ -74,10 +75,6 @@ impl Line {
         let l = (b[0] - a[0]).hypot(b[1] - a[1]);
         [(b[0] - a[0]) / l, (b[1] - a[1]) / l]
     }
-}
-
-pub fn left_of([dx, dz]: [f64; 2]) -> [f64; 2] {
-    [dz, -dx]
 }
 
 fn cross2(a: [f64; 2], b: [f64; 2]) -> f64 {
@@ -159,20 +156,6 @@ pub fn wall_joins(walls: &[&StructureWall], structure: &Structure) -> (Vec<Line>
         }
     }
     (lines, joins)
-}
-
-/// Whether a point is inside a ring of corners.
-pub fn in_polygon(points: &[[f64; 2]], [x, z]: [f64; 2]) -> bool {
-    let mut inside = false;
-    let mut m = points.len().wrapping_sub(1);
-    for (n, &[ax, az]) in points.iter().enumerate() {
-        let [bx, bz] = points[m];
-        if (az > z) != (bz > z) && x < ax + (z - az) * (bx - ax) / (bz - az) {
-            inside = !inside;
-        }
-        m = n;
-    }
-    inside
 }
 
 /// A room drawn on a floor: its own theme, if it has one, and its outline's corners.

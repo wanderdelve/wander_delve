@@ -1,0 +1,15 @@
+[package]
+name = "wanderdelve-draft"
+version = "0.1.0"
+description = "Drafting masses into structure plans and cave networks, shared by the editor and the game server"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+solidmesh-clipper = "0.2"
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

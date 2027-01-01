@@ -5977,6 +5977,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "wanderdelve-draft"
+version = "0.1.0"
+dependencies = [
+ "solidmesh-clipper",
+ "workspace-hack",
+]
+
+[[package]]
 name = "wanderdelve-edit"
 version = "0.1.0"
 dependencies = [
@@ -6113,6 +6121,7 @@ dependencies = [
  "solidmesh-clipper",
  "tempfile",
  "tracing",
+ "wanderdelve-draft",
  "wanderdelve-formats",
  "wanderdelve-ground",
  "wanderdelve-models",
