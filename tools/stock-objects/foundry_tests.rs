@@ -11,7 +11,7 @@ fn prepared(name: &str) -> Map<String, Value> {
 #[test]
 fn every_foundry_object_builds_with_molten_first_where_it_has_molten_metal() {
     let all = build();
-    assert_eq!(all.len(), 42);
+    assert_eq!(all.len(), 44);
     for m in &all {
         let mut d = m.definition().unwrap_or_else(|e| panic!("{e}"));
         wanderdelve_edit::catalog_objects::prepare_object(&mut d, None)
@@ -132,6 +132,21 @@ fn wall_things_keep_in_front_of_their_wall() {
         }
         let nearest = m.pieces.iter().map(|p| p.at[2]).fold(f64::MAX, f64::min);
         assert!(nearest < 0.3, "{name} stands {nearest} ft off its wall");
+    }
+}
+
+#[test]
+fn the_slag_tips_stand_tall_and_wide_in_the_way() {
+    for (name, wide) in [("slag tip 1", 22.), ("slag tip 2", 32.)] {
+        let d = prepared(name);
+        let h = solid_height(name);
+        assert!((wide * 0.3..=wide * 0.45).contains(&h), "{name} is {h} ft tall");
+        assert_ne!(
+            d.get("walkThrough"),
+            Some(&json!(true)),
+            "{name} stands in the way"
+        );
+        assert!(d.contains_key("light"), "{name} glows");
     }
 }
 

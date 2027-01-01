@@ -1,6 +1,6 @@
 //! What dresses an iron foundry, a forge hall deep under a mountain, a war-machine works or a
 //! slave mine: a smelter furnace, a crucible hung pouring from its gantry, standing crucibles,
-//! ingot moulds, a channel of molten metal, slag heaps, a chain hoist, great gears sunk in the
+//! ingot moulds, a channel of molten metal, slag heaps and a slag tip, a chain hoist, great gears sunk in the
 //! floor, a grate walkway, a quench trough, an ore crusher, a trip hammer, steam pipes, a coke
 //! pile and a bellows engine.
 //!
@@ -25,6 +25,7 @@ const STEAM: Paint = Paint::Fixed("#e6e2d8");
 const FIRE: &str = "#ff8a2a";
 const HEAT: &str = "#ffa040";
 const SOOT: Paint = Paint::Fixed("#46403a");
+const CLINKER: Paint = Paint::Fixed("#2e2a28");
 const RUST: Paint = Paint::Fixed("#7a4a2e");
 const FILINGS: Paint = Paint::Fixed("#3e3c3c");
 const OLD_LEATHER: Paint = Paint::Fixed("#5a3a24");
@@ -83,6 +84,20 @@ pub fn build() -> Vec<Made> {
                 .walk_through()
                 .see_through()
                 .tagged(&["slag", "heap", "foundry", "light"]),
+        );
+    }
+    for (k, m) in set(NAME, "slag tip", 2, slag_tip).into_iter().enumerate() {
+        let w = SLAG_TIP_FT[k];
+        all.push(
+            hot(
+                m,
+                Paint::Basalt,
+                w * 1.4,
+                1.0,
+                [w * 0.25, w * 0.22, 0.],
+                "flicker",
+            )
+            .tagged(&["slag", "heap", "tip", "foundry", "mine", "light"]),
         );
     }
     all.push(chain_hoist().tagged(&["hoist", "chain", "crate", "foundry", "mine"]));
@@ -591,6 +606,123 @@ fn slag_heap(s: &mut Steady, k: usize) -> Vec<Piece> {
         [0., w * 0.2 + 1., 0.],
         3 + k as u32 * 2,
     ));
+    pieces
+}
+
+/// How far across each slag tip is at its foot.
+const SLAG_TIP_FT: [f64; 2] = [22., 32.];
+
+/// A slag tip: a great cone of slag dumped at its angle of repose, as high as half its width
+/// less a little, built of lumpy domes stacked off true and crusted with broken clinker, black
+/// and glassy on its fresh +x face, weathered rusty brown on the far one. Fresh slag glows in a
+/// pool at its top and runs down the fresh face in three streams, spreading in pools at its
+/// foot, steam and embers rising off them. Tumbled lumps lie
+/// round its foot on a sooty stain. 1 is 22 ft across, 2 is 32 ft.
+fn slag_tip(s: &mut Steady, k: usize) -> Vec<Piece> {
+    let w = SLAG_TIP_FT[k - 1];
+    let (r, h) = (w / 2., w * 0.36);
+    // Each dome's middle [x, z], the height of its floor, and its size.
+    let tiers: Vec<([f64; 2], f64, [f64; 3])> = vec![
+        ([0., 0.], 0., [w, h * 0.5, w * 0.92]),
+        ([-w * 0.03, w * 0.02], h * 0.3, [w * 0.68, h * 0.5, w * 0.64]),
+        ([-w * 0.05, -w * 0.01], h * 0.6, [w * 0.4, h * 0.36, w * 0.38]),
+        ([-w * 0.06, 0.], h * 0.86, [w * 0.18, h * 0.16, w * 0.18]),
+    ];
+    // The height of the tip's face over a point, the highest of its domes there.
+    let face = |x: f64, z: f64| {
+        tiers
+            .iter()
+            .map(|&([cx, cz], floor, [sx, sy, sz])| {
+                let (u, v) = ((x - cx) / (sx / 2.), (z - cz) / (sz / 2.));
+                let d = 1. - u * u - v * v;
+                if d > 0. { floor + sy * d.sqrt() } else { 0. }
+            })
+            .fold(0., f64::max)
+    };
+    let mut pieces = vec![sphere([w * 1.25, 0.1, w * 1.15], [0., 0., 0.], SOOT).mark()];
+    for (i, &([x, z], floor, size)) in tiers.iter().enumerate() {
+        let dome =
+            Piece::new("dome", size, [x, floor + size[1] / 2., z], CLINKER).wearing(Material::Rock, 3.);
+        pieces.push(if i == 0 { dome.blend(0.4) } else { dome });
+    }
+    // Broken clinker crusting the face: glassy black on the fresh side, rusty on the far one.
+    let scale = w / 22.;
+    for i in 0..12 {
+        let a = i as f64 * 137.5 + s.next(-15., 15.);
+        let [x, z] = round(r * s.next(0.2, 0.9), a);
+        let c = s.next(1.8, 3.4) * scale;
+        let fresh = x > r * 0.15;
+        let paint = match (fresh, i % 4) {
+            (true, 0) => Paint::Crust,
+            (true, _) => Paint::Obsidian,
+            (false, 0) => Paint::Basalt,
+            (false, _) => RUST,
+        };
+        let y = face(x, z) - c * 0.2;
+        pieces.push(
+            Piece::new(
+                "icosahedron",
+                [c, c * 0.6, c * s.next(0.8, 1.1)],
+                [x, y, z],
+                paint,
+            )
+            .turned([s.next(0., 360.), s.next(-25., 25.), 0.]),
+        );
+    }
+    // Fresh slag in a pool at the top, running down the fresh face in three streams.
+    let top = face(-w * 0.06, 0.);
+    pieces.push(molten_patch(w * 0.05, [-w * 0.06, top - 0.1, 0.]));
+    let mut strips = vec![];
+    for j in 0..3 {
+        let a0 = (j as f64 - 1.) * 28. + s.next(-6., 6.);
+        let points: Vec<[f64; 4]> = (0..=10)
+            .map(|n| {
+                let f = n as f64 / 10.;
+                let a = a0 + wob(j as f64 * 3. + f * 4.) * 10. * f;
+                let [x, z] = round(r * (0.1 + f * 0.98), a);
+                [x, face(x, z) + 0.15, z, (0.9 + f * 1.6) * scale]
+            })
+            .collect();
+        let [ex, _, ez, _] = *points.last().unwrap();
+        pieces.push(molten_patch(1.6 * scale, [ex * 1.04, 0.12, ez * 1.04]));
+        strips.push(points);
+    }
+    pieces.push(molten_run([w * 1.1, h * 1.2, w * 1.1], [0., 0., 0.], strips, 0.6));
+    // Lumps tumbled down round its foot, a few still glowing where the streams end.
+    for i in 0..6 {
+        let a = i as f64 * 60. + s.next(-20., 20.);
+        let [x, z] = round(r * s.next(0.95, 1.2), a);
+        let c = s.next(1.0, 2.6) * scale;
+        let paint = if x > r * 0.5 && i % 2 == 0 {
+            Paint::Molten
+        } else if x > 0. {
+            Paint::Basalt
+        } else {
+            RUST
+        };
+        pieces.push(dodecahedron([c, c * 0.7, c], [x, c * 0.25, z], paint).turned([
+            s.next(0., 360.),
+            s.next(-20., 20.),
+            0.,
+        ]));
+    }
+    pieces.extend([
+        embers([r, h * 0.6, r], [r * 0.5, h * 0.5, 0.], 8 + k as u32 * 4),
+        plume(
+            [3. * scale, h * 0.8, 3. * scale],
+            [-w * 0.06, top + h * 0.4, 0.],
+            STEAM,
+            [1.5, 5.],
+            0.3,
+        ),
+        plume(
+            [4. * scale, h * 0.5, 6. * scale],
+            [r * 0.9, h * 0.3, 0.],
+            SMOKE,
+            [2., 6.],
+            0.25,
+        ),
+    ]);
     pieces
 }
 
