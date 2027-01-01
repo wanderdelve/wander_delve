@@ -38,7 +38,7 @@ impl Game {
             c.reach = (v.reach * 100.0).round() / 100.0;
         }
         if let Some(look) = &v.look_shown {
-            c.look = look.clone();
+            c.form = look.clone();
         }
         c.statuses = v.statuses.iter().map(|(k, h)| shown_status(k, h, now)).collect();
         c.using = self.combat.is_using(c.id);

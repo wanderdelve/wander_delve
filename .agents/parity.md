@@ -33,6 +33,7 @@ Messages the native client uses that the Go server doesn't have:
 - `tavern`, a Tavern's roster of hirelings, and the `hirelings` talk choice that asks for it. Go had no hirelings.
 - `hire` and `dismiss`, a party leader hiring a Tavern's hirelings and dismissing them, and the `hireling` mark and `holds` symbol on a party member. Go had no hirelings.
 - `hireling`, a party leader ordering a hireling from its bar, and a party member's `order`, `attacking` and `reviveCost`. Go had no hirelings.
+- A character's `form`, the look a `transform` status gives it, such as Newt's newt, drawn over its own `look` till it ends. Go put the form in `look` as someone came into view, so the old client couldn't turn them back.
 - `POST /reports`, an HTTP route for filing problem reports with a screenshot, which the save file keeps. The old client filed them through Rails.
 
 ## Ported differently

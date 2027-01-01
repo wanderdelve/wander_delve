@@ -36,6 +36,10 @@ pub struct Character {
     pub vendor: bool,
     #[serde(default)]
     pub look: serde_json::Value,
+    /// the look its statuses give it for now, such as a newt's, drawn over its own look, which it goes back
+    /// to as they end; left out while it has its own
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub form: serde_json::Value,
     #[serde(default)]
     pub continent: String,
     #[serde(default)]

@@ -482,3 +482,26 @@ fn a_units_size_keeps_up_with_its_statuses() {
     assert_eq!(scene.you.as_ref().unwrap().size, 0.5);
     assert_eq!(scene.near[&2].size, 1.3);
 }
+
+#[test]
+fn a_form_from_a_status_is_kept_over_a_units_own_look_till_it_ends() {
+    use wanderdelve_protocol::messages::LookFromServer;
+    let mut scene = welcomed();
+    let mut bob = named(2, "Bob");
+    bob.look = serde_json::json!({"body": "people"});
+    scene.hear(&ServerMessage::Appear(AppearFromServer { character: bob }));
+    let newt = serde_json::json!({"body": "lizard", "scale": 0.5});
+    scene.hear(&ServerMessage::Look(LookFromServer {
+        id: 2,
+        look: newt.clone(),
+    }));
+    assert_eq!(
+        (&scene.near[&2].form, &scene.near[&2].look["body"]),
+        (&newt, &serde_json::json!("people"))
+    );
+    scene.hear(&ServerMessage::Look(LookFromServer {
+        id: 2,
+        look: serde_json::Value::Null,
+    }));
+    assert!(scene.near[&2].form.is_null(), "back to its own");
+}

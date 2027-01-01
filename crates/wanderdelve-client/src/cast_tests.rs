@@ -81,3 +81,14 @@ fn bodies_are_needed_yours_first_then_those_in_view_then_the_rest_nearest_first(
         "yours, then ahead nearest first, then behind and beside"
     );
 }
+
+#[test]
+fn someone_in_a_form_is_drawn_in_it_and_otherwise_in_their_own_look() {
+    let mut c = wanderdelve_protocol::messages::Character {
+        look: serde_json::json!({"body": "people"}),
+        ..Default::default()
+    };
+    assert_eq!(crate::cast::shown_look(&c)["body"], "people");
+    c.form = serde_json::json!({"body": "lizard"});
+    assert_eq!(crate::cast::shown_look(&c)["body"], "lizard");
+}

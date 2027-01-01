@@ -43,6 +43,9 @@
           "description": "an NPC with a shop, which the cursor shows over it"
         },
         "look": {},
+        "form": {
+          "description": "the look its statuses give it for now, such as a newt's, drawn over its own look, which it goes back to as they end; left out while it has its own"
+        },
         "continent": {
           "type": "string"
         },

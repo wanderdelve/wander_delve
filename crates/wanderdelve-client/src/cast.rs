@@ -56,6 +56,11 @@ pub fn their_stance(mv: &Move, airborne: bool, dead: bool) -> Stance {
     }
 }
 
+/// The look someone's drawn in: the form their statuses give them, such as a newt's, or their own.
+pub(crate) fn shown_look(c: &Character) -> &serde_json::Value {
+    if c.form.is_null() { &c.look } else { &c.form }
+}
+
 /// Whether the server says someone you can see is stealthed.
 fn stealthed(c: &Character) -> bool {
     c.stealth == "seen"
@@ -66,7 +71,7 @@ pub fn units<'a>(scene: &'a Scene, walking: &Walking, stage: &Stage) -> Vec<Unit
     let w = &walking.walker;
     let you = scene.you.as_ref().map(|you| Unit {
         id: you.id,
-        look: &you.look,
+        look: shown_look(you),
         npc: false,
         variants: you.variants,
         at: w.at,
@@ -86,7 +91,7 @@ pub fn units<'a>(scene: &'a Scene, walking: &Walking, stage: &Stage) -> Vec<Unit
         let c = scene.near.get(id)?;
         Some(Unit {
             id: *id,
-            look: &c.look,
+            look: shown_look(c),
             npc: c.npc,
             variants: c.variants,
             at: d.shown,
