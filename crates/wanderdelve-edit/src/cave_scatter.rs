@@ -53,7 +53,7 @@ use crate::{
     growing::Objects,
     noise::hash2,
     placing::quarter,
-    scatter::{FAR_FT, band_share},
+    scatter::{FAR_FT, band_share, set_in_stands},
     walking::WALK_DEG,
 };
 
@@ -557,7 +557,9 @@ pub fn plan(fill: &Fill<'_>, places: &Places, bake: &CaveBake) -> Vec<Planned> {
                     if take * most >= share {
                         continue;
                     }
-                    let kinds = &sets[(pick_set * sets.len() as f64) as usize];
+                    let (cx, cz) = (x0 + u * COLUMN_FT, z0 + v * COLUMN_FT);
+                    let set = set_in_stands(scatter.stands, sets.len(), cx, cz, salt, pick_set);
+                    let kinds = &sets[set];
                     let kind = &kinds[(pick_kind * kinds.len() as f64) as usize];
                     let scale = s0 + (s1 - s0) * size;
                     let (at, facing) = match wall {

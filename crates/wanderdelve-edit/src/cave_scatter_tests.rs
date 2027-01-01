@@ -479,3 +479,38 @@ fn a_cave_scatter_keeps_to_its_bands_from_lava_and_hangs_over_it() {
         "no pools given"
     );
 }
+
+#[test]
+fn a_cave_scatter_with_stands_grows_like_with_like() {
+    // How often a thing's nearest neighbour is the same kind, scattering pebbles and drips on the
+    // floor together.
+    let alike = |stands: Value| {
+        let (_dir, mut e) = dug(json!([
+            {"objects": ["pebble", "drip"], "spacing": 3, "stands": stands}
+        ]));
+        dig(&mut e, json!({"op":"caveScatter","net":"den","seed":4}));
+        let placed = in_cave(&e);
+        let same = placed
+            .iter()
+            .filter(|p| {
+                let nearest = placed
+                    .iter()
+                    .filter(|q| q != p)
+                    .min_by(|a, b| {
+                        let d = |q: &Placement| (q.x() - p.x()).hypot(q.z() - p.z());
+                        d(a).total_cmp(&d(b))
+                    })
+                    .unwrap();
+                nearest.kind == p.kind
+            })
+            .count();
+        assert!(placed.len() > 30, "{} placed", placed.len());
+        same as f64 / placed.len() as f64
+    };
+    let (even, stood) = (alike(Value::Null), alike(json!(30)));
+    assert!(even < 0.7, "mixed evenly, {even} alike");
+    assert!(
+        stood > 0.8 && stood > even + 0.15,
+        "in stands, {stood} alike, {even} without"
+    );
+}

@@ -76,6 +76,10 @@ pub struct CaveScatter {
     pub scale: Option<[f64; 2]>,
     #[serde(default, rename = "where")]
     pub conditions: CaveWhere,
+    /// Feet across its stands: each set grows where its own noise is strongest, so like grows with
+    /// like, mixing only at the stands' edges. Every set's as likely anywhere if none.
+    #[serde(default)]
+    pub stands: Option<f64>,
 }
 
 /// Decals a cave theme lays when its networks are filled: each one of `marks`, one to each
@@ -102,6 +106,7 @@ impl CaveDecals {
             spacing: self.spacing,
             scale: Some(self.size.unwrap_or(DECAL_SIZE)),
             conditions: self.conditions.clone(),
+            stands: None,
         }
     }
 }

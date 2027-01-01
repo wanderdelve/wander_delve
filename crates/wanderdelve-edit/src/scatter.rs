@@ -78,21 +78,34 @@ impl Scatter {
     /// Which of `count` sets grows at (x, z), `roll` from 0 to 1 drawn for it: one picked evenly,
     /// or with stands, the one whose noise there, rolled up or down a little, is strongest.
     fn set_at(&self, count: usize, x: f64, z: f64, salt: i32, roll: f64) -> usize {
-        let even = ((roll * count as f64) as usize).min(count - 1);
-        let Some(across) = self.stands.filter(|s| *s > 0.0 && count > 1) else {
-            return even;
-        };
-        let mut best = (even, f64::NEG_INFINITY);
-        for set in 0..count {
-            let seed = salt.wrapping_add((set as i32 + 1).wrapping_mul(0x2545_f491));
-            let jitter = (hash2(set as i32, 0, seed ^ (roll * 1e6) as i32) - 0.5) * STAND_MIX;
-            let strength = fbm(x, z, seed, across, 2) + jitter;
-            if strength > best.1 {
-                best = (set, strength);
-            }
-        }
-        best.0
+        set_in_stands(self.stands, count, x, z, salt, roll)
     }
+}
+
+/// Which of `count` sets grows at (x, z), `roll` from 0 to 1 drawn for it: one picked evenly, or
+/// with `stands` feet across, the one whose noise there, rolled up or down a little, is strongest.
+pub(crate) fn set_in_stands(
+    stands: Option<f64>,
+    count: usize,
+    x: f64,
+    z: f64,
+    salt: i32,
+    roll: f64,
+) -> usize {
+    let even = ((roll * count as f64) as usize).min(count - 1);
+    let Some(across) = stands.filter(|s| *s > 0.0 && count > 1) else {
+        return even;
+    };
+    let mut best = (even, f64::NEG_INFINITY);
+    for set in 0..count {
+        let seed = salt.wrapping_add((set as i32 + 1).wrapping_mul(0x2545_f491));
+        let jitter = (hash2(set as i32, 0, seed ^ (roll * 1e6) as i32) - 0.5) * STAND_MIX;
+        let strength = fbm(x, z, seed, across, 2) + jitter;
+        if strength > best.1 {
+            best = (set, strength);
+        }
+    }
+    best.0
 }
 
 impl Scatter {
