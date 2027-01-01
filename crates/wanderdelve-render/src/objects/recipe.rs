@@ -41,6 +41,8 @@ pub struct Piece {
     pub color: usize,
     /// A cylinder's top, as a share of its bottom.
     pub taper: Option<f64>,
+    /// A rounded box's edges' and corners' radius, feet.
+    pub radius: Option<f64>,
     /// A polygon's corners in order round, each [x, z] a share of its box's width and depth.
     pub outline: Option<Vec<[f64; 2]>>,
     /// A hole taken out of the other pieces.

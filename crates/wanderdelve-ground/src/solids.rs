@@ -440,10 +440,10 @@ fn dodecahedron_shape() -> Convex {
 }
 
 /// A type's shape filling the box from -0.5 to 0.5 every way, as the client draws it, if there's
-/// one.
+/// one. A rounded box stands in the way as its plain box.
 fn unit_shape(kind: &str, taper: Option<f64>) -> Option<Convex> {
     Some(match kind {
-        "box" => {
+        "box" | "roundedBox" => {
             let mut vertices = Vec::new();
             for x in [-0.5, 0.5] {
                 for y in [-0.5, 0.5] {
@@ -1467,6 +1467,16 @@ mod tests {
         let (lo, hi) = extents(&shape.vertices);
         assert!((0..3).all(|a| (lo[a] + 0.5).abs() < 1e-9 && (hi[a] - 0.5).abs() < 1e-9));
         assert!(shape.planes.iter().all(|p| p[3] > 0.0), "every face faces out");
+    }
+
+    /// A rounded box stands in the way as its plain box.
+    #[test]
+    fn a_rounded_box_stands_in_the_way_as_its_box() {
+        let (rounded, plain) = (
+            unit_shape("roundedBox", None).unwrap(),
+            unit_shape("box", None).unwrap(),
+        );
+        assert_eq!(rounded.planes, plain.planes);
     }
 
     /// A dome fills its unit box, flat underneath.

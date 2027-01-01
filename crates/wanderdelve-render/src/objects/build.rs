@@ -8,7 +8,7 @@ use glam::{DQuat, DVec3};
 
 use super::csg::{Corner, subtract};
 use super::leafsets::leafset_geometry;
-use super::primitives::{TYPES, dome_normal, polygon, primitive};
+use super::primitives::{TYPES, dome_normal, polygon, primitive, rounded_box, rounded_box_normal};
 use super::recipe::{Piece, Recipe};
 use super::tubes::{Section, tubes_geometry};
 
@@ -173,6 +173,7 @@ pub fn piece_surface(piece: &Piece) -> Vec<[[f64; 3]; 3]> {
 pub fn piece_triangles(piece: &Piece, crude: bool) -> Option<Vec<[DVec3; 3]>> {
     let unit = match piece.kind.as_str() {
         "polygon" => polygon(piece.outline.as_deref()?)?,
+        "roundedBox" => rounded_box(DVec3::from_array(piece.size), piece.radius.unwrap_or(0.0), crude),
         kind => primitive(kind, piece.taper.unwrap_or(1.0), crude)?,
     };
     let (size, at, q) = (
@@ -224,6 +225,14 @@ fn piece_corners(piece: &Piece) -> Option<(Vec<DVec3>, Vec<DVec3>, (Vec<[f32; 4]
         let unit = primitive("dome", 1.0, piece.crude)?;
         unit.iter()
             .flat_map(|t| t.map(|p| dome_normal(p, t, size).map_or(DVec3::ZERO, |n| q * n)))
+            .collect()
+    } else if piece.kind == "roundedBox" {
+        let (size, q) = (DVec3::from_array(piece.size), turn_of(piece.turn));
+        let radius = piece.radius.unwrap_or(0.0);
+        rounded_box(size, radius, piece.crude)
+            .into_iter()
+            .flatten()
+            .map(|p| rounded_box_normal(p, size, radius).map_or(DVec3::ZERO, |n| q * n))
             .collect()
     } else {
         vec![DVec3::ZERO; points.len()]

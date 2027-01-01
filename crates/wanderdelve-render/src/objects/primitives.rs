@@ -4,7 +4,9 @@
 //! the play look's `facet`; `crude` ones, for far off, 6 and a sphere of 20 faces. An icosahedron
 //! is always 20 faces, faceted, for pebbles, crags and flower heads. A dome is the top half of a
 //! sphere on a flat floor, drawn smooth (`dome_normal`), for mushroom caps. A polygon is an outline
-//! lying flat across the box's middle (`polygon`), for patches and lily pads.
+//! lying flat across the box's middle (`polygon`), for patches and lily pads. A rounded box is a box
+//! whose edges and corners are rounded to a radius in feet (`rounded_box`), drawn smooth, for
+//! cushions and mats.
 
 use glam::DVec3;
 
@@ -17,7 +19,7 @@ const SIDES: usize = 8;
 const CRUDE_SIDES: usize = 6;
 
 /// The kinds of piece that are primitives.
-pub const TYPES: [&str; 10] = [
+pub const TYPES: [&str; 11] = [
     "box",
     "wedge",
     "cylinder",
@@ -28,18 +30,24 @@ pub const TYPES: [&str; 10] = [
     "dodecahedron",
     "icosahedron",
     "dome",
+    "roundedBox",
 ];
 
 /// How many sides a dome has round, and rows up.
 const DOME_SIDES: usize = 8;
 const DOME_ROWS: usize = 3;
 
+/// How many facets a rounded box's rounded edges have, and built crude.
+const ROUND_FACETS: usize = 2;
+const CRUDE_ROUND_FACETS: usize = 1;
+
 /// A type's primitive filling a unit box, a cylinder's top `taper` times its bottom, or None for
-/// a type that isn't one. `crude` builds a round one with fewer faces.
+/// a type that isn't one. `crude` builds a round one with fewer faces. A rounded box is its plain
+/// box here, since its rounding needs its size: `rounded_box` builds it.
 pub fn primitive(kind: &str, taper: f64, crude: bool) -> Option<Triangles> {
     let half = std::f64::consts::FRAC_1_SQRT_2;
     Some(match (kind, crude) {
-        ("box", _) => cuboid(),
+        ("box" | "roundedBox", _) => cuboid(),
         ("wedge", _) => wedge(),
         ("cylinder", false) => cylinder(0.5 * taper, 0.5, SIDES),
         ("cylinder", true) => fitted(cylinder(0.5 * taper, 0.5, CRUDE_SIDES)),
@@ -166,6 +174,69 @@ pub fn dome_normal(corner: DVec3, triangle: &[DVec3; 3], size: DVec3) -> Option<
     let radii = DVec3::new(0.5, 1.0, 0.5) * size;
     let from = (corner + DVec3::new(0.0, 0.5, 0.0)) * size;
     Some((from / (radii * radii)).normalize_or_zero())
+}
+
+/// A box `size` with its edges and corners rounded to `radius` feet, as triangles filling the unit
+/// box: each corner pushed out `radius` from a box that much smaller, along its direction from it.
+/// Each face is a grid whose rows run round its rounded edges in `ROUND_FACETS` steps, or
+/// `CRUDE_ROUND_FACETS` built crude, either side of a flat middle. The radius is held to half the
+/// smallest side; a radius of none is the plain box.
+pub fn rounded_box(size: DVec3, radius: f64, crude: bool) -> Triangles {
+    let radius = radius.min(size.min_element() / 2.0);
+    if radius <= 0.0 || size.min_element() <= 0.0 {
+        return cuboid();
+    }
+    let facets = if crude { CRUDE_ROUND_FACETS } else { ROUND_FACETS };
+    let inner = size / 2.0 - radius;
+    // Along a face, each row's place on a cube from -1 to 1 and which side of the flat middle it's
+    // on: round the low edge, then round the high one.
+    let rows: Vec<(f64, f64)> = (0..=facets)
+        .map(|k| (k as f64 / facets as f64 - 1.0, -1.0))
+        .chain((0..=facets).map(|k| (k as f64 / facets as f64, 1.0)))
+        .collect();
+    let corner = |axes: [usize; 3], w: f64, (cu, su): (f64, f64), (cv, sv): (f64, f64)| {
+        let (mut on_cube, mut side) = ([0.0; 3], [0.0; 3]);
+        (on_cube[axes[0]], side[axes[0]]) = (cu, su);
+        (on_cube[axes[1]], side[axes[1]]) = (cv, sv);
+        (on_cube[axes[2]], side[axes[2]]) = (w, w);
+        let out = DVec3::from_array(on_cube).normalize();
+        (DVec3::from_array(side) * inner + out * radius) / size
+    };
+    let mut out = Vec::new();
+    // Each face's axes across and up it, and the one it faces along, right-handed out.
+    for (axes, w) in [
+        ([1, 2, 0], 1.0),
+        ([2, 1, 0], -1.0),
+        ([2, 0, 1], 1.0),
+        ([0, 2, 1], -1.0),
+        ([0, 1, 2], 1.0),
+        ([1, 0, 2], -1.0),
+    ] {
+        for i in 0..rows.len() - 1 {
+            for j in 0..rows.len() - 1 {
+                let at = |a: usize, b: usize| corner(axes, w, rows[a], rows[b]);
+                let (a, b, c, d) = (at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1));
+                out.push([a, b, c]);
+                out.push([a, c, d]);
+            }
+        }
+    }
+    // A side no longer than twice the radius has no flat middle: its rows there meet.
+    out.retain(|t| (t[1] - t[0]).cross(t[2] - t[0]).length_squared() > 1e-18);
+    out
+}
+
+/// A rounded box's corner's own normal, the box sized to `size` with edges rounded to `radius`:
+/// out from the nearest point of the box that much smaller, so square to its flat faces and
+/// turning smoothly round its edges. None for the plain box a radius of none makes.
+pub fn rounded_box_normal(corner: DVec3, size: DVec3, radius: f64) -> Option<DVec3> {
+    let radius = radius.min(size.min_element() / 2.0);
+    if radius <= 0.0 {
+        return None;
+    }
+    let inner = size / 2.0 - radius;
+    let p = corner * size;
+    (p - p.clamp(-inner, inner)).try_normalize()
 }
 
 /// A flat outline lying across the unit box's middle, facing up: its corners in order either way

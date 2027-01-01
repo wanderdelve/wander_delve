@@ -305,7 +305,7 @@
         "properties": {
           "type": {
             "type": "string",
-            "description": "a primitive (box, wedge, cylinder, cone, sphere, pyramid, tetrahedron, dodecahedron; icosahedron, a faceted 20-sided one; or dome, the top half of a sphere on a flat floor, drawn smooth); polygon, a flat outline lying across its box's middle, facing up; leafset, flat strips such as blades, stems and fronds; tubes, a tube set; cards, a card set; flowingSurface, a flowing surface; or cloud, a cloud of moving puffs"
+            "description": "a primitive (box, wedge, cylinder, cone, sphere, pyramid, tetrahedron, dodecahedron; icosahedron, a faceted 20-sided one; dome, the top half of a sphere on a flat floor, drawn smooth; or roundedBox, a box whose edges and corners are rounded to its radius, drawn smooth); polygon, a flat outline lying across its box's middle, facing up; leafset, flat strips such as blades, stems and fronds; tubes, a tube set; cards, a card set; flowingSurface, a flowing surface; or cloud, a cloud of moving puffs"
           },
           "size": {
             "type": "array",
@@ -340,6 +340,11 @@
           },
           "taper": {
             "type": "number"
+          },
+          "radius": {
+            "type": "number",
+            "minimum": 0,
+            "description": "a roundedBox's edges' and corners' radius, feet, held to half its smallest side; it stands in the way as its plain box"
           },
           "outline": {
             "type": "array",

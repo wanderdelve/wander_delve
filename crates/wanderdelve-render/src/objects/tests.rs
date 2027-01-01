@@ -154,6 +154,71 @@ fn a_domes_curve_is_smooth_and_its_floor_flat_all_facing_out() {
 }
 
 #[test]
+fn a_rounded_boxs_faces_are_flat_and_its_edges_round_all_facing_out() {
+    // A mat: a box 2.4 by 0.3 by 1.6 ft, its edges rounded to 0.12 ft, lying on the ground.
+    let recipe: super::recipe::Recipe = serde_json::from_value(serde_json::json!({
+        "palette": [{"color": "#c04040"}],
+        "pieces": [{"type": "roundedBox", "size": [2.4, 0.3, 1.6], "at": [0.0, 0.15, 0.0], "radius": 0.12, "color": 0}]
+    }))
+    .unwrap();
+    let mesh = object_mesh(&recipe, &[]).unwrap();
+    // Six faces, each a grid of five rows by five: two round each edge, either side of its middle.
+    assert_eq!(mesh.triangles(), 6 * 25 * 2);
+    let middle = glam::Vec3::new(0.0, 0.15, 0.0);
+    let inner = glam::Vec3::new(1.2, 0.15, 0.8) - 0.12;
+    let (mut lo, mut hi) = (glam::Vec3::splat(9.0), glam::Vec3::splat(-9.0));
+    let mut flat_top = 0;
+    for (p, n) in mesh.positions.iter().zip(&mesh.normals) {
+        let (p, n) = (glam::Vec3::from(*p), glam::Vec3::from(*n));
+        (lo, hi) = (lo.min(p), hi.max(p));
+        // Each corner is the radius out from the smaller box, facing straight away from it.
+        let near = (p - middle).clamp(-inner, inner);
+        let out = p - middle - near;
+        assert!((out.length() - 0.12).abs() < 1e-5, "{p} is {} out", out.length());
+        assert!(n.dot(out.normalize()) > 0.9999, "{p} faces {n}");
+        if (p - middle).x.abs() <= inner.x + 1e-4 && (p - middle).z.abs() <= inner.z + 1e-4 && n.y > 0.0 {
+            flat_top += 1;
+            assert!(n.y > 0.9999, "the top's middle is flat");
+        }
+    }
+    assert!(flat_top > 0);
+    assert!(
+        (lo - glam::Vec3::new(-1.2, 0.0, -0.8)).length() < 1e-5,
+        "it fills its box: {lo}"
+    );
+    assert!(
+        (hi - glam::Vec3::new(1.2, 0.3, 0.8)).length() < 1e-5,
+        "it fills its box: {hi}"
+    );
+    for t in mesh.positions.chunks(3) {
+        let [a, b, c] = [t[0], t[1], t[2]].map(glam::Vec3::from);
+        let face = (b - a).cross(c - a);
+        assert!(
+            face.dot((a + b + c) / 3.0 - middle) > 0.0,
+            "each triangle winds outward"
+        );
+    }
+}
+
+#[test]
+fn a_rounded_box_is_crude_with_one_facet_held_to_half_its_side_and_plain_without_a_radius() {
+    use super::primitives::{rounded_box, rounded_box_normal};
+    let size = glam::DVec3::new(2.0, 0.4, 1.0);
+    assert_eq!(rounded_box(size, 0.1, true).len(), 6 * 9 * 2);
+    // Rounded past half its height, it's held there, its sides meeting with no flat middle.
+    let held = rounded_box(size, 5.0, false);
+    assert!(held.len() < 6 * 25 * 2);
+    for p in held.iter().flatten() {
+        assert!(p.abs().max_element() <= 0.5 + 1e-9);
+    }
+    assert_eq!(
+        rounded_box(size, 0.0, false),
+        primitive("box", 1.0, false).unwrap()
+    );
+    assert!(rounded_box_normal(glam::DVec3::splat(0.5), size, 0.0).is_none());
+}
+
+#[test]
 fn a_polygon_lies_flat_facing_up_filling_its_outline_whichever_way_round() {
     // A lily pad: a disc with a notch cut to its middle, so not convex.
     let pad: Vec<[f64; 2]> = std::iter::once([0.0, 0.0])

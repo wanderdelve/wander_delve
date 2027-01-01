@@ -2,7 +2,7 @@
   "slug": "fixture-world",
   "name": "Fixture",
   "version": "0.1",
-  "format": "3.11",
+  "format": "3.12",
   "dependencies": [
     {
       "slug": "stock-gameplay",
