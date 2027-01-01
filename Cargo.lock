@@ -5980,7 +5980,13 @@ dependencies = [
 name = "wanderdelve-draft"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "solidmesh-clipper",
+ "tempfile",
+ "wanderdelve-ground",
+ "wanderdelve-source",
+ "wanderdelve-world",
  "workspace-hack",
 ]
 
@@ -5999,6 +6005,7 @@ dependencies = [
  "solidmesh-clipper",
  "tempfile",
  "wanderdelve-combat",
+ "wanderdelve-draft",
  "wanderdelve-formats",
  "wanderdelve-ground",
  "wanderdelve-nav",

@@ -3,9 +3,11 @@
 //! rooms they close are found. What the walls written before had, their openings, marks and paint,
 //! goes to whichever wall now runs where each was.
 
-use crate::catalog_definitions::Fields;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use wanderdelve_ground::PlanEdge;
+
+/// A record's fields.
+type Fields = Map<String, Value>;
 
 const EPS: f64 = 1e-6;
 /// How near a wall has to run to where something was to take it, feet.
@@ -15,12 +17,12 @@ const SHORTEST_FT: f64 = 0.5;
 /// How near a wall a point has to be to split it, feet.
 const SPLIT_FT: f64 = 0.5;
 /// How high a low wall stands, feet.
-pub(crate) const LOW_WALL_FT: f64 = 3.5;
+pub const LOW_WALL_FT: f64 = 3.5;
 
 pub type Point = [f64; 2];
 
 #[derive(Clone, Debug)]
-pub(crate) struct Wall {
+pub struct Wall {
     pub from: Point,
     pub to: Point,
     pub arc: f64,
@@ -118,11 +120,11 @@ impl Wall {
     }
 }
 
-pub(crate) fn same(a: Point, b: Point) -> bool {
+pub fn same(a: Point, b: Point) -> bool {
     (a[0] - b[0]).abs() < EPS && (a[1] - b[1]).abs() < EPS
 }
 
-pub(crate) fn on_grid(p: Point) -> Point {
+pub fn on_grid(p: Point) -> Point {
     // Adding nothing keeps -0 out.
     [p[0].round() + 0.0, p[1].round() + 0.0]
 }

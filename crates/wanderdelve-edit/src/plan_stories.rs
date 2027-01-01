@@ -44,14 +44,7 @@ pub fn bends(style: &str) -> bool {
     matches!(style, "gable" | "hip")
 }
 
-/// How thick floor `f` of a plan is, its own or its theme's.
-pub fn thickness(plan: &Value, f: &Value, looks: Option<&'static StructureLooks>) -> f64 {
-    let alone = json!({"id": "", "name": "", "version": 1, "ground": f["id"], "floors": [f], "theme": plan["theme"].as_str().unwrap_or_default()});
-    serde_json::from_value::<Structure>(alone).map_or(1., |mut s| {
-        s.wear(looks);
-        s.floor_thickness(&s.floors[0])
-    })
-}
+pub use wanderdelve_draft::plan_hull::thickness;
 
 /// How thick wall `w` of a plan is, its own or its theme's.
 pub fn wall_thickness(plan: &Value, w: &Value, looks: Option<&'static StructureLooks>) -> f64 {

@@ -1,10 +1,9 @@
 //! A ship's hull, as its decks are cut to it: the inside of its planking at a deck's top and under it.
 
-use crate::plan_stories::thickness;
 use crate::plan_walls::{Point, Wall, number, on_grid, same};
+use crate::polygons::{intersection, rings};
 use serde_json::{Value, json};
-use wanderdelve_ground::{StructureHull, StructureLooks};
-use wanderdelve_render::structures::shapes::{intersection, rings};
+use wanderdelve_ground::{Structure, StructureHull, StructureLooks};
 
 /// How far apart a ship's decks are, feet.
 pub const DECK_FT: f64 = 14.;
@@ -126,13 +125,22 @@ impl Within {
     }
 
     /// Edge `w` as a wall along it would run, or None along the hull, which is its wall there.
-    pub(crate) fn walled(&self, mut w: Wall) -> Option<Wall> {
+    pub fn walled(&self, mut w: Wall) -> Option<Wall> {
         if self.edges_at([0, 1].map(|k| (w.from[k] + w.to[k]) / 2.)) {
             return None;
         }
         (w.from, w.to) = (on_grid(w.from), on_grid(w.to));
         (!same(w.from, w.to)).then_some(w)
     }
+}
+
+/// How thick floor `f` of a plan is, its own or its theme's.
+pub fn thickness(plan: &Value, f: &Value, looks: Option<&'static StructureLooks>) -> f64 {
+    let alone = json!({"id": "", "name": "", "version": 1, "ground": f["id"], "floors": [f], "theme": plan["theme"].as_str().unwrap_or_default()});
+    serde_json::from_value::<Structure>(alone).map_or(1., |mut s| {
+        s.wear(looks);
+        s.floor_thickness(&s.floors[0])
+    })
 }
 
 #[cfg(test)]

@@ -37,12 +37,12 @@ pub fn text<'a>(v: &'a impl Fielded, key: &str) -> &'a str {
 }
 
 /// The list in field `key`, empty where there's none.
-pub(crate) fn list<'a>(v: &'a impl Fielded, key: &str) -> &'a [Value] {
+pub fn list<'a>(v: &'a impl Fielded, key: &str) -> &'a [Value] {
     v.field(key).and_then(Value::as_array).map_or(&[], Vec::as_slice)
 }
 
 /// Sets field `key` to `value`, or with null takes it away.
-pub(crate) fn set_field(r: &mut Map<String, Value>, key: &str, value: &Value) {
+pub fn set_field(r: &mut Map<String, Value>, key: &str, value: &Value) {
     if value.is_null() {
         r.remove(key);
     } else {

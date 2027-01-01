@@ -184,7 +184,7 @@ mod ids_tests;
 pub mod images;
 #[cfg(test)]
 mod images_tests;
-pub mod json;
+pub use wanderdelve_draft::json;
 pub mod ladders;
 #[cfg(test)]
 mod ladders_tests;
@@ -242,7 +242,7 @@ mod placing_tests;
 pub mod plan;
 pub mod plan_decor;
 mod plan_decor_problems;
-pub mod plan_hull;
+pub use wanderdelve_draft::plan_hull;
 pub mod plan_marks;
 pub mod plan_moves;
 #[cfg(test)]
@@ -250,13 +250,13 @@ mod plan_moves_tests;
 pub mod plan_problems;
 #[cfg(test)]
 mod plan_problems_tests;
-pub mod plan_shapes;
+pub use wanderdelve_draft::plan_shapes;
 #[cfg(test)]
 mod plan_shapes_tests;
 pub mod plan_stories;
 pub mod plan_tools;
 pub mod plan_views;
-pub mod plan_walls;
+pub use wanderdelve_draft::plan_walls;
 pub mod pools;
 #[cfg(test)]
 mod pools_tests;

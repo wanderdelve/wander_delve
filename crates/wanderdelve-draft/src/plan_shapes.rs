@@ -10,13 +10,10 @@
 use crate::json::list;
 use crate::plan_hull::Within;
 use crate::plan_walls::{Point, Wall, number, on_grid, same, walls_of};
+use crate::polygons::{difference, in_polygon, intersection, left_of, rings, twice_area};
 use serde_json::{Value, json};
 use std::f64::consts::{PI, TAU};
 use wanderdelve_ground::{PlanEdge, StructureLooks, outline_points};
-use wanderdelve_render::structures::{
-    shapes::{difference, intersection, rings, twice_area},
-    walls::{in_polygon, left_of},
-};
 
 const EPS: f64 = 1e-6;
 /// How far a circle's straight runs stray inside it while it's joined, feet.
@@ -40,10 +37,10 @@ fn read<T: serde::de::DeserializeOwned>(v: &Value) -> Result<T, String> {
 }
 
 /// What's wrong with an outline without enough corners.
-pub(crate) const FEW_CORNERS: &str = "give at least three corners in feet, or two with a curve between them";
+pub const FEW_CORNERS: &str = "give at least three corners in feet, or two with a curve between them";
 
 /// Whether an outline has enough corners to go round something: three, or two where an edge curves.
-pub(crate) fn has_corners(outline: &[Vec<f64>]) -> bool {
+pub fn has_corners(outline: &[Vec<f64>]) -> bool {
     let curves = outline.iter().any(|c| c.get(2).is_some_and(|arc| *arc != 0.));
     outline.len() >= if curves { 2 } else { 3 } && outline.iter().all(|c| (2..=3).contains(&c.len()))
 }
@@ -355,7 +352,7 @@ fn wall_line(w: &Value) -> Value {
     out
 }
 
-pub(crate) fn set(floor: &mut Value, key: &str, list: Vec<Value>) {
+pub fn set(floor: &mut Value, key: &str, list: Vec<Value>) {
     if list.is_empty() {
         if let Some(f) = floor.as_object_mut() {
             f.remove(key);
