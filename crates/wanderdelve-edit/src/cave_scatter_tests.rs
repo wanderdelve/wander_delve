@@ -415,3 +415,67 @@ fn a_region_is_filled_from_its_own_theme_and_the_rest_from_the_networks() {
     assert!(placed.iter().all(|p| p.x() + origin[0] < 864.0), "{placed:?}");
     assert!(laid.iter().all(|d| d.at[0] + origin[0] < 864.0));
 }
+
+#[test]
+fn a_cave_scatter_keeps_to_its_bands_from_lava_and_hangs_over_it() {
+    let (_dir, mut e) = dug(json!([
+        {"objects": ["pebble"], "spacing": 3, "where": {"lava": [[0, 6]]}},
+        {"objects": ["drip"], "spacing": 3, "where": {"surface": ["ceiling"], "lava": [[0, 0]]}}
+    ]));
+    let floor = e
+        .cave_ground()
+        .unwrap()
+        .cave_bake_of("den")
+        .unwrap()
+        .unwrap()
+        .floors_at(900.0, 800.0)[0]
+        .height;
+    dig(
+        &mut e,
+        json!({"op":"cavePool","net":"den","at":[900, floor + 1.0, 800],"level":floor + 3.0,"liquid":"lava"}),
+    );
+    dig(&mut e, json!({"op":"caveScatter","net":"den","seed":2}));
+    let cave = e.package.lands["main"].caves.get("den").unwrap().clone();
+    let o = cave.voxels.origin.map(f64::from);
+    let lava = e
+        .terrain
+        .caves()
+        .iter()
+        .find(|c| c.slug == "den")
+        .unwrap()
+        .pools
+        .clone();
+    let hot: Vec<[f64; 2]> = lava.columns().map(|(c, _)| [c[0] + 2.0, c[1] + 2.0]).collect();
+    assert!(!hot.is_empty());
+    let to_lava = |x: f64, z: f64| {
+        hot.iter()
+            .map(|c| (c[0] - x).hypot(c[1] - z))
+            .fold(f64::INFINITY, f64::min)
+    };
+    let (mut pebbles, mut drips) = (0, 0);
+    for p in &cave.objects {
+        let (x, z) = (p.x() + o[0], p.z() + o[2]);
+        if p.kind == "bio:pebble" {
+            pebbles += 1;
+            // Column middles, each up to a column's diagonal off.
+            assert!(
+                to_lava(x, z) <= 6.0 + 4.0 * 2f64.sqrt(),
+                "a pebble {} ft from lava",
+                to_lava(x, z)
+            );
+        } else {
+            drips += 1;
+            assert!(!lava.at(x, z).is_empty(), "a drip hangs over lava at {x} {z}");
+        }
+    }
+    assert!(pebbles > 5 && drips > 2, "{pebbles} pebbles, {drips} drips");
+    // Nothing's near water here.
+    let places = Places::of(Network::of(&cave.voxels));
+    assert!(
+        places
+            .places
+            .iter()
+            .all(|p| p.water == crate::scatter::FAR_FT && p.lava == crate::scatter::FAR_FT),
+        "no pools given"
+    );
+}

@@ -19,7 +19,10 @@
 //! - wall: along the floor to the nearest wall;
 //! - mouth: along the floor to the nearest air open to the sky;
 //! - cliffTop: along the floor to the nearest edge with a drop of `CLIFF_FT` or more past it;
-//! - cliffFoot: along the floor to the nearest rise of `CLIFF_FT` or more.
+//! - cliffFoot: along the floor to the nearest rise of `CLIFF_FT` or more;
+//! - lava, water: along the floor to the nearest edge of a pool of it, 0 in it. A pool down a drop
+//!   of no more than `POOL_BELOW_FT` has its edge at the drop's top. A ceiling's things take the
+//!   bands of the floor under them, so they can hang over a pool.
 //!
 //! A theme's decals are planned the same way, each mark a kind and its size a scale, apart from
 //! its objects: a decal lies flat on the rock where an object would stand, hang or face out, and
@@ -35,6 +38,7 @@ use serde_json::{Value, json};
 use wanderdelve_ground::{
     CaveBake,
     baking::{AirSpan, Network},
+    cave_pools::{Flooded, Liquid},
     cave_themes::{Bands, CaveScatter, CaveWhere},
 };
 use wanderdelve_source::{
@@ -59,6 +63,8 @@ const COLUMN_FT: f64 = 4.0;
 const STEP_FT: i64 = 4;
 /// How high a drop or a rise is to be a cliff.
 pub const CLIFF_FT: i64 = 8;
+/// How far down a drop a pool can lie and still have its edge at the drop's top.
+const POOL_BELOW_FT: f64 = 16.0;
 /// The widest a ledge is.
 pub const LEDGE_FT: f64 = 12.0;
 /// How far across a passage is measured each way, at most.
@@ -109,6 +115,8 @@ pub struct Place {
     pub mouth: f64,
     pub cliff_top: f64,
     pub cliff_foot: f64,
+    pub lava: f64,
+    pub water: f64,
 }
 
 impl Place {
@@ -154,8 +162,13 @@ fn walks_to(spans: &[AirSpan], floor: i64, ceiling: i64) -> Option<usize> {
 }
 
 impl Places {
-    /// Network `network`'s places, with their bands.
+    /// Network `network`'s places, with their bands, and no pools.
     pub fn of(network: Network) -> Places {
+        Places::flooded(network, &Flooded::default())
+    }
+
+    /// Network `network`'s places, with their bands, `pools` its flooded air.
+    pub fn flooded(network: Network, pools: &Flooded) -> Places {
         let (nx, nz) = network.size();
         let mut index: HashMap<(i64, i64, usize), usize> = HashMap::new();
         let mut places = Vec::new();
@@ -179,6 +192,8 @@ impl Places {
                         mouth: FAR_FT,
                         cliff_top: FAR_FT,
                         cliff_foot: FAR_FT,
+                        lava: FAR_FT,
+                        water: FAR_FT,
                     });
                 }
             }
@@ -186,9 +201,33 @@ impl Places {
         // Each place's neighbours it walks to, and which of its sides are walls, drops and rises.
         let mut links: Vec<Vec<(usize, f64)>> = vec![Vec::new(); places.len()];
         let mut walls = vec![Vec::new(); places.len()];
-        let mut seeds: [Vec<(usize, f64)>; 4] = Default::default();
+        let mut seeds: [Vec<(usize, f64)>; 6] = Default::default();
+        let b = network.bounds;
+        // The liquids in column (ci, ck), each with its top.
+        let wet_in = |ci: i64, ck: i64| {
+            let (x, z) = (
+                b[0] as f64 + (ci as f64 + 0.5) * COLUMN_FT,
+                b[2] as f64 + (ck as f64 + 0.5) * COLUMN_FT,
+            );
+            pools.at(x, z).iter().map(|w| (w.liquid, w.bottom, w.top()))
+        };
+        let liquid_seed = |l: Liquid| if l == Liquid::Lava { 4 } else { 5 };
         for (k, p) in places.iter().enumerate() {
             let (ci, ck) = p.column;
+            // In a pool, or beside one it walks into or looks down on.
+            for (l, bottom, _) in wet_in(ci, ck) {
+                if (bottom - p.floor as f64).abs() < 1.0 {
+                    seeds[liquid_seed(l)].push((k, 0.0));
+                }
+            }
+            for d in &AROUND[..4] {
+                for (l, _, top) in wet_in(ci + d[0], ck + d[1]) {
+                    let floor = p.floor as f64;
+                    if top <= floor + STEP_FT as f64 && top >= floor - POOL_BELOW_FT {
+                        seeds[liquid_seed(l)].push((k, COLUMN_FT / 2.0));
+                    }
+                }
+            }
             for d in AROUND {
                 let next = network.column(ci + d[0], ck + d[1]);
                 if let Some(t) = walks_to(next, p.floor, p.ceiling) {
@@ -233,7 +272,8 @@ impl Places {
         }
         let distances = seeds.map(|from| spread(&links, &from));
         for (k, p) in places.iter_mut().enumerate() {
-            [p.wall, p.mouth, p.cliff_top, p.cliff_foot] = [0, 1, 2, 3].map(|n| distances[n][k].min(FAR_FT));
+            [p.wall, p.mouth, p.cliff_top, p.cliff_foot, p.lava, p.water] =
+                [0, 1, 2, 3, 4, 5].map(|n| distances[n][k].min(FAR_FT));
         }
         // How wide: the narrowest of four ways across, each the steps it walks either way.
         let widths: Vec<f64> = (0..places.len())
@@ -308,13 +348,15 @@ fn share(w: &CaveWhere, surface: Surface, p: &Place) -> f64 {
     if !wanted.contains(&surface) {
         return 0.0;
     }
-    let bands: [(&Option<Bands>, f64); 6] = [
+    let bands: [(&Option<Bands>, f64); 8] = [
         (&w.headroom, p.headroom),
         (&w.width, p.width),
         (&w.wall, p.wall),
         (&w.mouth, p.mouth),
         (&w.cliff_top, p.cliff_top),
         (&w.cliff_foot, p.cliff_foot),
+        (&w.lava, p.lava),
+        (&w.water, p.water),
     ];
     bands.iter().map(|(b, v)| band_share(b.as_ref(), *v)).product()
 }
@@ -328,6 +370,8 @@ fn peak(w: &CaveWhere) -> f64 {
         &w.mouth,
         &w.cliff_top,
         &w.cliff_foot,
+        &w.lava,
+        &w.water,
     ]
     .iter()
     .map(|b| {
@@ -655,7 +699,20 @@ impl Editing {
                 Some((at, reach))
             })
             .collect();
-        let places = Places::of(Network::of(&cave.voxels));
+        let network = Network::of(&cave.voxels);
+        let pools: Vec<wanderdelve_ground::cave_pools::Pool> = self.package.lands[&self.land]
+            .records
+            .of(crate::cave_pools::POOL)
+            .filter(|(_, r)| r.get("net").and_then(Value::as_str) == Some(net.as_str()))
+            .filter_map(|(id, r)| {
+                let mut p: wanderdelve_ground::cave_pools::Pool =
+                    serde_json::from_value(Value::Object(r.clone())).ok()?;
+                p.id = id.to_string();
+                Some(p)
+            })
+            .collect();
+        let flooded = wanderdelve_ground::cave_pools::flood(&network, &pools);
+        let places = Places::flooded(network, &flooded);
         let reach = |kind: &str, scale: f64| objects.reach(kind, scale).unwrap_or(0.0);
         let mut standing: Vec<([f64; 3], f64)> = standing;
         let mut planned = Vec::new();

@@ -125,6 +125,10 @@ pub struct CaveWhere {
     pub cliff_top: Option<Bands>,
     /// From the nearest foot of a rise, a cliff's foot.
     pub cliff_foot: Option<Bands>,
+    /// From the nearest edge of a lava pool, along the floor, 0 in it.
+    pub lava: Option<Bands>,
+    /// From the nearest edge of a water pool, along the floor, 0 in it.
+    pub water: Option<Bands>,
 }
 
 /// Which way rock faces: up, as a floor; to a side, as a wall; or down, as a ceiling.

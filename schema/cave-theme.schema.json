@@ -185,7 +185,9 @@
         "wall": {"$ref": "#/$defs/bands", "description": "along the floor to the nearest wall"},
         "mouth": {"$ref": "#/$defs/bands", "description": "along the floor to the nearest air open to the sky"},
         "cliffTop": {"$ref": "#/$defs/bands", "description": "along the floor to the nearest edge with a drop of 8 ft or more"},
-        "cliffFoot": {"$ref": "#/$defs/bands", "description": "along the floor to the nearest rise of 8 ft or more"}
+        "cliffFoot": {"$ref": "#/$defs/bands", "description": "along the floor to the nearest rise of 8 ft or more"},
+        "lava": {"$ref": "#/$defs/bands", "description": "along the floor to the nearest edge of a lava pool, 0 in it; a ceiling's things take the floor's under them"},
+        "water": {"$ref": "#/$defs/bands", "description": "along the floor to the nearest edge of a water pool, 0 in it; a ceiling's things take the floor's under them"}
       }
     },
     "decals": {
