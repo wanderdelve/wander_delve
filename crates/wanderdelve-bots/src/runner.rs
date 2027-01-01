@@ -162,7 +162,17 @@ impl Runner {
                 );
                 self.log.warn(&line);
             }
-            M::Path(p) => self.controls.path(p),
+            M::Path(p) => {
+                self.log.debug(|| {
+                    let why = if p.why.is_empty() {
+                        String::new()
+                    } else {
+                        format!(": {}", p.why)
+                    };
+                    format!("The way to {:.0?} has {} places{why}", p.spot, p.places.len())
+                });
+                self.controls.path(p);
+            }
             M::PartyInvite(p) => {
                 // A bot joins any party it's asked to, so several can be put in one.
                 self.log.info(&format!("Joining {}'s party", p.name));
