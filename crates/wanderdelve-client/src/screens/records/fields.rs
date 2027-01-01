@@ -9,8 +9,8 @@ use std::sync::OnceLock;
 use serde_json::{Value, json};
 
 use crate::form::{
-    self, Field, Obj, Opts, amount, area, check, group, list, multi, number, number_or, opts, select, text,
-    whole, words,
+    self, Field, Obj, Opts, amount, area, check, color, group, list, multi, number, number_or, number_value,
+    opts, select, text, whole, words,
 };
 
 /// What a class or an item holds that its parts name, as options.
@@ -666,6 +666,133 @@ const WHO: &str = "who it lands on";
 const WHEN_IT: &str = "when it happens";
 const HOW: &str = "how much";
 const OTHER: &str = "other";
+const AREA: &str = "the area";
+
+/// Two numbers kept as a [first, second] pair under `key`, edited as `a` and `b`; neither or both.
+fn number_pair(key: &str, a: &'static str, b: &'static str) -> Field {
+    group(key, move || vec![number(a), number(b)]).group_read_write(
+        move |v| {
+            let v = v.and_then(Value::as_array);
+            let at = |i: usize| v.and_then(|v| v.get(i)).cloned();
+            let mut o = Obj::new();
+            for (k, n) in [(a, at(0)), (b, at(1))] {
+                if let Some(n) = n.filter(Value::is_number) {
+                    o.insert(k.into(), n);
+                }
+            }
+            o
+        },
+        move |o| match (o.get(a).and_then(Value::as_f64), o.get(b).and_then(Value::as_f64)) {
+            (None, None) => Value::Null,
+            (x, y) => json!([number_value(x.unwrap_or(0.0)), number_value(y.unwrap_or(0.0))]),
+        },
+    )
+}
+
+/// An effect area's path: its points as rows, each so many feet along and across, in order.
+fn area_path() -> Field {
+    list(
+        "path",
+        "point",
+        || vec![number("along").label("along ft"), number("across").label("across ft")],
+        |_| Some(obj(json!({"along": 10, "across": 0}))),
+    )
+    .ordered()
+    .hint("where it goes once it lands, at its speed: each point from where it landed, along the way it faces and across to its right")
+    .list_read_write(
+        |v| {
+            v.and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .map(|p| obj(json!({"along": p.get(0), "across": p.get(1)})))
+                .collect()
+        },
+        |items| {
+            json!(
+                items
+                    .into_iter()
+                    .map(|p| {
+                        let n = |k: &str| number_value(p.get(k).and_then(Value::as_f64).unwrap_or(0.0));
+                        json!([n("along"), n("across")])
+                    })
+                    .collect::<Vec<_>>()
+            )
+        },
+    )
+}
+
+fn is_area(e: &Obj) -> bool {
+    word(e, "type") == "effectArea"
+}
+
+/// An effect area's shape, size over its life, motion and look.
+fn area_fields() -> Vec<Field> {
+    let moves = |e: &Obj| is_area(e) && (e.contains_key("path") || e.contains_key("chases"));
+    vec![
+        select("form", schema_opts("common", &format!("{EFFECT}/form/enum")))
+            .none("circle")
+            .label("shape")
+            .show(is_area)
+            .adv(AREA),
+        number("width")
+            .label("width ft")
+            .min(0.0)
+            .show(|e| is_area(e) && word(e, "form") == "tube" && !e.contains_key("line"))
+            .adv(AREA),
+        number_pair("grows", "at first", "at the end")
+            .label("grows")
+            .hint("its size when it lands and when it ends, as shares of its radius and width")
+            .show(is_area)
+            .adv(AREA),
+        select("growth", schema_opts("common", &format!("{EFFECT}/growth/enum")))
+            .none("even")
+            .hint("how it goes from the first size to the second")
+            .show(|e| is_area(e) && e.contains_key("grows"))
+            .adv(AREA),
+        number_pair("from", "along", "across")
+            .label("lands from")
+            .hint("feet along the way it faces and across to its right from where its ability lands")
+            .show(is_area)
+            .adv(AREA),
+        area_path().show(is_area).adv(AREA),
+        check("chases").label("chases its target").show(is_area).adv(AREA),
+        number("speed").label("speed ft/s").min(0.0).show(moves).adv(AREA),
+        number("warning")
+            .label("warning s")
+            .min(0.0)
+            .hint("shown faintly this long before it lands, doing nothing")
+            .show(is_area)
+            .adv(AREA),
+        check("sight")
+            .label("needs sight")
+            .hint("reaches only those its middle can see, so they can hide")
+            .show(is_area)
+            .adv(AREA),
+        select(
+            "harmful",
+            form::named(&[("true", "harms"), ("false", "doesn't harm")]),
+        )
+        .none("as its effects say")
+        .hint("drawn as a place to keep out of")
+        .read_write(|v| v.as_bool().map(|b| b.to_string()), |s| json!(s == "true"))
+        .show(is_area)
+        .adv(AREA),
+        check("mobsAvoid")
+            .label("mobs avoid it")
+            .hint("mobs it harms keep out of it and walk out of it")
+            .show(is_area)
+            .adv(AREA),
+        color("areaColor").label("colour").show(is_area).adv(AREA),
+        select(
+            "areaLook",
+            schema_opts("common", &format!("{EFFECT}/areaLook/enum")),
+        )
+        .none("as it harms or helps")
+        .label("look")
+        .show(is_area)
+        .adv(AREA),
+    ]
+}
 
 /// An effect inside another, under `key`, folded till it's opened.
 fn inner_effect(m: &Rc<Made>, key: &str) -> Field {
@@ -1023,6 +1150,7 @@ pub(super) fn effect_fields(m: &Rc<Made>, nested: bool) -> Vec<Field> {
                 .adv(OTHER),
         );
     }
+    f.extend(area_fields());
     f.extend([
         check("overlaps")
             .label("copies each work")
@@ -2121,6 +2249,61 @@ mod tests {
 
     fn keys(m: &Rc<Made>) -> Vec<String> {
         effect_fields(m, false).into_iter().map(|f| f.key).collect()
+    }
+
+    #[test]
+    fn every_effect_area_field_has_a_control_shown_on_an_effect_area() {
+        let schema: Value =
+            serde_json::from_str(include_str!("../../../../../schema/common.schema.json")).unwrap();
+        let props = schema["$defs"]["effect"]["properties"].as_object().unwrap();
+        let area = json!({"type": "effectArea", "affects": "enemies", "grows": [1, 2], "path": [[1, 0]],
+            "form": "tube"});
+        let area = area.as_object().unwrap();
+        let shown: Vec<String> = effect_fields(&Made::of(&Obj::new()), false)
+            .into_iter()
+            .filter(|f| f.shows(area))
+            .map(|f| f.key)
+            .collect();
+        for (key, p) in props {
+            let about = p["description"].as_str().unwrap_or_default();
+            if about.starts_with("effectArea:") {
+                assert!(shown.contains(key), "{key} has no control");
+            }
+        }
+    }
+
+    #[test]
+    fn an_areas_pairs_and_path_read_and_write_as_the_file_keeps_them() {
+        use egui_kittest::Harness;
+        use egui_kittest::kittest::Queryable;
+        let fields = || vec![number_pair("grows", "at first", "at the end"), area_path()];
+        let start = json!({"grows": [0.5, 2], "path": [[10, 0]]})
+            .as_object()
+            .unwrap()
+            .clone();
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(800.0, 800.0))
+            .build_ui_state(
+                |ui, value: &mut Obj| {
+                    crate::theme::install(ui.ctx());
+                    form::draw(ui, egui::Id::unique("area"), &fields(), value);
+                },
+                start,
+            );
+        h.run();
+        h.get_by_label("Grows").click();
+        h.run();
+        h.get_by_label("At the end").click();
+        h.run();
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+        h.get_by_label("At the end").type_text("3");
+        h.run();
+        h.key_press(egui::Key::Tab);
+        h.run();
+        assert_eq!(h.state()["grows"], json!([0.5, 3]));
+        h.get_by_label("Add point").click();
+        h.run();
+        assert_eq!(h.state()["path"], json!([[10, 0], [10, 0]]));
     }
 
     #[test]
