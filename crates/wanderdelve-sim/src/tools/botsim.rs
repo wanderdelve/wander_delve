@@ -13,7 +13,7 @@
 //!       "creature": "stock-gameplay:boar", "creatureLevel": 1, "distance": 5, "arena": 200,
 //!       "layout": { "kind": "row", "count": 4, "spacing": 40 },
 //!       "group": [{ "role": "healer", "specialization": "kind" }], "role": "tank", "targeting": "focus",
-//!       "limit": 300,
+//!       "limit": 300, "alone": true,
 //!       "sloppiness": "good",
 //!       "bags": { "stock-gameplay:health-potion": 3 },
 //!       "bot": { "abilities": ["jab00adv"], "heal_below": 0.4, "potion_below": 0.3, "potion": "stock-gameplay:health-potion" }
@@ -27,6 +27,8 @@
 //! each by hand: { "creature", "level", "at": [x, z] from the middle }. "bot" is more of the fight
 //! strategy's config: queue, spam, kite, potion_below, defensive_below, flee_below, rest_below and
 //! the items they use. "sloppiness" is perfect, good or casual, and "bags" what it carries.
+//! "alone" has the character fight as in a dungeon for one, holding its solo buffs, as a boss
+//! built for one is meant to be fought.
 //!
 //! --log FILE logs one run's fight to FILE. --sloppiness perfect,casual runs each on the same
 //! seeds and compares them. --rotation has the character play that rotation from --rotations,

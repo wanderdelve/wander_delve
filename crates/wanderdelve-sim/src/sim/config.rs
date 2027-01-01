@@ -39,6 +39,8 @@ pub struct Config {
     pub group: Vec<Member>,
     pub role: String,
     pub targeting: String,
+    /// Whether the character fights as alone in a dungeon for one, holding its solo buffs.
+    pub alone: bool,
 }
 
 /// Reads a sim's config from a file, and the world it names.
@@ -74,6 +76,7 @@ impl Config {
             group: self.group,
             role: self.role,
             targeting: self.targeting,
+            alone: self.alone,
             arena: self.arena,
             bot: self.bot,
             sloppiness: self.sloppiness,

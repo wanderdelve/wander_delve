@@ -252,6 +252,18 @@ fn a_config_reads_its_world_beside_it() {
 }
 
 #[test]
+fn a_config_can_fight_alone_with_the_solo_buffs() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata");
+    let read = |text: &str| {
+        let c: Config = serde_json::from_str(text).expect("a config");
+        c.setup(&dir).expect("a setup").alone
+    };
+    let base = r#""world": "world", "class": "adventur", "creature": "stock-gameplay:boar""#;
+    assert!(read(&format!("{{{base}, \"alone\": true}}")));
+    assert!(!read(&format!("{{{base}}}")));
+}
+
+#[test]
 fn weights_price_each_stat_against_the_primary() {
     let mut s = boar();
     (s.level, s.creature_level) = (10, 10);
