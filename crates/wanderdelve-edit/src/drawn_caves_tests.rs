@@ -123,7 +123,7 @@ fn a_cave_says_where_to_stand_in_it_and_keeps_its_rock_when_only_its_record_chan
     let (at, yaw) = den.spot().unwrap();
     assert_eq!(yaw, 90.);
     assert_eq!(t.cave_at(at).as_deref(), Some("den"));
-    assert!(den.laid[0].entrance.problem(&t).is_none() && !den.laid[0].locked);
+    assert!(den.laid[0].entrance.problem(&t.heights()).is_none() && !den.laid[0].locked);
 
     dig(&mut e, json!({"op":"caveLock","id":"e1","locked":true}));
     let locked = t.caves()[0].clone();

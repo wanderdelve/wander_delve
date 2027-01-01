@@ -609,6 +609,11 @@ impl Terrain {
 
     /// The ground's height at (x, z) in feet, on the face of its cell it's over, as the game has
     /// it, or None off the ground.
+    /// Its heights, as cave carving reads the ground.
+    pub fn heights(&self) -> impl Fn(f64, f64) -> Option<f64> + '_ {
+        move |x, z| self.height_at(x, z)
+    }
+
     pub fn height_at(&self, x: f64, z: f64) -> Option<f64> {
         self.face_at(x, z).map(|(height, _)| height)
     }

@@ -664,7 +664,7 @@ impl EditScreen {
             self.caves.hover = pointer.ground.map(|g| {
                 let heading = f64::from(camera.heading);
                 let e = self.caves.entrance(g.to_array().map(f64::from), heading);
-                let problem = e.problem(terrain);
+                let problem = e.problem(&terrain.heights());
                 (e, problem)
             });
         }

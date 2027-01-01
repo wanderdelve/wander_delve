@@ -19,6 +19,7 @@ use crate::cave_ops::{Dig, air_of, clear_of, coord, near_by, number, only};
 use crate::ready::Found;
 use crate::terrain::Terrain;
 use crate::walking::WALK_DEG;
+pub use wanderdelve_draft::cave_dig::{block, joins, pieces};
 
 /// How wide and tall a way through may be, and how much rock one may go through, feet.
 pub const WIDTHS: std::ops::RangeInclusive<f64> = 6.0..=32.0;
@@ -90,20 +91,6 @@ impl Default for Make {
     }
 }
 
-/// The Land's joins, in its records' order.
-pub(crate) fn joins(land: &Land) -> Vec<Join> {
-    let read = |(_, r): (&str, &serde_json::Map<String, Value>)| serde_json::from_value(json!(r)).ok();
-    land.records.of(KIND).filter_map(read).collect()
-}
-
-pub(crate) fn pieces(land: &Land) -> Vec<Arc<Piece>> {
-    joins(land)
-        .into_iter()
-        .filter_map(Piece::of)
-        .map(Arc::new)
-        .collect()
-}
-
 /// Network `net`'s joins.
 pub(crate) fn of_net(land: &Land, net: &str) -> Vec<Join> {
     let mut all = joins(land);
@@ -115,25 +102,6 @@ pub(crate) fn of_net(land: &Land, net: &str) -> Vec<Join> {
 pub(crate) fn named(land: &Land, op: &Value) -> Option<Join> {
     let id = op["id"].as_str()?;
     serde_json::from_value(json!(land.records.get(KIND, id)?)).ok()
-}
-
-/// The columns `piece`'s block is in, as rock.
-pub(crate) fn block(piece: &Piece) -> Cuts {
-    let mut out = Cuts::new();
-    let b = piece.bounds().map(|v| (v / 4.0).floor() as i32);
-    for j in b[2]..=b[5] {
-        for i in b[0]..=b[3] {
-            if let Some([low, high]) = piece.block_at(f64::from(i * 4 + 2), f64::from(j * 4 + 2)) {
-                let air = Air {
-                    lo: low.floor() as i32,
-                    hi: high.ceil() as i32,
-                    open: false,
-                };
-                out.insert((i * 4, j * 4), vec![air]);
-            }
-        }
-    }
-    out
 }
 
 /// Takes out of `cols` the air a block's in, and what's over the block, where nobody goes.

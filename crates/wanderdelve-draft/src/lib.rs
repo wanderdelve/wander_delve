@@ -4,6 +4,8 @@
 
 pub mod cave_air;
 pub mod cave_caverns;
+pub mod cave_dig;
+pub mod cave_draft;
 pub mod cave_passage;
 pub mod cave_rough;
 pub mod cave_route;
