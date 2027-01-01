@@ -1,7 +1,8 @@
 //! The leader's orders to a hireling, in the test cellar (`hireling_play_tests`): whom to attack,
 //! to stop, where to go, what to hold, and reviving it.
 
-use wanderdelve_bots::Order;
+use std::sync::{Arc, Mutex};
+use wanderdelve_bots::{Log, Order};
 use wanderdelve_combat::death::KeptDeath;
 use wanderdelve_protocol::messages::HirelingFromClient;
 
@@ -164,7 +165,75 @@ fn told_to_attack_a_goblin_round_a_doorway_a_hireling_goes_till_it_sees_it_and_h
     pull(game);
     let z = |g: &i64| (game.combat.get(*g).unwrap().body.at[2] - 124.0).abs();
     let goblin = *goblins.iter().min_by(|a, b| z(a).total_cmp(&z(b))).unwrap();
+    let said = tape(game, wren);
     order(game, 1, wren, "attack", |m| m.target = goblin).unwrap();
-    run(game, &clock, 10.0);
-    assert!(hit(game, goblin, wren), "it never hit its goblin");
+    // Checked as it goes: once the goblin dies, its threat, which shows the hit, is gone.
+    let mut seen = vec![where_all(game, wren, goblin, &goblins)];
+    let mut hit_it = false;
+    for _ in 0..20 {
+        run(game, &clock, 0.5);
+        seen.push(where_all(game, wren, goblin, &goblins));
+        hit_it = hit(game, goblin, wren);
+        if hit_it {
+            break;
+        }
+    }
+    assert!(
+        hit_it,
+        "it never hit its goblin {goblin}. Every half second:\n{}\nWhat its bot heard:\n{}",
+        seen.join("\n"),
+        String::from_utf8_lossy(&said.lock().unwrap())
+    );
+}
+
+/// What a hireling's bot logs from now on, at its most detailed, kept to show when a test fails.
+fn tape(game: &mut Game, id: i64) -> Arc<Mutex<Vec<u8>>> {
+    struct Tape(Arc<Mutex<Vec<u8>>>);
+    impl std::io::Write for Tape {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(b);
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let kept = Arc::new(Mutex::new(Vec::new()));
+    let body = game.bodies.get_mut(&id).expect("the hireling has a body");
+    body.runner.log = Log::new(Box::new(Tape(kept.clone())), 2);
+    kept
+}
+
+/// Where hireling `by`, its goblin `target` and the others stand, and what each is at, in a line.
+fn where_all(game: &Game, by: i64, target: i64, goblins: &[i64]) -> String {
+    let at = |id: i64| {
+        game.combat
+            .get(id)
+            .map_or("gone".to_string(), |u| format!("{:.0?}", u.body.at))
+    };
+    let bot = game.bodies.get(&by).map_or("no body".to_string(), |b| {
+        format!(
+            "bot at {:.0?}, attacking {:?}, unseen {:?}",
+            b.runner.controls.at, b.runner.state.attacking, b.runner.state.unseen
+        )
+    });
+    let others: Vec<String> = goblins
+        .iter()
+        .map(|g| {
+            let threat = game.combat.get(*g).and_then(|u| u.mob.as_ref()).map(|d| {
+                let mut t: Vec<_> = d.mind.threat.iter().map(|(k, v)| format!("{k}:{v:.0}")).collect();
+                t.sort();
+                t.join(" ")
+            });
+            let mark = if *g == target { "*" } else { "" };
+            format!("{mark}{g} at {} threat [{}]", at(*g), threat.unwrap_or_default())
+        })
+        .collect();
+    format!(
+        "t={:.1} ada at {} wren at {} ({bot}) | {}",
+        game.seconds(),
+        at(1),
+        at(by),
+        others.join(" | ")
+    )
 }
