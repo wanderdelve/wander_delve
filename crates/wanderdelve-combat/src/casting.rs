@@ -1052,6 +1052,10 @@ impl<S: CombatState> Combat<S> {
             if ok {
                 center = at;
             }
+        } else if e.around == "landing"
+            && let Some(at) = self.landing(u, cast)
+        {
+            center = at;
         } else if e.around == "summon"
             && let Some(&first) = self.summons_of(u, &[]).first()
         {

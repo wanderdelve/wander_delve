@@ -1112,7 +1112,8 @@
             "ground",
             "holders",
             "random",
-            "summon"
+            "summon",
+            "landing"
           ]
         },
         "holding": {

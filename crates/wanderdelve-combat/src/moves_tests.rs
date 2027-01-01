@@ -268,3 +268,36 @@ fn a_move_can_go_back_to_a_marked_spot() {
     f.pass(0.5);
     assert!(near(at(&f, p), there), "a mark takes you back once");
 }
+
+/// An ability's effects find who they reach before any lands, so one around `self` lands where a
+/// blink leaves from, and one around `landing` where it arrives.
+#[test]
+fn an_effect_around_the_landing_lands_where_the_casters_move_ends() {
+    for (around, behind, ahead) in [("self", 5.0, 0.0), ("landing", 0.0, 5.0)] {
+        let talent = json!([{"type": "modify", "abilities": ["step"],
+            "addEffects": [{"type": "damage", "affects": "enemies", "around": around, "radius": 10, "amount": 5}]}]);
+        let (mut f, p) = crate::harness::status_fight(&[("talent", &talent.to_string())]);
+        f.add_abilities(
+            p,
+            json!([{"id": "step", "name": "Step", "target": "self", "gcd": 0,
+                "effects": [{"type": "move", "affects": "self", "kind": "blink", "distance": 60}]}]),
+        );
+        let at = f.cm.get(p).unwrap().body.at;
+        let far = -9;
+        f.cm.add_dummy(far, "main", [at[0], at[1], at[2] + 63.0]);
+        f.cm.get_mut(-1).unwrap().body.at = [at[0], at[1], at[2] - 4.0];
+        f.cm.get_mut(p).unwrap().body.yaw = 0.0;
+        f.use_(p, "talent");
+        f.pass(0.1);
+        let (was_behind, was_ahead) = (f.damage(-1), f.damage(far));
+        f.use_(p, "step");
+        f.pass(0.1);
+        let moved = f.cm.get(p).unwrap().body.at[2] - at[2];
+        assert!((moved - 60.0).abs() < 0.5, "{around}: blinked {moved}");
+        assert_eq!(
+            (f.damage(-1) - was_behind, f.damage(far) - was_ahead),
+            (behind, ahead),
+            "{around}: where it left, where it landed"
+        );
+    }
+}

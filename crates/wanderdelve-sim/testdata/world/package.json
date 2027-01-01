@@ -2,7 +2,7 @@
   "slug": "sim-world",
   "name": "Sim",
   "version": "0.1",
-  "format": "3.10",
+  "format": "3.11",
   "dependencies": [
     {
       "slug": "stock-audio",

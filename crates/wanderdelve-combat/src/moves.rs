@@ -75,7 +75,7 @@ impl<S: CombatState> Combat<S> {
             self.debug_line(u, format!("{}: {name} is immune", a.name));
             return;
         }
-        let Some((to, yaw)) = self.move_end(u, cast, e, on, kind, now) else {
+        let Some((end, yaw)) = self.move_to(u, cast, e, on, kind, now) else {
             let name = self.name_of(on);
             self.debug_line(u, format!("{}: nowhere for {name} to go", a.name));
             return;
@@ -83,10 +83,6 @@ impl<S: CombatState> Combat<S> {
         let o = &self.units[&on];
         let from = o.body.at;
         let continent = o.body.continent.clone();
-        let end = match self.ground_seen_by(on) {
-            Some(g) => wanderdelve_nav::stopping_at(&g, from, to, kind.flies || e.flying),
-            None => to,
-        };
         let height = if e.height > 0.0 { e.height } else { kind.height };
         let speed = if e.speed > 0.0 { e.speed } else { kind.speed };
         let mut lasts = 0.0;
@@ -148,6 +144,39 @@ impl<S: CombatState> Combat<S> {
             let lasts = if e.duration > 0.0 { e.duration } else { 10.0 };
             o.marked = Some((now.add(seconds(lasts)), o.body.at, o.body.continent.clone()));
         }
+    }
+
+    /// Where a move puts a character, the ground having its say, and which way it faces after.
+    fn move_to(
+        &self,
+        u: i64,
+        cast: u64,
+        e: &Effect,
+        on: i64,
+        kind: MoveKind,
+        now: Time,
+    ) -> Option<([f64; 3], f64)> {
+        let (to, yaw) = self.move_end(u, cast, e, on, kind, now)?;
+        let from = self.units.get(&on)?.body.at;
+        let end = match self.ground_seen_by(on) {
+            Some(g) => wanderdelve_nav::stopping_at(&g, from, to, kind.flies || e.flying),
+            None => to,
+        };
+        Some((end, yaw))
+    }
+
+    /// Where the caster's own move in a cast puts them, for what lands `around` its landing. An
+    /// ability's effects all find who they reach before any of them land, so around `self` is
+    /// where it left from.
+    pub(crate) fn landing(&self, u: i64, cast: u64) -> Option<[f64; 3]> {
+        let c = self.casts.get(&cast)?;
+        let e = c
+            .ability
+            .effects
+            .iter()
+            .find(|e| e.r#type == "move" && e.affects == "self")?;
+        let kind = move_kind(&e.kind)?;
+        self.move_to(u, cast, e, u, kind, self.now()).map(|(at, _)| at)
     }
 
     /// Where a move means to put a character, before the ground has its say, and which way it

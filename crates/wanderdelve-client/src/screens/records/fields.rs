@@ -964,7 +964,7 @@ pub(super) fn effect_fields(m: &Rc<Made>, nested: bool) -> Vec<Field> {
         defaulted(
             select(
                 "around",
-                opts(&["target", "ground", "holders", "random", "summon"]),
+                opts(&["target", "ground", "holders", "random", "summon", "landing"]),
             )
             .none("self"),
             "self",

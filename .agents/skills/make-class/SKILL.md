@@ -51,6 +51,7 @@ delvedit class show $W --id CLASS --packages $P                             # an
 - Lists are `abilities`, `statuses`, `units`, `specializations` and `resources`.
 - Give amounts that scale with the character, `attackPower`, `spellPower` or `weapon`, not plain numbers.
 - Put a `notes` on anything whose reason isn't plain.
+- An ability's effects all find who they reach before any lands. One `around` `self` after a move lands where the caster left; use `around` `landing` for where the move ends.
 
 ## 5. Tune it
 
