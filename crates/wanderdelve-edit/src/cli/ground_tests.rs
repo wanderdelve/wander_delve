@@ -214,6 +214,36 @@ fn run_does_a_list_of_operations_or_none_of_them() {
     assert!(delvedit(&["run", at, ops.to_str().unwrap()]).is_err());
 }
 
+/// Over a cave, details lists the floors under the point, lowest first, so a mob can be stood on
+/// one; away from it, none.
+#[test]
+fn details_lists_the_cave_floors_under_a_point() {
+    let dir = hills();
+    let at = dir.path().to_str().unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let ops = elsewhere.path().join("ops.json");
+    std::fs::write(
+        &ops,
+        r#"[{"op": "caveRoughOut", "net": "den", "connections": [], "caverns": [
+            {"id": "hall", "shape": "dome", "at": [800, -30, 800], "size": [64, 24, 64]}]}]"#,
+    )
+    .unwrap();
+    delvedit(&["run", at, ops.to_str().unwrap()]).unwrap();
+    let floors = |spot: &str| {
+        let found = delvedit(&["details", at, "--at", spot, "--radius", "1", "--packages", at]).unwrap();
+        found["ground"]["cave_floors"].as_array().unwrap().clone()
+    };
+    let hall = floors("800,800");
+    let heights: Vec<f64> = hall.iter().map(|f| f["height"].as_f64().unwrap()).collect();
+    assert_eq!(heights.len(), 1, "the hall's one floor: {hall:?}");
+    assert!(
+        (heights[0] + 30.0).abs() < 4.0,
+        "at the hall's floor: {heights:?}"
+    );
+    assert_eq!(hall[0]["walkable"], true);
+    assert_eq!(floors("200,200"), Vec::<Value>::new(), "no cave there");
+}
+
 #[test]
 fn run_works_in_the_flow_it_is_given_for_a_dungeon_s_stages() {
     let dir = hills();

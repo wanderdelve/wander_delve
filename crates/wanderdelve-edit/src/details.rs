@@ -240,6 +240,7 @@ pub fn details(world: &World, land: &str, circle: Circle) -> Result<Value, Strin
             "water": ground.water_at(x, z).ok().flatten().map(|(level, _)| round(level)),
             "lowest": heights.iter().copied().reduce(f64::min).map(round),
             "highest": heights.iter().copied().reduce(f64::max).map(round),
+            "cave_floors": cave_floors(&ground, x, z),
         },
         "in": {"zones": zones, "locations": locations},
         "things": nearest(things),
@@ -251,6 +252,31 @@ pub fn details(world: &World, land: &str, circle: Circle) -> Result<Value, Strin
         "cave_entrances": nearest(entrances),
         "records": nearest(records),
     }))
+}
+
+/// The caves' floors under (x, z), lowest first: each one's height, how steep its face is in
+/// degrees, and whether a character walks it. Empty where there's no cave. Two networks' floors
+/// meeting where they join come once.
+fn cave_floors(ground: &Ground, x: f64, z: f64) -> Vec<Value> {
+    let Ok(s) = ground.at(x, z) else {
+        return Vec::new();
+    };
+    let mut floors: Vec<(f64, f64)> = Vec::new();
+    for (&h, &slope) in s.floors.iter().zip(&s.floor_slopes) {
+        if floors.last().is_none_or(|&(last, _)| h - last > 0.5) {
+            floors.push((h, slope));
+        }
+    }
+    floors
+        .iter()
+        .map(|(h, slope)| {
+            json!({
+                "height": (h * 100.0).round() / 100.0,
+                "steep": slope.atan().to_degrees().round(),
+                "walkable": *slope <= wanderdelve_ground::max_climb() + 1e-9,
+            })
+        })
+        .collect()
 }
 
 /// The Land's other records that are somewhere: those with `at` ([x, z] or [x, y, z]) within the
