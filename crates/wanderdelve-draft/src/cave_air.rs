@@ -5,13 +5,13 @@ use wanderdelve_source::caves::{MOST_COLUMNS, Span, Voxels};
 // Sparse columns in absolute feet, so a passage can grow the box in any direction
 // without moving a network's origin or the objects relative to it.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Air {
+pub struct Air {
     pub lo: i32,
     pub hi: i32,
     pub open: bool,
 }
-pub(crate) type Cuts = BTreeMap<(i32, i32), Vec<Air>>;
-pub(crate) fn insert(column: &mut Vec<Air>, mut air: Air) {
+pub type Cuts = BTreeMap<(i32, i32), Vec<Air>>;
+pub fn insert(column: &mut Vec<Air>, mut air: Air) {
     column.retain(|s| {
         if s.hi < air.lo || s.lo > air.hi {
             return true;
@@ -24,7 +24,7 @@ pub(crate) fn insert(column: &mut Vec<Air>, mut air: Air) {
     column.push(air);
     column.sort_by_key(|s| s.lo);
 }
-pub(crate) fn unpack(v: &Voxels) -> Cuts {
+pub fn unpack(v: &Voxels) -> Cuts {
     let mut cols = Cuts::new();
     let (w, _) = v.size();
     let [x, y, z] = [0, 1, 2].map(|i| v.origin[i] + v.low[i]);
@@ -45,7 +45,7 @@ pub(crate) fn unpack(v: &Voxels) -> Cuts {
     }
     cols
 }
-pub(crate) fn pack(cols: Cuts, origin: [i32; 3]) -> Result<Voxels, String> {
+pub fn pack(cols: Cuts, origin: [i32; 3]) -> Result<Voxels, String> {
     if cols.is_empty() {
         return Ok(Voxels::empty(origin, [0; 3], [4; 3]));
     }
@@ -82,11 +82,11 @@ pub(crate) fn pack(cols: Cuts, origin: [i32; 3]) -> Result<Voxels, String> {
 }
 
 /// The voxel level nearest height `v`.
-pub(crate) fn snap(v: f64) -> i32 {
+pub fn snap(v: f64) -> i32 {
     ((v / 4. + 0.5).floor() as i32) * 4
 }
 /// Opens `cuts` in `cols`.
-pub(crate) fn open(cols: &mut Cuts, cuts: Cuts) {
+pub fn open(cols: &mut Cuts, cuts: Cuts) {
     for (key, spans) in cuts {
         let col = cols.entry(key).or_default();
         spans.into_iter().for_each(|s| insert(col, s));
@@ -94,7 +94,7 @@ pub(crate) fn open(cols: &mut Cuts, cuts: Cuts) {
 }
 
 /// Fills `cuts` in `cols` with rock. What's left under the rock isn't open.
-pub(crate) fn fill(cols: &mut Cuts, cuts: &Cuts) {
+pub fn fill(cols: &mut Cuts, cuts: &Cuts) {
     for (key, spans) in cuts {
         let Some(col) = cols.get_mut(key) else { continue };
         for cut in spans {
@@ -119,9 +119,9 @@ pub(crate) fn fill(cols: &mut Cuts, cuts: &Cuts) {
     cols.retain(|_, c| !c.is_empty());
 }
 
-pub(crate) const SIDES: [(i32, i32); 4] = [(4, 0), (-4, 0), (0, 4), (0, -4)];
+pub const SIDES: [(i32, i32); 4] = [(4, 0), (-4, 0), (0, 4), (0, -4)];
 /// A column's corner and a span's floor in it.
-pub(crate) type Spot = (i32, i32, i32);
+pub type Spot = (i32, i32, i32);
 
 /// The ground's height over column `(x, z)`, by its corner.
 fn over(ground: &impl Fn(f64, f64) -> Option<f64>, x: i32, z: i32) -> Option<f64> {
@@ -139,7 +139,7 @@ fn remove(cols: &mut Cuts, (x, z, lo): Spot) {
 
 /// Closes the pockets of air that filling `rock` left beside it, smaller than an 8 ft cube and
 /// nowhere reaching the ground.
-pub(crate) fn close_pockets(cols: &mut Cuts, rock: &Cuts, ground: impl Fn(f64, f64) -> Option<f64>) {
+pub fn close_pockets(cols: &mut Cuts, rock: &Cuts, ground: impl Fn(f64, f64) -> Option<f64>) {
     const VOXELS: i32 = 8;
     let near: BTreeSet<(i32, i32)> = rock
         .keys()
@@ -180,7 +180,7 @@ pub(crate) fn close_pockets(cols: &mut Cuts, rock: &Cuts, ground: impl Fn(f64, f
 /// The air no character can get to from outside, or out of again, a list for each piece of spots that
 /// touch. A spot is a span with room to stand. From one a character walks to a spot beside it no
 /// more than a voxel up, or drops any way down. A cave with no way in goes by its biggest piece.
-pub(crate) fn strays(cols: &Cuts, ground: impl Fn(f64, f64) -> Option<f64>) -> Vec<Vec<Spot>> {
+pub fn strays(cols: &Cuts, ground: impl Fn(f64, f64) -> Option<f64>) -> Vec<Vec<Spot>> {
     const HEAD: i32 = 8; // a character needs 6 ft, so two voxels
     let mut ids = BTreeMap::new();
     let mut spots = vec![];
@@ -266,7 +266,7 @@ pub(crate) fn strays(cols: &Cuts, ground: impl Fn(f64, f64) -> Option<f64>) -> V
 
 /// Fills the strays of 4 spots at most: slivers the edge of a carved shape leaves, not caves left
 /// unjoined. How many spots it filled.
-pub(crate) fn slivers(cols: &mut Cuts, ground: impl Fn(f64, f64) -> Option<f64>) -> usize {
+pub fn slivers(cols: &mut Cuts, ground: impl Fn(f64, f64) -> Option<f64>) -> usize {
     let thin: Vec<Spot> = strays(cols, ground)
         .into_iter()
         .filter(|piece| piece.len() <= 4)

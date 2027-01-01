@@ -2,9 +2,9 @@
 //! `passageShape.js` and `offshoots.js`: the grid's steps smoothed into a line, bending side to side
 //! as its style has it, and side pockets and dead ends off it.
 use crate::{
-    cave_ops::Point,
     cave_route::Style,
     cave_shapes::{Piece, Shape},
+    caves::Point,
     noise::{hash2, value_noise},
 };
 use std::f64::consts::{PI, TAU};
@@ -22,7 +22,7 @@ const LEAST_WIDTH: f64 = 8.;
 const LEAST_HEIGHT: f64 = 12.;
 
 /// A style's size, feet.
-pub(crate) struct Size {
+pub struct Size {
     pub width: [f64; 2],
     pub height: [f64; 2],
     /// How far its S-curves swing either side, and how long one side to side and back is, so you
@@ -32,7 +32,7 @@ pub(crate) struct Size {
     wander: f64,
     swing: f64,
 }
-pub(crate) fn size(style: Style) -> Size {
+pub fn size(style: Style) -> Size {
     let (width, height, wave, wander, swing) = match style {
         Style::Winding => ([40., 48.], [28., 32.], [40., 200.], 10., 80.),
         Style::Wide => ([56., 72.], [32., 40.], [80., 220.], 8., 120.),
@@ -51,7 +51,7 @@ pub(crate) fn size(style: Style) -> Size {
 
 /// A spot along a passage: the middle of its floor and its size there.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct Spot {
+pub struct Spot {
     pub at: Point,
     pub width: f64,
     pub height: f64,
@@ -114,7 +114,7 @@ fn beside<T: Copy>(of: &[T], n: usize, by: usize) -> (T, T) {
 }
 
 /// The line of a passage of `style` along the way it was routed, a spot every 4 ft.
-pub(crate) fn line(points: &[Point], style: Style, seed: u32) -> Vec<Spot> {
+pub fn line(points: &[Point], style: Style, seed: u32) -> Vec<Spot> {
     let sizes = size(style);
     let noise = |x: f64, salt: f64| value_noise(x, salt, seed as i32);
     let spots = smooth(&smooth(&resample(points)));
@@ -178,7 +178,7 @@ pub(crate) fn line(points: &[Point], style: Style, seed: u32) -> Vec<Spot> {
 
 /// What a line carves: a dome a spot, its size varied by `seed` to roughen the walls, or a box where
 /// it's hewn, so that climbs in steps.
-pub(crate) fn pieces(line: &[Spot], seed: u32) -> Vec<Piece> {
+pub fn pieces(line: &[Spot], seed: u32) -> Vec<Piece> {
     const ROUGH: f64 = 0.15;
     line.iter()
         .enumerate()
@@ -215,7 +215,7 @@ const END: f64 = 48.; // how far from either end of the passage none starts
 
 /// The side pockets and dead ends off passage `from`, a line each, as many as `density` asks for: 0
 /// for none, 1 for one every 80 ft.
-pub(crate) fn offshoots(from: &[Spot], density: f64, seed: u32, style: Style) -> Vec<Vec<Spot>> {
+pub fn offshoots(from: &[Spot], density: f64, seed: u32, style: Style) -> Vec<Vec<Spot>> {
     if density <= 0. || from.len() < 3 {
         return vec![];
     }

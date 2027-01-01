@@ -3,9 +3,9 @@
 //! its floor's middle at (0, 0), then mirrored, turned and moved to where it's put. Every floor can
 //! be walked out to its walls.
 use crate::{
-    cave_ops::Point,
     cave_shapes::{Piece, Place, Shape, ledge},
     cave_stamps::Kind,
+    caves::Point,
     noise::value_noise,
     outlines::inside,
 };
@@ -135,7 +135,7 @@ fn dome() -> String {
 /// A way into a cavern that isn't on its floor, such as a balcony. It's carved only when a passage
 /// takes it.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Stub {
+pub struct Stub {
     pub id: &'static str,
     /// Its inner end, and its outer, where a passage joins it.
     pub at: Point,
@@ -589,7 +589,7 @@ impl Cavern {
     }
 
     /// How far past its footprint its lumps can reach.
-    pub(crate) fn lumps(&self) -> f64 {
+    pub fn lumps(&self) -> f64 {
         LUMPS * self.size[0].max(self.size[2])
     }
 
@@ -686,7 +686,7 @@ impl Cavern {
     }
 
     /// The spots on its floor passages head from: one leaves from the nearest to where it's going.
-    pub(crate) fn anchors(&self) -> Vec<Flat> {
+    pub fn anchors(&self) -> Vec<Flat> {
         let [w, _, _] = self.size;
         let own = match self.shape.as_str() {
             "hall" | "gallery" | "chasm" | "cathedral" | "square" => hall_spine(self.size),
@@ -705,7 +705,7 @@ impl Cavern {
     }
 
     /// How high its floor is at [x, z]; past its walls, as high as at them.
-    pub(crate) fn floor_at(&self, p: Flat) -> f64 {
+    pub fn floor_at(&self, p: Flat) -> f64 {
         let [w, _, d] = self.size;
         let [u, v] = self.place().back(p);
         let over = match self.shape.as_str() {
@@ -740,7 +740,7 @@ impl Cavern {
     }
 
     /// Whether a passage's floor must keep off [x, y, z]: under its ledges, which one would cut.
-    pub(crate) fn keeps_clear(&self, [x, y, z]: Point) -> bool {
+    pub fn keeps_clear(&self, [x, y, z]: Point) -> bool {
         let [w, _, _] = self.size;
         let [u0, v0, u1, v1, top] = match self.shape.as_str() {
             "gallery" | "cathedral" => {
@@ -770,7 +770,7 @@ impl Cavern {
     }
 
     /// Its stubs, in the Land's feet.
-    pub(crate) fn stubs(&self) -> Vec<Stub> {
+    pub fn stubs(&self) -> Vec<Stub> {
         const PAST: f64 = 8.; // how far past its footprint and lumps a stub's outer end is
         let [w, _, _] = self.size;
         // each one's inner end and the way it heads out
@@ -818,7 +818,7 @@ impl Cavern {
     }
 
     /// The air it carves, with the stubs `used` names, and the rock left standing in it.
-    pub(crate) fn carve(&self, seed: u32, used: &[&str]) -> (Vec<Piece>, Vec<Piece>) {
+    pub fn carve(&self, seed: u32, used: &[&str]) -> (Vec<Piece>, Vec<Piece>) {
         const STEP: f64 = 6.; // how far apart a stub's domes are
         let place = self.place();
         let (air, rock) = pieces(&self.shape, self.size, seed as i32);
@@ -844,7 +844,7 @@ fn edges(polygon: &[Flat]) -> impl Iterator<Item = (Flat, Flat)> + '_ {
 }
 
 /// How far a point is from `polygon`'s edge.
-pub(crate) fn edge_distance(polygon: &[Flat], [x, z]: Flat) -> f64 {
+pub fn edge_distance(polygon: &[Flat], [x, z]: Flat) -> f64 {
     edges(polygon)
         .map(|(a, b)| {
             let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
@@ -856,7 +856,7 @@ pub(crate) fn edge_distance(polygon: &[Flat], [x, z]: Flat) -> f64 {
 }
 
 /// How far from a point toward `[dx, dz]`, one long, `polygon`'s edge first is, or 0.
-pub(crate) fn ray_to_edge(polygon: &[Flat], [x, z]: Flat, [dx, dz]: Flat) -> f64 {
+pub fn ray_to_edge(polygon: &[Flat], [x, z]: Flat, [dx, dz]: Flat) -> f64 {
     let best = edges(polygon)
         .filter_map(|(a, b)| {
             let (ex, ez) = (b[0] - a[0], b[1] - a[1]);

@@ -32,14 +32,14 @@ fn path(points: &[[f64; 2]]) -> Path {
 }
 
 /// An outline from Clipper's path.
-pub(crate) fn points_of(p: &Path) -> Outline {
+pub fn points_of(p: &Path) -> Outline {
     p.iter()
         .map(|q| [q.x as f64 / SCALE, q.y as f64 / SCALE])
         .collect()
 }
 
 /// `subject` and `clips` put through Clipper: the rings left, holes wound the other way.
-pub(crate) fn clip(kind: ClipType, subject: &[Outline], clips: &[Outline]) -> Paths {
+pub fn clip(kind: ClipType, subject: &[Outline], clips: &[Outline]) -> Paths {
     let mut c = Clipper::new();
     let subject: Paths = subject.iter().map(|o| path(o)).collect();
     let clips: Paths = clips.iter().map(|o| path(o)).collect();
@@ -51,7 +51,7 @@ pub(crate) fn clip(kind: ClipType, subject: &[Outline], clips: &[Outline]) -> Pa
 }
 
 /// The area these rings cover, holes taken away, square feet.
-pub(crate) fn covered(paths: &Paths) -> f64 {
+pub fn covered(paths: &Paths) -> f64 {
     paths.iter().map(|p| area(p)).sum::<f64>() / (SCALE * SCALE)
 }
 

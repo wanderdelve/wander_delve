@@ -3,10 +3,10 @@
 //! its density. The description isn't kept; only the air is.
 use crate::{
     cave_caverns::{self, Cavern, edge_distance, ray_to_edge},
-    cave_ops::Point,
     cave_passage::{Spot, line, offshoots, pieces, size},
     cave_route::{LAYER, Style, route},
     cave_shapes::Piece,
+    caves::Point,
     outlines::inside,
 };
 use serde::{Deserialize, Serialize};
@@ -69,11 +69,11 @@ pub struct Planned {
 #[derive(Debug)]
 pub struct Rough {
     /// The air of its caverns, then of its passages.
-    pub(crate) air: Vec<Piece>,
+    pub air: Vec<Piece>,
     /// Where the passages' starts in `air`.
-    pub(crate) passages_from: usize,
+    pub passages_from: usize,
     /// The rock left standing in its caverns, as pillars and bridges.
-    pub(crate) rock: Vec<Piece>,
+    pub rock: Vec<Piece>,
     pub passages: Vec<Planned>,
 }
 
@@ -109,7 +109,7 @@ fn hash(text: &str) -> u32 {
 
 impl Description {
     /// Checks it. `is_end` says whether an id is an entrance or point of the network's.
-    pub(crate) fn check(&self, is_end: impl Fn(&str) -> bool) -> Result<(), String> {
+    pub fn check(&self, is_end: impl Fn(&str) -> bool) -> Result<(), String> {
         if !(0. ..=1.).contains(&self.density) {
             return Err("density is 0 to 1".into());
         }
@@ -159,7 +159,7 @@ impl Description {
 
     /// Roughs it out. `end_of` gives where an entrance or point is, `ground` the ground's height, and
     /// `others` the other networks' boxes, low corner and high.
-    pub(crate) fn carve(
+    pub fn carve(
         &self,
         end_of: impl Fn(&str) -> Option<Point>,
         ground: impl Fn(f64, f64) -> Option<f64>,

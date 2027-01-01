@@ -2,15 +2,15 @@
 //! `cavePath.js`: an A* search over floors 8 ft across and 4 ft up and the way the passage heads
 //! there. Its moves turn no tighter than about the passage's width and climb no steeper than its
 //! style lets it.
-use crate::cave_ops::Point;
+use crate::caves::Point;
 use serde::{Deserialize, Serialize};
 use std::{
     cmp::Ordering,
     collections::{BinaryHeap, HashMap},
 };
 
-pub(crate) const CELL: f64 = 8.;
-pub(crate) const LAYER: f64 = 4.;
+pub const CELL: f64 = 8.;
+pub const LAYER: f64 = 4.;
 
 /// A passage's look: how it bends, how steeply it climbs and how big it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -37,7 +37,7 @@ impl Style {
         Style::Hewn,
     ];
     /// How steeply it climbs at most, rise over run.
-    pub(crate) fn grade(self) -> f64 {
+    pub fn grade(self) -> f64 {
         match self {
             Style::Winding | Style::Squeeze => 0.36,
             Style::Wide => 0.26,
@@ -79,7 +79,7 @@ const MARGIN_SHARE: f64 = 0.4; // and as a share of how far apart they are
 const DEPTH: f64 = 64.; // how far under and over its ends it may go
 const MOST_OPENED: usize = 2_000_000; // how many floors and headings it looks at before giving up
 
-pub(crate) struct Way {
+pub struct Way {
     /// The passage's floor, from one end to the other.
     pub points: Vec<Point>,
     /// Feet along it.
@@ -128,7 +128,7 @@ struct Seen {
 
 /// The way a passage of `style` goes from `from` to `to`, through floors where `free(x, y, z)`; None
 /// where there's none. Its ends may be where it isn't free, as where it leaves a cavern.
-pub(crate) fn route(from: Point, to: Point, style: Style, free: impl Fn(Point) -> bool) -> Option<Way> {
+pub fn route(from: Point, to: Point, style: Style, free: impl Fn(Point) -> bool) -> Option<Way> {
     let far = (to[0] - from[0]).hypot(to[2] - from[2]);
     let margin = MARGIN.max(far * MARGIN_SHARE);
     let low = |k: usize, by: f64, past: f64| ((from[k].min(to[k]) - past) / by).floor() * by;

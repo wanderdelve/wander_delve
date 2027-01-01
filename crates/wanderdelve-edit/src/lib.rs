@@ -61,11 +61,11 @@ mod catalog_quests_tests;
 pub mod catalog_structures;
 pub mod catalog_units;
 pub mod catalog_world;
-mod cave_air;
+pub use wanderdelve_draft::cave_air;
 pub mod cave_brush;
 #[cfg(test)]
 mod cave_brush_tests;
-pub mod cave_caverns;
+pub use wanderdelve_draft::cave_caverns;
 mod cave_decals;
 #[cfg(test)]
 mod cave_decals_tests;
@@ -85,25 +85,25 @@ pub mod cave_near;
 pub mod cave_ops;
 #[cfg(test)]
 mod cave_ops_tests;
-mod cave_passage;
+pub use wanderdelve_draft::cave_passage;
 pub mod cave_pools;
 #[cfg(test)]
 mod cave_pools_tests;
 mod cave_regions;
 #[cfg(test)]
 mod cave_regions_tests;
-pub mod cave_rough;
+pub use wanderdelve_draft::cave_rough;
 #[cfg(test)]
 mod cave_rough_tests;
-pub mod cave_route;
+pub use wanderdelve_draft::cave_route;
 pub mod cave_scatter;
 #[cfg(test)]
 mod cave_scatter_tests;
-mod cave_shapes;
+pub use wanderdelve_draft::cave_shapes;
 mod cave_sink;
 #[cfg(test)]
 mod cave_sink_tests;
-pub mod cave_stamps;
+pub use wanderdelve_draft::cave_stamps;
 #[cfg(test)]
 mod cave_stamps_tests;
 pub mod cave_ways;
@@ -214,7 +214,7 @@ pub mod masses;
 mod masses_tests;
 pub mod music;
 pub mod naming;
-pub mod noise;
+pub use wanderdelve_draft::noise;
 pub mod object_faces;
 #[cfg(test)]
 mod object_faces_tests;
@@ -228,9 +228,7 @@ pub use object_scaling::tube_set;
 pub mod ops;
 #[cfg(test)]
 mod ops_tests;
-pub mod outlines;
-#[cfg(test)]
-mod outlines_tests;
+pub use wanderdelve_draft::outlines;
 pub mod packages;
 pub mod painting;
 #[cfg(test)]

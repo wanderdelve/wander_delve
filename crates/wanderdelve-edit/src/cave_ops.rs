@@ -16,6 +16,7 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::{collections::HashMap, ops::Deref};
+pub use wanderdelve_draft::caves::{ENTRY, NET, POINT, Point};
 use wanderdelve_source::{
     caves::{Cave, Voxels},
     edit::Stroke,
@@ -23,10 +24,6 @@ use wanderdelve_source::{
     records::is_word,
 };
 use wanderdelve_world::atmospheres::Atmosphere;
-pub(crate) type Point = [f64; 3];
-pub(crate) const NET: &str = "cave-networks";
-pub(crate) const ENTRY: &str = "cave-entrances";
-pub(crate) const POINT: &str = "cave-points";
 const LENGTHS: [u32; 4] = [16, 32, 48, 64];
 
 /// An entrance: a tube in from its mouth.

@@ -1,11 +1,11 @@
 //! The shapes caves are carved with, after the old editor's `caves.js` and `cavernShapes.js`.
 use crate::{
     cave_air::{Air, snap},
-    cave_ops::Point,
+    caves::Point,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) enum Shape {
+pub enum Shape {
     /// Half its sides, about its middle.
     Box([f64; 3]),
     /// Half an ellipsoid of these radii standing on a floor through its middle, which rises
@@ -19,19 +19,19 @@ pub(crate) enum Shape {
 
 /// A shape where it's put, facing `yaw` radians, from +z toward +x.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct Piece {
+pub struct Piece {
     pub shape: Shape,
     pub at: Point,
     pub yaw: f64,
 }
 
 impl Piece {
-    pub(crate) fn new(shape: Shape, at: Point) -> Piece {
+    pub fn new(shape: Shape, at: Point) -> Piece {
         Piece { shape, at, yaw: 0. }
     }
 
     /// The heights it covers over (x, z).
-    pub(crate) fn reach(&self, x: f64, z: f64) -> Option<(f64, f64)> {
+    pub fn reach(&self, x: f64, z: f64) -> Option<(f64, f64)> {
         let [cx, cy, cz] = self.at;
         let (dx, dz) = (x - cx, z - cz);
         let (s, c) = self.yaw.sin_cos();
@@ -67,7 +67,7 @@ impl Piece {
     }
 
     /// The columns whose middles it's over, by corner, and the voxel levels it's from and to there.
-    pub(crate) fn covers(&self) -> Vec<((i32, i32), i32, i32)> {
+    pub fn covers(&self) -> Vec<((i32, i32), i32, i32)> {
         let mut out = vec![];
         for j in self.cells(self.at[2]) {
             for i in self.cells(self.at[0]) {
@@ -83,11 +83,7 @@ impl Piece {
     /// The columns it cuts, by corner, and how much of each. Filling covers every column it touches,
     /// up through the ground where it comes within a foot of it. Opening covers those whose middles
     /// it's over, and leaves 4 ft of rock under the ground.
-    pub(crate) fn cuts(
-        &self,
-        ground: impl Fn(f64, f64) -> Option<f64>,
-        fill: bool,
-    ) -> Vec<((i32, i32), Air)> {
+    pub fn cuts(&self, ground: impl Fn(f64, f64) -> Option<f64>, fill: bool) -> Vec<((i32, i32), Air)> {
         let [cx, _, cz] = self.at;
         let mut out = vec![];
         for j in self.cells(cz) {
@@ -119,7 +115,7 @@ impl Piece {
 
 /// A ramp's air, 14 ft high and `across` ft either side of `points`, [u, v], climbing evenly from
 /// `y0` to `y1` along them, in pieces.
-pub(crate) fn ledge(points: &[[f64; 2]], y0: f64, y1: f64, across: f64) -> Vec<Piece> {
+pub fn ledge(points: &[[f64; 2]], y0: f64, y1: f64, across: f64) -> Vec<Piece> {
     const STEP: f64 = 12.;
     let mut along = vec![0.];
     for p in points.windows(2) {
@@ -159,7 +155,7 @@ pub(crate) fn ledge(points: &[[f64; 2]], y0: f64, y1: f64, across: f64) -> Vec<P
 /// Where something laid out in its own feet goes: u across it, y up and v the way it faces, mirrored
 /// across, turned by `yaw` degrees and put at `at`.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct Place {
+pub struct Place {
     pub at: Point,
     pub yaw: f64,
     pub mirror: bool,
@@ -167,21 +163,21 @@ pub(crate) struct Place {
 
 impl Place {
     /// Where its own [u, v] is in the Land, [x, z].
-    pub(crate) fn flat(&self, [u, v]: [f64; 2]) -> [f64; 2] {
+    pub fn flat(&self, [u, v]: [f64; 2]) -> [f64; 2] {
         let (s, c) = self.yaw.to_radians().sin_cos();
         let u = if self.mirror { -u } else { u };
         [self.at[0] + u * c + v * s, self.at[2] - u * s + v * c]
     }
 
     /// Where [x, z] in the Land is in its own feet, [u, v].
-    pub(crate) fn back(&self, [x, z]: [f64; 2]) -> [f64; 2] {
+    pub fn back(&self, [x, z]: [f64; 2]) -> [f64; 2] {
         let (s, c) = self.yaw.to_radians().sin_cos();
         let (dx, dz) = (x - self.at[0], z - self.at[2]);
         let u = dx * c - dz * s;
         [if self.mirror { -u } else { u }, dx * s + dz * c]
     }
 
-    pub(crate) fn put(&self, p: Piece) -> Piece {
+    pub fn put(&self, p: Piece) -> Piece {
         let [x, z] = self.flat([p.at[0], p.at[2]]);
         let turn = if self.mirror { -p.yaw } else { p.yaw };
         Piece {

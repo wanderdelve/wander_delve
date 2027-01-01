@@ -1,7 +1,6 @@
 use crate::outlines::{
     along_others, area_of, clip_outline, inside, on_outline, overlapping, snap_outline, trace_along,
 };
-use crate::testing::square;
 
 #[test]
 fn an_outline_is_cut_back_to_where_its_neighbours_end() {
@@ -75,4 +74,8 @@ fn an_edge_along_a_neighbour_is_found() {
     assert!(!along[0].whole);
     assert_eq!(along[0].from[0], 100.0);
     assert_eq!(along[0].to[0], 100.0);
+}
+
+fn square(x: f64, z: f64, side: f64) -> Vec<[f64; 2]> {
+    vec![[x, z], [x + side, z], [x + side, z + side], [x, z + side]]
 }

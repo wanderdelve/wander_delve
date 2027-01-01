@@ -3,8 +3,8 @@
 //! feet from where it's put, u across, y up and v the way it faces. Fills go first, so what opens
 //! cuts back through them.
 use crate::{
-    cave_ops::Point,
     cave_shapes::{Piece, Place, Shape, ledge},
+    caves::Point,
 };
 use serde_json::Value;
 
@@ -218,7 +218,7 @@ fn pieces(kind: &str, [w, h, d]: [f64; 3]) -> (Vec<Piece>, Vec<Piece>) {
 
 /// A stamp to put.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct Stamp {
+pub struct Stamp {
     kind: Kind,
     size: [f64; 3],
     place: Place,
@@ -226,7 +226,7 @@ pub(crate) struct Stamp {
 
 impl Stamp {
     /// The stamp `op` gives: `kind`, `at`, and optionally `size`, `yaw` and `mirror`.
-    pub(crate) fn read(op: &Value) -> Result<Stamp, String> {
+    pub fn read(op: &Value) -> Result<Stamp, String> {
         let kind = op["kind"]
             .as_str()
             .and_then(|k| KINDS.iter().find(|kind| kind.name == k))
@@ -261,14 +261,14 @@ impl Stamp {
             place: Place { at, yaw, mirror },
         })
     }
-    pub(crate) fn kind(&self) -> &'static str {
+    pub fn kind(&self) -> &'static str {
         self.kind.name
     }
-    pub(crate) fn size(&self) -> [f64; 3] {
+    pub fn size(&self) -> [f64; 3] {
         self.size
     }
     /// What it fills with rock, then what it opens as air, in the Land's feet.
-    pub(crate) fn carve(&self) -> (Vec<Piece>, Vec<Piece>) {
+    pub fn carve(&self) -> (Vec<Piece>, Vec<Piece>) {
         let (fills, opens) = pieces(self.kind.name, self.size);
         let put = |p: Vec<Piece>| p.into_iter().map(|p| self.place.put(p)).collect();
         (put(fills), put(opens))
