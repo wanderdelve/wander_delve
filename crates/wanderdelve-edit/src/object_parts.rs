@@ -128,13 +128,20 @@ pub fn nearest_piece(o: &Value, from: [f64; 3], way: [f64; 3]) -> Option<(f64, u
         .min_by(|a, b| a.0.total_cmp(&b.0))
 }
 
+/// A new rounded box's radius, a quarter of its 2 ft sides.
+pub const NEW_RADIUS_FT: f64 = 0.5;
+
 /// Adds a piece of type `kind`, 2 ft each way, standing in the middle, in colour `color` of the
-/// palette. Gives which it is.
+/// palette, a rounded box's edges rounded `NEW_RADIUS_FT`. Gives which it is.
 pub fn add_piece(o: &mut Value, kind: &str, color: u64) -> Option<usize> {
     if !TYPES.contains(&kind) || piece_count(o) >= MOST_PIECES {
         return None;
     }
-    let new = json!({"type": kind, "size": [2, 2, 2], "at": [0, 1, 0], "turn": [0, 0, 0], "color": color});
+    let mut new =
+        json!({"type": kind, "size": [2, 2, 2], "at": [0, 1, 0], "turn": [0, 0, 0], "color": color});
+    if kind == "roundedBox" {
+        new["radius"] = json!(NEW_RADIUS_FT);
+    }
     o["pieces"].as_array_mut()?.push(new);
     Some(piece_count(o) - 1)
 }

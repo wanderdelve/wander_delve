@@ -82,6 +82,10 @@ fn pieces_are_added_and_copied_up_to_the_most_there_can_be() {
     );
     assert_eq!(add_piece(&mut o, "cone", 1), Some(2));
     assert_eq!(Part::Piece(2).place(&o), Some([0., 1., 0.]));
+    assert_eq!(o["pieces"][2].get("radius"), None);
+    let rounded = add_piece(&mut o, "roundedBox", 0).unwrap();
+    assert_eq!(o["pieces"][rounded]["radius"], json!(0.5), "its edges rounded");
+    o["pieces"].as_array_mut().unwrap().pop();
     assert_eq!(copy_piece(&mut o, 1), Some(3));
     assert_eq!(o["pieces"][3]["at"], json!([4, 2, 0]), "beside it");
     assert_eq!(o["pieces"][3]["texts"][0]["name"], "sign 2");

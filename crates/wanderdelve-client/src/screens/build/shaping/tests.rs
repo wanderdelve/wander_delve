@@ -246,6 +246,20 @@ fn pieces_are_added_coloured_copied_and_taken_out_from_the_panel() {
 }
 
 #[test]
+fn a_rounded_box_is_added_with_its_edges_rounded_and_a_radius_to_change() {
+    let (_dir, mut h) = window();
+    assert_eq!(h.query_all_by_label("Edges' radius").count(), 0);
+    press(&mut h, "Add a piece");
+    press(&mut h, "roundedBox");
+    assert_eq!(shaping(&h).picked, Some(Part::Piece(3)));
+    assert_eq!(kept(&h)["pieces"][3]["radius"], json!(0.5));
+    assert!(
+        h.query_all_by_label("Edges' radius").count() > 0,
+        "a slider to change it"
+    );
+}
+
+#[test]
 fn the_form_is_still_beside_the_3d_view_and_the_view_comes_round() {
     let (_dir, mut h) = window();
     let (view, tools) = (h.get_by_label("Object").rect(), h.get_by_label("Snap").rect());

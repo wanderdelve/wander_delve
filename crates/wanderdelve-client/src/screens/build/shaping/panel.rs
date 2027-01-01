@@ -182,6 +182,25 @@ impl Shaping {
                 if now != "cylinder" {
                     p.as_object_mut().map(|p| p.remove("taper"));
                 }
+                if now == "roundedBox" {
+                    p["radius"] = number((radius_most(&p) * 50.).round() / 100.);
+                } else {
+                    p.as_object_mut().map(|p| p.remove("radius"));
+                }
+            }
+        }
+        if kind == "roundedBox" {
+            let most = radius_most(&p);
+            let held = p["radius"].as_f64().unwrap_or(0.).min(most);
+            let mut radius = held;
+            let slider = egui::Slider::new(&mut radius, 0.0..=most)
+                .fixed_decimals(2)
+                .text("Edges' radius");
+            ui.add(slider).on_hover_text(
+                "Feet: how far its edges and corners are rounded, at most half its smallest side",
+            );
+            if radius != held {
+                p["radius"] = number((radius * 100.).round() / 100.);
             }
         }
         if kind == "cylinder" {
@@ -395,4 +414,10 @@ impl Shaping {
             "Its colour, reach and strength are in the form beside the 3D view.",
         ));
     }
+}
+
+/// The most a rounded box's edges can be rounded: half its smallest side.
+fn radius_most(p: &Value) -> f64 {
+    let sides = (0..3).map(|a| p["size"][a].as_f64().unwrap_or(0.));
+    sides.fold(f64::INFINITY, f64::min) / 2.
 }
