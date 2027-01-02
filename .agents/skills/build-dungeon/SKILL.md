@@ -55,6 +55,7 @@ Run the skills in the table, in order. Between them:
 - **Render at every checkpoint** and look at every render. Renders catch what checks miss.
 - **Stop for nothing.** When something can't be done as planned, do the nearest thing that can, and note it under "What I couldn't do". When a check won't pass, fix what you can, and note the rest.
 - **Don't push, release or file tickets** unless the author said to in the interview. Leave it all on the branch.
+- **More than one party size:** build and tune the smallest size first. Then add each bigger one with `dungeon add-size --land KEY --size N --from SMALLEST` and rework every group for it: add units, make some elite, and give each boss a creature of its own for that size. `dungeon tuning --flow ID --size N` points at the groups likely under or over-tuned; check ready fails any group or boss missing from a size. Every unit's numbers are already built for the size, so don't raise them by hand.
 
 Run sims one at a time.
 
