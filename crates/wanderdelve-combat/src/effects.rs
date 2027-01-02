@@ -353,14 +353,14 @@ impl<S: CombatState> Combat<S> {
         else {
             return false;
         };
-        if self.immune_to(on, "interrupt", now) {
+        let Some(stopped) = self.casts.get(&key).map(|c| c.ability.clone()) else {
+            return false;
+        };
+        if stopped.uninterruptible || self.immune_to(on, "interrupt", now) {
             h.missed = true;
             h.avoided = "immune".to_string();
             return true;
         }
-        let Some(stopped) = self.casts.get(&key).map(|c| c.ability.clone()) else {
-            return false;
-        };
         self.stop_cast(on);
         for school in schools_of("", &[], Some(&stopped)) {
             if e.lockout > 0.0 {

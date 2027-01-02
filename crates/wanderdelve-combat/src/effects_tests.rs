@@ -280,10 +280,16 @@ fn any_target_takes_enemies_and_friends() {
 /// Two players, one with a 2 s frost cast and a holy instant, and one who can stop it
 /// (effects_test.go's interrupting).
 fn interrupting() -> (Fight, i64, i64) {
+    interrupting_with(false)
+}
+
+/// interrupting, the bolt `uninterruptible` or not.
+fn interrupting_with(uninterruptible: bool) -> (Fight, i64, i64) {
     let class = frost_with(
         json!([]),
         json!([
-            {"id": "icecast", "name": "Bolt", "school": "frost", "target": "self", "gcd": 0, "castTime": 2},
+            {"id": "icecast", "name": "Bolt", "school": "frost", "target": "self", "gcd": 0, "castTime": 2,
+             "uninterruptible": uninterruptible},
             {"id": "chill", "name": "Chill", "school": "frost", "target": "self", "gcd": 0},
             {"id": "glow", "name": "Glow", "school": "holy", "target": "self", "gcd": 0},
             {"id": "hush", "name": "Hush", "target": "ally", "gcd": 0, "range": 100,
@@ -334,6 +340,25 @@ fn interrupt_stops_a_cast_and_locks_its_school() {
     f.use_(other, "chill");
     f.pass(0.05);
     assert!(f.heard(other, &["refused"]).is_empty(), "still locked out");
+}
+
+#[test]
+fn an_uninterruptible_cast_goes_on() {
+    let (mut f, p, other) = interrupting_with(true);
+    f.use_(other, "icecast");
+    f.pass(0.5);
+    f.heard(p, &[]);
+    f.use_on(p, "hush", other);
+    f.pass(0.05);
+    assert!(
+        f.cm.get(other).unwrap().fighter.as_ref().unwrap().cast.is_some(),
+        "the cast was stopped"
+    );
+    let hits = f.heard(p, &["hit"]);
+    assert!(
+        hits.len() == 1 && hits[0]["avoided"] == "immune",
+        "hits = {hits:?}"
+    );
 }
 
 #[test]

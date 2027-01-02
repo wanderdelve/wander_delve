@@ -274,6 +274,8 @@ pub struct Ability {
     pub creature_types: Vec<String>,
     pub cast_time: f64,
     pub cast_while_moving: bool,
+    /// Its cast or channel can't be interrupted.
+    pub uninterruptible: bool,
     /// A creature's ally ability: who it aims at, walking into range first: summoner, hurt or
     /// creature, the nearest of `aim_creature`.
     pub aim: String,

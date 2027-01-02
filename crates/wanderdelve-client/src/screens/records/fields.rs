@@ -1458,7 +1458,8 @@ pub(super) fn ability_fields(m: &Rc<Made>) -> Vec<Field> {
         )
         .adv("look and sound")
     };
-    let mut f = vec![
+    let mut f =
+        vec![
         text("name"),
         whole("level").min(1.0),
         area("description"),
@@ -1522,6 +1523,7 @@ pub(super) fn ability_fields(m: &Rc<Made>) -> Vec<Field> {
         conditions(m, "requires", 2).adv("targeting"),
         channel,
         check("castWhileMoving").label("cast moving").adv("casting"),
+        check("uninterruptible").label("can't be interrupted").adv("casting"),
         check("whileCasting").label("use while casting").adv("casting"),
         check("keepsStealth").label("keeps stealth").adv("casting"),
         check("noCrit").label("never crits").adv("casting"),

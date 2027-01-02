@@ -146,6 +146,10 @@
     "castWhileMoving": {
       "type": "boolean"
     },
+    "uninterruptible": {
+      "type": "boolean",
+      "description": "its cast or channel can't be interrupted"
+    },
     "aim": {
       "enum": [
         "summoner",

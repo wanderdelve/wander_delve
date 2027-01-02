@@ -90,6 +90,7 @@ Fight in one of these styles, or have a reason not to:
 - A status with a `size` effect, `multiply` 1.1, makes the unit it's on 10% bigger for each stack, up to twice its size, so a creature its allies feed can grow as they do. Its reach grows with it, and its body eases to each new size.
 - A `threat` effect a mob puts on itself works on its whole table: `{"type": "threat", "affects": "self", "clear": true}` wipes everyone's threat on it to nothing, so the tank has to take it back, and `multiply` scales everyone's.
 - A status's trigger `on` `statusExpires` fires only when it runs its full time, not when it's broken, dispelled or consumed, so a fuse a player has to put out blows up only if they don't: `{"type": "trigger", "on": "statusExpires", "effect": {"type": "castAbility", "affects": "self", "ability": "fen/burst"}}`. `statusEnds` fires either way.
+- An ability with `"uninterruptible": true` can't be interrupted, so its answer has to be something else, like breaking a shield or running: a stun still stops it. Give it a cast players can see.
 - Add `onDeath`, `aggroRadius`, `speed` or `resists` only when the idea needs them.
 - A ranged ability on a melee creature makes it back away to use it, and its fights drag. Leave ranged abilities off unless it's meant to kite.
 - Keep knockbacks away from drops and ledges. A knockback the server has to undo resets the fight.
