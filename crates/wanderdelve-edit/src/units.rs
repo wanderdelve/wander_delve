@@ -319,6 +319,13 @@ fn spots_summoned_at(v: &Value, out: &mut Vec<String>) {
     }
 }
 
+/// How far from a boss what its room gives it is looked for, in feet: about a boss room's reach.
+pub const ROOM_REACH_FT: f64 = 45.0;
+/// The least an object stands to hide a player, in feet.
+pub const COVER_FT: f64 = 5.0;
+/// How far a platform stands over a boss's floor, at least, in feet.
+pub const PLATFORM_FT: f64 = 6.0;
+
 /// Creature `c` with every ability its layers bring among its own, whatever its level.
 fn every_ability(c: &wanderdelve_world::Creature) -> wanderdelve_world::Creature {
     let mut every = c.clone();
@@ -835,6 +842,7 @@ impl Editing {
                 }
             }
             out.extend(found);
+            out.extend(self.room_problems(u, &c.room));
         }
         if let Some(ground) = self.terrain.height_at(x, z) {
             let water = self.terrain.water_at(x, z);
@@ -890,6 +898,87 @@ impl Editing {
             ));
         }
         out
+    }
+
+    /// What a boss placed as `u` asks of its room (ROOM_FEATURES) that it lacks there: `cover`, two
+    /// objects that block fully and stand 5 ft tall or more, or structures, within ROOM_REACH_FT;
+    /// a `platform`, a spot named `platform` on its placement, or ground PLATFORM_FT or more over
+    /// its own within ROOM_REACH_FT; and `openSky`, not in a cave or on a structure's floor.
+    fn room_problems(&mut self, u: &Unit, asks: &[String]) -> Vec<UnitProblem> {
+        let (x, y, z) = u.at;
+        let Some(y) = y.or_else(|| self.terrain.height_at(x, z)) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for ask in asks {
+            let lacks = match ask.as_str() {
+                "cover" => self.cover_near([x, z]) < 2,
+                "platform" => !u.spots().contains_key("platform") && !self.raised_near([x, y, z]),
+                "openSky" => self.roofed([x, y, z]),
+                _ => false,
+            };
+            if lacks {
+                let say = match ask.as_str() {
+                    "cover" => format!("it asks for cover, and there's none within {ROOM_REACH_FT} ft of it"),
+                    "platform" => format!(
+                        "it asks for a platform: raised ground within {ROOM_REACH_FT} ft of it, or a spot named platform"
+                    ),
+                    _ => "it asks for open sky, and there's a roof over it".to_string(),
+                };
+                out.push(problem("room", say));
+            }
+        }
+        out
+    }
+
+    /// How many things round (x, z) a player could hide behind: objects blocking fully at least
+    /// COVER_FT tall, and structures.
+    fn cover_near(&self, at: [f64; 2]) -> usize {
+        use wanderdelve_source::placements::Blocking;
+        let mut kinds: BTreeMap<String, Option<(Blocking, f64)>> = BTreeMap::new();
+        let mut n = 0;
+        for p in self.objects_near(at, ROOM_REACH_FT) {
+            let kind = kinds.entry(p.kind.clone()).or_insert_with(|| {
+                let r = self.object_recipe(&p.kind).ok()?;
+                let solid = &r["solid"];
+                let blocking = if solid["walkThrough"] == true {
+                    Blocking::None
+                } else if solid["lowBlocking"] == true {
+                    Blocking::Low
+                } else {
+                    Blocking::Full
+                };
+                Some((blocking, r["height"].as_f64().unwrap_or(0.0)))
+            });
+            let Some((blocking, height)) = *kind else {
+                continue;
+            };
+            if p.blocking.unwrap_or(blocking) == Blocking::Full && height * p.scale >= COVER_FT {
+                n += 1;
+            }
+        }
+        n + self.structures_near(at, ROOM_REACH_FT).len()
+    }
+
+    /// Whether there's ground PLATFORM_FT or more over `at` within ROOM_REACH_FT.
+    fn raised_near(&self, [x, y, z]: [f64; 3]) -> bool {
+        let r = ROOM_REACH_FT;
+        let steps = (r / 5.0) as i64;
+        (-steps..=steps).any(|i| {
+            (-steps..=steps).any(|j| {
+                let (px, pz) = (x + i as f64 * 5.0, z + j as f64 * 5.0);
+                (px - x).hypot(pz - z) <= r
+                    && self
+                        .terrain
+                        .height_at(px, pz)
+                        .is_some_and(|h| h >= y + PLATFORM_FT)
+            })
+        })
+    }
+
+    /// Whether it stands under a roof: in a cave, or on a structure's floor.
+    fn roofed(&self, at: [f64; 3]) -> bool {
+        self.on_cave_floor(at) || self.on_structure_floor(at)
     }
 
     /// What's worth a look about unit `u` but doesn't keep it from being ready: each family of

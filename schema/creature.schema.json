@@ -269,6 +269,7 @@
       }
     },
     "tags": {
+      "description": "words for what it is and how it fights, such as melee, caster or archer; solo marks a boss that plays well alone, which a solo dungeon draws from",
       "type": "array",
       "items": {
         "type": "string"
@@ -312,6 +313,14 @@
       "type": "array",
       "items": {
         "$ref": "#/$defs/layer"
+      }
+    },
+    "room": {
+      "description": "what a boss asks of its room beyond what every boss room has (at least 80 ft across, with edge-1 and on and far-1 and on spots): cover to hide behind, a platform raised over the floor, or open sky with no roof",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": ["cover", "platform", "openSky"]
       }
     },
     "intermissions": {

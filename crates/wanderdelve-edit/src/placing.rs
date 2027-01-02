@@ -147,6 +147,16 @@ impl Editing {
 
     /// The names of the signs on object kind `kind`, whose words a placement can set.
     fn signs_of(&self, kind: &str) -> Result<BTreeSet<String>, String> {
+        let recipe = self.object_recipe(kind)?;
+        let pieces = recipe["pieces"].as_array().into_iter().flatten();
+        Ok(pieces
+            .flat_map(|p| p["texts"].as_array().into_iter().flatten())
+            .filter_map(|t| t["name"].as_str().map(String::from))
+            .collect())
+    }
+
+    /// Object kind `kind`'s recipe, from the package or one read among.
+    pub(crate) fn object_recipe(&self, kind: &str) -> Result<Value, String> {
         let (from, own) = wanderdelve_source::names::split(self.slug(), kind);
         let folder = if from == self.slug() {
             Folder::open(&self.folder).map_err(|e| e.to_string())?
@@ -160,12 +170,7 @@ impl Editing {
         let asset = wanderdelve_source::assets::read_one(&folder, "objects", own)
             .map_err(|e| e.to_string())?
             .ok_or_else(|| format!("there's no object {kind}"))?;
-        let recipe: Value = serde_json::from_slice(&asset.bytes).map_err(|e| format!("{kind}: {e}"))?;
-        let pieces = recipe["pieces"].as_array().into_iter().flatten();
-        Ok(pieces
-            .flat_map(|p| p["texts"].as_array().into_iter().flatten())
-            .filter_map(|t| t["name"].as_str().map(String::from))
-            .collect())
+        serde_json::from_slice(&asset.bytes).map_err(|e| format!("{kind}: {e}"))
     }
 
     /// What's wrong with words `texts` for the signs on the objects `picked`: a sign one's kind

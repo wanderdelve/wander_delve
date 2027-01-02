@@ -138,6 +138,8 @@ pub struct Creature {
     /// Parts of its fight that switch on by the level its mob is: each adds to these fields
     /// while the mob's level is in its range (at_level).
     pub layers: Vec<Layer>,
+    /// What a boss asks of its room beyond what every boss room has (ROOM_FEATURES).
+    pub room: Vec<String>,
     /// The record as read, before a placement or a level changed it, or None for the record
     /// itself.
     #[serde(skip)]
@@ -191,6 +193,13 @@ impl Layer {
         out
     }
 }
+
+/// What a boss can ask of its room beyond what every boss room has: `cover` to hide behind, a
+/// `platform` raised over the floor, and `openSky`, no roof over it.
+pub const ROOM_FEATURES: [&str; 3] = ["cover", "platform", "openSky"];
+
+/// A creature's tag for a boss that plays well alone, which a solo dungeon draws from.
+pub const SOLO_TAG: &str = "solo";
 
 /// The families of spots every boss room promises: `edge-1`, `edge-2` and on round its edge, where
 /// adds come in, and `far-1` and on, a few places far across it. A summon or phase naming a family

@@ -571,3 +571,42 @@ fn a_layers_phase_is_checked_from_the_level_it_comes_on() {
         ["its phase 1 goes to spot nest, which it hasn't from level 5"]
     );
 }
+
+/// A boss says what its room lacks of what it asks for: on open flat ground it has open sky, but
+/// no cover and no platform, till its placement marks a spot named platform.
+#[test]
+fn a_boss_says_what_its_room_lacks_of_what_it_asks() {
+    let (_dir, mut editing) = open();
+    let boss = json!({"id": "warden", "name": "Warden", "levels": [2, 4],
+        "room": ["cover", "platform", "openSky"]});
+    editing
+        .package
+        .records
+        .insert("creatures", "warden", fields(boss))
+        .unwrap();
+    let u = editing
+        .place_unit(&Who::Creature("warden".into()), &[200.0, 200.0], 0.0)
+        .unwrap();
+    let said: Vec<String> = editing
+        .unit_problems(&u)
+        .iter()
+        .filter(|p| p.code == "room")
+        .map(|p| p.say.clone())
+        .collect();
+    assert_eq!(
+        said,
+        [
+            "it asks for cover, and there's none within 45 ft of it",
+            "it asks for a platform: raised ground within 45 ft of it, or a spot named platform"
+        ]
+    );
+    let ids = vec![u.id.clone()];
+    let spots = fields(json!({"spots": {"platform": [220, 16, 200]}}));
+    let [u] = editing.change_units(&ids, &spots).unwrap().try_into().unwrap();
+    let rooms = editing
+        .unit_problems(&u)
+        .into_iter()
+        .filter(|p| p.code == "room")
+        .count();
+    assert_eq!(rooms, 1, "only cover's left");
+}

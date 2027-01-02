@@ -8,6 +8,7 @@ use crate::{
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use wanderdelve_world::{
+    ROOM_FEATURES,
     creatures::{Creature, Phase},
     kits::{AbilityPick, Kit},
 };
@@ -272,6 +273,11 @@ impl Catalog {
         let c: Creature = serde_json::from_value(json!(r)).map_err(|e| e.to_string())?;
         self.check_phases(&c, from)?;
         self.check_layers(&c, from)?;
+        if let Some(f) = c.room.iter().find(|f| !ROOM_FEATURES.contains(&f.as_str())) {
+            return Err(format!(
+                "a boss can't ask its room for {f}: ask for cover, platform or openSky"
+            ));
+        }
         if r.contains_key("creatureType") && !CATEGORIES.contains(&c.creature_type.as_str()) {
             return Err("choose a creature category".into());
         }
