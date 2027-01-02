@@ -49,6 +49,7 @@ pub(super) fn fields(abilities: Opts, intermission: bool) -> Vec<Field> {
     if intermission {
         out.push(group("ends", triggers));
         out.push(number("every").min(1.).label("Comes again after seconds"));
+        out.push(select("leave", abilities.clone()).none("None").label("Ends with"));
     }
     out.extend([
         number("minSeconds").min(0.).label("Lasts at least seconds"),
@@ -167,6 +168,7 @@ mod tests {
         let intermission = keys(fields(opts(&["bite"]), true));
         assert!(!phase.contains(&"ends".to_string()) && !phase.contains(&"every".to_string()));
         assert!(intermission.contains(&"ends".to_string()) && intermission.contains(&"every".to_string()));
+        assert!(intermission.contains(&"leave".to_string()) && !phase.contains(&"leave".to_string()));
         for k in [
             "starts",
             "minSeconds",

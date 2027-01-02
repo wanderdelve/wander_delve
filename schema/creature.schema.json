@@ -446,6 +446,10 @@
           "$ref": "common.schema.json#/$defs/abilityRef",
           "description": "an ability it uses as the phase starts, such as a roar, a heal or a summon"
         },
+        "leave": {
+          "$ref": "common.schema.json#/$defs/abilityRef",
+          "description": "an intermission's: an ability it uses as it ends, such as bursting up out of the ground"
+        },
         "spot": {
           "description": "the name of one of its placement's spots: it goes there as the phase starts and fights from there till it ends",
           "type": "string",

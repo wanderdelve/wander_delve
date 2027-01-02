@@ -185,7 +185,7 @@ impl Layer {
         let phases = self.phases.iter().chain(&self.intermissions);
         let listed = phases.flat_map(|p| {
             let t = p.tactics.iter().flat_map(|t| t.abilities.iter());
-            t.chain((!p.enter.is_empty()).then_some(&p.enter))
+            t.chain(p.used())
         });
         let own = self.abilities.iter().map(|p| &p.id);
         for id in own.chain(&self.tactics).chain(listed) {
@@ -250,6 +250,8 @@ pub struct Phase {
     pub tactics: Option<Tactics>,
     /// An ability it uses as it starts, or "".
     pub enter: String,
+    /// An intermission's: an ability it uses as it ends, or "".
+    pub leave: String,
     /// One of its placement's spots, which it goes to and fights from, or "".
     pub spot: String,
     /// At its spot nothing can target or hurt it.
@@ -261,6 +263,11 @@ pub struct Phase {
 }
 
 impl Phase {
+    /// The abilities it uses as it starts and ends.
+    pub fn used(&self) -> impl Iterator<Item = &String> {
+        [&self.enter, &self.leave].into_iter().filter(|id| !id.is_empty())
+    }
+
     /// The least it lasts, in seconds.
     pub fn least(&self) -> f64 {
         self.min_seconds.unwrap_or(PHASE_LEAST_SECONDS)
@@ -309,7 +316,7 @@ impl Creature {
         let mut out: Vec<String> = Vec::new();
         for p in self.phases.iter().chain(&self.intermissions) {
             let listed = p.tactics.iter().flat_map(|t| t.abilities.iter());
-            for id in listed.chain((!p.enter.is_empty()).then_some(&p.enter)) {
+            for id in listed.chain(p.used()) {
                 if !out.contains(id) {
                     out.push(id.clone());
                 }
@@ -717,7 +724,9 @@ pub(crate) fn name_as_seen(fields: &mut Map<String, Value>, seen: &dyn Fn(&str) 
             .into_iter()
             .flatten()
         {
-            phase.get_mut("enter").into_iter().for_each(&mut each);
+            for key in ["enter", "leave"] {
+                phase.get_mut(key).into_iter().for_each(&mut each);
+            }
             let tactics = phase.get_mut("tactics").and_then(|t| t.get_mut("abilities"));
             tactics
                 .and_then(Value::as_array_mut)

@@ -153,9 +153,7 @@ impl Catalog {
                     }
                     ids.extend(t.abilities.iter().cloned());
                 }
-                if !p.enter.is_empty() {
-                    ids.push(p.enter.clone());
-                }
+                ids.extend(p.used().cloned());
                 for id in ids {
                     self.check_pick(
                         &mut AbilityPick {

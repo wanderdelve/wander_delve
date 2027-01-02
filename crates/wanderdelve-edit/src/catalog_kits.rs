@@ -44,7 +44,10 @@ fn own_picks(r: &Map<String, Value>) -> impl Iterator<Item = &str> {
         .flatten()
         .flat_map(|p| {
             let tactics = p["tactics"]["abilities"].as_array().into_iter().flatten();
-            tactics.chain(p.get("enter")).filter_map(Value::as_str)
+            tactics
+                .chain(p.get("enter"))
+                .chain(p.get("leave"))
+                .filter_map(Value::as_str)
         });
     listed.chain(phased)
 }

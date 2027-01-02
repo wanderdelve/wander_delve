@@ -231,6 +231,20 @@ fn an_intermission_breaks_in_goes_back_and_comes_again() {
 }
 
 #[test]
+fn an_intermission_uses_its_leave_ability_as_it_ends() {
+    let (mut f, _p) = pulled(boss(
+        json!([{"starts": {"fightSeconds": 60}}]),
+        json!([{"starts": {"fightSeconds": 1}, "ends": {"phaseSeconds": 3}, "leave": "roar",
+                "tactics": {"type": "priority", "abilities": ["bolt"]}}]),
+    ));
+    pass(&mut f, 2.0);
+    assert!(f.mind(BOSS).phasing.interlude.is_some() && !used(&f, "roar"));
+    pass(&mut f, 4.0);
+    assert!(f.mind(BOSS).phasing.interlude.is_none());
+    assert!(used(&f, "roar"), "it roars as it comes back");
+}
+
+#[test]
 fn an_away_phase_takes_the_boss_to_its_spot_out_of_reach_till_it_ends() {
     let (mut f, p) = pulled_with(
         boss(

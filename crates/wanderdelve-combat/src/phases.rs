@@ -123,6 +123,12 @@ impl<S: CombatState> Combat<S> {
                 let back = p.phase.checked_sub(1).and_then(|k| c.phases.get(k)).cloned();
                 self.debug_line(m, format!("phases: back from intermission {}", i + 1));
                 self.take_spot(m, back.as_ref());
+                if !it.leave.is_empty() {
+                    self.stop_cast(m);
+                    if !self.try_ability(m, t, &it.leave, now) {
+                        self.debug_line(m, format!("phases: couldn't use {} to end", it.leave));
+                    }
+                }
             }
             return;
         }
