@@ -16,6 +16,8 @@ Give the dungeon one household of its own, so its people read as one band and no
 - **A livery.** `look.colors` with `primary`, `secondary` and `paint` lists, and the same colours on each loadout's armour. Two dark colours and one bright accent works: black with a mustard band. Colorations hold only skin, hair and eyes, so the livery goes in the look.
 - **Loadouts** swapped for the role: a cook with a cleaver, a guard with a shield, a crossbowman with a crossbow.
 - **Bodies** from the people set that fits, one shape per role, such as a burly bruiser or a wiry footpad. `delvedit unit-choices $W --packages $P` lists them. `look.body` is a bare id.
+- **A body of your own**: copy a stock body's file into the package's `assets/bodies/`, change its build or gear, and give it a metadata file beside it, `assets/bodies/<id>.json` holding `{"name": ..., "file": ...}`. Without one, validate says no asset's metadata names it.
+- **Check what a people set offers** before planning a look. Some have no trappings, faces or jewelry, such as beastfolk. No command lists them yet (#871): the character-models builder's `people.rs` says what each set takes.
 
 Beasts and monsters that live in the place can stay stock: the gnolls in a kennel, the rats in the scaffolds. Set their `levels` and `classification` on each placement, since they keep their own otherwise.
 
@@ -54,10 +56,14 @@ Some patterns that worked:
 - **Adds from named spots**: a summon with `at` naming spots on the boss's placement, such as the kennels. Set the `spots` on its unit.
 - **Leaving the fight**: an intermission with `spot`, `away`, `every` and `ends` `addsDead`, so it hides in its pool while adds come, and comes back once they're dead.
 - **A sweep with a gap**: several areas with offsets on one path, so a line crosses the room with a gap to step through. Keep it inside the room.
+- **Flying**: nothing flies, but an intermission's `spot` high over the floor moves the boss straight up to it and holds it there. A spot 50 to 60 ft up, with `away`, `every` and `ends` `phaseSeconds`, is a dragon taking to the air and raining fire down. Check the room's roof clears the boss at that height.
 
 Avoid these, which broke fights:
 
 - Ranged abilities on a melee boss. It backs away to use them, and the fight drags.
+- A ranged `attack`, such as `"range": 30` on a caster's swing, on a boss or on trash. It keeps its distance, and the bot never lands a blow. Give casters a melee swing, and their spells as abilities.
+- A lasting area the player has to stand near, such as a pool that burns for 20 s dropped every 3 s under a melee fighter. They pile up where the fight is. Space them out and keep them short.
+- Adds that come in twos on a timer, from a boss that lasts. They pile up and deal more than the boss. Start with one at a time.
 - Knockbacks near a drop, or on adds next to one.
 - A sweep or wave longer than the room. It draws the fight past the leash, and the boss resets.
 - Waves and cones as the only mechanic. The sim's bot can't dodge them, so the fight can't be tuned unattended. Use one if the idea needs it, and list the boss for a human play.
@@ -74,7 +80,7 @@ Name the abilities for what they do in the fiction: Cut the Ropes, Wade and Mend
 
 ## 5. Make and check them
 
-1. Make each creature with `delvedit creature add`, in the dungeon's package.
+1. Make each creature with `delvedit creature add`, in the dungeon's package. `speed` must be over 0, so a thing that shouldn't move, such as a lit candle, takes 0.1. A `scale` under 0.5 is ignored: for something smaller, use a smaller body, such as a wyvern at 0.5 for a hatchling dragon.
 2. `delvedit creature check $W --packages $P` after each batch.
 3. Draw each kind from each side, beside a person: `delvedit picture $W creature:ID --angles 4 --person --out ID.png --packages $P`. Check the livery reads as one band, and that no two kinds are confused at a glance.
 4. Run the names through [check-ip](../check-ip/SKILL.md).

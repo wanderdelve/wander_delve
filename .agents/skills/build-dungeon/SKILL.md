@@ -20,7 +20,7 @@ A short interview, then the whole build alone, then a report. The author isn't t
 
 ## 1. The interview
 
-Read the World first: its other dungeons, their levels and themes, and its lore. Then ask, one question at a time, and say what's already known. "You pick" is a fine answer to any of them.
+Read the World first: its other dungeons, their levels and themes, and its lore. If a plan already outlines this dungeon, such as a list of the World's next dungeons, read its concept, wings and bosses back and ask only what it leaves open. Otherwise ask, one question at a time, and say what's already known. "You pick" is a fine answer to any of them.
 
 1. **The concept**: what's the place, and what's gone wrong there? One or two lines.
 2. **The theme**: what it looks like, and what it's made of.
