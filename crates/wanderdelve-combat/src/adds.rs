@@ -107,6 +107,9 @@ impl<S: CombatState> Combat<S> {
             };
             let id = self.state.new_mob_id();
             let mut add = self.placed(id, &p, c.clone(), None);
+            if e.health > 0.0 {
+                add.health = (add.max_health * e.health.min(100.0) / 100.0).max(1.0);
+            }
             if let Some(d) = add.mob.as_mut() {
                 d.home = home; // it's held by its summoner's leash
                 d.add = Some(Add { summoner });

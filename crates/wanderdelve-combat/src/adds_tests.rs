@@ -511,3 +511,17 @@ fn breaking_the_object_a_boss_channels_on_stops_what_it_draws() {
     pass(&mut f, 4.0);
     assert_eq!(drawn(&mut f), was, "it kept drawing from a broken crystal");
 }
+
+#[test]
+fn a_summon_with_a_health_share_brings_its_adds_hurt() {
+    let (mut f, p) =
+        add_fight(json!({"type": "summon", "creature": "imp0001", "count": 1, "radius": 10, "health": 40}));
+    pull(&mut f, p);
+    let u = f.cm.get(FIRST_ADDS[0]).unwrap();
+    assert!(
+        (u.health - 0.4 * u.max_health).abs() < 1.0,
+        "it came at {} of {}",
+        u.health,
+        u.max_health
+    );
+}

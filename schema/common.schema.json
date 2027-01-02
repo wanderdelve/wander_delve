@@ -1374,7 +1374,7 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "maximum": 100,
-          "description": "resurrect: the percent of health it comes back with"
+          "description": "resurrect: the percent of health it comes back with; summon with a creature: the percent of its health each add arrives with"
         },
         "durationPerSpent": {
           "type": "number",

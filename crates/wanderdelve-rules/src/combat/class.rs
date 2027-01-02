@@ -409,7 +409,8 @@ pub struct Effect {
     pub item: String,
     pub tags: Vec<String>,
 
-    /// resurrect: the percent of health it comes back with.
+    /// resurrect: the percent of health it comes back with. summon with creature: the percent of
+    /// its health each add arrives with.
     pub health: f64,
 
     /// interrupt.
