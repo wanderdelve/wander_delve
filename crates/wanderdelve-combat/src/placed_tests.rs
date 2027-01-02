@@ -213,3 +213,22 @@ fn a_mobs_stride_and_width_follow_its_body() {
         "a small one strides the least a mob does"
     );
 }
+
+/// A solo pull comes back as big and as tough as it first stood, not twice again each time.
+#[test]
+fn a_solo_pull_comes_back_the_same() {
+    let mut f = Fight::new();
+    f.set_dice(0.5);
+    let solo = Placed {
+        solo_pull: true,
+        ..placing("p1", "main", [100.0, 50.0, 110.0], [3, 3])
+    };
+    f.cm.add_placed(-2, &solo, Arc::new(goblin()), None);
+    let first = f.cm.get(-2).unwrap();
+    let (health, look) = (first.max_health, first.mob.as_ref().unwrap().look.clone());
+    f.cm.come_back(-2);
+    f.cm.come_back(-2);
+    let again = f.cm.get(-2).unwrap();
+    assert_eq!(again.max_health, health);
+    assert_eq!(again.mob.as_ref().unwrap().look, look);
+}

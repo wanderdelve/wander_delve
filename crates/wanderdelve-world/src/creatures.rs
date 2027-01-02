@@ -135,6 +135,10 @@ pub struct Creature {
     pub intermissions: Vec<Phase>,
     /// The music for its fight, as it names it: a bare name its own package's.
     pub boss_track: Option<String>,
+    /// The record as read, before a placement or a level changed it, or None for the record
+    /// itself.
+    #[serde(skip)]
+    pub base: Option<Arc<Creature>>,
     /// What it casts with, from its abilities and the world's statuses, or None with none.
     #[serde(skip)]
     pub kit: Option<Arc<Class>>,
@@ -232,6 +236,11 @@ impl Creature {
             .iter()
             .filter(|p| p.id == id)
             .all(|p| p.on_for(size))
+    }
+
+    /// The record as read, before a placement or a level changed it.
+    pub fn record(self: &Arc<Creature>) -> Arc<Creature> {
+        self.base.clone().unwrap_or_else(|| self.clone())
     }
 }
 
