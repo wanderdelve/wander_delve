@@ -4,7 +4,7 @@ use super::{
     fields::{Choices, Colorations, options},
     json, word,
 };
-use crate::form::{self, area, check, group, list, number, opts, select, text, whole, words};
+use crate::form::{self, area, check, group, list, multi, named, number, opts, select, text, whole, words};
 use wanderdelve_edit::catalog_factions::standing_ids;
 
 fn line(v: Value) -> Obj {
@@ -58,12 +58,29 @@ pub(super) fn draw(ui: &mut egui::Ui, v: &mut Value, kind: Kind, c: &Choices) {
         words("tags"),
         area("notes"),
     ]);
+    if !npc {
+        fields.extend([
+            check("object").label("An object a fight brings"),
+            multi(
+                "room",
+                named(&[
+                    ("cover", "Cover"),
+                    ("platform", "Platform"),
+                    ("openSky", "Open sky"),
+                ]),
+            )
+            .label("Asks its room for"),
+        ]);
+    }
     form::draw(
         ui,
         ui.scope_id().with("unit"),
         &fields,
         v.as_object_mut().unwrap(),
     );
+    if !npc {
+        solo_tag(ui, v);
+    }
     ui.collapsing("Appearance", |ui| {
         if v["look"].is_null() {
             return;
@@ -172,6 +189,10 @@ pub(super) fn draw(ui: &mut egui::Ui, v: &mut Value, kind: Kind, c: &Choices) {
                 v.as_object_mut().unwrap(),
             );
             super::phases::draw(ui, v, form::owned(ability_options(data)))
+        });
+        ui.collapsing("Layers", |ui| {
+            ui.label("Parts of its fight that switch on by its mob's level.");
+            super::phases::draw_layers(ui, v, form::owned(ability_options(data)))
         });
     }
     ui.collapsing("Reputation and loot", |ui| {
@@ -401,6 +422,20 @@ fn set_tactics(v: &mut Value, mode: &str, ids: &[String]) {
     v["tactics"] = json!({"type": mode});
     if mode != "random" {
         v["tactics"]["abilities"] = json!(order);
+    }
+}
+
+/// A check for the solo tag, which a boss that plays well alone carries, kept among its tags.
+fn solo_tag(ui: &mut egui::Ui, v: &mut Value) {
+    let tag = wanderdelve_world::SOLO_TAG;
+    let tags = v["tags"].as_array().cloned().unwrap_or_default();
+    let mut solo = tags.iter().any(|t| t == tag);
+    if ui.checkbox(&mut solo, "Plays well solo").changed() {
+        let mut tags: Vec<Value> = tags.into_iter().filter(|t| t != tag).collect();
+        if solo {
+            tags.push(json!(tag));
+        }
+        v["tags"] = json!(tags);
     }
 }
 

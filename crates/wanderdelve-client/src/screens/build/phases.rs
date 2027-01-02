@@ -3,7 +3,7 @@
 //! ability it starts with, its tactics, and the spot of its placement it fights from.
 
 use super::{Obj, Value, json};
-use crate::form::{self, Field, Opts, check, group, list, number, opts, select, text};
+use crate::form::{self, Field, Opts, check, group, list, multi, number, opts, select, text, whole};
 
 /// The triggers that start or end one: whichever comes first.
 fn triggers() -> Vec<Field> {
@@ -88,6 +88,51 @@ pub(super) fn draw(ui: &mut egui::Ui, v: &mut Value, abilities: Opts) {
     }
 }
 
+/// A layer's fields, picking from `abilities`: its name and levels, the abilities it adds and
+/// puts first in tactics, and its phases, each put before one of the creature's if it names one,
+/// and intermissions.
+pub(super) fn layer_fields(abilities: Opts) -> Vec<Field> {
+    let (main, breaks, own) = (abilities.clone(), abilities.clone(), abilities);
+    vec![
+        text("name"),
+        whole("minLevel").min(1.).label("From level"),
+        whole("maxLevel").min(1.).label("To level"),
+        multi("abilities", own.clone()).label("Adds abilities"),
+        multi("tactics", own).label("Puts first in tactics"),
+        list(
+            "phases",
+            "phase",
+            move || {
+                let mut f = fields(main.clone(), false);
+                f.push(text("before").hint("the name of the creature's phase it comes before"));
+                f
+            },
+            |_| new_one(),
+        )
+        .ordered(),
+        list(
+            "intermissions",
+            "intermission",
+            move || fields(breaks.clone(), true),
+            |_| new_one(),
+        ),
+    ]
+}
+
+/// Draws a creature's layers, picking from `abilities`.
+pub(super) fn draw_layers(ui: &mut egui::Ui, v: &mut Value, abilities: Opts) {
+    let fields = [list(
+        "layers",
+        "layer",
+        move || layer_fields(abilities.clone()),
+        |_| json!({"name": "layer", "minLevel": 20}).as_object().cloned(),
+    )
+    .ordered()];
+    if let Some(o) = v.as_object_mut() {
+        form::draw(ui, ui.scope_id().with("layers"), &fields, o);
+    }
+}
+
 /// A new one, which starts when its health is under half.
 fn new_one() -> Option<Obj> {
     json!({"starts": {"healthBelow": 50}}).as_object().cloned()
@@ -96,6 +141,24 @@ fn new_one() -> Option<Obj> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_layer_has_its_levels_abilities_and_phases_and_its_phases_what_they_come_before() {
+        let layer = layer_fields(opts(&["bite"]));
+        let keys: Vec<&str> = layer.iter().map(|f| f.key.as_str()).collect();
+        assert_eq!(
+            keys,
+            [
+                "name",
+                "minLevel",
+                "maxLevel",
+                "abilities",
+                "tactics",
+                "phases",
+                "intermissions"
+            ]
+        );
+    }
 
     #[test]
     fn an_intermission_has_what_ends_it_and_a_phase_does_not() {
