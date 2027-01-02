@@ -19,6 +19,8 @@ The first wing shapes the whole site's big lines: rims, gorge, river, hills, wit
 - Water: [edit-world](../edit-world/SKILL.md)'s Water section on the surface, pools in a cave ([build-caves](../build-caves/SKILL.md)).
 - Roads keep to a 0.15 grade.
 - After reshaping, put portals back on the ground with `portal change --at`.
+- Keep the ground at a cave's mouth at the mouth's own height. A terrace lower than the mouth leaves a gap, which `caveDress` fills with a crag of rock.
+- Paint the surface's biomes ([edit-world](../edit-world/SKILL.md)), then `fill` round the wing's camps and yards, not over them. Ground with no biome takes its climate's.
 
 Render the ground from above and from the route before building on it.
 
@@ -49,7 +51,7 @@ Then dress the outside from the theme's collection: clutter along walls, props t
 
 ## 6. Masses, groups and pulls
 
-1. **Masses**: one per room or space, if the layout didn't add them already. A raised deck is a structure mass with a `--height`.
+1. **Masses**: one per room or space, if the layout didn't add them already. A raised deck is a structure mass with a `--height`. A drift or passage that holds a pull needs a mass of its own, or `check ready` says its group is massless. A mass's `y` is its floor, so it has to reach the lowest floor in it. Change masses with delvedit: one edited by hand leaves its groups stale, and `group change --at` sets them again.
 2. **Groups**: one per pull, with `group add --at X,Y,Z --difficulty ... --tags ... --name ...`. Use only the tags from `group tags`. Check every result, since a bad tag fails the group and the units placed in it.
 3. **Units**: `unit place` each mob with `--group`, `--y` at its floor's height from `details`, and `--name` for a named one. Then set its `levels` and `classification`: `elite` for a pull's leaders, `normal` for its hangers-on. Count the placements by creature and classification after.
 4. **The boss**: placed in its room, with its `spots` for summons and hiding places, and a leash over its room whose `heights` reach below any pool in it.
