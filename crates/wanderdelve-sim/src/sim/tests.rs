@@ -127,6 +127,21 @@ fn several_units_of_one_creature_can_all_be_elite() {
 }
 
 #[test]
+fn a_units_spots_go_to_its_placement_from_the_middle() {
+    let mut s = boar();
+    s.units = vec![Unit {
+        at: [4.0, 0.0],
+        spots: [("perch".to_string(), [10.0, 60.0, -20.0])].into(),
+        ..Unit::default()
+    }];
+    let (w, _) = s.world().expect("a world");
+    assert_eq!(
+        w.placed[0].spots.get("perch"),
+        Some(&[MIDDLE[0] + 10.0, MIDDLE[1] + 60.0, MIDDLE[2] - 20.0])
+    );
+}
+
+#[test]
 fn layouts_place_rows_camps_and_routes() {
     let mut s = boar();
     let layout = |kind: &str, pack: i64| {

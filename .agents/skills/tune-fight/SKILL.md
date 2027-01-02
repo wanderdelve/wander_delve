@@ -23,6 +23,7 @@ A config file names the World or package, the class, the level, the creature, an
 - `alone: true` gives the fight a dungeon for one's solo buffs: a boss gets 6 times its health and 1.5 times its damage. Always set it for a solo dungeon. Without it, every boss looks unbeatable.
 - `level` is the dungeon's top level for its last boss, and the level a player would be at for the others.
 - `limit` is the longest a fight may run, in seconds. Make it past the enrage.
+- A boss whose phases, intermissions or summons name spots needs them in the sim too, or those parts never run: give it as a unit with `spots`, each `[x, y, z]` feet from the arena's middle, as its placement has them round it, such as `{"creature": "kragg", "at": [0, 0], "spots": {"pool": [0, 0, 40]}}`. A spot high over the floor holds a boss in the air.
 - For a pull, or a boss with escorts, give `units`, each a `creature` and an `at` in feet from the first, and `"targeting": "focus"`. Give `classification` to class them, such as `"elite"` for a dungeon's pulls.
 
 Run it from the repo, with the packages it needs:

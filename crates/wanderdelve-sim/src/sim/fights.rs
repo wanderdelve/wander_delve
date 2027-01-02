@@ -220,6 +220,7 @@ impl LoggedFight {
                     m.pack.clone()
                 },
                 cc: false,
+                ..Unit::default()
             });
         }
         s.arena = (reach + 50.0).max(200.0);
@@ -477,6 +478,7 @@ impl FightFile {
                 at: [a.sin() * FIGHT_PACK_SPACING, a.cos() * FIGHT_PACK_SPACING],
                 pack: "fight".into(),
                 cc: m.cc,
+                ..Unit::default()
             });
         }
         out.creatures.sort_by(|a, b| a.id.cmp(&b.id));

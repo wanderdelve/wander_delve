@@ -151,6 +151,11 @@ impl Setup {
                 levels: Some(Levels([level, level])),
                 respawn: 1e9,
                 wander: Some(0.0),
+                spots: u
+                    .spots
+                    .iter()
+                    .map(|(k, s)| (k.clone(), [MIDDLE[0] + s[0], MIDDLE[1] + s[1], MIDDLE[2] + s[2]]))
+                    .collect(),
                 ..Placed::default()
             });
         }

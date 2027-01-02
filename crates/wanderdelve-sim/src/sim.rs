@@ -150,6 +150,9 @@ pub struct Unit {
     pub pack: String,
     /// Marked for crowd control: bots that have it keep it on, and the rest leave it be.
     pub cc: bool,
+    /// Named places its creature's phases and summons send it or its adds to, as a placement's
+    /// spots: [x, y, z] feet from the middle, y over the arena's floor.
+    pub spots: BTreeMap<String, [f64; 3]>,
 }
 
 /// Places count of the setup's creature: in a "row" going away from the character, spacing feet
