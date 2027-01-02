@@ -29,7 +29,7 @@ anyhow = "1.0.105"
 jni = "0.22.4"
 ndk = "0.9.0"
 tracing = "0.1.44"
-wanderdelve = { version = "0.7.0", path = "../wanderdelve", default-features = false }
+wanderdelve = { version = "0.8.0", path = "../wanderdelve", default-features = false }
 wanderdelve-client = { version = "0.1.0", path = "../wanderdelve-client", default-features = false }
 wgpu = "30.0.2"
 winit = { version = "0.30.13", features = ["android-native-activity"] }
