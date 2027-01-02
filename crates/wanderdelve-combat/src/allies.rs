@@ -1,5 +1,6 @@
 //! Allies a mob aims at: an ability that says `aim` goes on the ally it names, its summoner, the
-//! most hurt near or the nearest of `aimCreature`, and the mob walks into range of it first.
+//! most hurt near or the nearest of `aimCreature`, and the mob walks into range of it first. An
+//! enemy ability can aim too, at a foe other than the one it fights or at the farthest.
 
 use wanderdelve_rules::combat::{Ability, Aim};
 
@@ -13,12 +14,46 @@ pub const AIM_LOOK_FT: f64 = 100.0;
 impl<S: CombatState> Combat<S> {
     /// Who mob `m` aims ability `a` at: its target `t`, or the ally its `aim` names, or None when
     /// there's no such ally.
-    pub(crate) fn aimed(&self, m: i64, t: i64, a: &Ability) -> Option<i64> {
+    pub(crate) fn aimed(&mut self, m: i64, t: i64, a: &Ability) -> Option<i64> {
         match a.aimed_at() {
             None => Some(t),
             Some(Aim::Summoner) => self.summoner_of(m),
+            Some(Aim::NotTank) => {
+                let others: Vec<i64> = self.foes_of(m).into_iter().filter(|&f| f != t).collect();
+                if others.is_empty() {
+                    return Some(t);
+                }
+                let k = ((self.roll)() * others.len() as f64) as usize;
+                Some(others[k.min(others.len() - 1)])
+            }
+            Some(Aim::Farthest) => {
+                let me = self.units.get(&m)?.body.at;
+                let far = |f: &i64| self.units.get(f).map_or(0.0, |u| distance(me, u.body.at));
+                let foes = self.foes_of(m);
+                foes.into_iter()
+                    .max_by(|a, b| far(a).total_cmp(&far(b)))
+                    .or(Some(t))
+            }
             Some(aim) => self.ally_near(m, &aim),
         }
+    }
+
+    /// The foes on mob `m`'s threat table that are there to fight, in id order.
+    fn foes_of(&self, m: i64) -> Vec<i64> {
+        let Some(me) = self.units.get(&m) else {
+            return Vec::new();
+        };
+        let mut out: Vec<i64> = self
+            .mob_of(m)
+            .map(|d| d.mind.threat.keys().copied().collect())
+            .unwrap_or_default();
+        out.retain(|f| {
+            self.units
+                .get(f)
+                .is_some_and(|u| !u.body.dead && u.body.continent == me.body.continent)
+        });
+        out.sort_unstable();
+        out
     }
 
     /// The most hurt ally near mob `m`, itself too, or the nearest of a creature.

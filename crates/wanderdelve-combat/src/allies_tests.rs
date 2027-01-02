@@ -194,3 +194,68 @@ fn a_mob_acts_on_a_status_its_boss_put_on_it_when_the_condition_counts_anyones()
         "the boss's status counted as the priest's own"
     );
 }
+
+/// A hostile goblin whose one ability, by priority, is `mark`, a 60 ft status aimed as `aim` says,
+/// fighting two players, the first its tank and the second 30 ft off.
+fn marking(aim: &str) -> (Fight, i64, i64) {
+    marking_when(aim, json!([]))
+}
+
+/// marking, its status landing only `when` it says.
+fn marking_when(aim: &str, when: Value) -> (Fight, i64, i64) {
+    let mark = json!({"id": "mark", "target": "enemy", "range": 60, "gcd": 1, "cooldown": 2, "aim": aim,
+        "effects": [{"type": "status", "affects": "target", "status": "marked", "when": when}]});
+    let mut c = goblin("mrkr0001", "Marker", "hostile");
+    c.kit = Some(class_of(json!({"id": "creatures/mrkr0001", "abilities": [mark],
+        "statuses": [{"id": "marked", "name": "Marked", "duration": 30}]})));
+    c.tactics.r#type = "priority".into();
+    c.tactics.abilities = vec!["mark".into()];
+    let mut f = Fight::new();
+    f.cm.add_placed(
+        BOSS,
+        &placing("mark", "mrkr0001", [100.0, 0.0, 140.0], 1),
+        Arc::new(c),
+        None,
+    );
+    let tank = f.enter(1, Some(class_of(frost())), 1);
+    let other = f.enter(2, Some(class_of(frost())), 1);
+    let at = f.at(BOSS);
+    f.cm.get_mut(tank).unwrap().body.at = [at[0], at[1], at[2] - 5.0];
+    f.cm.get_mut(other).unwrap().body.at = [at[0], at[1], at[2] - 30.0];
+    let now = f.now();
+    f.cm.draw_in(BOSS, tank, now);
+    f.cm.add_threat(BOSS, Some(other), 0.0, now);
+    f.cm.add_threat(BOSS, Some(tank), 1000.0, now);
+    (f, tank, other)
+}
+
+#[test]
+fn a_mobs_ability_aimed_not_at_its_tank_goes_on_another_foe() {
+    let (mut f, tank, other) = marking("notTank");
+    f.pass(1.0);
+    assert_eq!(f.mind(BOSS).target, tank);
+    assert!(
+        f.holds(other, "marked", BOSS) && !f.holds(tank, "marked", BOSS),
+        "the mark went on the tank"
+    );
+}
+
+#[test]
+fn a_mobs_ability_aimed_farthest_goes_on_the_farthest_foe() {
+    let (mut f, tank, other) = marking("farthest");
+    f.pass(1.0);
+    assert!(
+        f.holds(other, "marked", BOSS) && !f.holds(tank, "marked", BOSS),
+        "the mark went on the tank"
+    );
+}
+
+#[test]
+fn a_mob_knows_its_tank_from_its_other_foes() {
+    let (mut f, tank, _) = marking_when("", json!([{"targetIs": "tank"}]));
+    f.pass(1.0);
+    assert!(f.holds(tank, "marked", BOSS), "its tank isn't its tank");
+    let (mut f, tank, _) = marking_when("", json!([{"not": {"targetIs": "tank"}}]));
+    f.pass(1.0);
+    assert!(!f.holds(tank, "marked", BOSS), "its tank isn't its tank");
+}

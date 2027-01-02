@@ -447,9 +447,10 @@
                 "self",
                 "other",
                 "player",
-                "nonPlayer"
+                "nonPlayer",
+                "tank"
               ],
-              "description": "what the ability is used on"
+              "description": "what the ability is used on; tank: a mob's, on the foe it fights, the top of its threat"
             }
           }
         },

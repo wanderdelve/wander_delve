@@ -238,6 +238,10 @@ pub enum Aim {
     Hurt,
     /// The nearest mob of this creature.
     Creature(String),
+    /// A foe on its table other than the one it fights, at random, or that one when it's alone.
+    NotTank,
+    /// The foe on its table farthest from it.
+    Farthest,
 }
 
 impl Ability {
@@ -247,6 +251,8 @@ impl Ability {
             "summoner" => Some(Aim::Summoner),
             "hurt" => Some(Aim::Hurt),
             "creature" => Some(Aim::Creature(self.aim_creature.clone())),
+            "notTank" => Some(Aim::NotTank),
+            "farthest" => Some(Aim::Farthest),
             _ => None,
         }
     }

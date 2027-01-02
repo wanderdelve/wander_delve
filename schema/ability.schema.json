@@ -154,9 +154,11 @@
       "enum": [
         "summoner",
         "hurt",
-        "creature"
+        "creature",
+        "notTank",
+        "farthest"
       ],
-      "description": "a creature's ally ability: who it aims at. summoner: the boss that brought it; hurt: the most hurt ally near, itself too; creature: the nearest mob of aimCreature. It walks into range first"
+      "description": "a creature's ability: who it aims at. summoner: the boss that brought it; hurt: the most hurt ally near, itself too; creature: the nearest mob of aimCreature; notTank: a foe other than the one it fights, at random, or that one when it fights only one; farthest: the foe farthest from it. It walks into range first"
     },
     "aimCreature": {
       "$ref": "common.schema.json#/$defs/id",

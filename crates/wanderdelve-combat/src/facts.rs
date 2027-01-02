@@ -167,6 +167,10 @@ impl<S: CombatState> Combat<S> {
                     _ => {}
                 }
             }
+            // and the one it fights, the top of its threat, is its tank
+            if target != 0 && unit.mob.as_ref().is_some_and(|d| d.mind.target == target) {
+                out.target_is.push("tank".into());
+            }
         }
         out
     }

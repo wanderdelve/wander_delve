@@ -1509,11 +1509,13 @@ pub(super) fn ability_fields(m: &Rc<Made>) -> Vec<Field> {
                 ("summoner", "its summoner"),
                 ("hurt", "the most hurt"),
                 ("creature", "a creature"),
+                ("notTank", "a foe not its tank"),
+                ("farthest", "the farthest foe"),
             ]),
         )
         .none("its target")
-        .hint("a creature's ally ability: who it goes on, walking into range first")
-        .show(move |a| kit && word(a, "target") == "ally")
+        .hint("a creature's ability: who it goes on, walking into range first; the first three are for allies, the last two foes")
+        .show(move |a| kit && matches!(word(a, "target").as_str(), "ally" | "enemy"))
         .adv("targeting"),
         select("aimCreature", m.creatures.clone())
             .none("pick one")
@@ -2348,8 +2350,8 @@ mod tests {
             "aimCreature"
         ));
         assert!(
-            !aim(&shown(&kit, json!({"target": "enemy"})), "aim"),
-            "an enemy ability aims"
+            aim(&shown(&kit, json!({"target": "enemy"})), "aim"),
+            "an enemy ability doesn't aim"
         );
         let class = shown(&Made::of(&Obj::new()), json!({"target": "ally"}));
         assert!(!aim(&class, "aim"), "a class's ability aims");
