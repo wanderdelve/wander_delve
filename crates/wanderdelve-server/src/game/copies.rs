@@ -218,6 +218,7 @@ impl Game {
 
     /// Makes a copy of a dungeon for `owner`, in its smallest size, giving its key; None for one
     /// the World hasn't got.
+    #[cfg(test)]
     pub(super) fn make_copy(&mut self, dungeon: &str, owner: Owner) -> Option<String> {
         let size = self.world.dungeons.get(dungeon)?.smallest();
         self.make_copy_sized(dungeon, owner, size)
@@ -413,7 +414,34 @@ impl Game {
         }
         arrive(self, &key);
         self.moved_on(id, &key, dungeon);
+        self.tell_size(id, &key);
         Ok(())
+    }
+
+    /// Tells a player coming into copy `key` which size it is, where its dungeon comes in more
+    /// than one.
+    fn tell_size(&mut self, id: i64, key: &str) {
+        let Some(copy) = self.copies.list.get(key) else {
+            return;
+        };
+        let Some(dungeon) = self.world.dungeons.get(&copy.dungeon) else {
+            return;
+        };
+        if dungeon.sizes.len() < 2 {
+            return;
+        }
+        let text = match copy.size {
+            1 => format!("{}, for one.", dungeon.name),
+            n => format!("{}, for a party of {n}.", dungeon.name),
+        };
+        self.answer(id, "status", &text);
+    }
+
+    /// How many a character's party counts for a new copy: its members and hirelings, or 1 for
+    /// one in no party.
+    fn party_size(&self, id: i64) -> i64 {
+        self.party(id)
+            .map_or(1, |pt| (pt.members.len() + pt.hirelings.len()) as i64)
     }
 
     /// The key of the copy of a dungeon a character goes into, made if there's none.
@@ -433,7 +461,8 @@ impl Game {
             None => {
                 let party = self.combat.state.parties.of.get(&id).copied();
                 let owner = party.map_or_else(|| Owner::People([id].into()), Owner::Party);
-                self.make_copy(dungeon, owner)?
+                let size = self.world.dungeons.get(dungeon)?.size_for(self.party_size(id));
+                self.make_copy_sized(dungeon, owner, size)?
             }
         })
     }

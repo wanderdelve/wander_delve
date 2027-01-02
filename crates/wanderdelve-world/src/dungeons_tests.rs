@@ -472,4 +472,10 @@ fn a_copy_of_a_size_has_that_sizes_units_and_the_smallest_those_given_none() {
     assert_eq!(ids(3), ["c"]);
     assert!(ids(5).is_empty());
     assert_eq!((cellar.smallest(), cellar.players()), (1, 3));
+    let sizes: Vec<i64> = (1..=5).map(|n| cellar.size_for(n)).collect();
+    assert_eq!(
+        sizes,
+        [1, 3, 3, 3, 3],
+        "the smallest that holds it, else the largest"
+    );
 }

@@ -15,18 +15,9 @@ fn cellar_for(players: i64) -> Cellar {
     cellar_timed(players, None)
 }
 
-/// The cellar as `cellar_for` has it, on the clock `clock`. Each specialization's lean rotation
-/// jabs.
+/// The cellar as `cellar_for` has it, on the clock `clock`.
 pub(super) fn cellar_timed(players: i64, clock: Option<super::Clock>) -> Cellar {
-    let frost = FROST.replacen(
-        r#""primaryStats": ["intellect"],"#,
-        r#""primaryStats": ["intellect"], "specializations": [
-            {"id": "ward", "name": "Ward", "role": "tank",
-             "rotations": [{"name": "lean", "for": "tanking", "lists": {"main": [{"use": "jab"}]}}]},
-            {"id": "rime", "name": "Rime", "role": "damage",
-             "rotations": [{"name": "lean", "lists": {"main": [{"use": "jab"}]}}]}],"#,
-        1,
-    );
+    let frost = cellar_frost();
     cellar_changed(clock, |p| {
         testing::cellar_settings(p).insert("sizes".into(), serde_json::json!([players]));
         put_records(p, &[("classes", "frst0001", &frost)]);
@@ -248,4 +239,74 @@ fn a_hireling_never_walks_out_through_a_portal() {
     game.settle();
     assert!(game.walk_through(h, [116.0, 10.0, 134.0]), "it's stopped there");
     assert_eq!(place(game, h), key);
+}
+
+/// The cellar in sizes 1, 3 and 5, its frost casters as `cellar_for` has them.
+fn cellar_in_sizes() -> Cellar {
+    cellar_changed(None, |p| {
+        testing::cellar_settings(p).insert("sizes".into(), serde_json::json!([1, 3, 5]));
+        let frost = cellar_frost();
+        put_records(p, &[("classes", "frst0001", &frost)]);
+    })
+}
+
+/// The frost caster class with a tank and a damage specialization, each lean rotation jabbing.
+fn cellar_frost() -> String {
+    FROST.replacen(
+        r#""primaryStats": ["intellect"],"#,
+        r#""primaryStats": ["intellect"], "specializations": [
+            {"id": "ward", "name": "Ward", "role": "tank",
+             "rotations": [{"name": "lean", "for": "tanking", "lists": {"main": [{"use": "jab"}]}}]},
+            {"id": "rime", "name": "Rime", "role": "damage",
+             "rotations": [{"name": "lean", "lists": {"main": [{"use": "jab"}]}}]}],"#,
+        1,
+    )
+}
+
+/// What a player's been told in its log.
+fn told(conn: &mut Conn) -> Vec<String> {
+    conn.heard()
+        .iter()
+        .filter(|m| m["type"] == "log")
+        .filter_map(|m| m["text"].as_str().map(str::to_string))
+        .collect()
+}
+
+#[test]
+fn a_new_copy_is_the_smallest_size_that_holds_the_party_hirelings_counted_or_the_largest() {
+    let mut cellar = cellar_in_sizes();
+    let game = &mut cellar.game;
+    let mut ada = play(game, 1, "Ada");
+    go_in(game, 1).unwrap();
+    let key = place(game, 1);
+    assert_eq!(game.copies.list[&key].size, 1, "alone");
+    assert!(told(&mut ada).iter().any(|t| t.ends_with(", for one.")));
+
+    let mut cellar = cellar_in_sizes();
+    let game = &mut cellar.game;
+    let mut ada = play(game, 1, "Ada");
+    hire(game, 1, 0, "Wren Marsh");
+    hire(game, 1, 2, "Tam Reed");
+    go_in(game, 1).unwrap();
+    let key = place(game, 1);
+    assert_eq!(game.copies.list[&key].size, 3, "Ada and two hirelings");
+    assert!(
+        told(&mut ada).iter().any(|t| t.ends_with(", for a party of 3.")),
+        "they see which"
+    );
+    hire(game, 1, 3, "Bel Ash");
+    assert_eq!(
+        game.copies.list[&key].size, 3,
+        "it keeps its size as the party grows"
+    );
+
+    let mut cellar = cellar_in_sizes();
+    let game = &mut cellar.game;
+    let _ada = play(game, 1, "Ada");
+    for (place, name) in ["A", "B", "C", "D", "E", "F"].iter().enumerate() {
+        hire(game, 1, place, name);
+    }
+    go_in(game, 1).unwrap();
+    let key = place(game, 1);
+    assert_eq!(game.copies.list[&key].size, 5, "none holds seven, so the largest");
 }

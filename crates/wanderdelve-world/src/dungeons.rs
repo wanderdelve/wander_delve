@@ -117,6 +117,13 @@ impl Dungeon {
         self.sizes.last().copied().unwrap_or(1)
     }
 
+    /// The size a copy for a party of `party` is: the smallest that holds it, or the largest where
+    /// none does.
+    pub fn size_for(&self, party: i64) -> i64 {
+        let fits = self.sizes.iter().copied().find(|&n| n >= party);
+        fits.unwrap_or_else(|| self.players())
+    }
+
     /// Its smallest size.
     pub fn smallest(&self) -> i64 {
         self.sizes.first().copied().unwrap_or(1)
