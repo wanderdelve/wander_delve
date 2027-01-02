@@ -1285,11 +1285,11 @@
         },
         "clear": {
           "type": "boolean",
-          "description": "threat: wipes it, so enemies stop chasing you for it"
+          "description": "threat: wipes it, so enemies stop chasing you for it; a mob's on itself wipes everyone's threat on it to nothing"
         },
         "multiply": {
           "type": "number",
-          "description": "threat: multiplies what it is"
+          "description": "threat: multiplies what it is; a mob's on itself multiplies everyone's"
         },
         "statuses": {
           "type": "array",

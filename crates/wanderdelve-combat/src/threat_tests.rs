@@ -163,6 +163,33 @@ fn a_threat_effect_clears_or_scales_yours() {
 }
 
 #[test]
+fn a_mobs_threat_effect_on_itself_wipes_its_whole_table() {
+    let (mut f, a, b, mean) = threatened();
+    let now = f.now();
+    f.cm.add_threat(mean, Some(a), 100.0, now);
+    f.cm.add_threat(mean, Some(b), 10.0, now);
+    let wipe = Effect {
+        r#type: "threat".into(),
+        clear: true,
+        ..Effect::default()
+    };
+    assert!(f.cm.change_threat(mean, &wipe, mean, now));
+    let mind = f.mind(mean);
+    assert!(
+        mind.mode == "fight" && mind.threat.len() == 2 && mind.threat.values().all(|&t| t == 0.0),
+        "after the wipe it's {:?}, {:?}",
+        mind.mode,
+        mind.threat
+    );
+    f.cm.add_threat(mean, Some(b), 5.0, now);
+    assert_eq!(
+        f.cm.target(mean, now),
+        Some(b),
+        "the first to make threat after takes it"
+    );
+}
+
+#[test]
 fn redirected_threat_goes_to_the_one_you_aimed_at() {
     let (mut f, a, b, mean) = threatened();
     f.add_statuses(

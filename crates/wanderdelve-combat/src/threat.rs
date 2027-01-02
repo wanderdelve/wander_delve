@@ -176,11 +176,27 @@ impl<S: CombatState> Combat<S> {
     }
 
     /// A `threat` effect: `clear` takes you off a mob's table, and `multiply` scales what you have
-    /// on it.
+    /// on it. A mob's on itself works on its whole table: `clear` wipes everyone's threat to
+    /// nothing, keeping them on it, and `multiply` scales everyone's.
     pub(crate) fn change_threat(&mut self, u: i64, e: &Effect, on: i64, now: Time) -> bool {
         let Some(d) = self.units.get(&on).and_then(|v| v.mob.as_ref()) else {
             return false;
         };
+        if u == on {
+            if d.mind.mode != "fight" {
+                return false;
+            }
+            let m = if e.clear {
+                0.0
+            } else {
+                e.multiply.unwrap_or(1.0).max(0.0)
+            };
+            if let Some(d) = self.units.get_mut(&on).and_then(|v| v.mob.as_mut()) {
+                d.mind.threat.values_mut().for_each(|t| *t *= m);
+                d.mind.taunt_by = 0;
+            }
+            return true;
+        }
         if d.mind.mode != "fight" || !d.mind.threat.contains_key(&u) {
             return false;
         }

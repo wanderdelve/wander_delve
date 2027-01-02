@@ -88,6 +88,7 @@ Fight in one of these styles, or have a reason not to:
 - A creature's ally ability goes on itself unless it says `aim`: `summoner` for the boss that brought it, `hurt` for the most hurt ally within 100 ft, itself too, or `creature` for the nearest mob of `aimCreature`. The mob walks into range of that ally before it casts, and with no such ally it fights on.
 - A status condition counts only statuses its judge put on, unless it says `"from": "anyone"`. So a boss can mark an add for the add to act on: the boss puts a status on it, and the add's ability requires that status on itself from anyone. Give the add nothing else it can use while marked, with a `not` on its other abilities, or it keeps fighting instead of going.
 - A status with a `size` effect, `multiply` 1.1, makes the unit it's on 10% bigger for each stack, up to twice its size, so a creature its allies feed can grow as they do. Its reach grows with it, and its body eases to each new size.
+- A `threat` effect a mob puts on itself works on its whole table: `{"type": "threat", "affects": "self", "clear": true}` wipes everyone's threat on it to nothing, so the tank has to take it back, and `multiply` scales everyone's.
 - Add `onDeath`, `aggroRadius`, `speed` or `resists` only when the idea needs them.
 - A ranged ability on a melee creature makes it back away to use it, and its fights drag. Leave ranged abilities off unless it's meant to kite.
 - Keep knockbacks away from drops and ledges. A knockback the server has to undo resets the fight.
