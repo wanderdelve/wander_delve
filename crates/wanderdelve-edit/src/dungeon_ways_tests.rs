@@ -432,3 +432,37 @@ fn a_long_way_in_is_walked_a_room_at_a_time() {
         [true, true, true, true, false]
     );
 }
+
+#[test]
+fn a_path_goes_in_at_the_door_and_through_to_the_goblins_but_not_through_a_wall() {
+    let outside = [116.0, 10.0, 140.0];
+    let goblin = [144.0, 10.0, 108.0];
+    let (_dir, e) = cellar(|_| {});
+    let probe = e.path_between(outside, goblin).unwrap();
+    assert_eq!((probe.from, probe.to), (outside, goblin));
+    let way = probe.way.expect("a way through the doorways");
+    assert_eq!(way.last(), Some(&goblin));
+    assert!(probe.length.unwrap() > crate::dungeon_ways_tests::straight(outside, goblin));
+    let (_dir, e) = cellar(|package| {
+        let mut plan = package.records.get("structures", "cellar").unwrap().clone();
+        plan["floors"][0]["walls"][4]["openings"] = serde_json::json!([]);
+        package.records.insert("structures", "cellar", plan).unwrap();
+    });
+    let probe = e.path_between(outside, goblin).unwrap();
+    assert_eq!((probe.way, probe.length), (None, None));
+}
+
+#[test]
+fn a_path_stands_each_end_on_the_floor_within_a_step_of_it() {
+    let (_dir, e) = cellar(|_| {});
+    let probe = e.path_between([116.0, 12.0, 140.0], [144.0, 8.5, 108.0]).unwrap();
+    assert_eq!((probe.from[1], probe.to[1]), (10.0, 10.0));
+    let far = e
+        .path_between([9000.0, 10.0, 9000.0], [144.0, 10.0, 108.0])
+        .unwrap();
+    assert_eq!(far.way, None, "no way from off the Land");
+}
+
+fn straight(a: [f64; 3], b: [f64; 3]) -> f64 {
+    (a[0] - b[0]).hypot(a[2] - b[2])
+}

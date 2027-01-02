@@ -3,7 +3,7 @@
 
 use wanderdelve_combat::Patrolling;
 use wanderdelve_ground::Ground;
-use wanderdelve_nav::{find_path, ladder_landing, reaches};
+use wanderdelve_nav::{NavGround, find_path, horizontal, ladder_landing, reaches, standing_on};
 use wanderdelve_world::dungeons::{End, Place, PortalEnd, Way};
 
 use crate::Editing;
@@ -117,7 +117,48 @@ fn walked_on(ground: &Ground, u: &Unit) -> Walked {
     Walked { points, blocked }
 }
 
+/// The way a walker goes between two points, as `check path` prints it.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct PathProbe {
+    /// Where it starts and ends, each on the floor nearest the height asked for.
+    pub from: [f64; 3],
+    pub to: [f64; 3],
+    /// The places it goes through after `from`, ending at `to`; None when there's no way.
+    pub way: Option<Vec<[f64; 3]>>,
+    /// How far it walks across, ft, when there's a way.
+    pub length: Option<f64>,
+}
+
 impl Editing {
+    /// The way a walker takes from `from` to `to`, [x, y, z] ft, on the Land that's open as it's
+    /// edited, its caves and what's placed on it too, walking, climbing, swimming and dropping off
+    /// edges as play does, within FAR_FT. Each end stands on the floor within a step of its height,
+    /// so a point in a cave picks one floor of the several under it. Ladders aren't climbed.
+    pub fn path_between(&self, from: [f64; 3], to: [f64; 3]) -> Result<PathProbe, String> {
+        let (ground, _) = self.ground_as_edited()?;
+        let stand = |p: [f64; 3]| -> Result<[f64; 3], String> {
+            let s = NavGround::at(&ground, p[0], p[2]).map_err(|e| e.to_string())?;
+            let s = s.ok_or_else(|| format!("there's no ground at {},{}", p[0], p[2]))?;
+            Ok([p[0], standing_on(&ground, &s, p[1]), p[2]])
+        };
+        let (from, to) = (stand(from)?, stand(to)?);
+        let way = find_path(&ground, from, to, 0.0, FAR_FT);
+        let length = way.as_ref().map(|w| {
+            let mut at = from;
+            w.iter().fold(0.0, |sum, &p| {
+                let leg = horizontal(at, p);
+                at = p;
+                sum + leg
+            })
+        });
+        Ok(PathProbe {
+            from,
+            to,
+            way,
+            length,
+        })
+    }
+
     /// Unit `u`'s patrol as it's walked on the instanced Land that's open, as it's edited; None on
     /// a Land played outside copies.
     pub fn patrol_walked(&self, u: &Unit) -> Result<Option<Walked>, String> {

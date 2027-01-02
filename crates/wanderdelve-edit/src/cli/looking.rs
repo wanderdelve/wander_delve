@@ -63,6 +63,23 @@ pub enum Check {
         #[command(flatten)]
         brush: Round,
     },
+    /// Finds the way a walker takes from one point to another, as the game walks the Land with its
+    /// caves and what's placed on it: walking, climbing, swimming and dropping off edges, but not
+    /// up ladders. Each point is X,Y,Z in feet, and stands on the floor within a step of its
+    /// height, so in a cave give the height of the floor you mean. Prints both ends as stood on,
+    /// the places the way goes through and how long it is. Exits 1 when there's no way.
+    Path {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+        /// Where it starts, X,Y,Z in feet.
+        #[arg(long, value_parser = super::placing::point, allow_hyphen_values = true)]
+        from: [f64; 3],
+        /// Where it ends, X,Y,Z in feet.
+        #[arg(long, value_parser = super::placing::point, allow_hyphen_values = true)]
+        to: [f64; 3],
+    },
     /// Prints the ground's height, and any water's level, at each point.
     Heights {
         #[command(flatten)]
@@ -766,6 +783,16 @@ pub(super) fn check(command: Check) -> Result<Printed> {
                 &e.traps(zone.as_deref(), at.zip(radius))
                     .map_err(anyhow::Error::msg)?,
             )
+        }
+        Check::Path {
+            land,
+            among,
+            from,
+            to,
+        } => {
+            let e = opened_among(&land, &among)?;
+            let probe = e.path_between(from, to).map_err(anyhow::Error::msg)?;
+            Printed::checked(&json!(probe), probe.way.is_none())
         }
         Check::Steepness { land, brush } => steepness(&land, &brush),
         Check::Heights { land, points } => heights(&land, &points),
