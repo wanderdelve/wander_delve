@@ -42,6 +42,9 @@ impl<S: CombatState> Combat<S> {
             return;
         };
         let at = u.body.at;
+        if let Some(f) = u.fighter.as_mut() {
+            f.since.insert("combatStart".to_string(), now); // its fight begins as it's pulled
+        }
         let Some(d) = u.mob.as_mut() else {
             return;
         };

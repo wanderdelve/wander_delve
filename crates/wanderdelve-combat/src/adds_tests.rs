@@ -562,3 +562,24 @@ fn an_object_a_boss_brings_goes_when_the_boss_dies_though_its_other_adds_fight_o
         "the imp stopped when its summoner died"
     );
 }
+
+#[test]
+fn a_mobs_fight_time_counts_from_its_pull_so_a_late_ability_waits() {
+    let mut boss = summoner(json!({"type": "summon", "creature": "imp0001"}));
+    boss.kit = Some(class_of(json!({
+        "id": "creatures/gobl0001",
+        "abilities": [
+            {"id": "call", "target": "self", "gcd": 1, "cooldown": 30,
+             "requires": [{"since": "combatStart", "above": 5}],
+             "effects": [{"type": "summon", "creature": "imp0001"}]}
+        ]
+    })));
+    let mut f = Fight::goblins_alone(0.99, boss);
+    f.cm.set_creatures(&[Arc::new(goblin("imp0001", "Imp", "hostile"))]);
+    let p = f.enter(1, Some(class_of(frost())), 1);
+    pull(&mut f, p);
+    pass(&mut f, 3.0);
+    assert!(adds(&f).is_empty(), "the late call came at the pull");
+    pass(&mut f, 3.0);
+    assert_eq!(adds(&f).len(), 1, "the late call never came");
+}
