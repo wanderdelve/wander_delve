@@ -512,3 +512,62 @@ fn a_units_look_is_its_kinds_leaning_as_it_says() {
     gone.creature = "nothing".into();
     assert_eq!(editing.unit_look(&gone), None);
 }
+
+/// A boss using a family of spots its placement has none of gets a note, not a problem, and its
+/// spots offer the family's first member; once it has one, the note goes.
+#[test]
+fn a_boss_using_a_spot_family_its_placement_lacks_is_noted() {
+    let (_dir, mut editing) = open();
+    let r = &mut editing.package.records;
+    let call = json!({"id": "call", "name": "Call", "target": "self", "effects": [
+        {"type": "summon", "creature": "wolf", "at": ["edge"]}]});
+    r.insert("abilities", "call", fields(call)).unwrap();
+    let boss = json!({"id": "warden", "name": "Warden", "levels": [2, 4], "abilities": ["call"],
+        "phases": [{"starts": {"healthBelow": 50}, "spot": "far"}]});
+    r.insert("creatures", "warden", fields(boss)).unwrap();
+    let u = editing
+        .place_unit(&Who::Creature("warden".into()), &[200.0, 200.0], 0.0)
+        .unwrap();
+    assert!(!editing.unit_problems(&u).iter().any(|p| p.code == "spot"));
+    let said: Vec<String> = editing.unit_notes(&u).iter().map(|n| n.say.clone()).collect();
+    assert_eq!(
+        said,
+        [
+            "it uses edge spots, and its placement has no edge-1: its adds come spread round it",
+            "it uses far spots, and its placement has no far-1: it stays where it is"
+        ]
+    );
+    let offered: Vec<String> = editing.unit_spots(&u).into_iter().map(|(n, _)| n).collect();
+    assert_eq!(offered, ["edge-1", "far-1"]);
+    let ids = vec![u.id.clone()];
+    let spots = fields(json!({"spots": {"edge-1": [240, 0, 200], "far-1": [160, 0, 200]}}));
+    let [u] = editing.change_units(&ids, &spots).unwrap().try_into().unwrap();
+    assert!(editing.unit_notes(&u).is_empty());
+}
+
+/// A layer's phase is checked at the levels it's on at, and says from which.
+#[test]
+fn a_layers_phase_is_checked_from_the_level_it_comes_on() {
+    let (_dir, mut editing) = open();
+    let boss = json!({"id": "warden", "name": "Warden", "levels": [2, 6],
+        "layers": [{"name": "nest", "minLevel": 5,
+            "phases": [{"starts": {"healthBelow": 50}, "spot": "nest"}]}]});
+    editing
+        .package
+        .records
+        .insert("creatures", "warden", fields(boss))
+        .unwrap();
+    let u = editing
+        .place_unit(&Who::Creature("warden".into()), &[200.0, 200.0], 0.0)
+        .unwrap();
+    let said: Vec<String> = editing
+        .unit_problems(&u)
+        .iter()
+        .filter(|p| p.code == "spot")
+        .map(|p| p.say.clone())
+        .collect();
+    assert_eq!(
+        said,
+        ["its phase 1 goes to spot nest, which it hasn't from level 5"]
+    );
+}

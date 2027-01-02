@@ -405,3 +405,53 @@ fn a_summon_at_named_spots_brings_one_add_at_each_of_its_summoners_spots() {
         "one at a spot the placement lacks comes where its summoner stands: {came:?}"
     );
 }
+
+/// The adds in the fight once its first come, where each stands.
+fn first_come(f: &mut Fight, p: i64) -> Vec<[f64; 3]> {
+    let now = f.now();
+    f.cm.draw_in(BOSS, p, now);
+    for _ in 0..20 {
+        if !adds(f).is_empty() {
+            break;
+        }
+        f.pass(0.01);
+    }
+    adds(f).iter().map(|&m| f.at(m)).collect()
+}
+
+/// A summon at a family of spots brings its adds at the placement's members of it, each in turn,
+/// and where the placement has none, spreads them round the summoner as with no spots.
+#[test]
+fn a_summon_at_a_spot_family_picks_among_its_members_or_spreads_them_without() {
+    let edge = json!({"type": "summon", "creature": "imp0001", "count": 2, "radius": 10, "at": ["edge"]});
+    let (mut f, p) = add_fight(edge.clone());
+    let members = [[40.0, 0.0, 0.0], [-40.0, 0.0, 0.0], [0.0, 0.0, 40.0]];
+    let placing = &mut f.cm.mob_mut(BOSS).unwrap().placing;
+    for (i, at) in members.iter().enumerate() {
+        placing.spots.insert(format!("edge-{}", i + 1), *at);
+    }
+    placing.spots.insert("edgewise".into(), [0.0, 0.0, -40.0]);
+    let came = first_come(&mut f, p);
+    assert_eq!(came.len(), 2, "its count of them: {came:?}");
+    for c in &came {
+        assert!(
+            members.iter().any(|m| distance(*c, *m) < 3.0),
+            "one came off the edge: {c:?}"
+        );
+    }
+    assert!(
+        distance(came[0], came[1]) > 1.0,
+        "each at a spot of its own: {came:?}"
+    );
+    let (mut f, p) = add_fight(edge);
+    let boss_at = f.at(BOSS);
+    let came = first_come(&mut f, p);
+    assert_eq!(came.len(), 2);
+    for c in came {
+        let d = distance(c, boss_at);
+        assert!(
+            (d - 10.0).abs() < 3.0,
+            "spread at its radius with no edge spots: {d}"
+        );
+    }
+}

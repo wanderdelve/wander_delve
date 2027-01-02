@@ -8,7 +8,7 @@ use std::f64::consts::PI;
 use std::sync::Arc;
 
 use wanderdelve_rules::combat::Effect;
-use wanderdelve_world::{Creature, Levels, Placed, Spot};
+use wanderdelve_world::{Creature, Levels, Placed, Spot, is_spot_family, spot_family};
 
 use crate::combat::{Combat, UnitRef};
 use crate::state::CombatState;
@@ -59,9 +59,22 @@ impl<S: CombatState> Combat<S> {
         let level = level_of(v);
         let (continent, at, yaw, home) = (v.body.continent.clone(), v.body.at, v.body.yaw, d.home);
         let (leash, group) = (d.placing.leash.clone(), d.group);
-        let spots: Vec<Option<[f64; 3]>> = e.at.iter().map(|n| d.placing.spots.get(n).copied()).collect();
+        // A family's members each in turn from one picked at random; a family the placement has
+        // none of is left out, so with only those it spreads them round as with no spots.
+        let mut spots: Vec<(String, Option<[f64; 3]>)> = Vec::new();
+        for n in &e.at {
+            let family = spot_family(&d.placing.spots, n);
+            if is_spot_family(n) && !d.placing.spots.contains_key(n) {
+                let from = ((self.roll)() * family.len() as f64) as usize;
+                let turned = family.iter().cycle().skip(from).take(family.len());
+                spots.extend(turned.map(|at| (n.clone(), Some(*at))));
+            } else {
+                spots.push((n.clone(), d.placing.spots.get(n).copied()));
+            }
+        }
         let summoner = self.uref(u);
         let count = match (e.count, spots.len()) {
+            (n, 0) if !e.at.is_empty() && n <= 0 => e.at.len() as i64,
             (n, 0) => n.max(1),
             (n, spots) if n <= 0 => spots as i64,
             (n, _) => n,
@@ -70,10 +83,10 @@ impl<S: CombatState> Combat<S> {
             let mut spot = at;
             if !spots.is_empty() {
                 let k = i as usize % spots.len();
-                match spots[k] {
+                match spots[k].1 {
                     Some(there) => spot = there,
                     None => {
-                        let line = format!("summon: its placement has no spot {:?}", e.at[k]);
+                        let line = format!("summon: its placement has no spot {:?}", spots[k].0);
                         self.debug_line(u, line);
                     }
                 }

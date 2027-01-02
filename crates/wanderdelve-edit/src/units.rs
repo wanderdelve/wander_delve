@@ -319,6 +319,15 @@ fn spots_summoned_at(v: &Value, out: &mut Vec<String>) {
     }
 }
 
+/// Creature `c` with every ability its layers bring among its own, whatever its level.
+fn every_ability(c: &wanderdelve_world::Creature) -> wanderdelve_world::Creature {
+    let mut every = c.clone();
+    every
+        .abilities
+        .extend(c.layers.iter().flat_map(|l| l.abilities.iter().cloned()));
+    every
+}
+
 /// What's wrong with how a placed creature's phases would play out from its placement: a spot
 /// they name that it lacks, or that lies outside its leash, and a phase that has it out of reach
 /// with only its health to end it, which nothing can bring down then.
@@ -335,7 +344,7 @@ fn phase_problems(
                 "" => format!("{kind} {}", i + 1),
                 n => format!("{kind} {n}"),
             };
-            if !p.spot.is_empty() {
+            if !p.spot.is_empty() && !wanderdelve_world::is_spot_family(&p.spot) {
                 match spots.get(&p.spot) {
                     None => out.push(problem(
                         "spot",
@@ -807,7 +816,7 @@ impl Editing {
                 let at = c.at_level(level);
                 let mut these = phase_problems(&at, &spots, u.leash().as_ref());
                 for name in self.summon_spots(&at) {
-                    if !spots.contains_key(&name) {
+                    if !spots.contains_key(&name) && !wanderdelve_world::is_spot_family(&name) {
                         these.push(problem(
                             "spot",
                             format!("its summon brings adds at spot {name}, which it hasn't"),
@@ -883,6 +892,48 @@ impl Editing {
         out
     }
 
+    /// What's worth a look about unit `u` but doesn't keep it from being ready: each family of
+    /// spots its creature's summons or phases use, at any of its levels, that its placement has
+    /// none of, so they make do without.
+    pub fn unit_notes(&mut self, u: &Unit) -> Vec<UnitProblem> {
+        if u.is_npc() {
+            return Vec::new();
+        }
+        let Some(r) = self.among().named("creatures", u.kind()) else {
+            return Vec::new();
+        };
+        let Ok(c) = serde_json::from_value::<wanderdelve_world::Creature>(Value::Object(r.clone())) else {
+            return Vec::new();
+        };
+        let summoned = self.summon_spots(&every_ability(&c));
+        let layered = c
+            .layers
+            .iter()
+            .flat_map(|l| l.phases.iter().chain(&l.intermissions));
+        let all = c.phases.iter().chain(&c.intermissions).chain(layered);
+        let phased: Vec<&str> = all.map(|p| p.spot.as_str()).collect();
+        let spots = u.spots();
+        let mut out = Vec::new();
+        for family in wanderdelve_world::SPOT_FAMILIES {
+            if !wanderdelve_world::spot_family(&spots, family).is_empty() {
+                continue;
+            }
+            let by_summon = summoned.iter().any(|n| n == family);
+            let by_phase = phased.contains(&family);
+            let instead = match (by_summon, by_phase) {
+                (false, false) => continue,
+                (true, false) => "its adds come spread round it",
+                (false, true) => "it stays where it is",
+                (true, true) => "its adds come spread round it, and it stays where it is",
+            };
+            out.push(problem(
+                "spot-family",
+                format!("it uses {family} spots, and its placement has no {family}-1: {instead}"),
+            ));
+        }
+        out
+    }
+
     /// The spots creature `c`'s summons bring adds at, by name, from the abilities it picks: the
     /// world's own, or a kit's as <kit>/<name>.
     fn summon_spots(&mut self, c: &wanderdelve_world::Creature) -> Vec<String> {
@@ -922,20 +973,25 @@ impl Editing {
         let Ok(c) = serde_json::from_value::<wanderdelve_world::Creature>(Value::Object(r.clone())) else {
             return out;
         };
+        let mut named: Vec<String> = Vec::new();
         let layered = c
             .layers
             .iter()
             .flat_map(|l| l.phases.iter().chain(&l.intermissions));
         for p in c.phases.iter().chain(&c.intermissions).chain(layered) {
-            if !p.spot.is_empty() && !out.iter().any(|(n, _)| *n == p.spot) {
-                out.push((p.spot.clone(), None));
+            if !p.spot.is_empty() {
+                named.push(p.spot.clone());
             }
         }
-        let mut every = c.clone();
-        every
-            .abilities
-            .extend(c.layers.iter().flat_map(|l| l.abilities.iter().cloned()));
-        for name in self.summon_spots(&every) {
+        named.extend(self.summon_spots(&every_ability(&c)));
+        let spots = u.spots();
+        for name in named {
+            // A family the placement has none of is offered by its first member's name.
+            let name = match wanderdelve_world::is_spot_family(&name) {
+                true if !wanderdelve_world::spot_family(&spots, &name).is_empty() => continue,
+                true => format!("{name}-1"),
+                false => name,
+            };
             if !out.iter().any(|(n, _)| *n == name) {
                 out.push((name, None));
             }

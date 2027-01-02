@@ -1465,8 +1465,11 @@ pub(super) fn unit(command: UnitCommand) -> Result<Printed> {
                     continue;
                 }
                 let problems = editing.unit_problems(&u);
-                if !problems.is_empty() {
-                    out.push(json!({ "id": u.id, "problems": problems }));
+                let notes = editing.unit_notes(&u);
+                match (problems.is_empty(), notes.is_empty()) {
+                    (true, true) => {}
+                    (false, true) => out.push(json!({ "id": u.id, "problems": problems })),
+                    _ => out.push(json!({ "id": u.id, "problems": problems, "notes": notes })),
                 }
             }
             if let Some(id) = ids.iter().find(|id| editing.unit(id).is_none()) {

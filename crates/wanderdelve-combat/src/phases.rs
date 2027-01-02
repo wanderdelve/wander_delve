@@ -191,8 +191,19 @@ impl<S: CombatState> Combat<S> {
             return;
         };
         let named = p.map_or("", |p| p.spot.as_str());
-        let spot = d.placing.spots.get(named).copied();
-        if spot.is_none() && !named.is_empty() {
+        let mut spot = d.placing.spots.get(named).copied();
+        if spot.is_none() && wanderdelve_world::is_spot_family(named) {
+            // The member farthest from whoever it fights, or with none, it stays where it is.
+            let family = wanderdelve_world::spot_family(&d.placing.spots, named);
+            let foe = d.mind.target;
+            let from = self
+                .units
+                .get(&foe)
+                .or_else(|| self.units.get(&m))
+                .map(|t| t.body.at);
+            let away = |at: &[f64; 3]| from.map_or(0.0, |f| (at[0] - f[0]).hypot(at[2] - f[2]));
+            spot = family.into_iter().max_by(|a, b| away(a).total_cmp(&away(b)));
+        } else if spot.is_none() && !named.is_empty() {
             let line = format!("phases: its placement has no spot {named}");
             self.debug_line(m, line);
             return;

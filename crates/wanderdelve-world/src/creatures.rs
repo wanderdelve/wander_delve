@@ -192,6 +192,33 @@ impl Layer {
     }
 }
 
+/// The families of spots every boss room promises: `edge-1`, `edge-2` and on round its edge, where
+/// adds come in, and `far-1` and on, a few places far across it. A summon or phase naming a family
+/// picks among its members, so a stock boss can use them in any room that marks them.
+pub const SPOT_FAMILIES: [&str; 2] = ["edge", "far"];
+
+/// Whether spot name `name` is a family's (SPOT_FAMILIES).
+pub fn is_spot_family(name: &str) -> bool {
+    SPOT_FAMILIES.contains(&name)
+}
+
+/// The members of family `name` among `spots`, `<name>-<n>` each, in order of n; none when it
+/// isn't a family.
+pub fn spot_family(spots: &BTreeMap<String, [f64; 3]>, name: &str) -> Vec<[f64; 3]> {
+    if !is_spot_family(name) {
+        return Vec::new();
+    }
+    let mut out: Vec<(u32, [f64; 3])> = spots
+        .iter()
+        .filter_map(|(k, at)| {
+            let n = k.strip_prefix(name)?.strip_prefix('-')?.parse().ok()?;
+            Some((n, *at))
+        })
+        .collect();
+    out.sort_by_key(|(n, _)| *n);
+    out.into_iter().map(|(_, at)| at).collect()
+}
+
 /// The least a phase lasts before the next can start, when it doesn't say.
 pub const PHASE_LEAST_SECONDS: f64 = 4.0;
 
@@ -600,7 +627,8 @@ pub struct Placed {
     pub patrol: Option<Patrol>,
     /// Where it may fight, in place of the usual distance from home.
     pub leash: Option<Leash>,
-    /// Named places its creature's phases send it to, [x, y, z] in continent feet.
+    /// Named places its creature's phases send it to, [x, y, z] in continent feet: a boss room's
+    /// `edge-<n>` and `far-<n>` too (SPOT_FAMILIES).
     pub spots: BTreeMap<String, [f64; 3]>,
     /// The group it aggroes with on its continent, or "" for none: engaging one engages the others
     /// within PACK_FT of it.

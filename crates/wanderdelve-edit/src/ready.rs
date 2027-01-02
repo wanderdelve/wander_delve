@@ -137,6 +137,7 @@ impl Editing {
         let mut out: Vec<Found> = self.boundary_noted().into_iter().collect();
         out.extend(self.elites_noted());
         out.extend(self.field_elites_noted());
+        out.extend(self.units_noted());
         let units = self.in_each_flow(|e| {
             let mut out: Vec<Found> = staged("units", e.groups_noted()).collect();
             out.extend(staged("units", e.tuning_noted()));
@@ -253,6 +254,25 @@ impl Editing {
                 at: Some([u.at.0, u.at.2]),
                 ..Found::default()
             });
+        }
+        out
+    }
+
+    /// The units whose notes (unit_notes) say something's worth a look.
+    fn units_noted(&mut self) -> Vec<Found> {
+        let mut out = Vec::new();
+        for u in self.units() {
+            for n in self.unit_notes(&u) {
+                out.push(Found {
+                    kind: "unit",
+                    id: u.id.clone(),
+                    name: self.unit_name(&u),
+                    why: n.code.into(),
+                    say: n.say,
+                    at: Some([u.at.0, u.at.2]),
+                    ..Found::default()
+                });
+            }
         }
         out
     }

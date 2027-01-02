@@ -375,3 +375,33 @@ fn a_layer_off_at_the_bosss_level_is_never_used() {
     pass(&mut f, 0.5);
     assert!(phase(&f) == 1 && used(&f, "roar"), "and so is its phase");
 }
+
+/// A phase at a family of spots goes to the member farthest from whoever the boss fights, and
+/// with none on its placement it stays where it is.
+#[test]
+fn a_phase_at_a_spot_family_goes_to_the_member_farthest_from_its_foe() {
+    let far = json!([{"name": "Retreat", "starts": {"healthBelow": 60}, "spot": "far"}]);
+    let spots = json!({"far-1": [100.0, 0.0, 150.0], "far-2": [100.0, 0.0, 100.0]});
+    let (mut f, p) = pulled_with(boss(far.clone(), json!([])), spots);
+    down_to(&mut f, p, 0.5);
+    pass(&mut f, 0.2);
+    assert_eq!(phase(&f), 1);
+    let player = f.at(p);
+    let went = f.mind(BOSS).phasing.spot.expect("a spot");
+    let other = if went == [100.0, 0.0, 150.0] {
+        [100.0, 0.0, 100.0]
+    } else {
+        [100.0, 0.0, 150.0]
+    };
+    assert!(
+        distance(went, player) > distance(other, player),
+        "it took the nearer: {went:?}"
+    );
+    let (mut f, p) = pulled(boss(far, json!([])));
+    down_to(&mut f, p, 0.5);
+    pass(&mut f, 0.2);
+    assert!(
+        phase(&f) == 1 && f.mind(BOSS).phasing.spot.is_none(),
+        "with none it stays"
+    );
+}

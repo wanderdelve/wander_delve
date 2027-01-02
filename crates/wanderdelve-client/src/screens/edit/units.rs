@@ -420,6 +420,7 @@ impl EditScreen {
         };
         let kind = editing.unit_kind(u.is_npc(), u.kind());
         let problems = editing.unit_problems(u);
+        let notes = editing.unit_notes(u);
         ui.strong(format!(
             "{} {}",
             if u.is_npc() { "NPC" } else { "Mob" },
@@ -427,6 +428,9 @@ impl EditScreen {
         ));
         for p in &problems {
             ui.label(egui::RichText::new(&p.say).color(if warns(p.code) { WARN } else { RED }));
+        }
+        for n in &notes {
+            ui.label(egui::RichText::new(&n.say).color(WARN));
         }
         self.unit_group(ui, u);
         let mut changes = Map::new();

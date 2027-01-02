@@ -68,7 +68,8 @@ pub use bodies::body_reach;
 pub use classes::{Origin, class_as};
 pub use creatures::{
     Attack, Creature, Layer, Leash, Levels, Loot, LootItem, PACK_FT, PHASE_LEAST_SECONDS, Patrol, Phase,
-    Placed, Span, Spot, StandingChange, Tactics, Trains, Triggers, Vendor,
+    Placed, SPOT_FAMILIES, Span, Spot, StandingChange, Tactics, Trains, Triggers, Vendor, is_spot_family,
+    spot_family,
 };
 pub use kits::{AbilityPick, Kit, Kits};
 pub use loot::{DropFrom, FixedLoot, LootBand, LootPool, LootTable, Lootable, ProfessionDrop};
