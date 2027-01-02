@@ -70,6 +70,8 @@ delvedit check traps $W --at 800,800 --radius 400 --packages $P
 
 Fix every error. For every warning, fix it or say why it's fine.
 
+A cave place `check ready` finds you can't get out of needs a way back up: follow the trap steps in [build-caves](../build-caves/SKILL.md). If a fix moves a problem instead of clearing it, stop fixing. Probe with `check path` until you know why, and only then change the cave.
+
 ## 8. Render it
 
 Render the wing as a player walks it: one view at eye height (6 ft) per room, square or landing, facing the way on, and one from straight above. A camera inside a building faces into the room from near its door. A cave wing also takes a `--caves walkable` view from above.

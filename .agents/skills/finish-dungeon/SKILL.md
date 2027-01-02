@@ -28,6 +28,8 @@ delvedit unit check $W --packages $P
 delvedit dungeon stages $W --flow ID --packages $P
 ```
 
+A cave place `check ready` finds you can't get out of needs a way back up: follow the trap steps in [build-caves](../build-caves/SKILL.md). If a fix moves a problem instead of clearing it, stop fixing. Probe with `check path` until you know why, and only then change the cave.
+
 Then run [tune-fight](../tune-fight/SKILL.md) once more on every boss, since later wings can share kit abilities with earlier ones.
 
 ## 3. Join it to its World
