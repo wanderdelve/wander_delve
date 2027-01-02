@@ -117,8 +117,9 @@ fn others(source: &Source) -> Vec<(String, Value)> {
             continue;
         }
         source.seen(slug, "kits", &mut v);
-        source.own_parts_seen(slug, &id, &mut v);
         let key = source.as_seen(slug, &id);
+        own_casts_named(&mut v, &id);
+        source.own_parts_seen(slug, &id, &mut v);
         v["id"] = Value::String(key.clone());
         out.push((key, v));
     }
@@ -137,7 +138,8 @@ pub(crate) fn read_kits(source: &Source) -> Kits {
             Err(e) => tracing::warn!("worlds: skipping kit {key}: {e}"),
         }
     }
-    for (id, v) in source.records("kits") {
+    for (id, mut v) in source.records("kits") {
+        own_casts_named(&mut v, &id);
         let (id, p) = (id.as_str(), format!("kits/{id}"));
         match serde_json::from_value::<Kit>(v).map(Some) {
             Err(e) => tracing::warn!("worlds: skipping {p}: {e}"),
@@ -151,6 +153,39 @@ pub(crate) fn read_kits(source: &Source) -> Kits {
         }
     }
     out
+}
+
+/// Names a kit's castAbility of one of its own abilities by its bare name, anywhere in its
+/// abilities and statuses, as the kit's, `<kit>/<name>`, so a creature that picks from the kit
+/// finds it.
+fn own_casts_named(v: &mut Value, kit: &str) {
+    let own: Vec<String> = v["abilities"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|a| a["id"].as_str().map(str::to_string))
+        .collect();
+    fn walk(v: &mut Value, kit: &str, own: &[String]) {
+        match v {
+            Value::Object(map) => {
+                if map.get("type").and_then(Value::as_str) == Some("castAbility")
+                    && let Some(Value::String(name)) = map.get_mut("ability")
+                    && !name.contains('/')
+                    && own.contains(name)
+                {
+                    *name = format!("{kit}/{name}");
+                }
+                map.values_mut().for_each(|v| walk(v, kit, own));
+            }
+            Value::Array(list) => list.iter_mut().for_each(|v| walk(v, kit, own)),
+            _ => {}
+        }
+    }
+    for part in ["abilities", "statuses"] {
+        if let Some(list) = v.get_mut(part) {
+            walk(list, kit, &own);
+        }
+    }
 }
 
 /// Whether an ability or status id is a kit's, <kit>/<name>, rather than the world's own.

@@ -307,6 +307,7 @@ impl<S: CombatState> Combat<S> {
             return t.abilities.iter().any(|a| a == id);
         }
         !c.off.iter().any(|o| o == id)
+            && !c.cast_only.iter().any(|o| o == id)
             && (c.abilities.iter().any(|p| p.id == id) || !c.phase_abilities().iter().any(|a| a == id))
     }
 }

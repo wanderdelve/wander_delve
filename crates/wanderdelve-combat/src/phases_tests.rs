@@ -390,6 +390,19 @@ fn a_layer_off_at_the_bosss_level_is_never_used() {
     assert!(phase(&f) == 1 && used(&f, "roar"), "and so is its phase");
 }
 
+/// An ability in a boss's kit only because another it has casts it is never picked on its own,
+/// even at random.
+#[test]
+fn an_ability_only_cast_by_another_is_never_picked_at_random() {
+    let mut c = boss(json!([]), json!([]));
+    c.tactics = Default::default();
+    c.cast_only = vec!["bolt".into()];
+    let (mut f, _) = pulled_at(c, 10);
+    pass(&mut f, 12.0);
+    assert!(used(&f, "swing"), "it fights with its own");
+    assert!(!used(&f, "bolt"), "but not with what only another casts");
+}
+
 /// A phase at a family of spots goes to the member farthest from whoever the boss fights, and
 /// with none on its placement it stays where it is.
 #[test]

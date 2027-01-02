@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
-use wanderdelve_rules::combat::{Ability, Class, Distance, Resource, Status};
+use wanderdelve_rules::combat::{Ability, Class, Distance, Effect, Resource, Status, StatusEffect};
 
 use crate::kits::{AbilityPick, Kits, from_kit, kit_ability};
 use crate::source::Source;
@@ -150,6 +150,10 @@ pub struct Creature {
     /// The abilities its layers bring that are off at its mob's level, which it never uses.
     #[serde(skip)]
     pub off: Vec<String>,
+    /// The abilities in its kit only because another it has casts them, with castAbility, which
+    /// its tactics never pick on their own.
+    #[serde(skip)]
+    pub cast_only: Vec<String>,
     /// What it casts with, from its abilities and the world's statuses, or None with none.
     #[serde(skip)]
     pub kit: Option<Arc<Class>>,
@@ -1049,6 +1053,42 @@ pub fn kit_of(
             c.on_death.clear();
         }
     }
+    // What its abilities and its kits' statuses cast with castAbility comes too, and what those
+    // cast, but only for them to cast: its tactics never pick one on its own.
+    let mut cast_only: Vec<String> = Vec::new();
+    let mut tried: Vec<String> = Vec::new();
+    loop {
+        let mut names = Vec::new();
+        for a in &kit.abilities {
+            a.effects.iter().for_each(|e| cast_names(e, &mut names));
+        }
+        let kit_statuses = used.iter().filter_map(|n| kits.get(n)).flat_map(|k| &k.statuses);
+        for s in statuses.iter().chain(kit_statuses) {
+            s.effects.iter().for_each(|e| status_cast_names(e, &mut names));
+        }
+        names.retain(|n| kit.ability(n).is_none() && !tried.contains(n));
+        names.sort();
+        names.dedup();
+        if names.is_empty() {
+            break;
+        }
+        for id in names {
+            tried.push(id.clone());
+            let before = kit.abilities.len();
+            add(
+                &mut kit,
+                &mut used,
+                &AbilityPick {
+                    id: id.clone(),
+                    ..AbilityPick::default()
+                },
+            );
+            if kit.abilities.len() > before {
+                cast_only.push(id);
+            }
+        }
+    }
+    c.cast_only = cast_only;
     if kit.abilities.is_empty() && c.stealthed.is_empty() {
         return None;
     }
@@ -1064,6 +1104,29 @@ pub fn kit_of(
         kit.resources = vec![r.clone()];
     }
     Some(Arc::new(kit))
+}
+
+/// The abilities an effect casts with castAbility, its own and those of the effects inside it.
+fn cast_names(e: &Effect, out: &mut Vec<String>) {
+    if e.r#type == "castAbility" && !e.ability.is_empty() {
+        out.push(e.ability.clone());
+    }
+    for inner in [&e.per_stack, &e.effect, &e.on_enter].into_iter().flatten() {
+        cast_names(inner, out);
+    }
+    e.effects.iter().for_each(|inner| cast_names(inner, out));
+}
+
+/// The abilities a status's effect casts with castAbility, through its trigger's effect, the
+/// effects it adds and the status effects inside it.
+fn status_cast_names(e: &StatusEffect, out: &mut Vec<String>) {
+    if let Some(inner) = &e.effect {
+        cast_names(inner, out);
+    }
+    e.add_effects.iter().for_each(|inner| cast_names(inner, out));
+    e.status_effects
+        .iter()
+        .for_each(|inner| status_cast_names(inner, out));
 }
 
 /// The creatures and NPCs placed by hand in each continent's spawns.json. A spawns file that's
@@ -1239,6 +1302,41 @@ mod tests {
             serde_json::from_value::<Levels>(json!([5, 2])).unwrap(),
             Levels([2, 5])
         );
+    }
+
+    /// What a creature's ability casts, by its bare name within its kit or through a status it
+    /// puts on, is in the creature's kit, only to be cast.
+    #[test]
+    fn a_kit_holds_what_its_abilities_cast() {
+        let world = crate::testworld::TestWorld::new("{}", &[])
+            .record(
+                "kits",
+                "bugs",
+                r#"{"id": "bugs", "abilities": [
+                    {"id": "spit", "ability": {"name": "Spit", "target": "enemy", "effects": [
+                        {"type": "castAbility", "affects": "self", "ability": "burst"},
+                        {"type": "status", "affects": "self", "status": "bugs/charged"}]}},
+                    {"id": "burst", "ability": {"name": "Burst", "target": "enemy",
+                        "effects": [{"type": "damage", "affects": "target", "amount": 5}]}},
+                    {"id": "pop", "ability": {"name": "Pop", "target": "enemy",
+                        "effects": [{"type": "damage", "affects": "target", "amount": 5}]}}],
+                  "statuses": [{"id": "bugs/charged", "duration": 5, "effects": [
+                    {"type": "trigger", "on": "statusExpires",
+                     "effect": {"type": "castAbility", "affects": "self", "ability": "pop"}}]}]}"#,
+            )
+            .record(
+                "creatures",
+                "beetle",
+                r#"{"id": "beetle", "name": "Beetle", "look": {"body": "beetle"},
+                    "abilities": ["bugs/spit"]}"#,
+            )
+            .open();
+        let c = world.creature("beetle").unwrap();
+        let kit = c.kit.as_ref().unwrap();
+        for id in ["bugs/spit", "bugs/burst", "bugs/pop"] {
+            assert!(kit.ability(id).is_some(), "the kit lacks {id}");
+        }
+        assert_eq!(c.cast_only, ["bugs/burst", "bugs/pop"]);
     }
 
     #[test]
