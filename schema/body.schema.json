@@ -189,7 +189,8 @@
         },
         "weight": {
           "type": "number",
-          "exclusiveMinimum": 0
+          "minimum": 0,
+          "description": "how often a look that names no coloration picks it, against the body's others: 1 when left out, and 0 for one worn only by looks that name it"
         },
         "colors": {
           "$ref": "#/$defs/colors"

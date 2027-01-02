@@ -17,7 +17,7 @@ use std::sync::LazyLock;
 
 use serde_json::{Map, Value, json};
 
-use super::bodies::Bodies;
+use super::bodies::{Bodies, BodyDef, named_only};
 use super::look::{
     ARMOR_SLOTS, ARMOR_STYLES, ARMOR_TYPES, BEARD, BODY_TYPES, CREST, EARS, EXPRESSIONS, EYE_STYLES, FACE,
     FLESH, GAIT, HAIR, HANDS, HORNS, JEWELRY, LIPS, LOWER, LOWER_ARMS, Look, MUZZLE, NOSE, OFFHANDS,
@@ -493,7 +493,8 @@ pub fn resolve_recipe_value(
         }
     }
     // A body painted by colorations wears the one the recipe names, or one of those it names, or
-    // of all of them, picked by weight; the recipe's colors go over its colors by name.
+    // of all of them but those worn only where named, picked by weight; the recipe's colors go
+    // over its colors by name.
     let named: Vec<&Value> = match own.get("coloration") {
         Some(Value::Array(list)) => list.iter().collect(),
         Some(one) => vec![one],
@@ -502,7 +503,13 @@ pub fn resolve_recipe_value(
     let names = |c: &Value| c.get("name").is_some_and(|n| named.contains(&n));
     let all = creature.map(|c| c.colorations.as_slice()).unwrap_or_default();
     let any_named = all.iter().any(names);
-    let colorations: Vec<&Value> = all.iter().filter(|c| names(c) || !any_named).collect();
+    let mut colorations: Vec<&Value> = all
+        .iter()
+        .filter(|c| names(c) || (!any_named && !named_only(c)))
+        .collect();
+    if colorations.is_empty() {
+        colorations.extend(creature.and_then(BodyDef::default_coloration));
+    }
     if !colorations.is_empty() {
         let mut left = random() * colorations.iter().map(|c| weight(c)).sum::<f64>();
         let picked = colorations

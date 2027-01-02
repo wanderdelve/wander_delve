@@ -205,7 +205,7 @@ impl Painter {
                 c.get("name").and_then(Value::as_str) == look.coloration.as_deref()
                     && look.coloration.is_some()
             })
-            .or(colorations.first());
+            .or(body.and_then(|b| b.default_coloration()));
         let pattern = coloration
             .and_then(|c| c.get("pattern"))
             .and_then(Value::as_str)

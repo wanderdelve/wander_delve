@@ -30,6 +30,8 @@ pub use recipe::{resolve_recipe, resolve_recipe_value};
 #[cfg(test)]
 mod body_tests;
 #[cfg(test)]
+mod coloration_tests;
+#[cfg(test)]
 mod gltf_tests;
 #[cfg(test)]
 mod offers_tests;

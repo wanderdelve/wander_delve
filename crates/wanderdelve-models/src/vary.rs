@@ -36,7 +36,7 @@ pub fn vary(mesh: &mut BodyMesh, look: &Look, bodies: &Bodies, seed: u32) {
                 .as_str()
                 .is_some_and(|n| Some(n) == look.coloration.as_deref())
         })
-        .or(body.colorations.first())
+        .or(body.default_coloration())
     else {
         return;
     };

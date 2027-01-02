@@ -32,6 +32,15 @@ pub struct BodyDef {
 }
 
 impl BodyDef {
+    /// The coloration a look that names none wears: its first that a random pick can land on, or
+    /// its first when every one is worn only where named.
+    pub fn default_coloration(&self) -> Option<&Value> {
+        self.colorations
+            .iter()
+            .find(|c| !named_only(c))
+            .or(self.colorations.first())
+    }
+
     /// A body from its JSON.
     pub fn parse(json: &str) -> serde_json::Result<Self> {
         let value: Value = serde_json::from_str(json)?;
@@ -96,6 +105,12 @@ impl BodyDef {
     }
 }
 
+/// Whether a coloration is worn only by looks that name it, left out of random picks: its weight
+/// is 0.
+pub fn named_only(coloration: &Value) -> bool {
+    coloration.get("weight").and_then(Value::as_f64) == Some(0.0)
+}
+
 /// The preset `name` of model `model`, if it carries one.
 pub fn preset<'a>(model: &'a super::gltf::Model, name: &str) -> Option<&'a Value> {
     model.extras["presets"].get(name).filter(|p| p.is_object())
@@ -150,7 +165,7 @@ pub fn colored(look: &super::look::Look, bodies: &Bodies) -> super::look::Look {
             .colorations
             .iter()
             .find(|c| c["name"].as_str() == look.coloration.as_deref())
-            .or(body.colorations.first());
+            .or(body.default_coloration());
         if let Some(picked) = picked {
             let pattern = picked["pattern"].as_str().and_then(|p| body.patterns.get(p));
             for slot in ["skin", "hair", "eyes", "horn", "leaf"] {

@@ -44,7 +44,7 @@ delvedit creature add $W --name "Marsh Skulker" --packages $P --fields '{
 ### Its look
 
 - `look.body` is a bare id, such as `"bandit-lord"`, with no package in front. With one, no model is found.
-- Use the smallest change that gives the look: a body as it is, then `coloration`, then `scale`, 0.5 to 2. New colours for a body go in the package's `colorations` records.
+- Use the smallest change that gives the look: a body as it is, then `coloration`, then `scale`, 0.5 to 2. New colours for a body go in the package's `colorations` records. Give a specialty look, such as a sickness or a curse, `weight` 0: a creature that names no coloration never picks it, so only those that name it wear it.
 - A creature needs a body that exists. If none fits, say so, and offer the nearest.
 - A body on a person's skeleton is drawn on its people's person models: `people` in its look names them, so `"people": "orc"` draws it on `person-orc-broad`, `-even` or `-curved` by body type. Players and plain people leave it out, for `person-broad` and its siblings. The package check refuses a body whose people has no models, or whose look names an option they don't offer.
 - `variants` is how many looks its mobs have: 1 for slimes, snakes and bugs, 3 for other beasts. Leave it out where gear varies.
