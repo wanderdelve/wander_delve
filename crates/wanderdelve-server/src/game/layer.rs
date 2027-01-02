@@ -741,7 +741,7 @@ impl CombatState for Layer {
         self.alone && self.player(id).is_some()
             || self.player(id).is_some_and(|p| {
                 let dungeon = wanderdelve_world::dungeons::place_of(&p.continent);
-                dungeon != p.continent && self.world.dungeons.get(dungeon).is_some_and(|d| d.players == 1)
+                dungeon != p.continent && self.world.dungeons.get(dungeon).is_some_and(|d| d.players() == 1)
             })
     }
 

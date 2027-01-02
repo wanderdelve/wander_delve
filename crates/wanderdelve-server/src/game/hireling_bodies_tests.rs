@@ -28,7 +28,7 @@ pub(super) fn cellar_timed(players: i64, clock: Option<super::Clock>) -> Cellar 
         1,
     );
     cellar_changed(clock, |p| {
-        testing::cellar_settings(p).insert("players".into(), players.into());
+        testing::cellar_settings(p).insert("sizes".into(), serde_json::json!([players]));
         put_records(p, &[("classes", "frst0001", &frost)]);
     })
 }

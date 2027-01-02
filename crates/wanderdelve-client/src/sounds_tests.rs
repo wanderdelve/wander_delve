@@ -71,7 +71,7 @@ pub fn packages() -> tempfile::TempDir {
     for slug in ["stock-audio", "stock-trees", "zz-more", "zz-garbled"] {
         std::fs::write(
             dir.path().join(slug).join("package.json"),
-            format!(r#"{{"slug": "{slug}", "kind": "assets", "name": "{slug}", "version": "0.1", "format": 2, "dependencies": []}}"#),
+            format!(r#"{{"slug": "{slug}", "kind": "assets", "name": "{slug}", "version": "0.1", "format": 4, "dependencies": []}}"#),
         )
         .unwrap();
     }
@@ -140,7 +140,7 @@ fn a_bare_name_is_the_worlds_own_sound_and_never_another_packages() {
     std::fs::write(world.join("records/world/settings.json"), r#"{"id": "settings"}"#).unwrap();
     std::fs::write(
         world.join("package.json"),
-        r#"{"slug": "zzz-world", "name": "World", "version": "0.1", "format": 2, "dependencies": []}"#,
+        r#"{"slug": "zzz-world", "name": "World", "version": "0.1", "format": 4, "dependencies": []}"#,
     )
     .unwrap();
     for n in [1, 2, 3] {

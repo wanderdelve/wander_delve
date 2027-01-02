@@ -625,7 +625,10 @@ impl Land {
             return Ok(Map::new());
         };
         match serde_json::from_slice(&bytes).map_err(|e| Error::Json(path.clone(), e))? {
-            Value::Object(settings) => Ok(settings),
+            Value::Object(mut settings) => {
+                sizes_from_players(&mut settings);
+                Ok(settings)
+            }
             _ => Err(Error::Invalid(path, "isn't a JSON object".to_string())),
         }
     }
@@ -642,6 +645,20 @@ impl Land {
         self.ground.write(folder, &format!("{dir}/ground"))?;
         self.placements.write(folder, &format!("{dir}/placements"))?;
         self.caves.write(folder, &format!("{dir}/caves"))
+    }
+}
+
+/// An instanced Land's `players`, as a source in format 3 gave it, read as the one size it lists:
+/// `players: n` is `sizes: [n]`. The Land's settings are written with `sizes` when next saved.
+pub fn sizes_from_players(settings: &mut Map<String, Value>) {
+    let Some(Value::Object(instanced)) = settings.get_mut("instanced") else {
+        return;
+    };
+    if instanced.contains_key("sizes") {
+        return;
+    }
+    if let Some(players) = instanced.remove("players") {
+        instanced.insert("sizes".into(), Value::Array(vec![players]));
     }
 }
 
@@ -922,5 +939,25 @@ mod tests {
         assert!(matches!(Land::read(&f, "a"), Err(Error::Invalid(..))));
         f.write("lands/a/land.json", b"[]").unwrap();
         assert!(Land::new("A").is_err());
+    }
+
+    #[test]
+    fn an_instanced_land_s_players_reads_as_its_one_size() {
+        let (_dir, f) = folder();
+        let old = br#"{"name": "Fen", "instanced": {"levels": [1, 2], "players": 3}}"#;
+        f.write("lands/fen/land.json", old).unwrap();
+        let settings = Land::settings(&f, "fen").unwrap();
+        assert_eq!(
+            settings["instanced"],
+            serde_json::json!({"levels": [1, 2], "sizes": [3]})
+        );
+        let both = br#"{"instanced": {"sizes": [1, 5], "players": 3}}"#;
+        f.write("lands/fen/land.json", both).unwrap();
+        let settings = Land::settings(&f, "fen").unwrap();
+        assert_eq!(
+            settings["instanced"]["sizes"],
+            serde_json::json!([1, 5]),
+            "sizes say"
+        );
     }
 }

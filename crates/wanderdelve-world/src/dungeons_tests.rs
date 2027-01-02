@@ -17,7 +17,7 @@ fn map(v: Value) -> Map<String, Value> {
 }
 
 const CELLAR: &str = r#"{"name": "The Cellar", "levels": [12, 10],
-    "players": 1, "sight": 300}"#;
+    "sizes": [1], "sight": 300}"#;
 
 /// The cellar's end of its door, and the one out in the world.
 const INSIDE: &str = r#"[{"id": "p1", "name": "door", "at": [10, 4, 20], "yaw": 1.5, "width": 6}]"#;
@@ -45,7 +45,7 @@ fn reads_a_dungeon_its_ways_and_what_stands_in_it_and_is_no_continent() {
     let cellar = &w.dungeons["cellar"];
     assert_eq!(cellar.name, "The Cellar");
     assert_eq!(cellar.levels, [10, 12], "lowest first");
-    assert_eq!((cellar.players, cellar.sight_ft), (1, Some(300.0)));
+    assert_eq!((cellar.players(), cellar.sight_ft), (1, Some(300.0)));
     assert_eq!(
         cellar.ways,
         [Way::Portal {
@@ -74,7 +74,7 @@ fn reads_a_dungeon_its_ways_and_what_stands_in_it_and_is_no_continent() {
 fn a_dungeon_that_doesnt_read_is_left_out() {
     let w = TestWorld::new("{}", &["main"])
         .dungeon("cellar", CELLAR)
-        .dungeon("nowhere", r#"{"levels": [1], "players": 1}"#)
+        .dungeon("nowhere", r#"{"levels": [1], "sizes": [1]}"#)
         .dungeon("odd", r#"{"levels": [1, 2]}"#)
         .open();
     assert_eq!(w.dungeons.keys().collect::<Vec<_>>(), ["cellar"]);
@@ -247,7 +247,7 @@ fn a_portal_has_a_pattern_and_a_color_or_the_other_ends_or_its_dungeons_usual_on
     let w = with_portals("[]", "[]").open();
     let mut cellar = w.dungeons["cellar"].clone();
     let mut usual = |players| {
-        cellar.players = players;
+        cellar.sizes = vec![1, players];
         cellar.color().0
     };
     let (solo, party, raid) = (usual(1), usual(5), usual(6));
@@ -377,7 +377,7 @@ fn a_dungeons_copies_can_be_reset_unless_it_says() {
 
 /// The fen's `land.json`: an instanced Land.
 const FEN: &str = r#"{"name": "The Hydra Fen", "climate": "temperate",
-    "instanced": {"levels": [20, 18], "players": 1, "sight": 900, "sky": {"time": "dusk"},
+    "instanced": {"levels": [20, 18], "sizes": [1], "sight": 900, "sky": {"time": "dusk"},
         "resettable": false, "boundary": [[0, 0], [200, 0], [200, 200]]}}"#;
 
 #[test]
@@ -393,21 +393,21 @@ fn an_instanced_land_is_a_dungeon_with_its_lands_name_and_no_continent() {
         .land(
             "fen",
             "switches",
-            r#"[{"id": "gate", "when": {"died": "m1"}}, {"id": "odd", "when": {"lit": "x"}}]"#,
+            r#"[{"id": "gate", "when": {"groupDead": "g1"}}, {"id": "odd", "when": {"lit": "x"}}]"#,
         )
         .open();
     let fen = &w.dungeons["fen"];
     let switches: Vec<_> = fen.switches.iter().map(|s| (&*s.id, &s.when)).collect();
     assert_eq!(
         switches,
-        [("gate", &crate::switches::Condition::Died("m1".into()))],
+        [("gate", &crate::switches::Condition::GroupDead("g1".into()))],
         "one that doesn't read is left out"
     );
     assert_eq!((&*fen.placed[0].group, &*fen.placed[0].appears), ("g1", "gate"));
     assert_eq!(fen.name, "The Hydra Fen");
     assert_eq!(fen.levels, [18, 20], "lowest first");
     assert_eq!(
-        (fen.players, fen.sight_ft, fen.resettable),
+        (fen.players(), fen.sight_ft, fen.resettable),
         (1, Some(900.0), false)
     );
     assert_eq!(fen.sky.time, crate::dungeons::SkyTime::Dusk);

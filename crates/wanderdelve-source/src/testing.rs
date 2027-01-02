@@ -138,7 +138,7 @@ pub fn dungeon_world() -> Package {
         .expect("its way in");
     let mut cellar = Land::new(DUNGEON).expect("its Land");
     cellar.settings = map(json!({"name": "The Cellar",
-        "instanced": {"levels": [1, 3], "players": 1, "sight": 300,
+        "instanced": {"levels": [1, 3], "sizes": [1], "sight": 300,
             "boundary": [[0, 0], [4096, 0], [4096, 4096], [0, 4096]]}}));
     cellar.ground.insert(0, 0, Chunk::flat(40));
     cellar
@@ -187,7 +187,7 @@ pub fn fen_world() -> Package {
     let mut world = bare();
     let mut fen = Land::new(FEN).expect("its Land");
     fen.settings = map(json!({"name": "The Fen",
-        "instanced": {"levels": [1, 3], "players": 1, "sight": 600,
+        "instanced": {"levels": [1, 3], "sizes": [1], "sight": 600,
             "boundary": [[0, 0], [400, 0], [400, 400], [0, 400]]}}));
     fen.ground.insert(0, 0, Chunk::flat(80));
     for (n, at) in [[144, 20, 108], [152, 20, 116], [144, 20, 124]]

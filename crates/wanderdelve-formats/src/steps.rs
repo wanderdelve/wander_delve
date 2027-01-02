@@ -52,6 +52,10 @@ pub const STEPS: &[Step] = &[
         from: 2,
         apply: creatures_say_their_looks,
     },
+    Step {
+        from: 3,
+        apply: crate::to_4::sizes_and_groups,
+    },
 ];
 
 /// 1 to 2: old dungeons go, with nothing kept of them. Each was a `dungeons/<id>/` of its own,

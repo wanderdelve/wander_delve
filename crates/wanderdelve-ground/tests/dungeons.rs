@@ -47,7 +47,7 @@ fn grounds() -> (TempDir, Ground, Ground) {
     let mut cellar = Land::new("cellar").unwrap();
     cellar.ground.insert(0, 0, wanderdelve_source::Chunk::flat(40));
     cellar.settings = map(
-        json!({"name": "Cellar", "instanced": {"levels": [10, 12], "players": 1,
+        json!({"name": "Cellar", "instanced": {"levels": [10, 12], "sizes": [1],
         "boundary": [[0, 0], [400, 0], [400, 400], [0, 400]]}}),
     );
     cellar

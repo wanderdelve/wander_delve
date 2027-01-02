@@ -315,7 +315,8 @@ fn a_phase_starting_turns_on_a_switch_that_waits_for_it() {
         json!([{"name": "burn", "starts": {"healthBelow": 50}}]),
         json!([]),
     ));
-    let defs = json!([{"id": "burned", "when": {"phase": {"unit": "mean", "phase": "burn"}}}]);
+    f.cm.mob_mut(BOSS).unwrap().placing.group = "boss".into();
+    let defs = json!([{"id": "burned", "when": {"phase": {"group": "boss", "phase": "burn"}}}]);
     f.cm.add_switches("main", &serde_json::from_value::<Vec<_>>(defs).unwrap(), &[]);
     pass(&mut f, 1.0);
     assert!(!f.cm.switch_on("main", "burned"));

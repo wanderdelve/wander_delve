@@ -3,17 +3,14 @@ use serde_json::json;
 
 #[derive(Default)]
 struct Seen {
-    died: Vec<&'static str>,
+    dead: Vec<&'static str>,
     used: Vec<&'static str>,
     on: Vec<&'static str>,
 }
 
 impl Facts for Seen {
-    fn died(&self, unit: &str) -> bool {
-        self.died.contains(&unit)
-    }
     fn group_dead(&self, group: &str) -> bool {
-        group == "pack"
+        group == "pack" || self.dead.contains(&group)
     }
     fn used(&self, object: &str) -> bool {
         self.used.contains(&object)
@@ -21,8 +18,8 @@ impl Facts for Seen {
     fn entered(&self, area: &[[f64; 2]]) -> bool {
         area.first() == Some(&[0.0, 0.0])
     }
-    fn phase(&self, unit: &str, phase: &str) -> bool {
-        unit == "hydra" && phase == "burn"
+    fn phase(&self, group: &str, phase: &str) -> bool {
+        group == "hydra" && phase == "burn"
     }
     fn on(&self, switch: &str) -> bool {
         self.on.contains(&switch)
@@ -43,19 +40,19 @@ fn a_condition_sums_its_facts_with_and_or_xor_and_not() {
     assert!(!all_lit.holds(&seen));
     seen.used.push("b2");
     assert!(all_lit.holds(&seen));
-    let one = read(json!({"xor": [{"died": "a"}, {"died": "b"}, {"switch": "gate"}]}));
-    seen.died = vec!["a", "b"];
+    let one = read(json!({"xor": [{"groupDead": "a"}, {"groupDead": "b"}, {"switch": "gate"}]}));
+    seen.dead = vec!["a", "b"];
     assert!(!one.holds(&seen), "two of three");
     seen.on = vec!["gate"];
     assert!(one.holds(&seen), "three of three is odd");
     let rest = read(json!({"or": [{"groupDead": "pack"}, {"not": {"entered": [[0, 0], [10, 0], [0, 10]]}}]}));
     assert!(rest.holds(&seen));
-    assert!(read(json!({"phase": {"unit": "hydra", "phase": "burn"}})).holds(&seen));
+    assert!(read(json!({"phase": {"group": "hydra", "phase": "burn"}})).holds(&seen));
 }
 
 #[test]
 fn a_switch_reads_from_its_record_and_names_what_its_condition_does() {
-    let r = json!({"name": "Gate up", "when": {"and": [{"died": "boss"}, {"used": "lever"}, {"switch": "bridge"}]}, "fight": "boss"});
+    let r = json!({"name": "Gate up", "when": {"and": [{"groupDead": "boss"}, {"used": "lever"}, {"switch": "bridge"}]}, "fight": "boss"});
     let switches = read_switches("fen", vec![("gate".into(), r.clone())]);
     let s = &switches[0];
     assert_eq!(
@@ -63,7 +60,7 @@ fn a_switch_reads_from_its_record_and_names_what_its_condition_does() {
         ("gate", "Gate up", "boss")
     );
     let named = s.when.named();
-    assert_eq!(named.units, ["boss"]);
+    assert_eq!(named.groups, ["boss"]);
     assert_eq!(named.objects, ["lever"]);
     assert_eq!(named.switches, ["bridge"]);
 
@@ -81,4 +78,9 @@ fn a_switch_reads_from_its_record_and_names_what_its_condition_does() {
     );
     assert!(bad(json!({"when": {"lit": "x"}})).is_some(), "not a condition");
     assert!(bad(json!({})).is_some(), "needs when");
+    assert!(
+        bad(json!({"when": {"died": "boss"}})).is_some(),
+        "names a unit, which differs by size"
+    );
+    assert!(bad(json!({"when": {"phase": {"unit": "boss", "phase": "burn"}}})).is_some());
 }

@@ -59,10 +59,10 @@ pub struct Placement {
 
 /// Which characters a placement is there for, as its `present` setting says: those with every flag
 /// of `if`, and none of `unless`, while every switch of its instanced Land's copy in `on` is on and
-/// every one in `off` is off, and with `during` only while that placed unit is fighting.
+/// every one in `off` is off, and with `during` only while that group, a boss's, is fighting.
 ///
 /// The game checks switches and fights as flags its characters have: `@<switch>` while one is on in
-/// their copy, `@fight/<unit>` while that unit fights where they are.
+/// their copy, `@fight/<group>` while a unit of that group fights where they are.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Present {
@@ -83,9 +83,9 @@ pub fn switch_flag(name: &str) -> String {
     format!("@{name}")
 }
 
-/// The flag a character has while placed unit `unit` fights where it is.
-pub fn fight_flag(unit: &str) -> String {
-    format!("@fight/{unit}")
+/// The flag a character has while a unit of group `group` fights where it is.
+pub fn fight_flag(group: &str) -> String {
+    format!("@fight/{group}")
 }
 
 impl Present {

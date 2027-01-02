@@ -187,30 +187,77 @@ impl Manifest {
 
 /// Refused where the source in `folder`, in the major before this app's, holds what this major
 /// reads otherwise. One that doesn't is this major's but for the format it says, which it's
-/// written in next. Format 3.0 reads a creature's eyes, body type and head from its body file,
-/// where 2 gave a creature on a person's skeleton glaring eyes, a smaller head and, with a bust,
-/// a woman's body.
+/// written in next. Format 4.0 has an instanced Land's switches, and what goes by a fight, name
+/// groups where 3 named units: a switch's `died` and `phase.unit`, and a switch's `fight` or an
+/// object's `present.during` naming a unit. An instanced Land's `players` reads as its one size
+/// (`land::sizes_from_players`).
 fn older_source(folder: &Folder) -> Result<(), Error> {
-    for file in folder.walk("assets/bodies")? {
-        if !file.ends_with(".body.json") {
-            continue;
+    let refused = |path: String, what: &str| {
+        Err(Error::Invalid(
+            path,
+            format!(
+                "{what}, where format {FORMAT} names groups: put the unit in a group of its own, name that group instead, then set the package's format to {FORMAT}"
+            ),
+        ))
+    };
+    for land in folder.folders("lands")? {
+        let dir = format!("lands/{land}");
+        let units: Vec<String> = folder
+            .files(&format!("{dir}/records/spawns"))?
+            .iter()
+            .filter_map(|f| f.strip_suffix(".json").map(str::to_string))
+            .collect();
+        for file in folder.files(&format!("{dir}/records/switches"))? {
+            let path = format!("{dir}/records/switches/{file}");
+            let Some(bytes) = folder.read(&path)? else {
+                continue;
+            };
+            let switch: serde_json::Value =
+                serde_json::from_slice(&bytes).map_err(|e| Error::Json(path.clone(), e))?;
+            if names_a_unit(switch.get("when")) {
+                return refused(path, "its condition names a unit");
+            }
+            let fight = switch.get("fight").and_then(|f| f.as_str());
+            if fight.is_some_and(|f| units.iter().any(|u| u == f)) {
+                return refused(path, "it lasts for a unit's fight");
+            }
         }
-        let path = format!("assets/bodies/{file}");
-        let Some(bytes) = folder.read(&path)? else {
-            continue;
-        };
-        let body: serde_json::Value =
-            serde_json::from_slice(&bytes).map_err(|e| Error::Json(path.clone(), e))?;
-        if body.get("skeleton").and_then(|s| s.as_str()) == Some("humanoid") {
-            return Err(Error::Invalid(
-                path,
-                format!(
-                    "is a creature on a person's skeleton, whose eyes, body type and head format {FORMAT} reads from its look: set its eyeStyle, its bodyType where it has a bust and its head, then the package's format to {FORMAT}"
-                ),
-            ));
+        for file in folder.walk(&dir)? {
+            if !file.ends_with(".jsonl") {
+                continue;
+            }
+            let path = format!("{dir}/{file}");
+            let Some(bytes) = folder.read(&path)? else {
+                continue;
+            };
+            for line in String::from_utf8_lossy(&bytes).lines() {
+                let placed: Option<serde_json::Value> = serde_json::from_str(line).ok();
+                let during = placed.as_ref().and_then(|p| {
+                    p.pointer("/settings/present/during")?
+                        .as_str()
+                        .map(str::to_string)
+                });
+                if during.is_some_and(|d| units.contains(&d)) {
+                    return refused(path, "an object in it is present during a unit's fight");
+                }
+            }
         }
     }
     Ok(())
+}
+
+/// Whether a switch's condition, as format 3 wrote it, names a unit.
+fn names_a_unit(when: Option<&serde_json::Value>) -> bool {
+    let Some(when) = when.and_then(|w| w.as_object()) else {
+        return false;
+    };
+    if when.contains_key("died") || when.get("phase").is_some_and(|p| p.get("unit").is_some()) {
+        return true;
+    }
+    let sums = ["and", "or", "xor"]
+        .iter()
+        .filter_map(|k| when.get(*k)?.as_array());
+    sums.flatten().any(|c| names_a_unit(Some(c))) || names_a_unit(when.get("not"))
 }
 
 /// A format as a manifest gives it: `major.minor`, or a whole number for a major alone.
@@ -384,27 +431,64 @@ mod tests {
     }
 
     #[test]
-    fn a_source_of_the_major_before_is_read_as_this_one_but_for_a_creature_on_a_persons_skeleton() {
+    fn a_source_of_the_major_before_is_read_as_this_one_but_for_a_switch_naming_a_unit() {
         let (_dir, f) = folder();
         let before = format!(
-            r#"{{"slug":"x","name":"X","version":"1.0","format":"{}.21"}}"#,
+            r#"{{"slug":"x","name":"X","version":"1.0","format":"{}.12"}}"#,
             FORMAT.major - 1
         );
         f.write(MANIFEST, before.as_bytes()).unwrap();
-        f.write("assets/bodies/wolf.body.json", br#"{"skeleton":"quadruped"}"#)
-            .unwrap();
-        let m = Manifest::read(&f).unwrap();
-        assert_eq!(m.format, FORMAT, "written in this one next");
         f.write(
-            "assets/bodies/orc.body.json",
-            br#"{"skeleton":"humanoid","look":{}}"#,
+            "lands/fen/records/spawns/boss.json",
+            br#"{"id":"boss","group":"court"}"#,
         )
         .unwrap();
-        let why = Manifest::read(&f).unwrap_err().to_string();
-        assert!(
-            why.contains("assets/bodies/orc.body.json") && why.contains("eyeStyle"),
-            "{why}"
-        );
+        f.write(
+            "lands/fen/records/switches/kept.json",
+            br#"{"when":{"groupDead":"court"},"fight":"court"}"#,
+        )
+        .unwrap();
+        f.write(
+            "lands/fen/placements/0_0.jsonl",
+            br#"{"kind":"door","at":[1,1],"settings":{"present":{"during":"court"}}}"#,
+        )
+        .unwrap();
+        let m = Manifest::read(&f).unwrap();
+        assert_eq!(m.format, FORMAT, "written in this one next");
+        for (file, bytes, says) in [
+            (
+                "lands/fen/records/switches/gate.json",
+                &br#"{"when":{"not":{"and":[{"died":"boss"}]}}}"#[..],
+                "names a unit",
+            ),
+            (
+                "lands/fen/records/switches/gate.json",
+                br#"{"when":{"phase":{"unit":"boss","phase":"burn"}}}"#,
+                "names a unit",
+            ),
+            (
+                "lands/fen/records/switches/gate.json",
+                br#"{"when":{"groupDead":"court"},"fight":"boss"}"#,
+                "a unit's fight",
+            ),
+            (
+                "lands/fen/placements/0_0.jsonl",
+                br#"{"kind":"door","at":[1,1],"settings":{"present":{"during":"boss"}}}"#,
+                "present during a unit's fight",
+            ),
+        ] {
+            let was = f.read(file).unwrap();
+            f.write(file, bytes).unwrap();
+            let why = Manifest::read(&f).unwrap_err().to_string();
+            assert!(
+                why.contains(file) && why.contains(says) && why.contains("group"),
+                "{why}"
+            );
+            match was {
+                Some(was) => f.write(file, &was).unwrap(),
+                None => f.remove(file).unwrap(),
+            }
+        }
     }
 
     #[test]
@@ -446,7 +530,7 @@ mod tests {
             format!(r#"{{"slug":"y","version":"1.0","hash":"{hash}"}}"#),
         ] {
             let text =
-                format!(r#"{{"slug":"x","name":"X","version":"1.0","format":2,"dependencies":[{dep}]}}"#);
+                format!(r#"{{"slug":"x","name":"X","version":"1.0","format":4,"dependencies":[{dep}]}}"#);
             f.write(MANIFEST, text.as_bytes()).unwrap();
             assert!(Manifest::read(&f).is_ok(), "{dep}");
         }
@@ -458,7 +542,7 @@ mod tests {
         let hash = "a".repeat(64);
         let release = |records: &str| {
             format!(
-                r#"{{"slug":"x","name":"X","version":"1.0","format":2,"dependencies":[{{"slug":"y","version":"1.0","hash":"{hash}"}}],"holds":{{"records":[{records}],"lands":[],"assets":[]}}}}"#
+                r#"{{"slug":"x","name":"X","version":"1.0","format":4,"dependencies":[{{"slug":"y","version":"1.0","hash":"{hash}"}}],"holds":{{"records":[{records}],"lands":[],"assets":[]}}}}"#
             )
         };
         f.write(MANIFEST, release(r#""world""#).as_bytes()).unwrap();
@@ -473,21 +557,21 @@ mod tests {
         let (_dir, f) = folder();
         assert!(matches!(Manifest::read(&f), Err(Error::Invalid(..))));
         let cases = [
-            r#"{"slug":"Bad","name":"X","version":"1.0","format":2}"#,
-            r#"{"slug":"x","name":" ","version":"1.0","format":2}"#,
+            r#"{"slug":"Bad","name":"X","version":"1.0","format":4}"#,
+            r#"{"slug":"x","name":" ","version":"1.0","format":4}"#,
             r#"{"slug":"x","name":"X","version":"1.0","format":0}"#,
-            r#"{"slug":"x","name":"X","version":"1.0","format":2,"dependencies":[{"slug":"y"}]}"#,
-            r#"{"slug":"x","name":"X","version":"1.0","format":2,"dependencies":[{"slug":"x","version":"1.0"}]}"#,
-            r#"{"slug":"x","name":"X","version":"1.0","format":2,"dependencies":[{"slug":"y","hash":"abc"}]}"#,
-            r#"{"slug":"x","name":"X","version":"1.0","format":2,"dependencies":[{"slug":"y","version":"1.0","hash":"abc"}]}"#,
+            r#"{"slug":"x","name":"X","version":"1.0","format":4,"dependencies":[{"slug":"y"}]}"#,
+            r#"{"slug":"x","name":"X","version":"1.0","format":4,"dependencies":[{"slug":"x","version":"1.0"}]}"#,
+            r#"{"slug":"x","name":"X","version":"1.0","format":4,"dependencies":[{"slug":"y","hash":"abc"}]}"#,
+            r#"{"slug":"x","name":"X","version":"1.0","format":4,"dependencies":[{"slug":"y","version":"1.0","hash":"abc"}]}"#,
         ];
         for case in cases {
             f.write(MANIFEST, case.as_bytes()).unwrap();
             assert!(matches!(Manifest::read(&f), Err(Error::Invalid(..))), "{case}");
         }
         for case in [
-            r#"{"slug":"x","name":"X","version":"1.0.0","format":2}"#,
-            r#"{"slug":"x","name":"X","version":"1.0","format":2,"extra":1}"#,
+            r#"{"slug":"x","name":"X","version":"1.0.0","format":4}"#,
+            r#"{"slug":"x","name":"X","version":"1.0","format":4,"extra":1}"#,
         ] {
             f.write(MANIFEST, case.as_bytes()).unwrap();
             assert!(matches!(Manifest::read(&f), Err(Error::Json(..))), "{case}");
@@ -499,14 +583,14 @@ mod tests {
         let (_dir, f) = folder();
         f.write(
             MANIFEST,
-            br#"{"slug":"x","kind":"world","name":"X","version":"1.0","format":3}"#,
+            br#"{"slug":"x","kind":"world","name":"X","version":"1.0","format":4}"#,
         )
         .unwrap();
         let m = Manifest::read(&f).unwrap();
         assert_eq!(m, {
             let mut m = Manifest::new("x", "X");
             m.version = "1.0".parse().unwrap();
-            m.format = "3.0".parse().unwrap();
+            m.format = "4.0".parse().unwrap();
             m.old_kind = Some("world".to_string());
             m
         });

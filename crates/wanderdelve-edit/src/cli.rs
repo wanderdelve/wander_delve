@@ -589,8 +589,8 @@ pub enum Command {
     #[command(subcommand)]
     Group(GroupCommand),
     /// Lists, adds, changes and removes an instanced Land's switches: each on or off in each copy,
-    /// turned on by deaths, a group all dead, an object used, an area entered, a boss's phase or
-    /// other switches. Objects go by them with their present setting's on, off and during, and
+    /// turned on by a group all dead, an object used, an area entered, a boss's phase or other
+    /// switches, each naming groups, never units. Objects go by them with their present setting's on, off and during, and
     /// units with their appears setting.
     #[command(subcommand)]
     Switch(SwitchCommand),

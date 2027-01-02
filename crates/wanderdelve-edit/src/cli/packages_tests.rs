@@ -68,7 +68,7 @@ fn land_instanced_makes_an_instanced_land_from_a_setup_and_prints_it() {
     );
     let land = delvedit(&["get", at, "land", "--land", "fen"]).unwrap();
     assert_eq!(land["instanced"]["levels"], json!([3, 6]));
-    assert_eq!(land["instanced"]["players"], 1);
+    assert_eq!(land["instanced"]["sizes"], json!([1]));
     assert!(land["instanced"].get("sky").is_none(), "as usual, unsaid");
     let args = ["--sky", "black", "--time", "midnight", "--scenery", "mountains"];
     delvedit(&[&["land", "instanced", at, "Pit"][..], &args].concat()).unwrap();
@@ -109,13 +109,17 @@ fn land_dungeon_changes_an_instanced_lands_settings_such_as_how_long_its_mobs_st
     delvedit(&["land", "instanced", at, "Fen"]).unwrap();
     delvedit(&["land", "add", at, "Moor", "--squares", "1x1"]).unwrap();
     let change = |args: &[&str]| delvedit(&[&["land", "dungeon", at][..], args].concat());
-    let row = change(&["--land", "fen", "--respawn", "3600", "--players", "2"]).unwrap();
+    let row = change(&["--land", "fen", "--respawn", "3600", "--sizes", "5,1,3"]).unwrap();
     assert_eq!(
-        (&row["name"], &row["respawn"], &row["players"]),
-        (&json!("Fen"), &json!(3600.0), &json!(2))
+        (&row["name"], &row["respawn"], &row["sizes"]),
+        (&json!("Fen"), &json!(3600.0), &json!([1, 3, 5]))
     );
     let land = delvedit(&["get", at, "land", "--land", "fen"]).unwrap();
     assert_eq!(land["instanced"]["respawn"], 3600.0);
+    assert!(
+        change(&["--land", "fen", "--sizes", "0"]).is_err(),
+        "a size is 1 or more"
+    );
     let usual = change(&["--land", "fen", "--respawn", "7200"]).unwrap();
     assert_eq!(usual["respawn"], 7200.0);
     let land = delvedit(&["get", at, "land", "--land", "fen"]).unwrap();

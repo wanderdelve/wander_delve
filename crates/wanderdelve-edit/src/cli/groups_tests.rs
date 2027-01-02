@@ -152,7 +152,7 @@ fn units_are_placed_in_a_flow_s_groups_with_a_respawn_of_their_own_unless_the_la
             let mut package = Package::read(dir.path()).unwrap();
             let land = package.lands.get_mut("main").unwrap();
             land.settings
-                .insert("instanced".into(), json!({"levels": [1, 2], "players": 1}));
+                .insert("instanced".into(), json!({"levels": [1, 2], "sizes": [1]}));
             package.write(dir.path()).unwrap();
         }
         let flow = if instanced { "inner" } else { "outer" };

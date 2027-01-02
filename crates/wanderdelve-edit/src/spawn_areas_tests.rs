@@ -201,7 +201,7 @@ fn an_older_area_takes_its_outline_from_regions_till_its_changed() {
 fn an_instanced_lands_area_mobs_take_its_dungeons_respawn_unless_their_spawn_gives_one() {
     let (_dir, mut editing) = open();
     let boundary = json!([[0, 0], [2000, 0], [2000, 4000], [0, 4000]]);
-    let instanced = json!({"levels": [1, 5], "players": 1, "boundary": boundary});
+    let instanced = json!({"levels": [1, 5], "sizes": [1], "boundary": boundary});
     let land = editing.package.lands.get_mut(&editing.land).unwrap();
     land.settings.insert("instanced".into(), instanced);
     let unset = Spawn {

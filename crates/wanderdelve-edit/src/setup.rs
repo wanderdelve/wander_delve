@@ -45,7 +45,8 @@ pub struct Setup {
     pub size: [f64; 2],
     /// The lowest and highest levels it's for.
     pub levels: [u32; 2],
-    /// The most characters in one copy of it.
+    /// The most characters in one copy of it, in the one size it's made in. More sizes are added
+    /// to it later.
     pub players: u32,
     /// The ground's shape.
     pub shape: GroundShape,
@@ -159,7 +160,7 @@ pub fn new_instanced_land(
     let (at, mut land) = flat_land(folder, name, squares)?;
     let middle = land_middle(squares);
     let boundary = lumpy_oval(middle, setup.size, seed_of(&land.key));
-    let mut instanced = json!({"levels": setup.levels, "players": setup.players, "boundary": boundary});
+    let mut instanced = json!({"levels": setup.levels, "sizes": [setup.players], "boundary": boundary});
     // As it is unless it says is left unsaid.
     if setup.sky != DungeonSky::default() {
         instanced["sky"] = json!(setup.sky);

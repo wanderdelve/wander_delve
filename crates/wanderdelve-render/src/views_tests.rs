@@ -53,7 +53,7 @@ fn a_dungeon_is_drawn_at_its_own_time_and_in_its_own_air_unless_told() {
         id: "fen".into(),
         name: "Fen".into(),
         levels: [1, 1],
-        players: 1,
+        sizes: vec![1],
         sight_ft: None,
         sky: DungeonSky {
             time: SkyTime::Dusk,

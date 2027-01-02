@@ -18,7 +18,7 @@ fn map(v: Value) -> Map<String, Value> {
     }
 }
 
-const CELLAR: &str = r#"{"name": "The Cellar", "levels": [1, 2], "players": 1}"#;
+const CELLAR: &str = r#"{"name": "The Cellar", "levels": [1, 2], "sizes": [1]}"#;
 
 /// A World whose Land has a portal end and a stone, each `open` or not, that joins them as `joins`
 /// says to a dungeon package's open gate and stone.

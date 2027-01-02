@@ -323,7 +323,7 @@ fn beside_castle(name: &str) -> (tempfile::TempDir, Editing) {
     let mut castle = wanderdelve_source::Package::new(wanderdelve_source::Manifest::new("castle", "Castle"));
     let mut keep = wanderdelve_source::Land::new("keep").unwrap();
     keep.settings.insert("name".into(), json!("The Keep"));
-    let instanced = json!({"levels": [1, 2], "players": 1});
+    let instanced = json!({"levels": [1, 2], "sizes": [1]});
     keep.settings.insert("instanced".into(), instanced);
     let gate = json!({"id": "g", "name": "gate", "at": [0, 0, 0], "open": true});
     keep.records

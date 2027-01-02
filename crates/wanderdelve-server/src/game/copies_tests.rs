@@ -632,7 +632,7 @@ fn in_a_copy_of_a_dungeon_for_one_a_player_holds_the_solo_buffs_and_loses_them_o
 fn a_copys_mobs_are_built_for_the_group_its_dungeon_is_for_unless_placed_for_their_own() {
     use wanderdelve_combat::{class_damage, class_health, creature_health};
     let mut cellar = cellar_changed(None, |package| {
-        testing::cellar_settings(package).insert("players".into(), serde_json::json!(5));
+        testing::cellar_settings(package).insert("sizes".into(), serde_json::json!([5]));
         let cellar = package.lands.get_mut(DUNGEON).unwrap();
         for (id, extra) in [
             ("goblin0", serde_json::json!({})),

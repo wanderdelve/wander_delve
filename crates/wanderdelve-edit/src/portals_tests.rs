@@ -127,7 +127,7 @@ fn an_end_looks_as_its_other_end_says_or_as_its_dungeons_usually_do() {
     use wanderdelve_world::dungeons::{Color, Pattern, usual_color};
     let (dir, _) = with_cellar();
     let settings = DungeonChange {
-        players: Some(6),
+        sizes: Some(vec![1, 6]),
         ..Default::default()
     };
     crate::dungeons::change_instanced(dir.path(), "cellar", &settings).unwrap();

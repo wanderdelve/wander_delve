@@ -447,3 +447,108 @@ fn format_2_s_creatures_on_a_persons_skeleton_say_their_looks_on_the_way_to_3() 
     assert_eq!(look("humanoid"), json!({}));
     assert_eq!(look("wolf"), json!({}));
 }
+
+#[test]
+fn format_3_s_instanced_land_lists_its_size_and_its_switches_name_groups_on_the_way_to_4() {
+    let dir = tempfile::tempdir().unwrap();
+    let (path, _) = released(dir.path());
+    let mut raw = Raw::read(&path).unwrap();
+    raw.format = version(3, 12);
+    let text = |s: &str| Cell::Text(s.to_string());
+    let settings = json!({"name": "Fen", "instanced": {"levels": [1, 3], "players": 1}});
+    raw.tables
+        .get_mut("lands")
+        .unwrap()
+        .rows
+        .push(vec![text("fen"), text(&settings.to_string())]);
+    let record = |kind: &str, id: &str, v: Value| {
+        vec![
+            text("fen"),
+            text(kind),
+            text(id),
+            text(&v.to_string()),
+            Cell::Null,
+        ]
+    };
+    let rows = &mut raw.tables.get_mut("land_records").unwrap().rows;
+    rows.extend([
+        // The boss shares its group with its guard; the lieutenant is alone in its own; the imp
+        // is in none.
+        record("spawns", "boss", json!({"id": "boss", "at": [1, 2, 3], "group": "court"})),
+        record("spawns", "guard", json!({"id": "guard", "at": [4, 5, 6], "group": "court"})),
+        record("spawns", "lt", json!({"id": "lt", "at": [7, 8, 9], "group": "lts"})),
+        record("spawns", "imp", json!({"id": "imp", "at": [0, 0, 0]})),
+        record("groups", "court", json!({"id": "court", "name": "Court", "at": [2, 2, 2], "radius": 40, "flow": "f"})),
+        record(
+            "switches",
+            "gate",
+            json!({"when": {"and": [{"died": "boss"}, {"not": {"phase": {"unit": "lt", "phase": "burn"}}}]}, "fight": "imp"}),
+        ),
+        record("switches", "kept", json!({"when": {"groupDead": "court"}, "fight": "court"})),
+    ]);
+    let line = |v: Value| format!("{v}\n");
+    raw.files.insert(
+        "lands/fen/placements/0_0.jsonl".into(),
+        [
+            line(json!({"kind": "door", "at": [1, 1], "settings": {"present": {"during": "boss"}}})),
+            line(json!({"kind": "rock", "at": [2, 2]})),
+        ]
+        .concat()
+        .into_bytes(),
+    );
+    run(&mut raw, crate::STEPS, FORMAT).unwrap();
+
+    let lands = &raw.tables["lands"].rows;
+    let fen = lands.iter().find(|r| r[0] == text("fen")).unwrap();
+    let Cell::Text(settings) = &fen[1] else { panic!() };
+    let settings: Value = serde_json::from_str(settings).unwrap();
+    assert_eq!(settings["instanced"], json!({"levels": [1, 3], "sizes": [1]}));
+
+    let get = |kind: &str, id: &str| -> Value {
+        let row = raw.tables["land_records"]
+            .rows
+            .iter()
+            .find(|r| r[0] == text("fen") && r[1] == text(kind) && r[2] == text(id))
+            .unwrap_or_else(|| panic!("{kind} {id}"));
+        let Cell::Text(r) = &row[3] else { panic!() };
+        serde_json::from_str(r).unwrap()
+    };
+    // The boss shared its group, so it has one of its own now, made from its old one.
+    assert_eq!(get("spawns", "boss")["group"], "boss");
+    assert_eq!(get("spawns", "guard")["group"], "court");
+    let boss = get("groups", "boss");
+    assert_eq!(
+        (&boss["name"], &boss["flow"], &boss["radius"]),
+        (&json!("boss"), &json!("f"), &json!(40))
+    );
+    // The lieutenant was alone, so its group stands for it as it is.
+    assert_eq!(get("spawns", "lt")["group"], "lts");
+    // The imp was in none, so it has a new one where it stands.
+    assert_eq!(get("spawns", "imp")["group"], "imp");
+    assert_eq!(get("groups", "imp")["at"], json!([0, 0, 0]));
+    assert_eq!(
+        get("switches", "gate"),
+        json!({"when": {"and": [{"groupDead": "boss"}, {"not": {"phase": {"group": "lts", "phase": "burn"}}}]}, "fight": "imp"})
+    );
+    assert_eq!(
+        get("switches", "kept"),
+        json!({"when": {"groupDead": "court"}, "fight": "court"})
+    );
+    let placed = String::from_utf8(raw.files["lands/fen/placements/0_0.jsonl"].clone()).unwrap();
+    let lines: Vec<Value> = placed.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    assert_eq!(lines[0]["settings"]["present"]["during"], "boss");
+    assert_eq!(
+        placed.lines().nth(1).unwrap(),
+        r#"{"kind":"rock","at":[2,2]}"#,
+        "left as it was"
+    );
+    // The rows stay in the order of their key.
+    let keys: Vec<_> = raw.tables["land_records"]
+        .rows
+        .iter()
+        .map(|r| format!("{:?}", &r[..3]))
+        .collect();
+    let mut sorted = keys.clone();
+    sorted.sort();
+    assert_eq!(keys, sorted);
+}

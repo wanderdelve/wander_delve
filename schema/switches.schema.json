@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "switches.schema.json",
   "title": "a switch record of an instanced Land",
-  "description": "A switch, on or off, kept in each copy of its instanced Land and off in a new one. It turns on when its condition holds and stays on: for the run, or with fight for its boss's fight. Objects can be present only while it's on or off, and units can appear when it turns on.",
+  "description": "A switch, on or off, kept in each copy of its instanced Land and off in a new one. It turns on when its condition holds and stays on: for the run, or with fight for its boss's fight. Objects can be present only while it's on or off, and units can appear when it turns on. It names groups, never units, since a group is the same in every size of a dungeon.",
   "type": "object",
   "required": [
     "when"
@@ -21,7 +21,7 @@
     },
     "fight": {
       "$ref": "common.schema.json#/$defs/id",
-      "description": "the placed unit whose fight it belongs to: it goes off again when that fight resets"
+      "description": "the group, a boss's, whose fight it belongs to: it goes off again when that fight resets"
     }
   },
   "$defs": {
@@ -32,10 +32,6 @@
       "maxProperties": 1,
       "additionalProperties": false,
       "properties": {
-        "died": {
-          "$ref": "common.schema.json#/$defs/id",
-          "description": "the placed unit by this id has died"
-        },
         "groupDead": {
           "$ref": "common.schema.json#/$defs/id",
           "description": "every placed unit of this group has died"
@@ -59,14 +55,14 @@
         },
         "phase": {
           "type": "object",
-          "description": "the placed unit has started its creature's phase or intermission by this name",
+          "description": "a unit of the group, its boss, has started its creature's phase or intermission by this name",
           "required": [
-            "unit",
+            "group",
             "phase"
           ],
           "additionalProperties": false,
           "properties": {
-            "unit": {
+            "group": {
               "$ref": "common.schema.json#/$defs/id"
             },
             "phase": {

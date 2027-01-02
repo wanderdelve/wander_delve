@@ -14,7 +14,7 @@ fn open(instanced: bool) -> (tempfile::TempDir, Editing) {
     let mut land = flat(2);
     if instanced {
         let boundary = json!([[0, 0], [2000, 0], [2000, 4000], [0, 4000]]);
-        let settings = json!({"levels": [1, 5], "players": 1, "boundary": boundary});
+        let settings = json!({"levels": [1, 5], "sizes": [1], "boundary": boundary});
         land.settings.insert("instanced".into(), settings);
     }
     opened(package, land)
@@ -37,17 +37,32 @@ fn an_instanced_land_s_switch_is_added_changed_and_taken_away() {
     let boss = e
         .place_unit(&Who::Creature("wolf".into()), &[100.0, 200.0], 0.0)
         .unwrap();
+    let mut changes = Map::new();
+    changes.insert("group".into(), json!("alpha"));
+    e.change_units(std::slice::from_ref(&boss.id), &changes).unwrap();
     let change = SwitchChange {
         name: Some("Gate up".into()),
         ..SwitchChange::default()
     };
-    let s = e.add_switch(when(json!({"died": boss.id})), &change).unwrap();
+    let s = e
+        .add_switch(when(json!({"groupDead": "alpha"})), &change)
+        .unwrap();
     assert_eq!((s.id.as_str(), s.name.as_str()), ("gate-up", "Gate up"));
     let fight = SwitchChange {
+        fight: Some("alpha".into()),
+        ..SwitchChange::default()
+    };
+    assert_eq!(e.change_switch("gate-up", &fight).unwrap().fight, "alpha");
+    let a_unit = SwitchChange {
         fight: Some(boss.id.clone()),
         ..SwitchChange::default()
     };
-    assert_eq!(e.change_switch("gate-up", &fight).unwrap().fight, boss.id);
+    assert!(
+        e.change_switch("gate-up", &a_unit)
+            .unwrap_err()
+            .contains("no unit is in group"),
+        "a fight is a group's, not a unit's"
+    );
     let nobody = SwitchChange {
         fight: Some("ghost".into()),
         ..SwitchChange::default()
@@ -55,7 +70,7 @@ fn an_instanced_land_s_switch_is_added_changed_and_taken_away() {
     assert!(
         e.change_switch("gate-up", &nobody)
             .unwrap_err()
-            .contains("no unit ghost")
+            .contains("no unit is in group ghost")
     );
     let empty = when(json!({"and": []}));
     assert!(
@@ -69,7 +84,7 @@ fn an_instanced_land_s_switch_is_added_changed_and_taken_away() {
     assert!(e.switches().is_empty());
 
     let (_dir, mut plain) = open(false);
-    let refused = plain.add_switch(when(json!({"died": "x"})), &SwitchChange::default());
+    let refused = plain.add_switch(when(json!({"groupDead": "x"})), &SwitchChange::default());
     assert!(refused.unwrap_err().contains("only an instanced Land"));
 }
 
@@ -79,8 +94,7 @@ fn a_switch_naming_what_the_land_hasn_t_got_and_a_unit_waiting_on_no_switch_are_
     let wolf = e
         .place_unit(&Who::Creature("wolf".into()), &[100.0, 200.0], 0.0)
         .unwrap();
-    let all =
-        json!({"and": [{"died": "ghost"}, {"groupDead": "pack"}, {"used": "lever"}, {"switch": "other"}]});
+    let all = json!({"and": [{"phase": {"group": "ghost", "phase": "burn"}}, {"groupDead": "pack"}, {"used": "lever"}, {"switch": "other"}]});
     e.add_switch(when(all), &SwitchChange::default()).unwrap();
     let mut changes = Map::new();
     changes.insert("appears".into(), json!("missing"));
@@ -88,7 +102,7 @@ fn a_switch_naming_what_the_land_hasn_t_got_and_a_unit_waiting_on_no_switch_are_
     assert_eq!(
         says(&e),
         [
-            "switch switch: there's no unit ghost",
+            "switch switch: no unit is in group ghost",
             "switch switch: no unit is in group pack",
             "switch switch: there's no object lever",
             "switch switch: there's no switch other",

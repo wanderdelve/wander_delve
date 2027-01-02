@@ -80,7 +80,7 @@ pub(crate) fn instanced_saved(dir: &std::path::Path, key: &str) {
     let mut package = Package::read(dir).unwrap();
     let mut land = Land::new(key).unwrap();
     land.ground.insert(0, 0, Chunk::flat(40));
-    let settings = serde_json::json!({"levels": [1, 1], "players": 1,
+    let settings = serde_json::json!({"levels": [1, 1], "sizes": [1],
         "boundary": [[0, 0], [4096, 0], [4096, 4096], [0, 4096]]});
     land.settings.insert("instanced".into(), settings);
     package.lands.insert(key.into(), land);

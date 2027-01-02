@@ -16,8 +16,8 @@ pub struct Dungeon {
     pub name: String,
     /// The levels it's for, lowest and highest.
     pub levels: [i64; 2],
-    /// The most characters in one copy of it.
-    pub players: i64,
+    /// The sizes it comes in, each the most characters in one copy of that size, smallest first.
+    pub sizes: Vec<i64>,
     /// How far you see in it, in feet, where it's less than your own setting.
     pub sight_ft: Option<f64>,
     /// What's seen over it and round it.
@@ -106,9 +106,15 @@ impl TryFrom<String> for Color {
 }
 
 impl Dungeon {
-    /// The usual color of its portals: teal for one player, blue for up to 5 and red for more.
+    /// The usual color of its portals, by its largest size: teal for one player, blue for up to 5
+    /// and red for more.
     pub fn color(&self) -> Color {
-        usual_color(self.players)
+        usual_color(self.players())
+    }
+
+    /// The most characters in one copy of it, in its largest size.
+    pub fn players(&self) -> i64 {
+        self.sizes.last().copied().unwrap_or(1)
     }
 }
 
@@ -423,7 +429,7 @@ struct Kept {
     #[serde(default)]
     name: String,
     levels: [i64; 2],
-    players: i64,
+    sizes: Vec<i64>,
     sight: Option<f64>,
     #[serde(default)]
     sky: DungeonSky,
@@ -659,7 +665,12 @@ pub fn dungeons_in(source: &Source) -> BTreeMap<String, Dungeon> {
                     kept.levels[0].min(kept.levels[1]),
                     kept.levels[0].max(kept.levels[1]),
                 ],
-                players: kept.players,
+                sizes: {
+                    let mut sizes = kept.sizes;
+                    sizes.sort_unstable();
+                    sizes.dedup();
+                    sizes
+                },
                 sight_ft: kept.sight,
                 sky: kept.sky,
                 resettable: kept.resettable,

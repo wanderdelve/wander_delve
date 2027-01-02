@@ -34,7 +34,7 @@ fn about(d: &Dungeon) -> String {
         [a, b] if a == b => format!("Level {a}"),
         [a, b] => format!("Levels {a} to {b}"),
     };
-    match d.players {
+    match d.players() {
         1 => format!("{levels}, solo"),
         n => format!("{levels}, up to {n} players"),
     }

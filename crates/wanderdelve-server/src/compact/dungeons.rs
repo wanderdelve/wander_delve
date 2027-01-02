@@ -175,8 +175,11 @@ const LAND_SETTINGS: &str = "land.json";
 
 /// Says what's wrong with `dungeon`'s settings, where no one could play it.
 fn settings(dungeon: &Read, say: &mut dyn FnMut(String)) {
-    if dungeon.players < 1 {
-        say("players has to be 1 or more".into());
+    if dungeon.sizes.is_empty() {
+        say("it lists no sizes".into());
+    }
+    if dungeon.sizes.iter().any(|&n| n < 1) {
+        say("each size has to be 1 or more".into());
     }
     if dungeon.levels[0] < 1 {
         say("levels start at 1".into());

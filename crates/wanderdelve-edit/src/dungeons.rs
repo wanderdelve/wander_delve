@@ -16,8 +16,8 @@ pub struct DungeonRow {
     pub name: String,
     /// The levels it's for, lowest and highest.
     pub levels: [i64; 2],
-    /// The most characters in one copy of it.
-    pub players: i64,
+    /// The sizes it comes in, each the most characters in one copy of that size, smallest first.
+    pub sizes: Vec<i64>,
     /// How far you see in it, ft, where it's less than your own setting.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sight: Option<f64>,
@@ -37,7 +37,8 @@ pub struct DungeonRow {
 pub struct DungeonChange {
     pub name: Option<String>,
     pub levels: Option<[i64; 2]>,
-    pub players: Option<i64>,
+    /// The sizes it comes in, each the most characters in one copy of that size.
+    pub sizes: Option<Vec<i64>>,
     /// None in it goes back to seeing as far as your own setting.
     pub sight: Option<Option<f64>>,
     /// Its kind of sky, time of day and scenery.
@@ -66,11 +67,15 @@ impl DungeonChange {
             }
             settings.insert("levels".into(), json!([low, high]));
         }
-        if let Some(players) = self.players {
-            if players < 1 {
-                return Err("A dungeon is for 1 player or more.".into());
+        if let Some(sizes) = &self.sizes {
+            let mut sizes = sizes.clone();
+            sizes.sort_unstable();
+            sizes.dedup();
+            if sizes.is_empty() || sizes[0] < 1 {
+                return Err("A dungeon comes in a size or more, each for 1 player or more.".into());
             }
-            settings.insert("players".into(), players.into());
+            settings.remove("players");
+            settings.insert("sizes".into(), json!(sizes));
         }
         match self.sight {
             None => {}
@@ -139,7 +144,10 @@ impl DungeonRow {
                 .unwrap_or_default()
                 .into(),
             levels: serde_json::from_value(levels).unwrap_or([1, 1]),
-            players: settings.get("players").and_then(Value::as_i64).unwrap_or(1),
+            sizes: settings
+                .get("sizes")
+                .and_then(|s| serde_json::from_value(s.clone()).ok())
+                .unwrap_or_else(|| vec![1]),
             sight: settings.get("sight").and_then(Value::as_f64),
             sky: sky_of(settings),
             resettable: settings
@@ -179,6 +187,7 @@ pub fn change_instanced(folder: &Path, land: &str, change: &DungeonChange) -> Re
         .map_err(|e| e.to_string())?
         .ok_or_else(|| format!("the package has no Land {land}"))?;
     let mut whole: Map<String, Value> = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+    wanderdelve_source::land::sizes_from_players(&mut whole);
     let Some(Value::Object(settings)) = whole.get_mut(wanderdelve_world::source::INSTANCED) else {
         return Err(format!("{land} isn't an instanced Land"));
     };

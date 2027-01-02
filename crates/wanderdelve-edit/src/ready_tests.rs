@@ -231,11 +231,11 @@ fn an_instanced_land_with_an_unusually_big_boundary_is_noted() {
     };
     let small = json!([[0, 0], [4000, 0], [4000, 4000], [0, 4000]]);
     assert_eq!(
-        noted(json!({"levels": [1, 2], "players": 1, "boundary": small})),
+        noted(json!({"levels": [1, 2], "sizes": [1], "boundary": small})),
         []
     );
     let big = json!([[0, 0], [5000, 0], [5000, 300]]);
-    let big = noted(json!({"levels": [1, 2], "players": 1, "boundary": big}));
+    let big = noted(json!({"levels": [1, 2], "sizes": [1], "boundary": big}));
     assert_eq!(whys(&big), [("boundary", "big")]);
     assert_eq!(big[0].say, "it's 5000 by 300 ft, bigger than most dungeons need");
     assert_eq!(big[0].lines[0].len(), 4, "its outline, closed");
@@ -258,7 +258,7 @@ fn an_instanced_land_whose_mobs_are_mostly_not_elite_is_noted() {
     let mut land = crate::testing::flat(1);
     let square = json!([[0, 0], [4000, 0], [4000, 4000], [0, 4000]]);
     land.settings =
-        fields(json!({"name": "Fen", "instanced": {"levels": [1, 2], "players": 1, "boundary": square}}));
+        fields(json!({"name": "Fen", "instanced": {"levels": [1, 2], "sizes": [1], "boundary": square}}));
     let (_dir, mut e) = opened(package, land);
     let mut put = |kind: &str, x: f64| {
         e.place_unit(&Who::Creature(kind.into()), &[x, 100.0], 0.0)

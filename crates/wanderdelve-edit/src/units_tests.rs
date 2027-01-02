@@ -429,7 +429,7 @@ fn an_npc_can_say_the_package_s_dialogues_each_shown_by_its_first_line() {
 fn a_mob_in_an_instanced_land_takes_its_dungeons_respawn() {
     let (_dir, mut editing) = open();
     let boundary = json!([[0, 0], [2000, 0], [2000, 4000], [0, 4000]]);
-    let instanced = json!({"levels": [1, 5], "players": 1, "boundary": boundary});
+    let instanced = json!({"levels": [1, 5], "sizes": [1], "boundary": boundary});
     editing
         .package
         .lands

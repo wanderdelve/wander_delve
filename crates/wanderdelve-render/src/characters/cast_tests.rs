@@ -13,7 +13,7 @@ fn kit() -> (tempfile::TempDir, Kit) {
     std::fs::create_dir_all(package.join("assets/clips")).unwrap();
     std::fs::write(
         package.join("package.json"),
-        r#"{"slug": "stock-models", "kind": "assets", "name": "Stock models", "version": "0.1", "format": 3, "dependencies": []}"#,
+        r#"{"slug": "stock-models", "kind": "assets", "name": "Stock models", "version": "0.1", "format": 4, "dependencies": []}"#,
     )
     .unwrap();
     let asset = |kind: &str, id: &str, bytes: Vec<u8>, ext: &str| {

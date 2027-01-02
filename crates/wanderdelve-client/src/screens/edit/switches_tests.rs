@@ -13,9 +13,16 @@ use super::*;
 use crate::screen::Screen;
 use crate::testing;
 
-/// The fen open in the editor with the Units tool, seen from over its goblins.
+/// The fen open in the editor with the Units tool, seen from over its goblins, the first two in
+/// group `pack`.
 fn fen() -> (tempfile::TempDir, Window) {
     let mut package = wanderdelve_source::testing::fen_world();
+    let fen = package.lands.get_mut(wanderdelve_source::testing::FEN).unwrap();
+    for id in ["goblin0", "goblin1"] {
+        let mut spawn = fen.records.get("spawns", id).unwrap().clone();
+        spawn.insert("group".into(), json!("pack"));
+        fen.records.insert("spawns", id, spawn).unwrap();
+    }
     let (dir, folder, _) = wanderdelve_source::testing::set_with(&mut package);
     let mut editing = Editing::open(&folder, Some(wanderdelve_source::testing::FEN)).unwrap();
     editing
@@ -44,12 +51,12 @@ fn switches(h: &Window) -> Vec<wanderdelve_world::switches::Switch> {
 }
 
 #[test]
-fn a_switch_is_added_for_the_first_mob_s_death_and_given_an_area_drawn_on_the_ground() {
+fn a_switch_is_added_for_the_first_group_s_death_and_given_an_area_drawn_on_the_ground() {
     let (_dir, mut h) = fen();
     press(&mut h, "Switches…");
     press(&mut h, "Add switch");
     let s = switches(&h).remove(0);
-    assert_eq!(s.when, Condition::Died("goblin0".into()));
+    assert_eq!(s.when, Condition::GroupDead("pack".into()));
     h.state_mut().0.switching.setting = Some(switches::Setting::Area(
         switches::Part {
             switch: s.id.clone(),
@@ -76,25 +83,24 @@ fn a_switch_is_added_for_the_first_mob_s_death_and_given_an_area_drawn_on_the_gr
 #[test]
 fn a_condition_turned_into_a_sum_keeps_what_it_was_and_its_parts_are_reached_by_path() {
     let names = Names {
-        units: vec![("boss".into(), "Boss".into(), vec!["burn".into()])],
-        groups: Vec::new(),
+        groups: vec![("boss".into(), "boss (Boss)".into(), vec!["burn".into()])],
         switches: Vec::new(),
     };
-    let died = Condition::Died("imp".into());
-    let mut all = switches::turned(&died, 6, &names);
+    let died = Condition::GroupDead("imps".into());
+    let mut all = switches::turned(&died, 5, &names);
     assert_eq!(all, Condition::And(vec![died.clone()]));
-    let phase = switches::turned(&died, 4, &names);
+    let phase = switches::turned(&died, 3, &names);
     assert_eq!(
         phase,
         Condition::Phase {
-            unit: "boss".into(),
+            group: "boss".into(),
             phase: "burn".into()
         }
     );
     *part_mut(&mut all, &[0]).unwrap() = Condition::Not(Box::new(died.clone()));
     assert_eq!(part_mut(&mut all, &[0, 0]), Some(&mut died.clone()));
     assert_eq!(part_mut(&mut all, &[1]), None);
-    let read: Condition = serde_json::from_value(json!({"and": [{"not": {"died": "imp"}}]})).unwrap();
+    let read: Condition = serde_json::from_value(json!({"and": [{"not": {"groupDead": "imps"}}]})).unwrap();
     assert_eq!(all, read);
 }
 
@@ -102,12 +108,16 @@ fn a_condition_turned_into_a_sum_keeps_what_it_was_and_its_parts_are_reached_by_
 #[ignore = "needs a GPU; run by hand to look the window over"]
 fn picture_of_the_switches_window() {
     let mut package = wanderdelve_source::testing::fen_world();
+    let fen = package.lands.get_mut(wanderdelve_source::testing::FEN).unwrap();
+    let mut spawn = fen.records.get("spawns", "goblin1").unwrap().clone();
+    spawn.insert("group".into(), json!("pack"));
+    fen.records.insert("spawns", "goblin1", spawn).unwrap();
     let (_dir, folder, _) = wanderdelve_source::testing::set_with(&mut package);
     let mut editing = Editing::open(&folder, Some(wanderdelve_source::testing::FEN)).unwrap();
-    let all = json!({"and": [{"died": "goblin0"}, {"not": {"switch": "bridge"}}, {"entered": [[0, 0], [9, 0], [0, 9]]}]});
+    let all = json!({"and": [{"groupDead": "pack"}, {"not": {"switch": "bridge"}}, {"entered": [[0, 0], [9, 0], [0, 9]]}]});
     let change = wanderdelve_edit::switches::SwitchChange {
         name: Some("Gate up".into()),
-        fight: Some("goblin1".into()),
+        fight: Some("pack".into()),
         ..Default::default()
     };
     editing

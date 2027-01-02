@@ -12,7 +12,7 @@ fn the_test_dungeon_is_walked_from_its_portal_to_its_far_room() {
     let (_dir, path, set) = testing::set_with(&mut package);
     let world = World::read_package(set, &package.manifest.slug).unwrap();
     let dungeon = &world.dungeons[testing::DUNGEON];
-    assert_eq!((dungeon.players, dungeon.placed.len()), (1, 3));
+    assert_eq!((dungeon.players(), dungeon.placed.len()), (1, 3));
     let Way::Portal { inside, .. } = &dungeon.ways[0];
     let g = Ground::of_dungeon(world.source.clone(), dungeon).unwrap();
     for mob in &dungeon.placed {

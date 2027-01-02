@@ -1,6 +1,6 @@
-//! A copy's switches: turned on by deaths, a group all dead, an area entered, a boss's phase and
-//! other switches, latched, seen by its players as flags; units held back till one turns on; and
-//! a fight's own switches going off when it resets.
+//! A copy's switches: turned on by a group all dead, an area entered, a boss's phase and other
+//! switches, latched, seen by its players as flags; units held back till one turns on; and a
+//! group's fight's own switches going off when it resets.
 
 use std::sync::Arc;
 
@@ -24,14 +24,22 @@ fn has(f: &Fight, p: i64, flag: &str) -> bool {
     f.cm.flags(p).contains(flag)
 }
 
+/// Puts the mean goblin alone in group `boss`, giving its placing.
+fn mean_a_boss(f: &mut Fight) -> wanderdelve_world::Placed {
+    let d = f.cm.mob_mut(MEAN).unwrap();
+    d.placing.group = "boss".into();
+    d.placing.clone()
+}
+
 #[test]
 fn a_death_turns_a_switch_on_for_good_and_brings_in_who_it_held_back() {
     let (mut f, p) = Fight::goblins(0.5);
     let defs = switches(json!([
-        {"id": "gate", "when": {"died": "mean"}},
-        {"id": "both", "when": {"and": [{"switch": "gate"}, {"not": {"died": "other"}}]}},
+        {"id": "gate", "when": {"groupDead": "boss"}},
+        {"id": "both", "when": {"and": [{"switch": "gate"}, {"not": {"groupDead": "other"}}]}},
     ]));
-    f.cm.add_switches("main", &defs, &[]);
+    let mean = mean_a_boss(&mut f);
+    f.cm.add_switches("main", &defs, &[mean]);
     let mut late = placing("late", "gobl0001", [130.0, 0.0, 140.0], 1);
     late.appears = "both".into();
     f.cm.hold_placed(-9, &late, Arc::new(goblin("gobl0001", "Goblin", "hostile")), None);
@@ -87,19 +95,20 @@ fn a_fight_shows_as_a_flag_and_its_own_switches_go_off_when_it_resets() {
         [x - 5.0, z + 5.0]
     ]);
     let defs = switches(json!([
-        {"id": "lit", "when": {"entered": around}, "fight": "mean"},
+        {"id": "lit", "when": {"entered": around}, "fight": "boss"},
         {"id": "kept", "when": {"entered": around}},
     ]));
-    f.cm.add_switches("main", &defs, &[]);
+    let mean = mean_a_boss(&mut f);
+    f.cm.add_switches("main", &defs, &[mean]);
     let now = f.now();
     f.cm.engage(MEAN, p, now);
-    assert!(has(&f, p, &fight_flag("mean")), "its door shuts");
+    assert!(has(&f, p, &fight_flag("boss")), "its door shuts");
     f.cm.entered_areas(p);
     assert!(f.cm.switch_on("main", "lit") && f.cm.switch_on("main", "kept"));
 
     let now = f.now();
     f.cm.give_up(MEAN, now);
-    assert!(!has(&f, p, &fight_flag("mean")), "its door opens on a wipe");
+    assert!(!has(&f, p, &fight_flag("boss")), "its door opens on a wipe");
     assert!(!f.cm.switch_on("main", "lit"), "its fight's switch resets");
     assert!(f.cm.switch_on("main", "kept"), "the run's stays");
     f.cm.entered_areas(p);
@@ -108,7 +117,7 @@ fn a_fight_shows_as_a_flag_and_its_own_switches_go_off_when_it_resets() {
     let now = f.now();
     f.cm.engage(MEAN, p, now);
     kill(&mut f, MEAN);
-    assert!(!has(&f, p, &fight_flag("mean")), "open for good once it's dead");
+    assert!(!has(&f, p, &fight_flag("boss")), "open for good once it's dead");
 }
 
 #[test]
@@ -130,10 +139,11 @@ fn a_lever_in_reach_is_used_once_turning_its_switch_on_and_comes_back_when_its_f
     };
     f.cm.add_place("main", &objects);
     let defs = switches(json!([
-        {"id": "bridge", "when": {"used": "lever2"}, "fight": "mean"},
+        {"id": "bridge", "when": {"used": "lever2"}, "fight": "boss"},
         {"id": "far", "when": {"used": "lever80"}},
     ]));
-    f.cm.add_switches("main", &defs, &[]);
+    let mean = mean_a_boss(&mut f);
+    f.cm.add_switches("main", &defs, &[mean]);
     let keys = |f: &Fight| f.cm.levers_for(p).into_iter().map(|o| o.key).collect::<Vec<_>>();
     assert_eq!(keys(&f), ["switch:lever2", "switch:lever80"]);
 
@@ -152,4 +162,23 @@ fn a_lever_in_reach_is_used_once_turning_its_switch_on_and_comes_back_when_its_f
         ["switch:lever2", "switch:lever80"],
         "it can be used again"
     );
+}
+
+#[test]
+fn a_group_fights_while_any_of_its_units_does() {
+    let (mut f, p) = Fight::goblins(0.5);
+    for m in [MEAN, -3] {
+        f.cm.mob_mut(m).unwrap().placing.group = "court".into();
+    }
+    let now = f.now();
+    f.cm.engage(MEAN, p, now);
+    f.cm.engage(-3, p, now);
+    assert!(has(&f, p, &fight_flag("court")));
+    let now = f.now();
+    f.cm.give_up(MEAN, now);
+    assert!(has(&f, p, &fight_flag("court")), "the other still fights");
+    let now = f.now();
+    f.cm.give_up(-3, now);
+    assert!(!has(&f, p, &fight_flag("court")));
+    assert!(!has(&f, p, &fight_flag("mean")), "a unit's own fight has no flag");
 }

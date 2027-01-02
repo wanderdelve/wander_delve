@@ -20,8 +20,8 @@ fn with_no_choices_made_its_a_flat_clearing_with_a_portal_at_its_south_side() {
     assert!(is_instanced(&land.settings));
     let instanced = &land.settings["instanced"];
     assert_eq!(
-        (&instanced["levels"], &instanced["players"]),
-        (&json!([1, 5]), &json!(1))
+        (&instanced["levels"], &instanced["sizes"]),
+        (&json!([1, 5]), &json!([1]))
     );
     let boundary = of_land(&land.settings).expect("its boundary reads");
     assert_eq!(boundary.points, made.boundary);

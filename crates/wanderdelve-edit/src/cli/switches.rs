@@ -51,19 +51,19 @@ pub struct SwitchSettings {
     /// What the editors call it; its id comes from it.
     #[arg(long)]
     name: Option<String>,
-    /// The placed unit, by its id, whose fight it belongs to: it goes off again when that fight
-    /// resets. Empty makes it last the run.
+    /// The group, a boss's, whose fight it belongs to: it goes off again when that fight resets.
+    /// Empty makes it last the run.
     #[arg(long)]
     fight: Option<String>,
 }
 
-/// A condition given as JSON: {"died": UNIT}, {"groupDead": GROUP}, {"used": OBJECT},
-/// {"entered": [[X,Z],...]}, {"phase": {"unit": UNIT, "phase": NAME}}, {"switch": ID}, or
-/// {"and"|"or"|"xor": [...]} and {"not": ...} over others.
+/// A condition given as JSON: {"groupDead": GROUP}, {"used": OBJECT}, {"entered": [[X,Z],...]},
+/// {"phase": {"group": GROUP, "phase": NAME}}, {"switch": ID}, or {"and"|"or"|"xor": [...]} and
+/// {"not": ...} over others. It names groups, never units: a boss is a group.
 fn condition(text: &str) -> Result<Condition, String> {
     serde_json::from_str(text).map_err(|e| {
         format!(
-            "give a condition as JSON, such as {{\"died\": \"boss\"}} or {{\"and\": [{{\"used\": \"lever\"}}, {{\"switch\": \"gate\"}}]}}: {e}"
+            "give a condition as JSON, such as {{\"groupDead\": \"boss\"}} or {{\"and\": [{{\"used\": \"lever\"}}, {{\"switch\": \"gate\"}}]}}: {e}"
         )
     })
 }

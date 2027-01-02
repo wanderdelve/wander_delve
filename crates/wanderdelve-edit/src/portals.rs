@@ -177,11 +177,13 @@ impl Editing {
         all
     }
 
-    /// The most characters in a copy of instanced Land `id`, or 1 for none.
+    /// The most characters in a copy of instanced Land `id` in its largest size, or 1 for none.
     fn players_of(&self, id: Option<&str>) -> i64 {
         let land = id.and_then(|id| self.package.lands.get(id));
         let instanced = land.and_then(|l| l.settings.get(wanderdelve_world::source::INSTANCED));
-        instanced.and_then(|s| s.get("players")?.as_i64()).unwrap_or(1)
+        let sizes = instanced.and_then(|s| s.get("sizes")?.as_array().cloned());
+        let largest = sizes.and_then(|s| s.iter().filter_map(serde_json::Value::as_i64).max());
+        largest.unwrap_or(1)
     }
 
     /// The portals' ends in the Land or dungeon that's open, in id order.

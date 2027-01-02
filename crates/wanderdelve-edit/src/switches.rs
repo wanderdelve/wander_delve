@@ -1,6 +1,7 @@
 //! An instanced Land's switches, as the editors list, add, change and take them away, and what's
-//! wrong with them: a condition that names a unit, group, object or switch the Land hasn't got,
-//! and units and objects that go by a switch or a fight it hasn't got.
+//! wrong with them: a condition that names a group, object or switch the Land hasn't got, and
+//! units and objects that go by a switch or a fight it hasn't got. A switch names groups, never
+//! units, so it means the same in every size of a dungeon.
 
 use std::collections::BTreeSet;
 
@@ -17,7 +18,7 @@ use crate::ready::Found;
 pub struct SwitchChange {
     pub name: Option<String>,
     pub when: Option<Condition>,
-    /// The placed unit whose fight it belongs to; empty for one lasting the run.
+    /// The group, a boss's, whose fight it belongs to; empty for one lasting the run.
     pub fight: Option<String>,
 }
 
@@ -76,8 +77,8 @@ impl Editing {
         if let Some(why) = s.when.problem() {
             return Err(format!("its condition {why}"));
         }
-        if !s.fight.is_empty() && self.unit(&s.fight).is_none() {
-            return Err(format!("there's no unit {} for its fight", s.fight));
+        if !s.fight.is_empty() && !self.groups_with_units().contains(&s.fight) {
+            return Err(format!("no unit is in group {} for its fight", s.fight));
         }
         if s.id.is_empty() {
             let taken = self.taken(SWITCHES);
@@ -86,6 +87,15 @@ impl Editing {
         }
         self.put_rows(SWITCHES, std::slice::from_ref(&s), &[])?;
         Ok(self.row(SWITCHES, &s.id).unwrap_or(s))
+    }
+
+    /// The groups at least one of the Land's units stands in.
+    pub fn groups_with_units(&self) -> BTreeSet<String> {
+        self.units()
+            .iter()
+            .filter_map(|u| u.settings.get("group").and_then(Value::as_str))
+            .map(str::to_string)
+            .collect()
     }
 
     /// Takes switch `id` away.
@@ -100,11 +110,8 @@ impl Editing {
     pub fn switches_not_ready(&self) -> Vec<Found> {
         let switches = self.switches();
         let units = self.units();
-        let unit_ids: BTreeSet<&str> = units.iter().map(|u| u.id.as_str()).collect();
-        let groups: BTreeSet<&str> = units
-            .iter()
-            .filter_map(|u| u.settings.get("group").and_then(Value::as_str))
-            .collect();
+        let groups = self.groups_with_units();
+        let groups: BTreeSet<&str> = groups.iter().map(String::as_str).collect();
         let objects: Vec<(String, [f64; 2], Option<Present>)> = self.terrain.read_placed(|ps| {
             ps.all()
                 .filter_map(|p| {
@@ -142,13 +149,6 @@ impl Editing {
             let named = s.when.named();
             wrong.extend(
                 named
-                    .units
-                    .iter()
-                    .filter(|u| !unit_ids.contains(*u))
-                    .map(|u| format!("there's no unit {u}")),
-            );
-            wrong.extend(
-                named
                     .groups
                     .iter()
                     .filter(|g| !groups.contains(*g))
@@ -168,8 +168,8 @@ impl Editing {
                     .filter(|w| !switch_ids.contains(*w))
                     .map(|w| format!("there's no switch {w}")),
             );
-            if !s.fight.is_empty() && !unit_ids.contains(s.fight.as_str()) {
-                wrong.push(format!("there's no unit {} for its fight", s.fight));
+            if !s.fight.is_empty() && !groups.contains(s.fight.as_str()) {
+                wrong.push(format!("no unit is in group {} for its fight", s.fight));
             }
             out.extend(
                 wrong
@@ -194,9 +194,9 @@ impl Editing {
                 let say = format!("it's present by switch {s}, which there isn't");
                 out.push(found("object", id, id, say, Some(*at)));
             }
-            if !p.during.is_empty() && !unit_ids.contains(p.during.as_str()) {
+            if !p.during.is_empty() && !groups.contains(p.during.as_str()) {
                 let say = format!(
-                    "it's present during the fight of unit {}, which there isn't",
+                    "it's present during the fight of group {}, which no unit is in",
                     p.during
                 );
                 out.push(found("object", id, id, say, Some(*at)));

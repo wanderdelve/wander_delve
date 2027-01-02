@@ -1,8 +1,8 @@
 //! What each place keeps of its own switches and fights: what's happened in an instanced Land's
 //! copy that its switches' conditions ask about, which of them are on, the units held back till one
-//! turns on, and on any place, which of its placed units are fighting.
+//! turns on, and on any place, which of its groups are fighting.
 //!
-//! A player there has a flag for each, `@<switch>` and `@fight/<unit>` (`Present`), so what's
+//! A player there has a flag for each, `@<switch>` and `@fight/<group>` (`Present`), so what's
 //! present by them comes and goes for movement, sight and drawing as flags do. A switch, once on,
 //! stays on: for the run, or with its `fight` till that fight resets.
 
@@ -39,8 +39,8 @@ pub struct PlaceSwitches {
     /// The areas stood in, by how they're written.
     entered: BTreeSet<String>,
     phases: BTreeSet<(String, String)>,
-    /// Its placed units fighting now.
-    pub fighting: BTreeSet<String>,
+    /// Its groups fighting now, each with those of its placed units fighting.
+    pub fighting: BTreeMap<String, BTreeSet<String>>,
     held: Vec<Held>,
     /// The objects its switches ask to be used.
     pub levers: Vec<QuestObject>,
@@ -64,9 +64,6 @@ pub fn area_key(area: &[[f64; 2]]) -> String {
 }
 
 impl Facts for PlaceSwitches {
-    fn died(&self, unit: &str) -> bool {
-        self.died.contains(unit)
-    }
     fn group_dead(&self, group: &str) -> bool {
         self.groups
             .get(group)
@@ -78,8 +75,8 @@ impl Facts for PlaceSwitches {
     fn entered(&self, area: &[[f64; 2]]) -> bool {
         self.entered.contains(&area_key(area))
     }
-    fn phase(&self, unit: &str, phase: &str) -> bool {
-        self.phases.contains(&(unit.to_string(), phase.to_string()))
+    fn phase(&self, group: &str, phase: &str) -> bool {
+        self.phases.contains(&(group.to_string(), phase.to_string()))
     }
     fn on(&self, switch: &str) -> bool {
         self.on.contains(switch)
@@ -93,7 +90,7 @@ impl PlaceSwitches {
             Fact::Died(u) => self.died.insert(u),
             Fact::Used(o) => self.used.insert(o),
             Fact::Entered(a) => self.entered.insert(a),
-            Fact::Phase(u, p) => self.phases.insert((u, p)),
+            Fact::Phase(g, p) => self.phases.insert((g, p)),
         }
     }
 
@@ -119,7 +116,7 @@ impl PlaceSwitches {
     /// Its flags for a player there.
     fn flags(&self) -> impl Iterator<Item = String> + '_ {
         let on = self.on.iter().map(|s| switch_flag(s));
-        on.chain(self.fighting.iter().map(|u| fight_flag(u)))
+        on.chain(self.fighting.keys().map(|g| fight_flag(g)))
     }
 
     /// The areas its switches ask about that no one's stood in yet.
@@ -135,12 +132,12 @@ impl PlaceSwitches {
         out
     }
 
-    /// Sets the switches of `unit`'s fight off, forgetting what's happened in it that they ask
+    /// Sets the switches of `group`'s fight off, forgetting what's happened in it that they ask
     /// about but deaths. Says whether any was on.
-    fn fight_resets(&mut self, unit: &str) -> bool {
+    fn fight_resets(&mut self, group: &str) -> bool {
         let switches = self.switches.clone();
         let mut any = false;
-        for s in switches.iter().filter(|s| s.fight == unit) {
+        for s in switches.iter().filter(|s| s.fight == group) {
             any |= self.on.remove(&s.id);
             let named = s.when.named();
             for o in named.objects {
@@ -150,7 +147,7 @@ impl PlaceSwitches {
                 self.entered.remove(&area_key(a));
             }
         }
-        self.phases.retain(|(u, _)| u != unit);
+        self.phases.retain(|(g, _)| g != group);
         any
     }
 }
@@ -244,19 +241,36 @@ impl<S: CombatState> Combat<S> {
         }
     }
 
-    /// A placed mob starting or stopping its fight, which its place's players see by its flag; one
-    /// whose fight resets sets that fight's switches off.
+    /// A placed mob starting or stopping its fight, which its place's players see by its group's
+    /// flag; one whose fight resets sets its group's fight's switches off.
     pub(crate) fn fight_changes(&mut self, m: i64, fighting: bool, resets: bool) {
         let Some((key, unit)) = self.placed_id(m) else {
             return;
         };
+        let Some(group) = self.placed_group(m) else {
+            return;
+        };
         let kept = self.switches.entry(key.clone()).or_default();
         let mut changed = match fighting {
-            true => kept.fighting.insert(unit.clone()),
-            false => kept.fighting.remove(&unit),
+            true => {
+                let was = kept.fighting.contains_key(&group);
+                kept.fighting.entry(group.clone()).or_default().insert(unit);
+                !was
+            }
+            false => match kept.fighting.get_mut(&group) {
+                Some(units) => {
+                    units.remove(&unit);
+                    let over = units.is_empty();
+                    if over {
+                        kept.fighting.remove(&group);
+                    }
+                    over
+                }
+                None => false,
+            },
         };
         if resets {
-            changed |= kept.fight_resets(&unit);
+            changed |= kept.fight_resets(&group);
         }
         // What's used for its switches can be used again.
         changed |= resets && !kept.levers.is_empty();
@@ -273,6 +287,13 @@ impl<S: CombatState> Combat<S> {
             return None;
         }
         Some((u.body.continent.clone(), d.placing.id.clone()))
+    }
+
+    /// The group a mob placed by hand stands in; None for one in none, an add or a summon.
+    pub(crate) fn placed_group(&self, m: i64) -> Option<String> {
+        self.placed_id(m)?;
+        let group = &self.units.get(&m)?.mob.as_ref()?.placing.group;
+        (!group.is_empty()).then(|| group.clone())
     }
 
     /// Tells everyone at place `key` the flags they have now, and what they can use.

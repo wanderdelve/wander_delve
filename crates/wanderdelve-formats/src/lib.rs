@@ -16,6 +16,7 @@
 mod game_file;
 mod raw;
 mod steps;
+mod to_4;
 
 use std::collections::BTreeMap;
 use std::path::Path;

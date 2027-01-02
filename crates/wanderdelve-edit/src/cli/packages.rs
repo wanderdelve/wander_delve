@@ -359,9 +359,9 @@ pub struct DungeonSettings {
     /// The levels it's for, LOW,HIGH: the lowest is the least you can be to go in.
     #[arg(long, value_parser = levels_of)]
     levels: Option<[u32; 2]>,
-    /// The most characters in one copy of it.
-    #[arg(long)]
-    players: Option<i64>,
+    /// The sizes it comes in, as 1,3,5: each the most characters in one copy of that size.
+    #[arg(long, value_delimiter = ',', num_args = 1..)]
+    sizes: Option<Vec<i64>>,
     /// How far you see in it, feet, where it's less than your own setting. 0 for as far as that.
     #[arg(long)]
     sight: Option<f64>,
@@ -405,7 +405,7 @@ impl DungeonSettings {
         DungeonChange {
             name,
             levels: self.levels.map(|l| l.map(i64::from)),
-            players: self.players,
+            sizes: self.sizes,
             sight: self.sight.map(|ft| (ft != 0.0).then_some(ft)),
             sky_kind: self.sky,
             time: self.time,

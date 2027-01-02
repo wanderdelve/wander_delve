@@ -684,7 +684,7 @@ fn shed() -> serde_json::Value {
 #[test]
 fn a_dungeon_with_nothing_wrong_compacts() {
     let settings = serde_json::json!({"name": "Cellar", "levels": [1, 2],
-        "players": 1, "sight": 300});
+        "sizes": [1], "sight": 300});
     let end = |z: f64| serde_json::json!([{"id": "a", "name": "door", "at": [110, 10, z]}]);
     let ends = [end(130.0), end(110.0)];
     let none: Vec<String> = Vec::new();
@@ -698,7 +698,7 @@ fn whats_wrong_with_a_dungeon_is_reported_with_where_it_is() {
     flat["width"] = 0.into();
     let (out, inside) = ([110.0, 10.0, 130.0], [110.0, 10.0, 110.0]);
     let problems = dungeon_problems(
-        serde_json::json!({"levels": [0, 2], "players": 0, "sight": 0}),
+        serde_json::json!({"levels": [0, 2], "sizes": [0], "sight": 0}),
         [
             serde_json::json!([
                 end("alone", "alone", out),
@@ -722,7 +722,7 @@ fn whats_wrong_with_a_dungeon_is_reported_with_where_it_is() {
     let at = "lands/cellar/land.json";
     let inner = "lands/cellar/records/portals";
     for want in [
-        format!("{at}: players has to be 1 or more"),
+        format!("{at}: each size has to be 1 or more"),
         format!("{at}: levels start at 1"),
         format!("{at}: sight has to be over 0 ft"),
         "lands/main/records/portals/alone.json: no other end is named alone, so it goes nowhere".into(),
@@ -741,7 +741,7 @@ fn whats_wrong_with_a_dungeon_is_reported_with_where_it_is() {
         assert!(problems.contains(&want), "{want} in {problems:#?}");
     }
     let none = dungeon_problems(
-        serde_json::json!({"levels": [1, 2], "players": 1}),
+        serde_json::json!({"levels": [1, 2], "sizes": [1]}),
         [serde_json::json!([]), serde_json::json!([])],
         &[],
     );
@@ -751,7 +751,7 @@ fn whats_wrong_with_a_dungeon_is_reported_with_where_it_is() {
 #[test]
 fn a_dungeon_reached_by_a_linkstone_compacts_and_stones_that_go_nowhere_are_reported() {
     use serde_json::json;
-    let settings = json!({"name": "Cellar", "levels": [1, 2], "players": 1});
+    let settings = json!({"name": "Cellar", "levels": [1, 2], "sizes": [1]});
     let stone = |id: &str, name: &str, links: &[&str]| json!({"id": id, "name": name, "at": [110, 10, 110], "links": links});
     let problems = |out: serde_json::Value, inside: serde_json::Value| {
         dungeon_problems(settings.clone(), [out, inside], &[("cell1", "shed")])
@@ -782,7 +782,7 @@ fn a_dungeon_reached_by_a_linkstone_compacts_and_stones_that_go_nowhere_are_repo
 #[test]
 fn open_ends_and_stones_with_nothing_joined_compact_and_are_a_dungeons_way_in() {
     use serde_json::json;
-    let settings = json!({"name": "Cellar", "levels": [1, 2], "players": 1});
+    let settings = json!({"name": "Cellar", "levels": [1, 2], "sizes": [1]});
     let problems = |inside: serde_json::Value| {
         dungeon_problems(settings.clone(), [json!([]), inside], &[("cell1", "shed")])
     };
@@ -801,7 +801,7 @@ fn open_ends_and_stones_with_nothing_joined_compact_and_are_a_dungeons_way_in() 
 #[test]
 fn a_worlds_joins_make_portals_of_open_ends_and_what_cant_be_joined_is_reported() {
     use serde_json::json;
-    let settings = json!({"name": "Cellar", "levels": [1, 2], "players": 1});
+    let settings = json!({"name": "Cellar", "levels": [1, 2], "sizes": [1]});
     let problems = |joins: serde_json::Value| {
         let ends = [
             json!([{"id": "d", "name": "cave", "at": [110, 10, 130], "open": true}]),
@@ -983,7 +983,7 @@ fn instanced_problems(
 
 #[test]
 fn an_instanced_land_with_nothing_wrong_compacts() {
-    let instanced = serde_json::json!({"levels": [18, 20], "players": 1, "sight": 900,
+    let instanced = serde_json::json!({"levels": [18, 20], "sizes": [1], "sight": 900,
         "boundary": [[0, 0], [400, 0], [400, 400], [0, 400]]});
     let ends = [("gate", [110.0, 10.0, 130.0], [110.0, 10.0, 110.0])];
     assert_eq!(instanced_problems(instanced, &[], &ends), Vec::<String>::new());
@@ -991,7 +991,7 @@ fn an_instanced_land_with_nothing_wrong_compacts() {
 
 #[test]
 fn whats_wrong_with_an_instanced_land_is_reported_with_where_it_is() {
-    let instanced = serde_json::json!({"levels": [0, 2], "players": 0, "sight": 0, "respawn": 0});
+    let instanced = serde_json::json!({"levels": [0, 2], "sizes": [0], "sight": 0, "respawn": 0});
     let records = [
         ("arrivals", "a1"),
         ("graveyards", "g1"),
@@ -1001,7 +1001,7 @@ fn whats_wrong_with_an_instanced_land_is_reported_with_where_it_is() {
     assert_eq!(
         instanced_problems(instanced, &records, &[]),
         [
-            "lands/fen/land.json: players has to be 1 or more",
+            "lands/fen/land.json: each size has to be 1 or more",
             "lands/fen/land.json: levels start at 1",
             "lands/fen/land.json: sight has to be over 0 ft",
             "lands/fen/land.json: respawn has to be over 0 seconds",
@@ -1014,7 +1014,7 @@ fn whats_wrong_with_an_instanced_land_is_reported_with_where_it_is() {
         ]
     );
     let ends = [("gate", [110.0, 10.0, 130.0], [110.0, 10.0, 110.0])];
-    let short = serde_json::json!({"levels": [1, 2], "players": 1, "boundary": [[0, 0], [9, 9]]});
+    let short = serde_json::json!({"levels": [1, 2], "sizes": [1], "boundary": [[0, 0], [9, 9]]});
     assert_eq!(
         instanced_problems(short, &[], &ends),
         ["lands/fen/land.json: its boundary needs 3 points or more"]
@@ -1023,7 +1023,7 @@ fn whats_wrong_with_an_instanced_land_is_reported_with_where_it_is() {
     assert_eq!(unread.len(), 1, "{unread:?}");
     assert!(
         unread[0]
-            .starts_with("lands/fen/land.json: its instanced settings don't read: missing field `players`"),
+            .starts_with("lands/fen/land.json: its instanced settings don't read: missing field `sizes`"),
         "{unread:?}"
     );
     assert_eq!(
@@ -1034,7 +1034,7 @@ fn whats_wrong_with_an_instanced_land_is_reported_with_where_it_is() {
 
 #[test]
 fn an_instanced_lands_portal_end_needs_ground_or_a_floor_and_is_reported_in_its_lands_folder() {
-    let instanced = serde_json::json!({"levels": [1, 2], "players": 1,
+    let instanced = serde_json::json!({"levels": [1, 2], "sizes": [1],
         "boundary": [[0, 0], [400, 0], [400, 400], [0, 400]]});
     let ends = [
         ("gate", [110.0, 10.0, 130.0], [110.0, 10.0, 110.0]),

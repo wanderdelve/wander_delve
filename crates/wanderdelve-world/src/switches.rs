@@ -1,8 +1,11 @@
 //! An instanced Land's switches: each on or off, kept in each of its copies and off in a new one.
-//! A switch turns on when its condition holds, built with and, or, xor and not over deaths, a group
-//! all dead, an object used, an area entered, a boss's phase starting and other switches, and stays
-//! on: for the run, or with `fight` for its boss's fight, off again when that fight resets. Each is
-//! a record of the Land's own, kept as `switches`.
+//! A switch turns on when its condition holds, built with and, or, xor and not over a group all
+//! dead, an object used, an area entered, a boss's phase starting and other switches, and stays on:
+//! for the run, or with `fight` for its boss's fight, off again when that fight resets. Each is a
+//! record of the Land's own, kept as `switches`.
+//!
+//! A switch names groups, never units: a group is the same in every size of a dungeon, and its
+//! units are not. A boss is a group.
 //!
 //! What switches do is said where they do it: an object is present only while one is on or off,
 //! and a unit appears when one turns on.
@@ -25,8 +28,8 @@ pub struct Switch {
     pub name: String,
     /// What turns it on.
     pub when: Condition,
-    /// The placed unit whose fight it belongs to, or "" for one lasting the run. It goes off when
-    /// that fight resets: everyone fighting it dies or it leashes home.
+    /// The group whose fight it belongs to, a boss's, or "" for one lasting the run. It goes off
+    /// when that fight resets: everyone fighting it dies or it leashes home.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub fight: String,
 }
@@ -35,17 +38,16 @@ pub struct Switch {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub enum Condition {
-    /// The placed unit by this id has died.
-    Died(String),
     /// Every placed unit of this group, by the units' `group` setting, has died.
     GroupDead(String),
     /// A character has used the placed object by this id.
     Used(String),
     /// A character has stood inside this area, its corners [x, z] in the Land's feet.
     Entered(Vec<[f64; 2]>),
-    /// The placed unit has started its creature's phase or intermission by this name.
+    /// A unit of the group, its boss, has started its creature's phase or intermission by this
+    /// name.
     Phase {
-        unit: String,
+        group: String,
         phase: String,
     },
     /// Another switch is on.
@@ -59,18 +61,16 @@ pub enum Condition {
 
 /// What's happened in a copy, that conditions ask about.
 pub trait Facts {
-    fn died(&self, unit: &str) -> bool;
     fn group_dead(&self, group: &str) -> bool;
     fn used(&self, object: &str) -> bool;
     fn entered(&self, area: &[[f64; 2]]) -> bool;
-    fn phase(&self, unit: &str, phase: &str) -> bool;
+    fn phase(&self, group: &str, phase: &str) -> bool;
     fn on(&self, switch: &str) -> bool;
 }
 
 /// The things a condition names, each by its kind.
 #[derive(Debug, Default, PartialEq)]
 pub struct Named<'a> {
-    pub units: Vec<&'a str>,
     pub groups: Vec<&'a str>,
     pub objects: Vec<&'a str>,
     pub areas: Vec<&'a [[f64; 2]]>,
@@ -81,11 +81,10 @@ impl Condition {
     /// Whether it holds, given `facts`.
     pub fn holds(&self, facts: &dyn Facts) -> bool {
         match self {
-            Condition::Died(u) => facts.died(u),
             Condition::GroupDead(g) => facts.group_dead(g),
             Condition::Used(o) => facts.used(o),
             Condition::Entered(area) => facts.entered(area),
-            Condition::Phase { unit, phase } => facts.phase(unit, phase),
+            Condition::Phase { group, phase } => facts.phase(group, phase),
             Condition::Switch(s) => facts.on(s),
             Condition::And(all) => all.iter().all(|c| c.holds(facts)),
             Condition::Or(any) => any.iter().any(|c| c.holds(facts)),
@@ -103,8 +102,7 @@ impl Condition {
 
     fn name_into<'a>(&'a self, out: &mut Named<'a>) {
         match self {
-            Condition::Died(u) | Condition::Phase { unit: u, .. } => out.units.push(u),
-            Condition::GroupDead(g) => out.groups.push(g),
+            Condition::GroupDead(g) | Condition::Phase { group: g, .. } => out.groups.push(g),
             Condition::Used(o) => out.objects.push(o),
             Condition::Entered(area) => out.areas.push(area),
             Condition::Switch(s) => out.switches.push(s),
@@ -119,13 +117,11 @@ impl Condition {
     /// than three corners.
     pub fn problem(&self) -> Option<String> {
         match self {
-            Condition::Died(s) | Condition::GroupDead(s) | Condition::Used(s) | Condition::Switch(s)
-                if s.is_empty() =>
-            {
+            Condition::GroupDead(s) | Condition::Used(s) | Condition::Switch(s) if s.is_empty() => {
                 Some("names nothing".into())
             }
-            Condition::Phase { unit, phase } if unit.is_empty() || phase.is_empty() => {
-                Some("a phase needs its unit and its name".into())
+            Condition::Phase { group, phase } if group.is_empty() || phase.is_empty() => {
+                Some("a phase needs its group and its name".into())
             }
             Condition::Entered(area) if area.len() < 3 => Some("an area needs three corners or more".into()),
             Condition::And(all) | Condition::Or(all) | Condition::Xor(all) if all.is_empty() => {

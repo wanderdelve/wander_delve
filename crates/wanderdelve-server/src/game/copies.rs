@@ -270,7 +270,7 @@ impl Game {
             let id = self.combat.state.last_mob_id;
             // Built for the group the dungeon is for, unless the placement says its own.
             let built = wanderdelve_combat::ZoneGroup {
-                group_size: read.players,
+                group_size: read.players(),
                 scales_to_group: false,
             };
             match p.appears.is_empty() {
@@ -319,7 +319,7 @@ impl Game {
     pub(super) fn no_room(&self, key: &str, id: i64) -> Option<String> {
         let dungeon = self.world.dungeons.get(&self.copies.list.get(key)?.dungeon)?;
         let others = self.others_in(key, id);
-        if (others.len() as i64) < dungeon.players {
+        if (others.len() as i64) < dungeon.players() {
             return None;
         }
         let who = match &others[..] {
@@ -327,7 +327,7 @@ impl Game {
             [most @ .., last] => format!("{} and {last} are", most.join(", ")),
             [] => "No one is".into(),
         };
-        let (name, most) = (&dungeon.name, dungeon.players);
+        let (name, most) = (&dungeon.name, dungeon.players());
         Some(format!(
             "{who} in your party's copy of {name}, which holds {most}. Leave the party to have a copy of your own."
         ))

@@ -1,6 +1,6 @@
 //! The Units tool's Switches window, on an instanced Land: its switches, each with its name, the
 //! fight it lasts for or the run, and what turns it on, built from real controls. A condition is a
-//! fact, picked from the Land's units, groups, objects, phases and switches, or a sum of others: all
+//! fact, picked from the Land's groups, objects, phases and switches, or a sum of others: all
 //! of, any of, an odd number of, or not. An object is picked by clicking it in the view, and an area
 //! is drawn on the ground as a polygon.
 
@@ -36,8 +36,7 @@ pub(super) struct Switching {
 }
 
 /// The kinds of condition, by what the window calls them.
-const KINDS: [&str; 10] = [
-    "A unit died",
+const KINDS: [&str; 9] = [
     "A group all died",
     "An object was used",
     "An area was entered",
@@ -51,53 +50,55 @@ const KINDS: [&str; 10] = [
 
 fn kind_of(c: &Condition) -> usize {
     match c {
-        Condition::Died(_) => 0,
-        Condition::GroupDead(_) => 1,
-        Condition::Used(_) => 2,
-        Condition::Entered(_) => 3,
-        Condition::Phase { .. } => 4,
-        Condition::Switch(_) => 5,
-        Condition::And(_) => 6,
-        Condition::Or(_) => 7,
-        Condition::Xor(_) => 8,
-        Condition::Not(_) => 9,
+        Condition::GroupDead(_) => 0,
+        Condition::Used(_) => 1,
+        Condition::Entered(_) => 2,
+        Condition::Phase { .. } => 3,
+        Condition::Switch(_) => 4,
+        Condition::And(_) => 5,
+        Condition::Or(_) => 6,
+        Condition::Xor(_) => 7,
+        Condition::Not(_) => 8,
     }
 }
 
 /// What the Land has that a condition can name.
 pub(super) struct Names {
-    /// Its mobs, by id and as they're shown, with their creatures' phase names.
-    pub units: Vec<(String, String, Vec<String>)>,
-    pub groups: Vec<String>,
+    /// The groups its mobs stand in, by id and as they're shown, with their creatures' phase
+    /// names.
+    pub groups: Vec<(String, String, Vec<String>)>,
     pub switches: Vec<(String, String)>,
 }
 
 impl Names {
-    fn first_unit(&self) -> String {
-        self.units.first().map(|u| u.0.clone()).unwrap_or_default()
+    fn first_group(&self) -> String {
+        self.groups.first().map(|g| g.0.clone()).unwrap_or_default()
+    }
+
+    fn shown_groups(&self) -> Vec<(String, String)> {
+        self.groups.iter().map(|g| (g.0.clone(), g.1.clone())).collect()
     }
 }
 
 /// Condition `c` turned into the kind at `k`, keeping what it can: a sum or not wraps it.
 pub(super) fn turned(c: &Condition, k: usize, names: &Names) -> Condition {
-    let unit = names.first_unit();
+    let group = names.first_group();
     match k {
-        0 => Condition::Died(unit),
-        1 => Condition::GroupDead(names.groups.first().cloned().unwrap_or_default()),
-        2 => Condition::Used(String::new()),
-        3 => Condition::Entered(Vec::new()),
-        4 => {
+        0 => Condition::GroupDead(group),
+        1 => Condition::Used(String::new()),
+        2 => Condition::Entered(Vec::new()),
+        3 => {
             let phase = names
-                .units
+                .groups
                 .first()
-                .and_then(|u| u.2.first().cloned())
+                .and_then(|g| g.2.first().cloned())
                 .unwrap_or_default();
-            Condition::Phase { unit, phase }
+            Condition::Phase { group, phase }
         }
-        5 => Condition::Switch(names.switches.first().map(|s| s.0.clone()).unwrap_or_default()),
-        6 => Condition::And(vec![c.clone()]),
-        7 => Condition::Or(vec![c.clone()]),
-        8 => Condition::Xor(vec![c.clone()]),
+        4 => Condition::Switch(names.switches.first().map(|s| s.0.clone()).unwrap_or_default()),
+        5 => Condition::And(vec![c.clone()]),
+        6 => Condition::Or(vec![c.clone()]),
+        7 => Condition::Xor(vec![c.clone()]),
         _ => Condition::Not(Box::new(c.clone())),
     }
 }
@@ -183,13 +184,9 @@ fn condition_ui(
         path: path.to_vec(),
     };
     let here = setting == Some(&part);
-    let units: Vec<(String, String)> = names.units.iter().map(|u| (u.0.clone(), u.1.clone())).collect();
+    let groups = names.shown_groups();
     match c {
-        Condition::Died(u) => changed |= choose(ui, id.with("unit"), "Unit", u, &units),
-        Condition::GroupDead(g) => {
-            let groups: Vec<(String, String)> = names.groups.iter().map(|g| (g.clone(), g.clone())).collect();
-            changed |= choose(ui, id.with("group"), "Group", g, &groups);
-        }
+        Condition::GroupDead(g) => changed |= choose(ui, id.with("group"), "Group", g, &groups),
         Condition::Used(o) => {
             ui.horizontal(|ui| {
                 ui.label(if o.is_empty() {
@@ -223,12 +220,12 @@ fn condition_ui(
                 }
             });
         }
-        Condition::Phase { unit, phase } => {
-            changed |= choose(ui, id.with("unit"), "Boss", unit, &units);
+        Condition::Phase { group, phase } => {
+            changed |= choose(ui, id.with("group"), "Boss", group, &groups);
             let phases: Vec<(String, String)> = names
-                .units
+                .groups
                 .iter()
-                .find(|u| u.0 == *unit)
+                .find(|g| g.0 == *group)
                 .map(|u| u.2.iter().map(|p| (p.clone(), p.clone())).collect())
                 .unwrap_or_default();
             if phases.is_empty() {
@@ -258,7 +255,7 @@ fn condition_ui(
                 changed = true;
             }
             if ui.small_button("Add a condition").clicked() {
-                all.push(Condition::Died(names.first_unit()));
+                all.push(Condition::GroupDead(names.first_group()));
                 changed = true;
             }
         }
@@ -283,40 +280,39 @@ impl EditScreen {
     fn switch_names(&mut self) -> Names {
         let Some(editing) = &mut self.editing else {
             return Names {
-                units: Vec::new(),
                 groups: Vec::new(),
                 switches: Vec::new(),
             };
         };
         let mobs: Vec<_> = editing.units().into_iter().filter(|u| !u.is_npc()).collect();
-        let units = mobs
-            .iter()
-            .map(|u| {
-                let shown = format!("{} ({})", editing.unit_name(u), u.id);
-                (u.id.clone(), shown, editing.unit_phase_names(u))
+        let mut by_group: std::collections::BTreeMap<String, (Vec<String>, Vec<String>)> =
+            std::collections::BTreeMap::new();
+        for u in &mobs {
+            let Some(group) = u.settings.get("group").and_then(Value::as_str) else {
+                continue;
+            };
+            let (shown, phases) = by_group.entry(group.to_string()).or_default();
+            shown.push(editing.unit_name(u));
+            for p in editing.unit_phase_names(u) {
+                if !phases.contains(&p) {
+                    phases.push(p);
+                }
+            }
+        }
+        let groups = by_group
+            .into_iter()
+            .map(|(id, (mut shown, phases))| {
+                shown.dedup();
+                let shown = format!("{id} ({})", shown.join(", "));
+                (id, shown, phases)
             })
             .collect();
-        let mut groups: Vec<String> = mobs
-            .iter()
-            .filter_map(|u| {
-                u.settings
-                    .get("group")
-                    .and_then(Value::as_str)
-                    .map(str::to_string)
-            })
-            .collect();
-        groups.sort();
-        groups.dedup();
         let switches = editing
             .switches()
             .iter()
             .map(|s| (s.id.clone(), s.shown().to_string()))
             .collect();
-        Names {
-            units,
-            groups,
-            switches,
-        }
+        Names { groups, switches }
     }
 
     /// Sets what `change` gives of switch `id`, showing why where it can't be.
@@ -386,7 +382,7 @@ impl EditScreen {
                             });
                             let mut fight = s.fight.clone();
                             let mut lasts = vec![(String::new(), "The whole run".to_string())];
-                            lasts.extend(names.units.iter().map(|u| (u.0.clone(), format!("The fight of {}", u.1))));
+                            lasts.extend(names.groups.iter().map(|g| (g.0.clone(), format!("The fight of {}", g.1))));
                             if choose(ui, ui.make_persistent_id(("fight", &s.id)), "Lasts", &mut fight, &lasts) {
                                 changes.push((
                                     s.id.clone(),
@@ -440,11 +436,10 @@ impl EditScreen {
         }
     }
 
-    /// Adds a switch waiting for the first mob's death, or with none placed, for an area to be
-    /// drawn.
+    /// Adds a switch waiting for the first group to all die, refused with no mob in a group.
     fn add_switch(&mut self, names: &Names) {
-        let when = match names.units.first() {
-            Some(u) => Condition::Died(u.0.clone()),
+        let when = match names.groups.first() {
+            Some(g) => Condition::GroupDead(g.0.clone()),
             None => Condition::Switch(String::new()),
         };
         let Some(editing) = &mut self.editing else {
@@ -456,7 +451,8 @@ impl EditScreen {
         };
         let when = match when {
             Condition::Switch(_) => {
-                self.problem = Some("place a mob first: a new switch waits for its death".into());
+                self.problem =
+                    Some("put a mob in a group first: a new switch waits for its group to die".into());
                 return;
             }
             w => w,
