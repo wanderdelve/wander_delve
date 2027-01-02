@@ -222,6 +222,24 @@ impl Editing {
             .is_some_and(|l| wanderdelve_world::source::is_instanced(&l.settings))
     }
 
+    /// The sizes the open Land comes in, smallest first: an instanced Land's own, or one for a Land
+    /// that isn't, whose units have no size.
+    pub fn sizes(&self) -> Vec<i64> {
+        let land = &self.package.lands[&self.land];
+        match land.settings.get(wanderdelve_world::source::INSTANCED) {
+            Some(Value::Object(settings)) => DungeonRow::of(&self.land, settings).sizes,
+            _ => vec![1],
+        }
+    }
+
+    /// The size a unit of the open Land is in: its own, or the smallest where it gives none.
+    pub fn size_of(&self, u: &crate::units::Unit) -> i64 {
+        match u.size() {
+            0 => self.sizes().first().copied().unwrap_or(1),
+            n => n,
+        }
+    }
+
     /// How far apart masses go by default here, feet: an instanced Land's own, or the usual.
     pub fn wall_width(&self) -> f64 {
         let land = &self.package.lands[&self.land];

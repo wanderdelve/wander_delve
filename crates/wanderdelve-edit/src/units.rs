@@ -137,6 +137,11 @@ impl Unit {
             .unwrap_or_default()
     }
 
+    /// The size of its dungeon it's in, or 0 where it gives none: the dungeon's smallest.
+    pub fn size(&self) -> i64 {
+        self.settings.get("size").and_then(Value::as_i64).unwrap_or(0)
+    }
+
     /// Its classification: its own, or else `kind`'s, or else normal.
     pub fn classification<'a>(&'a self, kind: &'a UnitKind) -> &'a str {
         let own = self.settings.get("classification").and_then(Value::as_str);

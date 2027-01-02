@@ -198,3 +198,51 @@ fn a_dungeons_not_ready_items_each_carry_their_stage_in_stage_order() {
         assert!(stages.contains(&stage), "{stages:?}");
     }
 }
+
+#[test]
+fn in_a_dungeon_of_sizes_each_group_needs_units_and_its_boss_in_each() {
+    let (_dir, mut e) = keep();
+    let main = e.package.lands.get_mut("main").unwrap();
+    let instanced = json!({"levels": [1, 1], "sizes": [1, 3]});
+    main.settings.insert("instanced".into(), instanced);
+    encounters(&mut e, "chapel", 2);
+    e.add_group([0.0, 0.0, 0.0], &GroupChange::default()).unwrap();
+    e.add_group([5.0, 0.0, 0.0], &GroupChange::default()).unwrap();
+    let sized = |e: &mut Editing, id: &str, group: &str, size: i64, boss: bool| {
+        unit(e, id, "lich", group);
+        let mut changes = Map::new();
+        if size != 0 {
+            changes.insert("size".into(), json!(size));
+        }
+        if boss {
+            changes.insert("classification".into(), json!("boss"));
+        }
+        e.change_units(&[id.to_string()], &changes).unwrap();
+    };
+    // The first group has its boss only in the smallest size, and the second its units only in 3.
+    sized(&mut e, "boss1", "chapel-1", 0, true);
+    sized(&mut e, "guard3", "chapel-1", 3, false);
+    sized(&mut e, "imp3", "chapel-2", 3, false);
+    assert_eq!(
+        whys(e.groups_not_ready()),
+        is(&[
+            ("group", "chapel-1", "bossless-size"),
+            ("group", "chapel-2", "empty-size")
+        ])
+    );
+    let says: Vec<String> = e.groups_not_ready().into_iter().map(|f| f.say).collect();
+    assert_eq!(
+        says,
+        ["its boss has no unit in size 3", "no unit is in it in size 1"]
+    );
+    sized(&mut e, "boss3", "chapel-1", 3, true);
+    sized(&mut e, "imp1", "chapel-2", 1, false);
+    assert!(e.groups_not_ready().is_empty());
+
+    sized(&mut e, "imp5", "chapel-2", 5, false);
+    let groups = e.taken(GROUPS);
+    assert_eq!(
+        whys(e.units_in_no_group(&groups)),
+        is(&[("unit", "imp5", "no-size")])
+    );
+}
