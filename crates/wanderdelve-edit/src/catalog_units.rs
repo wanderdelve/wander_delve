@@ -8,7 +8,7 @@ use crate::{
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use wanderdelve_world::{
-    creatures::Creature,
+    creatures::{Creature, Phase},
     kits::{AbilityPick, Kit},
 };
 
@@ -52,7 +52,70 @@ impl Catalog {
     /// intermission ends by something, healths are shares, tactics are of a kind there is, and
     /// the abilities they use are there.
     fn check_phases(&mut self, c: &Creature, from: &str) -> Result<(), String> {
-        let lists = [("phase", &c.phases), ("intermission", &c.intermissions)];
+        self.check_phase_lists(&c.phases, &c.intermissions, from)
+    }
+
+    /// Whether a creature's layers can be played: each is named, once, with its levels in order,
+    /// its abilities there, and its phases playable, each phase it puts before another naming one
+    /// of the creature's.
+    fn check_layers(&mut self, c: &Creature, from: &str) -> Result<(), String> {
+        let mut names = BTreeSet::new();
+        for l in &c.layers {
+            if l.name.trim().is_empty() {
+                return Err("give each layer a name".into());
+            }
+            if !names.insert(l.name.as_str()) {
+                return Err(format!("two layers are named {}", l.name));
+            }
+            let named = format!("layer {}", l.name);
+            let (lo, hi) = (l.min_level.unwrap_or(1), l.max_level.unwrap_or(i64::MAX));
+            if lo < 1 || hi < lo {
+                return Err(format!(
+                    "{named}: its levels need a positive lowest and highest in order"
+                ));
+            }
+            let mut ids: Vec<String> = l.tactics.clone();
+            for p in &l.abilities {
+                self.check_pick(&mut p.clone(), from)
+                    .map_err(|e| format!("{named}: {e}"))?;
+            }
+            ids.retain(|id| !l.abilities.iter().any(|p| &p.id == id));
+            for id in ids {
+                let pick = AbilityPick {
+                    id,
+                    ..Default::default()
+                };
+                self.check_pick(&mut pick.clone(), from)
+                    .map_err(|e| format!("{named}: {e}"))?;
+            }
+            self.check_phase_lists(&l.phases, &l.intermissions, from)
+                .map_err(|e| format!("{named}: {e}"))?;
+            let known = |b: &str| {
+                let layered = c.layers.iter().flat_map(|o| o.phases.iter());
+                c.phases.iter().chain(layered).any(|p| p.name == b)
+            };
+            if let Some(p) = l
+                .phases
+                .iter()
+                .find(|p| !p.before.is_empty() && !known(&p.before))
+            {
+                return Err(format!(
+                    "{named}: no phase {} for {} to come before",
+                    p.before, p.name
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether phases and intermissions can be played (check_phases).
+    fn check_phase_lists(
+        &mut self,
+        phases: &[Phase],
+        intermissions: &[Phase],
+        from: &str,
+    ) -> Result<(), String> {
+        let lists = [("phase", phases), ("intermission", intermissions)];
         for (kind, list) in lists {
             for (i, p) in list.iter().enumerate() {
                 let named = match p.name.as_str() {
@@ -175,7 +238,7 @@ impl Catalog {
         let previous = before.map(merge);
         self.check_unit(what, &mut effective, previous.as_ref(), from)?;
         // Keep only the patch, so future updates to the source package still apply.
-        for k in ["abilities", "tactics", "onDeath"] {
+        for k in ["abilities", "tactics", "onDeath", "layers"] {
             if r.contains_key(k) || previous.as_ref().is_some_and(|b| b.get(k) != effective.get(k)) {
                 r.insert(k.into(), effective.get(k).cloned().unwrap_or(Value::Null));
             }
@@ -208,6 +271,7 @@ impl Catalog {
         }
         let c: Creature = serde_json::from_value(json!(r)).map_err(|e| e.to_string())?;
         self.check_phases(&c, from)?;
+        self.check_layers(&c, from)?;
         if r.contains_key("creatureType") && !CATEGORIES.contains(&c.creature_type.as_str()) {
             return Err("choose a creature category".into());
         }

@@ -345,13 +345,14 @@ fn bigger(look: &Value, by: f64) -> Value {
 
 impl<S: CombatState> Combat<S> {
     /// A mob for a creature or NPC placed by hand, where it was placed, at a level from its levels,
-    /// as its placement has it (as_placed), built for its group: its own, or its zone's. An NPC
+    /// as its placement has it (as_placed) with its layers at that level on, built for its group: its own, or its zone's. An NPC
     /// goes by its own name and title, if it has them, in place of its kind's. What an NPC says
     /// when talked to is the server's.
     pub fn placed(&mut self, id: i64, p: &Placed, c: Arc<Creature>, zone: Option<ZoneGroup>) -> Unit {
         let c = as_placed(c, p);
         let (lo, hi) = p.levels_of(Some(&c));
         let level = (lo + ((self.roll)() * (hi - lo + 1) as f64) as i64).min(hi);
+        let c = c.at_level(level);
         let (size, scales) = group_of(p, zone);
         let health = creature_health(&c, level, size);
         let g = self.state.ground(&p.continent);

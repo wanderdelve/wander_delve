@@ -135,13 +135,61 @@ pub struct Creature {
     pub intermissions: Vec<Phase>,
     /// The music for its fight, as it names it: a bare name its own package's.
     pub boss_track: Option<String>,
+    /// Parts of its fight that switch on by the level its mob is: each adds to these fields
+    /// while the mob's level is in its range (at_level).
+    pub layers: Vec<Layer>,
     /// The record as read, before a placement or a level changed it, or None for the record
     /// itself.
     #[serde(skip)]
     pub base: Option<Arc<Creature>>,
+    /// The abilities its layers bring that are off at its mob's level, which it never uses.
+    #[serde(skip)]
+    pub off: Vec<String>,
     /// What it casts with, from its abilities and the world's statuses, or None with none.
     #[serde(skip)]
     pub kit: Option<Arc<Class>>,
+}
+
+/// A part of a creature's fight that's on while its mob's level is from `min_level` to
+/// `max_level`, either open, adding its abilities, tactics, phases and intermissions to the
+/// creature's own.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Layer {
+    pub name: String,
+    pub min_level: Option<i64>,
+    pub max_level: Option<i64>,
+    pub abilities: Vec<AbilityPick>,
+    /// Abilities it puts first in the creature's tactics, and in each of its phases' and
+    /// intermissions' that has its own.
+    pub tactics: Vec<String>,
+    /// Phases added after the creature's, or before the one each names in `before`.
+    pub phases: Vec<Phase>,
+    pub intermissions: Vec<Phase>,
+}
+
+impl Layer {
+    /// Whether it's on for a mob at `level`.
+    pub fn on_at(&self, level: i64) -> bool {
+        self.min_level.is_none_or(|lo| level >= lo) && self.max_level.is_none_or(|hi| level <= hi)
+    }
+
+    /// The abilities it names: its own, its tactics', and its phases' and intermissions'.
+    pub fn ability_ids(&self) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        let phases = self.phases.iter().chain(&self.intermissions);
+        let listed = phases.flat_map(|p| {
+            let t = p.tactics.iter().flat_map(|t| t.abilities.iter());
+            t.chain((!p.enter.is_empty()).then_some(&p.enter))
+        });
+        let own = self.abilities.iter().map(|p| &p.id);
+        for id in own.chain(&self.tactics).chain(listed) {
+            if !out.contains(id) {
+                out.push(id.clone());
+            }
+        }
+        out
+    }
 }
 
 /// The least a phase lasts before the next can start, when it doesn't say.
@@ -169,6 +217,8 @@ pub struct Phase {
     pub away: bool,
     /// Seconds it can't be targeted or hurt as it starts.
     pub untouchable: f64,
+    /// A layer's phase: the creature's phase it comes before, or "" for after them all.
+    pub before: String,
 }
 
 impl Phase {
@@ -230,17 +280,98 @@ impl Creature {
     }
 
     /// Whether a mob of it built for `size` players has ability `id`: every one unless its pick
-    /// gives group sizes that leave `size` out.
+    /// gives group sizes that leave `size` out, or a layer off at its level brings it.
     pub fn has_for(&self, id: &str, size: i64) -> bool {
-        self.abilities
-            .iter()
-            .filter(|p| p.id == id)
-            .all(|p| p.on_for(size))
+        !self.off.iter().any(|o| o == id)
+            && self
+                .abilities
+                .iter()
+                .filter(|p| p.id == id)
+                .all(|p| p.on_for(size))
     }
 
     /// The record as read, before a placement or a level changed it.
     pub fn record(self: &Arc<Creature>) -> Arc<Creature> {
         self.base.clone().unwrap_or_else(|| self.clone())
+    }
+
+    /// Its layers' level edges: each level where one of them switches on or off, from `lo` to
+    /// `hi`, with `lo` first. A mob at each of them fights as every mob in its range can.
+    pub fn layer_levels(&self, lo: i64, hi: i64) -> Vec<i64> {
+        let mut out = vec![lo];
+        for l in &self.layers {
+            let edges = [l.min_level, l.max_level.map(|h| h + 1)];
+            for e in edges.into_iter().flatten() {
+                if e > lo && e <= hi && !out.contains(&e) {
+                    out.push(e);
+                }
+            }
+        }
+        out.sort_unstable();
+        out
+    }
+
+    /// It as a mob at `level` fights: its layers on at that level added to its own fields, and
+    /// the abilities of those off marked so it never uses them. Itself when it has no layers.
+    pub fn at_level(self: &Arc<Creature>, level: i64) -> Arc<Creature> {
+        if self.layers.is_empty() {
+            return self.clone();
+        }
+        let mut c = (**self).clone();
+        c.base = Some(self.record());
+        let on: Vec<&Layer> = self.layers.iter().filter(|l| l.on_at(level)).collect();
+        for l in &on {
+            for p in &l.abilities {
+                if !c.abilities.iter().any(|a| a.id == p.id) {
+                    c.abilities.push(p.clone());
+                }
+            }
+            let first = |t: &mut Tactics| {
+                let ahead: Vec<String> = l
+                    .tactics
+                    .iter()
+                    .filter(|id| !t.abilities.contains(id))
+                    .cloned()
+                    .collect();
+                t.abilities.splice(0..0, ahead);
+            };
+            if !l.tactics.is_empty() {
+                first(&mut c.tactics);
+                let phases = c.phases.iter_mut().chain(c.intermissions.iter_mut());
+                for t in phases.filter_map(|p| p.tactics.as_mut()) {
+                    first(t);
+                }
+            }
+            let add = |phases: &mut Vec<Phase>, new: &[Phase]| {
+                for p in new {
+                    let mut t = p.clone();
+                    if let Some(t) = t.tactics.as_mut() {
+                        first(t);
+                    }
+                    match phases
+                        .iter()
+                        .position(|q| !p.before.is_empty() && q.name == p.before)
+                    {
+                        Some(i) => phases.insert(i, t),
+                        None => phases.push(t),
+                    }
+                }
+            };
+            add(&mut c.phases, &l.phases);
+            add(&mut c.intermissions, &l.intermissions);
+        }
+        let mut used: Vec<String> = c.abilities.iter().map(|p| p.id.clone()).collect();
+        used.extend(c.tactics.abilities.iter().cloned());
+        used.extend(c.phase_abilities());
+        used.push(c.on_death.clone());
+        c.off = self
+            .layers
+            .iter()
+            .flat_map(|l| l.ability_ids())
+            .filter(|id| !used.contains(id))
+            .collect();
+        c.off.dedup();
+        Arc::new(c)
     }
 }
 
@@ -836,6 +967,18 @@ pub fn kit_of(
         };
         add(&mut kit, &mut used, &pick);
     }
+    for layer in &c.layers {
+        for pick in &layer.abilities {
+            add(&mut kit, &mut used, pick);
+        }
+        for id in layer.ability_ids() {
+            let pick = AbilityPick {
+                id,
+                ..AbilityPick::default()
+            };
+            add(&mut kit, &mut used, &pick);
+        }
+    }
     if !c.on_death.is_empty() {
         let pick = AbilityPick {
             id: c.on_death.clone(),
@@ -926,6 +1069,74 @@ pub(crate) fn read_placed(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// A boss with a base kit and three layers: a stand-in bite to level 29, a crushing bite from
+    /// 30, and from 20 a howl phase put before its frenzy.
+    fn layered() -> Arc<Creature> {
+        let c: Creature = serde_json::from_value(json!({
+            "id": "wolf-boss", "name": "Wolf Boss",
+            "abilities": ["beast/claw"],
+            "tactics": {"type": "priority", "abilities": ["beast/claw"]},
+            "phases": [{"name": "frenzy", "starts": {"healthBelow": 30},
+                "tactics": {"type": "priority", "abilities": ["beast/claw"]}}],
+            "layers": [
+                {"name": "bite", "maxLevel": 29, "abilities": ["beast/bite"], "tactics": ["beast/bite"]},
+                {"name": "crush", "minLevel": 30, "abilities": ["beast/crush"], "tactics": ["beast/crush"]},
+                {"name": "howl", "minLevel": 20, "phases": [{"name": "howl", "before": "frenzy",
+                    "starts": {"healthBelow": 60}, "enter": "beast/howl"}]}
+            ]
+        }))
+        .unwrap();
+        Arc::new(c)
+    }
+
+    fn ids(c: &Creature) -> Vec<&str> {
+        c.abilities.iter().map(|p| p.id.as_str()).collect()
+    }
+
+    /// Each layer is on only in its levels, a stand-in giving way to what replaces it at the
+    /// edge, and what's off is marked so it's never used.
+    #[test]
+    fn layers_switch_on_by_level() {
+        let c = layered();
+        let low = c.at_level(10);
+        assert_eq!(ids(&low), ["beast/claw", "beast/bite"]);
+        assert!(low.phases.len() == 1 && low.has_for("beast/bite", 1));
+        assert!(!low.has_for("beast/crush", 1) && !low.has_for("beast/howl", 1));
+        let mid = c.at_level(29);
+        assert_eq!(ids(&mid), ["beast/claw", "beast/bite"]);
+        assert!(mid.has_for("beast/howl", 1), "howl is on from 20");
+        let top = c.at_level(30);
+        assert_eq!(ids(&top), ["beast/claw", "beast/crush"]);
+        assert!(!top.has_for("beast/bite", 1) && top.has_for("beast/crush", 1));
+        assert_eq!(c.layer_levels(10, 40), [10, 20, 30]);
+        assert_eq!(c.layer_levels(25, 29), [25]);
+    }
+
+    /// A layer's tactics come first, in the creature's and in each phase's that has its own, and
+    /// its phase goes before the one it names.
+    #[test]
+    fn a_layers_tactics_come_first_and_its_phase_before_the_one_it_names() {
+        let top = layered().at_level(40);
+        assert_eq!(top.tactics.abilities, ["beast/crush", "beast/claw"]);
+        let names: Vec<&str> = top.phases.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["howl", "frenzy"]);
+        let frenzy = top.phases[1].tactics.as_ref().unwrap();
+        assert_eq!(frenzy.abilities, ["beast/crush", "beast/claw"]);
+    }
+
+    /// A mob made again from one already at a level starts from the record, so nothing stacks.
+    #[test]
+    fn a_creature_at_a_level_keeps_its_record() {
+        let c = layered();
+        let top = c.at_level(40);
+        let again = top.record().at_level(40);
+        assert_eq!(ids(&again), ids(&top));
+        assert_eq!(again.tactics, top.tactics);
+        assert!(Arc::ptr_eq(&top.record(), &c));
+        let plain = Arc::new(Creature::default());
+        assert!(Arc::ptr_eq(&plain.at_level(5), &plain), "no layers, no copy");
+    }
 
     #[test]
     fn a_spots_null_height_stands_it_on_the_ground() {

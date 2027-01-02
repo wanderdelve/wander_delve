@@ -325,3 +325,53 @@ fn a_phase_starting_turns_on_a_switch_that_waits_for_it() {
     assert_eq!(phase(&f), 1);
     assert!(f.cm.switch_on("main", "burned"));
 }
+
+/// The boss fighting at random, with a layer from level 20 that brings bolt and a phase that
+/// roars as it starts.
+fn layered_boss() -> Creature {
+    let mut c = boss(json!([]), json!([]));
+    c.tactics = Default::default();
+    c.layers = serde_json::from_value(json!([{"name": "bolts", "minLevel": 20, "abilities": ["bolt"],
+        "phases": [{"name": "Roaring", "starts": {"healthBelow": 50}, "enter": "roar"}]}]))
+    .unwrap();
+    c
+}
+
+/// pulled, with the boss placed at `level`.
+fn pulled_at(c: Creature, level: i64) -> (Fight, i64) {
+    let mut f = Fight::new();
+    f.set_dice(0.5);
+    let at = placing("mean", &c.id, [100.0, 0.0, 140.0], level);
+    f.cm.add_placed(BOSS, &at, Arc::new(c), None);
+    let p = f.enter(1, Some(class_of(frost())), 1);
+    let u = f.cm.get_mut(p).unwrap();
+    (u.base.max_health, u.max_health, u.health) = (1e9, 1e9, 1e9);
+    let now = f.now();
+    f.cm.draw_in(BOSS, p, now);
+    (f, p)
+}
+
+/// A layer's abilities and phases are the boss's only at the levels the layer's on for: under
+/// them it never uses them, even at random.
+#[test]
+fn a_layer_off_at_the_bosss_level_is_never_used() {
+    let (mut f, p) = pulled_at(layered_boss(), 10);
+    pass(&mut f, 6.0);
+    down_to(&mut f, p, 0.4);
+    pass(&mut f, 6.0);
+    assert!(used(&f, "swing"), "it fights with its own");
+    assert!(
+        !used(&f, "bolt") && !used(&f, "roar"),
+        "but not with a layer that's off"
+    );
+    assert_eq!(phase(&f), 0, "nor with its phase");
+    let (mut f, p) = pulled_at(layered_boss(), 20);
+    pass(&mut f, 6.0);
+    assert!(
+        used(&f, "bolt"),
+        "on at its level, the layer's ability is its own"
+    );
+    down_to(&mut f, p, 0.4);
+    pass(&mut f, 0.5);
+    assert!(phase(&f) == 1 && used(&f, "roar"), "and so is its phase");
+}

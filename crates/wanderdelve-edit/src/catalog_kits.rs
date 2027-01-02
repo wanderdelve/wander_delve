@@ -13,8 +13,25 @@ pub const KIT_LISTS: [(&str, &str); 2] = [("abilities", "ability"), ("statuses",
 /// The kinds of record whose creatures pick abilities.
 const PICKERS: [&str; 2] = ["creatures", "npcs"];
 
-/// The ids of the abilities record `r` picks, its death's and its phases' too.
+/// The ids of the abilities record `r` picks, its death's, its phases' and its layers' too.
 fn picks(r: &Map<String, Value>) -> impl Iterator<Item = &str> {
+    let layered = r
+        .get("layers")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_object)
+        .flat_map(|l| {
+            let tactics = l.get("tactics").and_then(Value::as_array).into_iter().flatten();
+            own_picks(l).chain(tactics.filter_map(Value::as_str))
+        });
+    own_picks(r)
+        .chain(r.get("onDeath").and_then(Value::as_str))
+        .chain(layered)
+}
+
+/// The ids of the abilities a record or one of its layers picks, and its phases use.
+fn own_picks(r: &Map<String, Value>) -> impl Iterator<Item = &str> {
     let listed = r
         .get("abilities")
         .and_then(Value::as_array)
@@ -29,9 +46,7 @@ fn picks(r: &Map<String, Value>) -> impl Iterator<Item = &str> {
             let tactics = p["tactics"]["abilities"].as_array().into_iter().flatten();
             tactics.chain(p.get("enter")).filter_map(Value::as_str)
         });
-    listed
-        .chain(r.get("onDeath").and_then(Value::as_str))
-        .chain(phased)
+    listed.chain(phased)
 }
 
 impl Catalog {

@@ -289,7 +289,8 @@ impl<S: CombatState> Combat<S> {
         if !t.abilities.is_empty() {
             return t.abilities.iter().any(|a| a == id);
         }
-        c.abilities.iter().any(|p| p.id == id) || !c.phase_abilities().iter().any(|a| a == id)
+        !c.off.iter().any(|o| o == id)
+            && (c.abilities.iter().any(|p| p.id == id) || !c.phase_abilities().iter().any(|a| a == id))
     }
 }
 

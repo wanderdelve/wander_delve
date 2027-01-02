@@ -307,6 +307,13 @@
         "$ref": "#/$defs/phase"
       }
     },
+    "layers": {
+      "description": "parts of its fight that switch on by its mob's level: each adds its abilities, tactics, phases and intermissions to its own while the mob's level is in its range, so a boss can fight simply at low levels and grow more to answer later",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/layer"
+      }
+    },
     "intermissions": {
       "description": "phases that break into the one it's in and go back to it when they end, and can come again",
       "type": "array",
@@ -323,6 +330,48 @@
     }
   },
   "$defs": {
+    "layer": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "minLevel": {
+          "description": "the lowest level it's on at, every level up to maxLevel when left out",
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxLevel": {
+          "description": "the highest level it's on at: a simpler stand-in that a later layer replaces",
+          "type": "integer",
+          "minimum": 1
+        },
+        "abilities": {
+          "$ref": "#/properties/abilities",
+          "description": "abilities it adds to the creature's own"
+        },
+        "tactics": {
+          "description": "abilities it puts first in the creature's tactics, and in the tactics of each of its phases and intermissions that has its own",
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/abilityRef"
+          }
+        },
+        "phases": {
+          "description": "phases it adds after the creature's own, or before the one each names in before",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/phase"
+          }
+        },
+        "intermissions": {
+          "$ref": "#/properties/intermissions"
+        }
+      }
+    },
     "triggers": {
       "description": "what can start or end a phase: whichever comes first",
       "type": "object",
@@ -397,6 +446,10 @@
           "description": "seconds it can't be targeted or hurt as the phase starts",
           "type": "number",
           "exclusiveMinimum": 0
+        },
+        "before": {
+          "description": "a layer's phase: the name of the creature's phase it comes before; left out, it comes after them all",
+          "type": "string"
         }
       }
     }

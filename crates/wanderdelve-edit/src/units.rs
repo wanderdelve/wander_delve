@@ -798,16 +798,34 @@ impl Editing {
             && let Some(r) = self.among().named("creatures", u.kind())
             && let Ok(c) = serde_json::from_value::<wanderdelve_world::Creature>(Value::Object(r.clone()))
         {
-            out.extend(phase_problems(&c, &u.spots(), u.leash().as_ref()));
+            // As it fights at each level where its layers change, across the levels it's put up at.
+            let [lo, hi] = u.levels_with(kind.as_ref());
+            let c = std::sync::Arc::new(c);
             let spots = u.spots();
-            for name in self.summon_spots(&c) {
-                if !spots.contains_key(&name) {
-                    out.push(problem(
-                        "spot",
-                        format!("its summon brings adds at spot {name}, which it hasn't"),
-                    ));
+            let mut found: Vec<UnitProblem> = Vec::new();
+            for level in c.layer_levels(lo, hi) {
+                let at = c.at_level(level);
+                let mut these = phase_problems(&at, &spots, u.leash().as_ref());
+                for name in self.summon_spots(&at) {
+                    if !spots.contains_key(&name) {
+                        these.push(problem(
+                            "spot",
+                            format!("its summon brings adds at spot {name}, which it hasn't"),
+                        ));
+                    }
+                }
+                // One its layers bring only from a later level says from when.
+                for mut p in these {
+                    if found.iter().any(|f| f.say.starts_with(&p.say)) {
+                        continue;
+                    }
+                    if level > lo {
+                        p.say = format!("{} from level {level}", p.say);
+                    }
+                    found.push(p);
                 }
             }
+            out.extend(found);
         }
         if let Some(ground) = self.terrain.height_at(x, z) {
             let water = self.terrain.water_at(x, z);
@@ -904,12 +922,20 @@ impl Editing {
         let Ok(c) = serde_json::from_value::<wanderdelve_world::Creature>(Value::Object(r.clone())) else {
             return out;
         };
-        for p in c.phases.iter().chain(&c.intermissions) {
+        let layered = c
+            .layers
+            .iter()
+            .flat_map(|l| l.phases.iter().chain(&l.intermissions));
+        for p in c.phases.iter().chain(&c.intermissions).chain(layered) {
             if !p.spot.is_empty() && !out.iter().any(|(n, _)| *n == p.spot) {
                 out.push((p.spot.clone(), None));
             }
         }
-        for name in self.summon_spots(&c) {
+        let mut every = c.clone();
+        every
+            .abilities
+            .extend(c.layers.iter().flat_map(|l| l.abilities.iter().cloned()));
+        for name in self.summon_spots(&every) {
             if !out.iter().any(|(n, _)| *n == name) {
                 out.push((name, None));
             }
@@ -927,8 +953,14 @@ impl Editing {
         let Ok(c) = serde_json::from_value::<wanderdelve_world::Creature>(Value::Object(r.clone())) else {
             return Vec::new();
         };
-        let all = c.phases.iter().chain(&c.intermissions);
-        all.map(|p| p.name.clone()).filter(|n| !n.is_empty()).collect()
+        let layered = c
+            .layers
+            .iter()
+            .flat_map(|l| l.phases.iter().chain(&l.intermissions));
+        let all = c.phases.iter().chain(&c.intermissions).chain(layered);
+        let mut names: Vec<String> = all.map(|p| p.name.clone()).filter(|n| !n.is_empty()).collect();
+        names.dedup();
+        names
     }
 
     /// What unit `u` is called: its own name, or its kind's.
