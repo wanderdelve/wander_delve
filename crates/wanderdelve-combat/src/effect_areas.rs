@@ -315,7 +315,7 @@ impl<S: CombatState> Combat<S> {
         z.look = e.area_look.clone();
         z.cone = e.cone;
         z.width = e.width;
-        z.dir = line_way(yaw, spot, e, at);
+        z.dir = turned(line_way(yaw, spot, e, at), e.turn);
         if let Some([along, across]) = e.from {
             at = self.offset_spot(&continent, at, z.dir, along, across);
         }
@@ -1037,6 +1037,16 @@ pub(crate) fn line_way(yaw: f64, spot: Option<[f64; 3]>, e: &Effect, from: [f64;
         }
     }
     [yaw.sin(), yaw.cos()]
+}
+
+/// `dir` turned `degrees` to its right, the way an area's `from` counts across.
+fn turned(dir: [f64; 2], degrees: f64) -> [f64; 2] {
+    if degrees == 0.0 {
+        return dir;
+    }
+    let (s, c) = degrees.to_radians().sin_cos();
+    let right = [-dir[1], dir[0]];
+    [dir[0] * c + right[0] * s, dir[1] * c + right[1] * s]
 }
 
 /// How far an area growing by `growth` has gone from its first size to its second, 0 to 1, a

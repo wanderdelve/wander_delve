@@ -1468,6 +1468,12 @@
           "maxItems": 2,
           "description": "effectArea: where it lands, so many ft along the way it faces and so many across to its right from where its ability lands. Its path runs from there, so several with offsets lay a broken line that sweeps on together"
         },
+        "turn": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180,
+          "description": "effectArea: degrees it's turned to the right of the way it faces, so a cone or line can point behind (180) or beside (90 or -90); its from and path turn with it"
+        },
         "sight": {
           "type": "boolean",
           "description": "effectArea: it reaches only those who can be seen from its middle (a sphere's centre, a line's or tube's axis, a cone's point), so they can hide behind things from it"

@@ -530,3 +530,28 @@ fn an_effect_area_that_needs_sight_misses_those_hidden_from_its_middle() {
     assert!(hits(false), "it needn't see by default");
     assert!(!hits(true), "behind the wall from its middle");
 }
+
+#[test]
+fn an_area_turned_round_faces_and_lands_behind() {
+    let (mut f, p) = Fight::fighting_as(frost_with(
+        json!([]),
+        json!([{"id": "tail", "name": "Tail", "target": "self", "gcd": 0,
+            "effects": [{"type": "effectArea", "affects": "enemies", "form": "cone", "cone": 90, "radius": 20,
+                "lasts": 4, "from": [5, 0], "turn": 180}]}]),
+    ));
+    let at = f.cm.get(p).unwrap().body.at;
+    let yaw = f.cm.get(p).unwrap().body.yaw;
+    f.use_(p, "tail");
+    f.pass(0.05);
+    let z = f.cm.areas.values().next().expect("an area");
+    let crate::effect_areas::Center::Fixed { at: c, .. } = z.center else {
+        panic!("it isn't on the ground")
+    };
+    let along = (c[0] - at[0]) * yaw.sin() + (c[2] - at[2]) * yaw.cos();
+    assert!((along + 5.0).abs() < 0.6, "it landed {along} ft along");
+    assert!(
+        (z.dir[0] + yaw.sin()).abs() < 1e-9 && (z.dir[1] + yaw.cos()).abs() < 1e-9,
+        "it faces {:?}",
+        z.dir
+    );
+}

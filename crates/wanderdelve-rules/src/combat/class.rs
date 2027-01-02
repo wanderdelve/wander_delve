@@ -498,6 +498,8 @@ pub struct Effect {
     /// effectArea: so many feet along the way it faces and across to its right from where its
     /// ability lands, where it lands instead; its path runs from there.
     pub from: Option<[f64; 2]>,
+    /// effectArea: degrees it's turned to the right of the way it faces, 180 for behind.
+    pub turn: f64,
     /// effectArea: it reaches only those its middle, axis or point can see, so they can hide.
     pub sight: bool,
     /// effectArea: mobs it harms keep out of it, and walk out of it.

@@ -758,6 +758,13 @@ fn area_fields() -> Vec<Field> {
             .hint("feet along the way it faces and across to its right from where its ability lands")
             .show(is_area)
             .adv(AREA),
+        number("turn")
+            .label("turned °")
+            .min(-180.0)
+            .max(180.0)
+            .hint("degrees to the right of the way it faces: 180 behind, 90 or -90 beside")
+            .show(is_area)
+            .adv(AREA),
         area_path().show(is_area).adv(AREA),
         check("chases").label("chases its target").show(is_area).adv(AREA),
         number("speed").label("speed ft/s").min(0.0).show(moves).adv(AREA),
