@@ -232,3 +232,37 @@ fn a_solo_pull_comes_back_the_same() {
     assert_eq!(again.max_health, health);
     assert_eq!(again.mob.as_ref().unwrap().look, look);
 }
+
+#[test]
+fn a_mobs_heal_by_a_share_of_health_comes_to_that_share_at_any_level() {
+    for level in [10, 60] {
+        let mut f = Fight::new();
+        f.cm.add_placed(
+            -2,
+            &placing("m", "main", [100.0, 0.0, 110.0], [level, level]),
+            Arc::new(goblin()),
+            None,
+        );
+        let most = f.cm.get(-2).unwrap().max_health;
+        let share = wanderdelve_rules::combat::Amount {
+            max_health: 0.1,
+            ..Default::default()
+        };
+        let now = f.now();
+        let (healed, _) = f.cm.roll_heal(-2, -2, &share, &HitContext::default(), now);
+        assert!(
+            (healed - 0.1 * most).abs() < 1.0,
+            "level {level}: healed {healed} of {most}, not a tenth"
+        );
+        let flat = wanderdelve_rules::combat::Amount {
+            min: 10.0,
+            max: 10.0,
+            ..Default::default()
+        };
+        let (grown, _) = f.cm.roll_heal(-2, -2, &flat, &HitContext::default(), now);
+        assert!(
+            (grown - 10.0 * mob_ability_scale(level)).abs() < 0.01,
+            "level {level}: a flat heal of 10 came to {grown}, not grown with its level"
+        );
+    }
+}

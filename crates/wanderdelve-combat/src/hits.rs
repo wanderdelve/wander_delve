@@ -259,7 +259,7 @@ impl<S: CombatState> Combat<S> {
         now: Time,
     ) -> (f64, bool) {
         let most = self.units.get(&on).map_or(0.0, |v| v.max_health);
-        let amount = amount.on(most);
+        let amount = amount.on(most / self.mob_level_scale(u, false));
         let mine = self.stats_of(u, Some(&with_other(ctx, on)), now);
         let theirs = self.stats_of(on, Some(&with_other(ctx, u)), now);
         let mut rolled = mine.clone();
@@ -282,6 +282,21 @@ impl<S: CombatState> Combat<S> {
         (n, crit)
     }
 
+    /// What a mob's own level multiplies its abilities' damage (or healing) by, or 1 for anyone
+    /// else. A share of a unit's health is already as big as that unit, so it's divided by this
+    /// before the mob's stats multiply it, and comes to the share written at any level.
+    pub(crate) fn mob_level_scale(&self, u: i64, heal: bool) -> f64 {
+        let Some(v) = self.units.get(&u).filter(|v| v.mob.is_some()) else {
+            return 1.0;
+        };
+        let by = if heal {
+            v.base.healing_done
+        } else {
+            v.base.damage_done
+        };
+        if by > 0.0 { by } else { 1.0 }
+    }
+
     /// What damage from u to on is multiplied by for a mob above a player's level: a mob's hits on
     /// a player below it do more, and a player's hits on a mob above it do less.
     fn mob_up(&self, u: i64, on: i64, from: i64, to: i64) -> f64 {
@@ -302,7 +317,7 @@ impl<S: CombatState> Combat<S> {
         now: Time,
     ) -> (f64, bool) {
         let most = self.units.get(&on).map_or(0.0, |v| v.max_health);
-        let amount = amount.on(most);
+        let amount = amount.on(most / self.mob_level_scale(u, true));
         let mine = self.stats_of(u, Some(&with_other(ctx, on)), now);
         let theirs = self.stats_of(on, Some(&with_other(ctx, u)), now);
         let mut rolled = mine.clone();

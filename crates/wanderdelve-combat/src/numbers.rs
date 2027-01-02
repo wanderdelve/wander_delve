@@ -186,7 +186,8 @@ impl<S: CombatState> Combat<S> {
     ) -> Option<[f64; 2]> {
         let mut amount = amount.clone();
         if on_self {
-            amount = amount.on(self.units.get(&u).map_or(0.0, |v| v.max_health));
+            let most = self.units.get(&u).map_or(0.0, |v| v.max_health);
+            amount = amount.on(most / self.mob_level_scale(u, kind == "heal"));
         }
         (amount.max_health, amount.share_of, amount.by_missing_health) = (0.0, None, None);
         amount.by_distance_moved = None;
