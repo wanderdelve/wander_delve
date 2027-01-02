@@ -653,6 +653,10 @@ impl<S: CombatState> Combat<S> {
                 continue;
             }
             let dead = self.units[&id].body.dead;
+            if !dead && m.add.and_then(|a| a.until).is_some_and(|t| !now.before(t)) {
+                self.add_goes(id, now); // its summon only brought it for a while
+                continue;
+            }
             if dead && !now.before(m.back_at) {
                 if m.add.is_some() {
                     self.take_away(id); // an add never comes back

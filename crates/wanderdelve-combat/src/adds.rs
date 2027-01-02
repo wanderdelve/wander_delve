@@ -21,6 +21,8 @@ use crate::unit::Mind;
 pub struct Add {
     /// The mob that summoned it.
     pub summoner: UnitRef,
+    /// When it goes, for a summon that says how long it `lasts`.
+    pub until: Option<Time>,
 }
 
 impl<S: CombatState> Combat<S> {
@@ -112,7 +114,8 @@ impl<S: CombatState> Combat<S> {
             }
             if let Some(d) = add.mob.as_mut() {
                 d.home = home; // it's held by its summoner's leash
-                d.add = Some(Add { summoner });
+                let until = (e.lasts > 0.0).then(|| now.add(crate::time::seconds(e.lasts)));
+                d.add = Some(Add { summoner, until });
                 d.skip_rewards = e.skip_rewards.unwrap_or(true);
             }
             self.insert(add);
@@ -217,6 +220,23 @@ impl<S: CombatState> Combat<S> {
             });
             if theirs && self.mode_of(m) == "fight" {
                 self.give_up(m, now);
+            }
+        }
+    }
+
+    /// Takes away the objects a mob brought, as it dies: a crystal or a nest goes with its boss,
+    /// though its other adds fight on.
+    pub(crate) fn objects_go(&mut self, s: i64, now: Time) {
+        let summoner = self.uref(s);
+        for m in self.mob_ids() {
+            let object = self.units.get(&m).is_some_and(|u| {
+                u.mob.as_ref().is_some_and(|d| {
+                    d.add.is_some_and(|a| a.summoner == summoner)
+                        && d.creature.as_ref().is_some_and(|c| c.object)
+                })
+            });
+            if object {
+                self.add_goes(m, now);
             }
         }
     }

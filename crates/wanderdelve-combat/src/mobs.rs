@@ -279,6 +279,7 @@ impl<S: CombatState> Combat<S> {
             self.remove_status(m, &key);
         }
         self.stop_channels_on(m);
+        self.objects_go(m, now);
         for u in self.player_ids() {
             if self
                 .units

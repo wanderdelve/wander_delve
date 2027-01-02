@@ -525,3 +525,40 @@ fn a_summon_with_a_health_share_brings_its_adds_hurt() {
         u.max_health
     );
 }
+
+#[test]
+fn an_add_a_summon_brings_for_a_while_goes_when_its_time_is_up() {
+    let (mut f, p) = add_fight(json!({"type": "summon", "creature": "imp0001", "lasts": 5}));
+    pull(&mut f, p);
+    assert_eq!(adds(&f).len(), 1);
+    pass(&mut f, 4.0);
+    assert_eq!(adds(&f).len(), 1, "the add went early");
+    pass(&mut f, 1.5);
+    assert!(adds(&f).is_empty(), "the add outlasted its summon");
+    assert_eq!(f.mind(BOSS).mode, "fight", "its summoner stopped fighting");
+}
+
+#[test]
+fn an_object_a_boss_brings_goes_when_the_boss_dies_though_its_other_adds_fight_on() {
+    let mut f = Fight::goblins_alone(0.99, summoner(json!({"type": "summon", "creature": "imp0001"})));
+    let mut crystal = goblin("crys0001", "Crystal", "hostile");
+    crystal.object = true;
+    let imp = goblin("imp0001", "Imp", "hostile");
+    f.cm.set_creatures(&[Arc::new(imp), Arc::new(crystal)]);
+    let p = f.enter(1, Some(class_of(frost())), 1);
+    pull(&mut f, p);
+    let imp = adds(&f)[0];
+    let now = f.now();
+    let e: wanderdelve_rules::combat::Effect =
+        serde_json::from_value(json!({"type": "summon", "creature": "crys0001"})).unwrap();
+    f.cm.summon_adds(BOSS, &e, now);
+    let crystal = *adds(&f).iter().find(|&&m| m != imp).expect("the crystal came");
+    kill_boss(&mut f, p);
+    pass(&mut f, 0.5);
+    assert!(f.cm.get(crystal).is_none(), "the crystal outlived its boss");
+    assert_eq!(
+        f.mind(imp).mode,
+        "fight",
+        "the imp stopped when its summoner died"
+    );
+}
