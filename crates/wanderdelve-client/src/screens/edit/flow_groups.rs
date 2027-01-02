@@ -136,6 +136,7 @@ impl EditScreen {
                 self.finish_patrol();
             }
         }
+        self.size_row(ui);
         let groups = self.groups_here();
         let patrols = groups.iter().filter(|g| g.is_patrol()).count();
         next_row(ui);
@@ -279,6 +280,7 @@ impl EditScreen {
         if !g.masses.is_empty() {
             ui.label(format!("In {}", g.masses.join(", ")));
         }
+        self.group_tuning_line(ui, g);
         let mut change = GroupChange::default();
         egui::Grid::new("group fields").num_columns(2).show(ui, |ui| {
             change.name = self.zone_field(ui, egui::Id::unique(("group", "name")), "Name", &g.name, "");

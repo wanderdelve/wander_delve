@@ -64,7 +64,7 @@ pub(super) struct Uniting {
     /// Every kind that can be placed, read when the tool's first chosen.
     kinds: Option<Vec<UnitKind>>,
     /// The kind a click places, and what's typed to find one.
-    kind: Option<UnitKind>,
+    pub(super) kind: Option<UnitKind>,
     looking: String,
     pub(super) markers: Markers,
     pub(super) adding: Option<Adding>,
@@ -83,6 +83,8 @@ pub(super) struct Uniting {
     pub(super) into: Option<String>,
     /// The list's group to show, by id.
     in_group: Option<String>,
+    /// The dungeon's size shown.
+    pub(super) sizing: super::sizes::Sizing,
 }
 
 /// A unit's settings key as words, or "".
@@ -150,9 +152,11 @@ impl EditScreen {
         let Some(editing) = &self.editing else {
             return Vec::new();
         };
+        let shown = self.shown_size();
         editing
             .units()
             .into_iter()
+            .filter(|u| super::sizes::shows(editing, shown, u))
             .map(|u| Marker {
                 name: words(&u, "name"),
                 at: [u.at.0, u.at.2],
@@ -224,6 +228,7 @@ impl EditScreen {
             self.switching.open = !self.switching.open;
         }
         self.group_new_units_go_in(ui);
+        self.size_row(ui);
     }
 
     /// Picks the flow worked in's group new units go in, where a flow's worked in and has any.
@@ -366,7 +371,7 @@ impl EditScreen {
                     npc: self.uniting.npcs,
                     role: None,
                     group: self.uniting.in_group.clone().filter(|_| !groups.is_empty()),
-                    size: None,
+                    size: self.shown_size(),
                 };
                 let Some(editing) = &mut self.editing else {
                     return;
@@ -1039,6 +1044,7 @@ impl EditScreen {
                     };
                     let into = self.uniting.into.clone();
                     let ring = into.as_deref().map(|id| self.in_ring(id, at)).transpose();
+                    let size = self.shown_size();
                     let editing = self.editing.as_mut().expect("open");
                     let placed = match (&self.uniting.planned, ring) {
                         (_, Err(e)) => Err(e),
@@ -1049,6 +1055,18 @@ impl EditScreen {
                     // A unit its group refuses is taken away again.
                     let grouped = placed.and_then(|u| match &into {
                         Some(g) => match editing.group_units(std::slice::from_ref(&u.id), g) {
+                            Ok(mut us) => Ok(us.remove(0)),
+                            Err(e) => {
+                                let _ = editing.remove_units(&[u.id]);
+                                Err(e)
+                            }
+                        },
+                        None => Ok(u),
+                    });
+                    // One placed while a size other than the smallest is shown goes in it.
+                    let smallest = editing.sizes().first().copied();
+                    let grouped = grouped.and_then(|u| match size.filter(|&n| Some(n) != smallest) {
+                        Some(n) => match editing.size_units(std::slice::from_ref(&u.id), n) {
                             Ok(mut us) => Ok(us.remove(0)),
                             Err(e) => {
                                 let _ = editing.remove_units(&[u.id]);
@@ -1100,10 +1118,12 @@ impl EditScreen {
             return;
         }
         let picked = self.uniting.markers.picked.clone();
+        let shown = self.shown_size();
         let Some(editing) = &mut self.editing else {
             return;
         };
-        let units = editing.units();
+        let mut units = editing.units();
+        units.retain(|u| super::sizes::shows(editing, shown, u));
         let troubled: Vec<bool> = units
             .iter()
             .map(|u| editing.unit_problems(u).iter().any(|p| !warns(p.code)))

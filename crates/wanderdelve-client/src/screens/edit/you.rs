@@ -196,8 +196,9 @@ impl EditScreen {
             Some(you) => body.cast.frame(&kit, &[you_unit(&you.builder)], dt),
             None => Vec::new(),
         };
+        let shown = super::sizes::shown_in_screen(self.editing.as_ref(), &self.uniting);
         match (&mut self.editing, bodies) {
-            (Some(editing), true) => figures.extend(self.unit_bodies.frame(editing, &kit, camera, dt)),
+            (Some(editing), true) => figures.extend(self.unit_bodies.frame(editing, &kit, camera, dt, shown)),
             _ => self.unit_bodies.clear(),
         }
         *body.figures.lock().expect("the figures' lock") = figures;

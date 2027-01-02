@@ -92,6 +92,8 @@ pub struct Stroke {
     rows: BTreeMap<(String, String), Row>,
     /// The cave networks it changed, before and after; None where there was none.
     caves: BTreeMap<String, (Option<Cave>, Option<Cave>)>,
+    /// The Land's settings, before and after, where it changed them.
+    settings: Option<(Map<String, Value>, Map<String, Value>)>,
 }
 
 /// A record a stroke changed, before and after; None where there was none.
@@ -247,6 +249,25 @@ impl Stroke {
         }
     }
 
+    /// Sets the Land's settings `settings` to `now`, keeping what they were the first time the
+    /// stroke changes them.
+    pub fn set_settings(&mut self, settings: &mut Map<String, Value>, now: Map<String, Value>) {
+        let before = std::mem::replace(settings, now.clone());
+        self.settings.get_or_insert((before, Map::new())).1 = now;
+    }
+
+    /// Whether it changed the Land's settings.
+    pub fn changed_settings(&self) -> bool {
+        self.settings.as_ref().is_some_and(|(b, a)| b != a)
+    }
+
+    /// Puts the Land's settings back as they were before it, or with `after` as it left them.
+    pub fn put_settings(&self, settings: &mut Map<String, Value>, after: bool) {
+        if let Some((before, now)) = self.settings.as_ref().filter(|(b, a)| b != a) {
+            *settings = if after { now } else { before }.clone();
+        }
+    }
+
     /// Whether it changed any records.
     pub fn rows(&self) -> bool {
         self.rows.values().any(|(b, a)| b != a)
@@ -334,6 +355,7 @@ impl Stroke {
             && !self.placed()
             && !self.rows()
             && self.changed_caves().next().is_none()
+            && !self.changed_settings()
     }
 
     /// The corners from and to which it changed heights or water, a square's water by its
@@ -447,6 +469,7 @@ impl History {
         placements: &mut Placements,
         records: &mut Records,
         caves: &mut Caves,
+        settings: &mut Map<String, Value>,
     ) -> Vec<Corner> {
         let Some(stroke) = self.done.pop() else {
             return Vec::new();
@@ -455,6 +478,7 @@ impl History {
         changed.extend(stroke.put_placed(placements, false));
         stroke.put_rows(records, false);
         stroke.put_caves(caves, false);
+        stroke.put_settings(settings, false);
         self.undone.push(stroke);
         changed
     }
@@ -467,6 +491,7 @@ impl History {
         placements: &mut Placements,
         records: &mut Records,
         caves: &mut Caves,
+        settings: &mut Map<String, Value>,
     ) -> Vec<Corner> {
         let Some(stroke) = self.undone.pop() else {
             return Vec::new();
@@ -475,6 +500,7 @@ impl History {
         changed.extend(stroke.put_placed(placements, true));
         stroke.put_rows(records, true);
         stroke.put_caves(caves, true);
+        stroke.put_settings(settings, true);
         self.done.push(stroke);
         changed
     }
@@ -589,6 +615,7 @@ mod tests {
             &mut placements,
             &mut Records::default(),
             &mut Caves::default(),
+            &mut Map::new(),
         );
         assert!(placements.is_empty());
         assert!(
@@ -600,6 +627,7 @@ mod tests {
             &mut placements,
             &mut Records::default(),
             &mut Caves::default(),
+            &mut Map::new(),
         );
         assert_eq!(placements.chunk(0, 0), [tree]);
     }
@@ -645,7 +673,8 @@ mod tests {
                 &mut g,
                 &mut Placements::default(),
                 &mut Records::default(),
-                &mut Caves::default()
+                &mut Caves::default(),
+                &mut Map::new()
             ),
             vec![(1, 1)]
         );
@@ -655,7 +684,8 @@ mod tests {
                 &mut g,
                 &mut Placements::default(),
                 &mut Records::default(),
-                &mut Caves::default()
+                &mut Caves::default(),
+                &mut Map::new()
             ),
             vec![(1, 1), (2, 1)]
         );
@@ -666,7 +696,8 @@ mod tests {
                 &mut g,
                 &mut Placements::default(),
                 &mut Records::default(),
-                &mut Caves::default()
+                &mut Caves::default(),
+                &mut Map::new()
             )
             .is_empty()
         );
@@ -676,7 +707,8 @@ mod tests {
                 &mut g,
                 &mut Placements::default(),
                 &mut Records::default(),
-                &mut Caves::default()
+                &mut Caves::default(),
+                &mut Map::new()
             ),
             vec![(1, 1), (2, 1)]
         );
@@ -696,6 +728,7 @@ mod tests {
             &mut Placements::default(),
             &mut Records::default(),
             &mut Caves::default(),
+            &mut Map::new(),
         );
 
         let mut back = Stroke::default();
@@ -727,6 +760,7 @@ mod tests {
             &mut Placements::default(),
             &mut Records::default(),
             &mut Caves::default(),
+            &mut Map::new(),
         );
         for (cx, i) in [(0, crate::grid::CELLS), (1, 0)] {
             let c = g.chunk(cx, 0).unwrap();
@@ -750,7 +784,8 @@ mod tests {
                 &mut g,
                 &mut Placements::default(),
                 &mut Records::default(),
-                &mut Caves::default()
+                &mut Caves::default(),
+                &mut Map::new()
             )
             .len(),
             680 * 4
@@ -761,7 +796,8 @@ mod tests {
                 &mut g,
                 &mut Placements::default(),
                 &mut Records::default(),
-                &mut Caves::default()
+                &mut Caves::default(),
+                &mut Map::new()
             )
             .len(),
             680 * 4
@@ -788,7 +824,8 @@ mod tests {
                 &mut g,
                 &mut Placements::default(),
                 &mut Records::default(),
-                &mut Caves::default()
+                &mut Caves::default(),
+                &mut Map::new()
             ),
             [(72, 8)],
             "the square's northwest corner"
@@ -799,6 +836,7 @@ mod tests {
             &mut Placements::default(),
             &mut Records::default(),
             &mut Caves::default(),
+            &mut Map::new(),
         );
         assert_eq!(g.water(9, 1), Some(lake));
 
@@ -868,11 +906,11 @@ mod tests {
         fill.set_cave(&mut caves, "mine", None).unwrap();
         h.push(fill);
         assert!(caves.get("mine").is_none());
-        h.undo(&mut g, &mut p, &mut r, &mut caves);
+        h.undo(&mut g, &mut p, &mut r, &mut caves, &mut Map::new());
         assert_eq!(caves.get("mine"), Some(&cave(8)));
-        h.undo(&mut g, &mut p, &mut r, &mut caves);
+        h.undo(&mut g, &mut p, &mut r, &mut caves, &mut Map::new());
         assert!(caves.get("mine").is_none());
-        h.redo(&mut g, &mut p, &mut r, &mut caves);
+        h.redo(&mut g, &mut p, &mut r, &mut caves, &mut Map::new());
         assert_eq!(caves.get("mine"), Some(&cave(8)));
         let mut same = Stroke::default();
         same.set_cave(&mut caves, "mine", Some(cave(8))).unwrap();

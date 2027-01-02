@@ -311,6 +311,7 @@ mod ridge;
 mod roads;
 mod save_template;
 mod settings;
+mod sizes;
 mod slabs;
 mod spawn_areas;
 mod structures;

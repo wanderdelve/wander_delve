@@ -672,7 +672,14 @@ impl Editing {
     /// Has `step` take back or do again a stroke, and shows the Land as it then is.
     fn go_through_history(
         &mut self,
-        step: impl FnOnce(&mut History, &mut Ground, &mut Placements, &mut Records, &mut Caves) -> Vec<Corner>,
+        step: impl FnOnce(
+            &mut History,
+            &mut Ground,
+            &mut Placements,
+            &mut Records,
+            &mut Caves,
+            &mut serde_json::Map<String, serde_json::Value>,
+        ) -> Vec<Corner>,
     ) {
         let history = &mut self.history;
         let land = self
@@ -680,8 +687,17 @@ impl Editing {
             .lands
             .get_mut(&self.land)
             .expect("the Land being edited");
-        self.terrain
-            .edit_all(|ground, placed| step(history, ground, placed, &mut land.records, &mut land.caves));
+        let settings = &mut land.settings;
+        self.terrain.edit_all(|ground, placed| {
+            step(
+                history,
+                ground,
+                placed,
+                &mut land.records,
+                &mut land.caves,
+                settings,
+            )
+        });
         self.rows_edited();
         self.show_structures();
         self.show_slabs();

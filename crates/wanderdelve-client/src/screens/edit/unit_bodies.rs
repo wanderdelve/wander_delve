@@ -26,12 +26,15 @@ pub(super) struct Placed {
     pub variants: i64,
 }
 
+/// What the units were last read for: the Land's record edits, and the dungeon size shown.
+type ReadFor = (u64, Option<i64>);
+
 /// The bodies, and the units as the Land's placed things last stood: the ground's edits don't
 /// read them again, only where those standing on it stand.
 #[derive(Default)]
 pub(super) struct UnitBodies {
     cast: Option<Cast>,
-    placed: Option<(u64, Vec<Placed>)>,
+    placed: Option<(ReadFor, Vec<Placed>)>,
 }
 
 /// A number for a unit's id that stays the same from frame to frame, for its body.
@@ -45,9 +48,12 @@ pub(super) fn body_id(id: &str) -> i64 {
 }
 
 /// Every placed unit whose kind is found.
-fn placed_of(editing: &mut Editing) -> Vec<Placed> {
+fn placed_of(editing: &mut Editing, shown: Option<i64>) -> Vec<Placed> {
     let mut out = Vec::new();
     for u in editing.units() {
+        if !super::sizes::shows(editing, shown, &u) {
+            continue;
+        }
         let Some((look, variants)) = editing.unit_look(&u) else {
             continue;
         };
@@ -77,7 +83,7 @@ pub(super) fn nearest(placed: &[Placed], eye: [f64; 3]) -> Vec<&Placed> {
 }
 
 impl UnitBodies {
-    /// The figures of the placed units near `camera`, standing idle, as the Land's edits now
+    /// The figures of the placed units near `camera` in size `shown` of a dungeon, standing idle, as the Land's edits now
     /// stand: a unit dragged or turned moves with it.
     pub(super) fn frame(
         &mut self,
@@ -85,10 +91,11 @@ impl UnitBodies {
         kit: &Arc<Kit>,
         camera: &Camera,
         dt: f64,
+        shown: Option<i64>,
     ) -> Vec<Figure> {
-        let edits = editing.edits()[1];
+        let edits = (editing.edits()[1], shown);
         if self.placed.as_ref().is_none_or(|(at, _)| *at != edits) {
-            self.placed = Some((edits, placed_of(editing)));
+            self.placed = Some((edits, placed_of(editing, shown)));
         }
         let Some((_, placed)) = &self.placed else {
             return Vec::new();

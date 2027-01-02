@@ -297,14 +297,17 @@ impl Editing {
             .lands
             .get_mut(&self.land)
             .expect("the Land being edited");
-        let Some(Value::Object(settings)) = land.settings.get_mut(wanderdelve_world::source::INSTANCED)
-        else {
+        let mut whole = land.settings.clone();
+        let Some(Value::Object(settings)) = whole.get_mut(wanderdelve_world::source::INSTANCED) else {
             unreachable!("it's in copies");
         };
         let mut now = [sizes, vec![size]].concat();
         now.sort_unstable();
         settings.insert("sizes".into(), Value::from(now));
         settings.remove("players");
+        let stroke = self.stroke.get_or_insert_with(Default::default);
+        stroke.set_settings(&mut land.settings, whole);
+        self.rows_edited();
         Ok(copies)
     }
 

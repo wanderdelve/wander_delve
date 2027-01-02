@@ -119,3 +119,26 @@ fn a_healer_weighs_more_and_an_npc_nothing() {
     let rows = e.group_tuning(None).unwrap();
     assert_eq!(rows[0].weight, 1.5);
 }
+
+#[test]
+fn adding_a_size_is_undone_and_redone_whole() {
+    let (_dir, mut e) = keep();
+    let main = e.package.lands.get_mut("main").unwrap();
+    main.settings
+        .insert("instanced".into(), json!({"levels": [1, 1], "players": 1}));
+    e.add_group([0.0, 0.0, 0.0], &GroupChange::default()).unwrap();
+    unit(&mut e, "a1", "wolf", "chapel-1", 1, json!({}));
+    e.end_stroke();
+    let copies = e.add_size(3, 1).unwrap();
+    e.end_stroke();
+    assert_eq!((e.sizes(), copies.len(), e.units().len()), (vec![1, 3], 1, 2));
+    e.undo();
+    assert_eq!((e.sizes(), e.units().len()), (vec![1], 1));
+    assert_eq!(
+        e.package.lands["main"].settings["instanced"]["players"], 1,
+        "as it was"
+    );
+    e.redo();
+    assert_eq!((e.sizes(), e.units().len()), (vec![1, 3], 2));
+    assert!(e.add_size(0, 1).is_err());
+}
