@@ -47,6 +47,19 @@ fn instanced_lands(world: &World, package: &Package, out: &mut Vec<String>) {
             _ if !instanced.is_object() => say(LAND_SETTINGS, format!("{INSTANCED} has to be an object")),
             Some(dungeon) => {
                 settings(dungeon, &mut |why| say(LAND_SETTINGS, why));
+                for p in dungeon
+                    .placed
+                    .iter()
+                    .filter(|p| p.size != 0 && !dungeon.sizes.contains(&p.size))
+                {
+                    let sizes: Vec<String> = dungeon.sizes.iter().map(i64::to_string).collect();
+                    let why = format!(
+                        "it's in size {}, which the dungeon doesn't come in ({})",
+                        p.size,
+                        sizes.join(", ")
+                    );
+                    say(&format!("records/spawns/{}.json", p.id), why);
+                }
                 if dungeon.ways.is_empty() && !linked(world, &dungeon.id) {
                     say(LAND_SETTINGS, "it has no way in".into());
                 }

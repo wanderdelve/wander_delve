@@ -358,6 +358,11 @@
             "$ref": "common.schema.json#/$defs/id",
             "description": "the dungeon group it stands in, by the group's id; a switch can turn on when all of a group are dead"
           },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "the size of its dungeon it's in, the most characters in a copy of that size; without one, the dungeon's smallest. A copy of one size has only that size's units"
+          },
           "appears": {
             "$ref": "common.schema.json#/$defs/id",
             "description": "the switch of its instanced Land it appears when; it isn't there till then"

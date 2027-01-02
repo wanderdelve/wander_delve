@@ -94,6 +94,8 @@ pub struct Layer {
     pub(crate) arena: Option<Arc<dyn NavGround>>,
     /// The sim's: every player is fighting alone in a dungeon for one, holding its solo buffs.
     pub(crate) alone: bool,
+    /// The size of each copy of a dungeon, by its key.
+    pub(crate) copy_sizes: HashMap<String, i64>,
 }
 
 impl Layer {
@@ -129,6 +131,7 @@ impl Layer {
             logging: None,
             arena: None,
             alone: false,
+            copy_sizes: HashMap::new(),
         }
     }
 
@@ -741,7 +744,7 @@ impl CombatState for Layer {
         self.alone && self.player(id).is_some()
             || self.player(id).is_some_and(|p| {
                 let dungeon = wanderdelve_world::dungeons::place_of(&p.continent);
-                dungeon != p.continent && self.world.dungeons.get(dungeon).is_some_and(|d| d.players() == 1)
+                dungeon != p.continent && self.copy_sizes.get(&p.continent) == Some(&1)
             })
     }
 

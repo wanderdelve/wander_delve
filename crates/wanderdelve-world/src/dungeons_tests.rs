@@ -455,3 +455,21 @@ fn portals_and_linkstones_on_an_instanced_land_stand_in_it_as_in_a_dungeon() {
     assert_eq!(Place::of_land(&w.source, "fen"), Place::Dungeon("fen".into()));
     assert_eq!(Place::of_land(&w.source, "main"), Place::Land("main".into()));
 }
+
+#[test]
+fn a_copy_of_a_size_has_that_sizes_units_and_the_smallest_those_given_none() {
+    let mut w = with_portals("[]", "[]").open();
+    let cellar = w.dungeons.get_mut("cellar").unwrap();
+    cellar.sizes = vec![1, 3];
+    let unit = |id: &str, size: i64| crate::Placed {
+        id: id.into(),
+        size,
+        ..Default::default()
+    };
+    cellar.placed = vec![unit("a", 0), unit("b", 1), unit("c", 3)];
+    let ids = |size| -> Vec<String> { cellar.placed_in(size).into_iter().map(|p| p.id).collect() };
+    assert_eq!(ids(1), ["a", "b"]);
+    assert_eq!(ids(3), ["c"]);
+    assert!(ids(5).is_empty());
+    assert_eq!((cellar.smallest(), cellar.players()), (1, 3));
+}

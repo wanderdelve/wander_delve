@@ -116,6 +116,22 @@ impl Dungeon {
     pub fn players(&self) -> i64 {
         self.sizes.last().copied().unwrap_or(1)
     }
+
+    /// Its smallest size.
+    pub fn smallest(&self) -> i64 {
+        self.sizes.first().copied().unwrap_or(1)
+    }
+
+    /// Its units in a copy of size `size`: those of that size, and of none where it's its
+    /// smallest.
+    pub fn placed_in(&self, size: i64) -> Vec<Placed> {
+        let smallest = self.smallest();
+        self.placed
+            .iter()
+            .filter(|p| p.size == size || p.size == 0 && size == smallest)
+            .cloned()
+            .collect()
+    }
 }
 
 /// The usual color of the portals of a dungeon for `players`.

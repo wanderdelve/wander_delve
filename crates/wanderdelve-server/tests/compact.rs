@@ -939,6 +939,16 @@ fn instanced_problems(
     records: &[(&str, &str)],
     ends: &[(&str, [f64; 3], [f64; 3])],
 ) -> Vec<String> {
+    instanced_problems_with(instanced, records, ends, &[])
+}
+
+/// instanced_problems, with `spawns` placed in the fen too.
+fn instanced_problems_with(
+    instanced: serde_json::Value,
+    records: &[(&str, &str)],
+    ends: &[(&str, [f64; 3], [f64; 3])],
+    spawns: &[serde_json::Value],
+) -> Vec<String> {
     use serde_json::json;
     use wanderdelve_source::{Chunk, land::Land, testing};
     let dir = tempfile::tempdir().unwrap();
@@ -953,6 +963,12 @@ fn instanced_problems(
         let record = json!({"id": id, "name": id, "at": [10, 10]});
         fen.records
             .insert(kind, id, record.as_object().unwrap().clone())
+            .unwrap();
+    }
+    for spawn in spawns {
+        let id = spawn["id"].as_str().unwrap();
+        fen.records
+            .insert("spawns", id, spawn.as_object().unwrap().clone())
             .unwrap();
     }
     let main = world.lands.get_mut("main").unwrap();
@@ -987,6 +1003,18 @@ fn an_instanced_land_with_nothing_wrong_compacts() {
         "boundary": [[0, 0], [400, 0], [400, 400], [0, 400]]});
     let ends = [("gate", [110.0, 10.0, 130.0], [110.0, 10.0, 110.0])];
     assert_eq!(instanced_problems(instanced, &[], &ends), Vec::<String>::new());
+}
+
+#[test]
+fn a_unit_in_a_size_its_dungeon_doesnt_come_in_is_reported() {
+    let instanced = serde_json::json!({"levels": [1, 2], "sizes": [1, 3],
+        "boundary": [[0, 0], [400, 0], [400, 400], [0, 400]]});
+    let ends = [("gate", [110.0, 10.0, 130.0], [110.0, 10.0, 110.0])];
+    let goblin = |id: &str, size: i64| serde_json::json!({"id": id, "creature": "stock-gameplay:goblin", "at": [100, 10, 100], "levels": 1, "size": size});
+    assert_eq!(
+        instanced_problems_with(instanced, &[], &ends, &[goblin("a", 3), goblin("b", 5)]),
+        ["lands/fen/records/spawns/b.json: it's in size 5, which the dungeon doesn't come in (1, 3)"]
+    );
 }
 
 #[test]

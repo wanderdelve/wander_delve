@@ -468,6 +468,9 @@ pub struct Placed {
     /// The dungeon group it stands in, by the group's id, or "" for none. A switch can turn on
     /// when all of a group are dead.
     pub group: String,
+    /// The size of its dungeon it's in, the most characters in a copy of that size, or 0 for the
+    /// dungeon's smallest. A copy of one size has only that size's units.
+    pub size: i64,
     /// The switch of its instanced Land it appears when, or "" for one there from the start.
     pub appears: String,
     /// What killing it does to its killers' standing, in place of its kind's, when it's not None.

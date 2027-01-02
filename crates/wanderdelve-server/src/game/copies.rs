@@ -4,7 +4,8 @@
 //! ground and what's read from it.
 //!
 //! A party has one copy of a dungeon between them, and a character in no party one of its own. Only
-//! those a copy belongs to get into it, and only as many at once as the dungeon allows.
+//! those a copy belongs to get into it, and only as many at once as its size allows. A copy is of
+//! one of its dungeon's sizes, and has only that size's units.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -72,6 +73,8 @@ pub(crate) struct Copy {
     /// When the last of them left it, by the clock, while it's empty.
     empty_since: Option<f64>,
     pub(crate) dungeon: String,
+    /// The size of its dungeon it is: the most characters in it at once.
+    pub(crate) size: i64,
 }
 
 /// Whom a copy belongs to.
@@ -213,13 +216,20 @@ impl Game {
         self
     }
 
-    /// Makes a copy of a dungeon for `owner`, giving its key; None for one the World hasn't got.
+    /// Makes a copy of a dungeon for `owner`, in its smallest size, giving its key; None for one
+    /// the World hasn't got.
     pub(super) fn make_copy(&mut self, dungeon: &str, owner: Owner) -> Option<String> {
+        let size = self.world.dungeons.get(dungeon)?.smallest();
+        self.make_copy_sized(dungeon, owner, size)
+    }
+
+    /// Makes a copy of a dungeon for `owner` in size `size`, as `make_copy` does.
+    pub(super) fn make_copy_sized(&mut self, dungeon: &str, owner: Owner, size: i64) -> Option<String> {
         // Numbered by the clock, so no key comes round again, even after the server restarts, and
         // a character saved in one copy never comes back in another.
         self.copies.last = (self.copies.last + 1).max((self.seconds() * 1000.0) as u64);
         let key = format!("{dungeon}{MARK}{}", self.copies.last);
-        self.make_copy_at(key, dungeon, owner)
+        self.make_copy_at(key, dungeon, owner, size)
     }
 
     /// Makes the copy a character tries a dungeon out in, when that's where it is and there's none.
@@ -227,14 +237,23 @@ impl Game {
         let Some(left) = &c.position else { return };
         let dungeon = place_of(&left.continent).to_string();
         if left.continent == test_copy(&dungeon) && !self.copies.list.contains_key(&left.continent) {
-            self.make_copy_at(left.continent.clone(), &dungeon, Owner::People([c.id].into()));
+            let Some(size) = self.world.dungeons.get(&dungeon).map(|d| d.smallest()) else {
+                return;
+            };
+            self.make_copy_at(
+                left.continent.clone(),
+                &dungeon,
+                Owner::People([c.id].into()),
+                size,
+            );
         }
     }
 
-    /// Makes a copy of a dungeon for `owner`, under `key`, as `make_copy` does.
-    fn make_copy_at(&mut self, key: String, dungeon: &str, owner: Owner) -> Option<String> {
+    /// Makes a copy of a dungeon for `owner` in size `size`, under `key`, as `make_copy` does.
+    fn make_copy_at(&mut self, key: String, dungeon: &str, owner: Owner, size: i64) -> Option<String> {
         let world = self.world.clone();
         let read = world.dungeons.get(dungeon)?;
+        let placed = read.placed_in(size);
         let place = self.copies.places.get(dungeon)?;
         let state = &mut self.combat.state;
         state.grounds.insert(key.clone(), place.ground.clone());
@@ -245,10 +264,11 @@ impl Game {
             state.texts.secrets.insert(key.clone(), place.secrets.clone());
         }
         self.combat.add_place(&key, &place.objects);
-        self.combat.add_switches(&key, &read.switches, &read.placed);
+        self.combat.add_switches(&key, &read.switches, &placed);
+        state_sizes(&mut self.combat.state, &key, size);
         // The World's own mobs take their ids first.
         self.place_mobs();
-        for p in &read.placed {
+        for p in &placed {
             let Some(c) = world.creature_of(p) else {
                 continue;
             };
@@ -268,9 +288,9 @@ impl Game {
             p.chases_anywhere = true;
             self.combat.state.last_mob_id -= 1;
             let id = self.combat.state.last_mob_id;
-            // Built for the group the dungeon is for, unless the placement says its own.
+            // Built for the group the copy's size is for, unless the placement says its own.
             let built = wanderdelve_combat::ZoneGroup {
-                group_size: read.players(),
+                group_size: size,
                 scales_to_group: false,
             };
             match p.appears.is_empty() {
@@ -280,6 +300,7 @@ impl Game {
         }
         let copy = Copy {
             dungeon: dungeon.into(),
+            size,
             owner,
             been: BTreeSet::new(),
             empty_since: None,
@@ -317,9 +338,10 @@ impl Game {
 
     /// Why a copy has no room for a character, or None when it has.
     pub(super) fn no_room(&self, key: &str, id: i64) -> Option<String> {
-        let dungeon = self.world.dungeons.get(&self.copies.list.get(key)?.dungeon)?;
+        let copy = self.copies.list.get(key)?;
+        let dungeon = self.world.dungeons.get(&copy.dungeon)?;
         let others = self.others_in(key, id);
-        if (others.len() as i64) < dungeon.players() {
+        if (others.len() as i64) < copy.size {
             return None;
         }
         let who = match &others[..] {
@@ -327,7 +349,7 @@ impl Game {
             [most @ .., last] => format!("{} and {last} are", most.join(", ")),
             [] => "No one is".into(),
         };
-        let (name, most) = (&dungeon.name, dungeon.players());
+        let (name, most) = (&dungeon.name, copy.size);
         Some(format!(
             "{who} in your party's copy of {name}, which holds {most}. Leave the party to have a copy of your own."
         ))
@@ -529,6 +551,7 @@ impl Game {
         let state = &mut self.combat.state;
         state.grounds.remove(key);
         state.looted_in_copies.remove(key);
+        state.copy_sizes.remove(key);
         state.texts.readables.remove(key);
         state.texts.secrets.remove(key);
     }
@@ -695,4 +718,9 @@ impl Game {
         self.combat.send_nodes(id);
         self.check_zone(id);
     }
+}
+
+/// Keeps the size of copy `key` where combat asks it, as whether a copy's for one.
+fn state_sizes(state: &mut super::layer::Layer, key: &str, size: i64) {
+    state.copy_sizes.insert(key.to_string(), size);
 }

@@ -814,3 +814,40 @@ fn a_copys_boss_stays_dead_for_the_copys_life_and_its_trash_comes_back() {
         "the trash keeps the dungeon's respawn"
     );
 }
+
+#[test]
+fn a_copy_of_one_size_has_only_that_sizes_units_built_for_it_and_holds_that_many() {
+    let mut cellar = cellar_changed(None, |package| {
+        testing::cellar_settings(package).insert("sizes".into(), serde_json::json!([1, 3]));
+        let cellar = package.lands.get_mut(DUNGEON).unwrap();
+        let mut spawn = cellar.records.get("spawns", "goblin2").unwrap().clone();
+        spawn.insert("size".into(), serde_json::json!(3));
+        cellar.records.insert("spawns", "goblin2", spawn).unwrap();
+    });
+    let game = &mut cellar.game;
+    let placed = |game: &Game, key: &str| {
+        let mut ids: Vec<(String, i64)> = mobs(game, key)
+            .into_iter()
+            .filter_map(|m| game.combat.get(m))
+            .map(|u| {
+                let d = u.mob.as_ref().unwrap();
+                (d.placing.id.clone(), d.built)
+            })
+            .collect();
+        ids.sort();
+        ids
+    };
+    let one = game.make_copy(DUNGEON, Owner::People([1].into())).unwrap();
+    assert_eq!(
+        placed(game, &one),
+        [("goblin0".to_string(), 1), ("goblin1".to_string(), 1)],
+        "the smallest, with the units given no size"
+    );
+    let three = game
+        .make_copy_sized(DUNGEON, Owner::People([2].into()), 3)
+        .unwrap();
+    assert_eq!(placed(game, &three), [("goblin2".to_string(), 3)]);
+    assert_eq!(game.copies.list[&three].size, 3);
+    assert_eq!(game.combat.state.copy_sizes[&three], 3);
+    assert_eq!(game.combat.state.copy_sizes[&one], 1);
+}
