@@ -210,7 +210,7 @@ impl Editing {
     /// and a join into a structure is a way out. None where the ground can't be read, as before the
     /// packages are or while the Land's ground has changes unsaved, and a network too big to judge
     /// so is left out.
-    pub(crate) fn cave_stuck_on_floors(&self) -> Option<HashMap<String, Vec<[f64; 3]>>> {
+    pub(crate) fn cave_stuck_on_floors(&self) -> Option<HashMap<String, Vec<crate::cave_floors::Stuck>>> {
         // The game's ground is the Land's as it's saved, so it's judged so only with none unsaved.
         if self.terrain.read(wanderdelve_source::Ground::changed) {
             return None;
@@ -218,7 +218,7 @@ impl Editing {
         let (ground, _) = self.ground_as_edited().ok()?;
         let land = &self.package.lands[&self.land];
         let pieces = cave_joins::pieces(land);
-        let mut out: HashMap<String, Vec<[f64; 3]>> = HashMap::new();
+        let mut out: HashMap<String, Vec<crate::cave_floors::Stuck>> = HashMap::new();
         let mut done: Vec<&str> = Vec::new();
         for net in land.caves.nets() {
             if done.contains(&net) {
@@ -257,9 +257,9 @@ impl Editing {
             for n in &names {
                 out.insert(n.to_string(), Vec::new());
             }
-            for spot in found {
-                if let Some(n) = net_at(spot) {
-                    out.entry(n).or_default().push(spot);
+            for place in found {
+                if let Some(n) = net_at(place.at) {
+                    out.entry(n).or_default().push(place);
                 }
             }
         }

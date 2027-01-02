@@ -38,12 +38,16 @@ fn a_pit_with_sheer_sides_is_stuck_where_you_drop_in() {
     let sheer = Heights(|x, z| if in_pit([x, 0.0, z]) { 30.0 } else { 50.0 });
     let found = stuck(&sheer, &pit(), &[], in_pit).expect("small enough");
     assert_eq!(found.len(), 1, "one place, said once: {found:?}");
-    let [x, y, z] = found[0];
+    let place = &found[0];
     assert!(
-        in_pit(found[0]) && y == 30.0,
-        "at the pit's floor: {:?}",
-        (x, y, z)
+        in_pit(place.at) && place.at[1] == 30.0,
+        "at the pit's floor: {place:?}"
     );
+    assert!(
+        !in_pit(place.from) && place.from[1] == 50.0,
+        "dropped from its edge: {place:?}"
+    );
+    assert_eq!(place.area, 400.0, "all of its 20 ft square floor");
 }
 
 #[test]
@@ -64,6 +68,26 @@ fn a_pit_with_a_ramp_out_or_a_step_up_isnt() {
         stuck(&shallow, &pit(), &[], in_pit),
         Some(vec![]),
         "a step up's no cliff"
+    );
+}
+
+#[test]
+fn a_hole_too_small_to_stand_in_isnt_stuck_but_one_a_person_fits_is() {
+    fn hole(x: f64, z: f64, across: f64) -> bool {
+        (20.0..20.0 + across).contains(&x) && (20.0..20.0 + across).contains(&z)
+    }
+    let small = Heights(|x, z| if hole(x, z, 2.0) { 30.0 } else { 50.0 });
+    assert_eq!(
+        stuck(&small, &pit(), &[], in_pit),
+        Some(vec![]),
+        "4 sq ft holds nobody"
+    );
+    let fits = Heights(|x, z| if hole(x, z, 3.0) { 30.0 } else { 50.0 });
+    let found = stuck(&fits, &pit(), &[], in_pit).expect("small enough");
+    assert_eq!(
+        found.iter().map(|p| p.area).collect::<Vec<_>>(),
+        [9.0],
+        "9 sq ft holds a person"
     );
 }
 

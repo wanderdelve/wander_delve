@@ -359,7 +359,15 @@ impl Editing {
         let mut out = Vec::new();
         for net in caves.nets() {
             let Some(ways) = self.cave_ways(net) else { continue };
-            let stuck = floors.as_ref().and_then(|f| f.get(net)).unwrap_or(&ways.stuck);
+            let places = floors.as_ref().and_then(|f| f.get(net));
+            if let Some(places) = places.filter(|p| !p.is_empty()) {
+                out.push(stuck_found(net, places));
+            }
+            let stuck = if places.is_some() {
+                &Vec::new()
+            } else {
+                &ways.stuck
+            };
             let wrong = [("stuck", stuck), ("unreached", &ways.unreached)];
             for (why, spots) in wrong.into_iter().filter(|(_, s)| !s.is_empty()) {
                 let count = match spots.len() {
@@ -477,5 +485,44 @@ impl Catalog {
         let mut out = self.lore_not_ready()?;
         out.extend(self.origins_not_ready()?);
         Ok(out)
+    }
+}
+
+/// Cave network `net`'s places you can get into and not walk out of, judged on its floors: each
+/// ringed where you land, with a line from where you come in, and the biggest said.
+fn stuck_found(net: &str, places: &[crate::cave_floors::Stuck]) -> Found {
+    let biggest = places
+        .iter()
+        .max_by(|a, b| a.area.total_cmp(&b.area))
+        .expect("a place");
+    let [x, y, z] = biggest.from.map(f64::round);
+    let [lx, ly, lz] = biggest.at.map(f64::round);
+    let place = format!(
+        "{} sq ft you get into from {x},{y},{z} at {lx},{ly},{lz} and can't walk back out of",
+        biggest.area
+    );
+    let say = match places.len() {
+        1 => format!("a place of {place}"),
+        n => format!("{n} places you can get to but not back out of, the biggest {place}"),
+    };
+    Found {
+        kind: "cave",
+        stage: "",
+        flow: String::new(),
+        id: net.to_string(),
+        name: net.to_string(),
+        why: "stuck".into(),
+        say,
+        fixes: vec![
+            "build a ramp or steps no steeper than 50° up beside the drop, each step 4 ft or less".into(),
+            "or give it a ladder or lift back up, or fill it in to the height of its edge".into(),
+            "check a way out with `check path --from` a spot inside `--to` one past the edge".into(),
+        ],
+        at: Some([biggest.at[0], biggest.at[2]]),
+        lines: places
+            .iter()
+            .map(|p| vec![[p.from[0], p.from[2]], [p.at[0], p.at[2]]])
+            .collect(),
+        spots: places.iter().map(|p| p.at).collect(),
     }
 }

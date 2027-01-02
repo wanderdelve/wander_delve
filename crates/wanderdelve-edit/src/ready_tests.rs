@@ -342,8 +342,20 @@ fn a_cave_is_judged_stuck_on_the_floors_the_game_bakes() {
     assert_eq!(floors["den"].len(), 1, "one place you drop in: {floors:?}");
     let found = e.caves_not_ready();
     let stuck = found.iter().find(|f| f.why == "stuck").expect("the pit's found");
-    assert_eq!(stuck.spots, floors["den"]);
-    assert_eq!(stuck.say, "1 spot you can get to but not back out of");
+    let place = &floors["den"][0];
+    assert_eq!(stuck.spots, vec![place.at]);
+    assert_eq!(
+        stuck.lines,
+        vec![vec![[place.from[0], place.from[2]], [place.at[0], place.at[2]]]]
+    );
+    assert!(place.from[1] > place.at[1], "got into going down: {place:?}");
+    assert!(
+        stuck
+            .say
+            .starts_with(&format!("a place of {} sq ft you get into from ", place.area)),
+        "{}",
+        stuck.say
+    );
 
     // With the ground changed and not saved, the floors aren't judged.
     e.set_height((101, 90), 610);

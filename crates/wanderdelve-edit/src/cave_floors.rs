@@ -51,6 +51,14 @@ fn point(s: Spot) -> [f64; 3] {
     [middle(s.0), s.2 as f64 / 100.0, middle(s.1)]
 }
 
+/// The least floor a place needs to hold someone, square feet: a person's footprint, as wide as
+/// their body reaches (PERSON_REACH, RADIUS_SHARE). A gap narrower, as between objects or inside
+/// one, nobody gets into.
+fn least_place() -> f64 {
+    let radius = wanderdelve_world::bodies::PERSON_REACH * wanderdelve_nav::RADIUS_SHARE;
+    std::f64::consts::PI * radius * radius
+}
+
 /// How many parts the kept places are split into, so the flood's threads seldom wait on each other.
 const SHARDS: usize = 64;
 
@@ -92,8 +100,19 @@ impl NavGround for Kept<'_> {
     }
 }
 
-/// The lips over the places in a cave you can get into but not walk out of: one spot for each such
-/// place, where you'd drop into it. `mouths` are the 4 ft columns where the ground opens into it,
+/// A place in a cave you can get into but not walk out of.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Stuck {
+    /// Where you land when you get into it.
+    pub at: [f64; 3],
+    /// Where you step or drop into it from, on ground that gets out.
+    pub from: [f64; 3],
+    /// How much floor it has, square feet.
+    pub area: f64,
+}
+
+/// The places in a cave you can get into but not walk out of, one for each, by where you'd drop
+/// into it, but for those too small to hold anyone. `mouths` are the 4 ft columns where the ground opens into it,
 /// by their low corner's x and z. The flood keeps to the cave, where `inside` says it is, and the
 /// open ground within `MARGIN_FT` of its mouths, starting from that ground and from each of
 /// `outs`, such as a join's front, which count as ways out too. None if it's too big to judge.
@@ -102,7 +121,7 @@ pub fn stuck(
     mouths: &HashSet<(i64, i64)>,
     outs: &[[f64; 3]],
     inside: impl Fn([f64; 3]) -> bool + Sync,
-) -> Option<Vec<[f64; 3]>> {
+) -> Option<Vec<Stuck>> {
     let g = &Kept::new(g);
     let column_of = |i: i64, j: i64| {
         let of = |v: i64| (v * GRID_FT).div_euclid(COLUMN_FT) * COLUMN_FT;
@@ -190,30 +209,42 @@ pub fn stuck(
         .into_iter()
         .filter(|s| !out.contains(s) && inside(point(*s)))
         .collect();
-    let mut lips: Vec<Spot> = from
-        .iter()
-        .filter(|(s, _)| out.contains(s))
-        .flat_map(|(_, goes)| goes.iter().filter(|n| stuck.contains(n)).copied())
-        .collect();
+    // Each spot dropped into, with the least spot it's dropped into from.
+    let mut lips: HashMap<Spot, Spot> = HashMap::new();
+    for (s, goes) in from.iter().filter(|(s, _)| out.contains(s)) {
+        for n in goes.iter().filter(|n| stuck.contains(n)) {
+            let edge = lips.entry(*n).or_insert(*s);
+            *edge = (*edge).min(*s);
+        }
+    }
+    let mut lips: Vec<(Spot, Spot)> = lips.into_iter().collect();
     lips.sort();
-    lips.dedup();
     let mut found = Vec::new();
     let mut marked: HashSet<Spot> = HashSet::new();
-    for lip in lips {
+    for (lip, edge) in lips {
         if marked.contains(&lip) {
             continue;
         }
-        found.push(point(lip));
         // The whole place it drops into, every way it's joined, so it's said once.
         let mut todo = VecDeque::from([lip]);
         marked.insert(lip);
+        let mut spots = 0;
         while let Some(s) = todo.pop_front() {
+            spots += 1;
             let joined = from.get(&s).into_iter().chain(into.get(&s)).flatten();
             for n in joined {
                 if stuck.contains(n) && marked.insert(*n) {
                     todo.push_back(*n);
                 }
             }
+        }
+        let area = (spots * GRID_FT * GRID_FT) as f64;
+        if area >= least_place() {
+            found.push(Stuck {
+                at: point(lip),
+                from: point(edge),
+                area,
+            });
         }
     }
     Some(found)
