@@ -140,6 +140,9 @@ pub struct Creature {
     pub layers: Vec<Layer>,
     /// What a boss asks of its room beyond what every boss room has (ROOM_FEATURES).
     pub room: Vec<String>,
+    /// A thing a fight brings, such as a totem or a crystal, not a beast: it never moves, turns
+    /// or swings, and uses its abilities from where it stands. Breaking it is killing it.
+    pub object: bool,
     /// The record as read, before a placement or a level changed it, or None for the record
     /// itself.
     #[serde(skip)]

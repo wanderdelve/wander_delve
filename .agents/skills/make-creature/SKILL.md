@@ -112,6 +112,20 @@ Every boss room is at least 80 ft across. A boss that needs more asks for it in 
 
 A boss room has spots every boss can count on, named in families: `edge-1`, `edge-2` and on round its edge, where adds come in, and `far-1`, `far-2` and on, a few places far across it. A summon `at: ["edge"]` brings its adds at the placement's edge spots, each at the next in turn from one picked at random, and a phase or intermission with `spot: "far"` goes to the far spot farthest from whoever it's fighting. With none of the family on its placement, the summon spreads its adds round the boss by `radius` and the phase stays where it is, so a stock boss works in any room. `unit check` and `check ready` note a boss that uses a family its placement has none of, and the spots list offers `edge-1` or `far-1` to place.
 
+### Objects a boss brings
+
+A creature with `"object": true` is a thing, such as a totem, a crystal or a nest: it never moves, turns or swings, and uses its abilities from where it stands. Breaking it is killing it, so give it health and armor like any add, and a body that reads as a thing (one with no walk, such as a wisp or an orb's, till stock-models has totems). A boss brings it with a summon, like an add. Two twists come of it:
+
+- **Break the channel.** The boss channels an `ally` ability on it, aimed with `"aim": "creature", "aimCreature": "<the object>"`, whose effect stacks a status on the boss itself each tick. Any channel on a unit stops when that unit dies, so breaking the object stops the boss growing.
+- **Switch off the spawners.** The object's own ability is a summon that says `again`, its cooldown the pace of the waves: adds keep coming till players break it.
+
+```json
+{"id": "drawing-crystal", "name": "Drawing Crystal", "family": "crystals", "object": true,
+ "look": {"body": "wisp"}, "health": 0.6, "armor": 1.5, "tags": ["object"]}
+```
+
+with the boss's kit holding, say, `callCrystal` (a summon of `drawing-crystal`, `count` 1, `at: ["far"]`) and `drawPower` (`"target": "ally", "aim": "creature", "aimCreature": "drawing-crystal", "channel": {"duration": 12, "ticks": 6}`, an effect putting a stacking `empowered` status on `self`). Players can't switch an object off by using it yet: breaking it is the way.
+
 Every phase starts over when the fight resets. `unit check` flags a spot the placement lacks or keeps outside its leash, and an away phase with nothing but health to end it, since nothing can hurt it then: end it with time or adds.
 
 ## Names

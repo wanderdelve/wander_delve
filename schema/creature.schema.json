@@ -315,6 +315,10 @@
         "$ref": "#/$defs/layer"
       }
     },
+    "object": {
+      "description": "a thing a fight brings, such as a totem, a crystal or a nest, not a beast: it never moves, turns or swings, and uses its abilities from where it stands; breaking it is killing it, and a channel kept on it stops as it breaks",
+      "type": "boolean"
+    },
     "room": {
       "description": "what a boss asks of its room beyond what every boss room has (at least 80 ft across, with edge-1 and on and far-1 and on spots): cover to hide behind, a platform raised over the floor, or open sky with no roof",
       "type": "array",

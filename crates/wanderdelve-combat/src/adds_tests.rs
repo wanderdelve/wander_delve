@@ -455,3 +455,59 @@ fn a_summon_at_a_spot_family_picks_among_its_members_or_spreads_them_without() {
         );
     }
 }
+
+/// A crystal the boss brings: an object, which stands where it comes and never swings.
+fn crystal() -> Creature {
+    let mut c = goblin("crys0001", "Crystal", "hostile");
+    c.object = true;
+    c
+}
+
+/// A boss that brings a crystal 20 ft off and channels on it for 10 s, drawing a stack of Drawn
+/// each second while it holds.
+fn drawer() -> Creature {
+    let mut c = goblin("gobl0001", "Goblin Drawer", "hostile");
+    c.classification = "boss".into();
+    c.kit = Some(class_of(json!({
+        "id": "creatures/gobl0001",
+        "statuses": [{"id": "drawn", "name": "Drawn", "duration": 60, "stacking": "stack", "maxStacks": 30}],
+        "abilities": [
+            {"id": "call", "target": "self", "gcd": 1, "cooldown": 300,
+             "effects": [{"type": "summon", "creature": "crys0001", "count": 1, "radius": 20}]},
+            {"id": "draw", "target": "ally", "range": 60, "gcd": 1, "cooldown": 300,
+             "aim": "creature", "aimCreature": "crys0001", "channel": {"duration": 10, "ticks": 10},
+             "effects": [{"type": "status", "affects": "self", "status": "drawn"}]}
+        ]
+    })));
+    c.tactics.r#type = "priority".into();
+    c.tactics.abilities = vec!["call".into(), "draw".into()];
+    c
+}
+
+fn drawn(f: &mut Fight) -> i64 {
+    f.held(BOSS, "drawn", BOSS).map_or(0, |s| s.stacks)
+}
+
+/// An object add stands where it came, never swings, and breaking it stops the channel its
+/// boss keeps on it, so the boss draws no more.
+#[test]
+fn breaking_the_object_a_boss_channels_on_stops_what_it_draws() {
+    let mut f = Fight::goblins_alone(0.99, drawer());
+    f.cm.set_creatures(&[Arc::new(crystal())]);
+    let p = f.enter(1, Some(class_of(frost())), 1);
+    pull(&mut f, p);
+    let [object] = adds(&f)[..] else {
+        panic!("one crystal came: {:?}", adds(&f));
+    };
+    let came_at = f.at(object);
+    pass(&mut f, 4.0);
+    assert!(distance(f.at(object), came_at) < 0.01, "the crystal walked");
+    assert!(drawn(&mut f) >= 2, "the boss draws on it: {}", drawn(&mut f));
+    let n = f.cm.get(object).unwrap().health + 1.0;
+    let now = f.now();
+    f.cm.harm(Some(p), object, n, &mut Default::default(), None, now);
+    assert!(f.cm.get(object).is_none_or(|u| u.body.dead), "the crystal broke");
+    let was = drawn(&mut f);
+    pass(&mut f, 4.0);
+    assert_eq!(drawn(&mut f), was, "it kept drawing from a broken crystal");
+}

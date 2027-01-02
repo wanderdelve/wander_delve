@@ -229,6 +229,22 @@ impl<S: CombatState> Combat<S> {
         self.show_hit(on, on, h);
     }
 
+    /// Stops every channel another unit keeps on `m`, which has died: a boss channelling on the
+    /// object it brought loses what it drew from it as soon as the object breaks.
+    pub(crate) fn stop_channels_on(&mut self, m: i64) {
+        let on: Vec<i64> = self
+            .units
+            .iter()
+            .filter(|(u, _)| **u != m)
+            .filter_map(|(u, v)| Some((*u, v.fighter.as_ref()?.cast?)))
+            .filter(|(_, key)| self.casts.get(key).is_some_and(|c| c.channel && c.target == m))
+            .map(|(u, _)| u)
+            .collect();
+        for u in on {
+            self.stop_cast(u);
+        }
+    }
+
     /// A mob dying: it lets go of what it holds, those fighting it stop, and it lies where it fell
     /// until it's due back. An add's body goes then instead, or after a moment if it's worth
     /// nothing. One whose creature yields gives up there instead, and kneels beaten:
@@ -262,6 +278,7 @@ impl<S: CombatState> Combat<S> {
         for key in self.status_keys(m) {
             self.remove_status(m, &key);
         }
+        self.stop_channels_on(m);
         for u in self.player_ids() {
             if self
                 .units

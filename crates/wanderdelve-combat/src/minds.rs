@@ -386,6 +386,16 @@ impl<S: CombatState> Combat<S> {
                 if self.units[&m].fighter.is_some() {
                     self.step_phases(m, t, now);
                 }
+                if c.object {
+                    // A thing the fight brought uses what it can from where it stands, and no more.
+                    if self.units[&m].fighter.is_some() && !self.casting(m, now) {
+                        self.use_tactics(m, t, now);
+                    }
+                    if let Some(d) = self.mob_mut(m) {
+                        d.mind.approach = 0;
+                    }
+                    return;
+                }
                 if self.fight_from_spot(m, t, RUN_FT * speed_of(&c), dt, now) {
                     return;
                 }
@@ -439,7 +449,9 @@ impl<S: CombatState> Combat<S> {
                     self.walk_patrol(m, true, now);
                     return;
                 }
-                self.wander(m, dt, now);
+                if !c.object {
+                    self.wander(m, dt, now);
+                }
             }
         }
     }
