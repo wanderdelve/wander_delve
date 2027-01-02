@@ -311,3 +311,35 @@ fn bad_stairs_and_missing_ground_do_not_change_a_plan() {
     assert!(c.edit_part(Structure,id,"/connections",None,Some(json!({"kind":"stairs","lower":"ground","upper":"missing","width":4,"foot":[1,1],"head":[1,9]}))).is_err());
     assert_eq!(c.definition(Structure, id).unwrap(), p);
 }
+
+#[test]
+fn a_creature_s_kit_abilities_cast_only_abilities_there_are() {
+    use crate::{catalog_definitions::Definition::Creature, catalog_items_tests::catalog, testing::fields};
+    let (_dir, mut c) = catalog();
+    let cast = |name: &str| json!({"effects":[{"type":"castAbility","affects":"self","ability":name}]});
+    c.set_record(
+        "kits",
+        "bugs",
+        Some(fields(json!({"abilities":[
+            {"id":"spit","ability":cast("burst")},
+            {"id":"burst","ability":{}},
+            {"id":"hiss","ability":{"effects":[{"type":"status","affects":"self","status":"bugs/charged"}]}},
+            {"id":"lost","ability":cast("bugs/gone")}],
+            "statuses":[{"id":"bugs/charged","effects":[{"type":"trigger","on":"statusExpires",
+                "effect":{"type":"castAbility","affects":"self","ability":"nowhere"}}]}]}))),
+    )
+    .unwrap();
+    assert!(
+        c.add_definition(Creature, "Beetle", &fields(json!({"abilities":["bugs/spit"]})))
+            .is_ok()
+    );
+    for (pick, says) in [("bugs/lost", "bugs/gone"), ("bugs/hiss", "nowhere")] {
+        let err = c
+            .add_definition(Creature, "Beetle", &fields(json!({"abilities":[pick]})))
+            .unwrap_err();
+        assert!(
+            err.contains(says) && err.contains("an ability there isn't"),
+            "{err}"
+        );
+    }
+}

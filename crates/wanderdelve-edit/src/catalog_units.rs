@@ -193,6 +193,37 @@ impl Catalog {
             .iter()
             .find(|a| a.id == name)
             .ok_or_else(|| format!("no kit ability {id}"))?;
+        // What it casts with castAbility, itself or through a status it puts on from its kit,
+        // has to be an ability there is: a bare name is its kit's own, or the World's.
+        let mut casts = Vec::new();
+        cast_names(&choice.ability, &mut casts);
+        let mut named = Vec::new();
+        status_names(&choice.ability, &mut named);
+        for s in r.get("statuses").and_then(Value::as_array).into_iter().flatten() {
+            if s["id"].as_str().is_some_and(|i| named.iter().any(|n| n == i)) {
+                cast_names(s, &mut casts);
+            }
+        }
+        for cast in casts {
+            let there = match cast.split_once('/') {
+                None => {
+                    kit.abilities.iter().any(|a| a.id == cast) || self.named("abilities", &cast).is_some()
+                }
+                Some(_) if cast.contains(':') && self.set().is_none() => true,
+                Some(_) => {
+                    let q = wanderdelve_source::names::qualify(from, &cast);
+                    let (k, n) = q.split_once('/').unwrap_or((q.as_str(), ""));
+                    self.named("kits", k).is_some_and(|other| {
+                        other["abilities"]
+                            .as_array()
+                            .is_some_and(|l| l.iter().any(|a| a["id"] == n))
+                    })
+                }
+            };
+            if !there {
+                return Err(format!("{id} casts {cast}, an ability there isn't"));
+            }
+        }
         for (key, n) in &mut pick.params {
             let p = choice
                 .params
@@ -408,5 +439,35 @@ impl Catalog {
             }
         }
         Ok(())
+    }
+}
+
+/// The abilities a JSON ability or status casts with castAbility, anywhere inside it.
+fn cast_names(v: &Value, out: &mut Vec<String>) {
+    match v {
+        Value::Object(m) => {
+            if m.get("type").and_then(Value::as_str) == Some("castAbility")
+                && let Some(a) = m.get("ability").and_then(Value::as_str)
+            {
+                out.push(a.to_string());
+            }
+            m.values().for_each(|v| cast_names(v, out));
+        }
+        Value::Array(l) => l.iter().for_each(|v| cast_names(v, out)),
+        _ => {}
+    }
+}
+
+/// The statuses a JSON ability names anywhere inside it.
+fn status_names(v: &Value, out: &mut Vec<String>) {
+    match v {
+        Value::Object(m) => {
+            if let Some(s) = m.get("status").and_then(Value::as_str) {
+                out.push(s.to_string());
+            }
+            m.values().for_each(|v| status_names(v, out));
+        }
+        Value::Array(l) => l.iter().for_each(|v| status_names(v, out)),
+        _ => {}
     }
 }
