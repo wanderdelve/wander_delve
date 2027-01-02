@@ -810,6 +810,25 @@ fn triggers_on_a_status_life() {
     assert_eq!(f.resource(p, "grit"), 0.0, "fired early");
     f.pass(1.0);
     assert_eq!(f.resource(p, "grit"), 1.0);
+
+    // expires: only when it runs its full time, not when it's taken off before
+    let (mut f, p) = status_fight(&[]);
+    f.add_resource(p, resource("grit", 100));
+    let effects: Value =
+        serde_json::from_str(&format!(r#"[{{"type":"trigger","on":"statusExpires",{give}}}]"#)).unwrap();
+    f.add_statuses(
+        p,
+        json!([{"id": "brief", "name": "Brief", "duration": 1, "effects": effects}]),
+    );
+    f.add_abilities(p, json!([self_buff("brief", gaining("brief"))]));
+    f.use_(p, "brief");
+    f.pass(0.5);
+    f.cm.take_off(p, &crate::unit::StatusKey::new("brief", p));
+    f.pass(1.0);
+    assert_eq!(f.resource(p, "grit"), 0.0, "fired as it was taken off");
+    f.use_(p, "brief");
+    f.pass(1.5);
+    assert_eq!(f.resource(p, "grit"), 1.0, "ran out");
 }
 
 #[test]
