@@ -13,6 +13,20 @@ pub fn mob_health(level: i64) -> f64 {
     base_line(level).mob_health().round()
 }
 
+/// The level a boss's health is set at: its fight lasts as long at every level as it does here.
+pub const BOSS_LENGTH_LEVEL: i64 = 35;
+
+/// The lowest level a boss's health follows the base line from: below it, a boss's health is
+/// scaled as at this level. Dungeons start here.
+pub const BOSS_SCALE_FROM: i64 = 10;
+
+/// What a boss's health is scaled by at a level, so its fight lasts as long as at
+/// BOSS_LENGTH_LEVEL: the base line's kill time there over its kill time at the level. It's 1.44
+/// at 10, 1 at 35 and 0.89 at 60, and goes on falling past 60 as the base line goes on.
+pub fn boss_health_scale(level: i64) -> f64 {
+    base_line(BOSS_LENGTH_LEVEL).kill_time / base_line(level.max(BOSS_SCALE_FROM)).kill_time
+}
+
 /// How much of a same-level character's physical damage a normal mob's armor takes off, by level:
 /// little at first, about 28% from 10 to 35, then more to 40% at 60, and the same past it.
 static MOB_ARMOR_CUT: LazyLock<LevelCurve> =
@@ -69,6 +83,28 @@ pub fn mob_up(over: i64) -> (f64, f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_bosss_health_scale_holds_its_fight_at_its_length_at_35() {
+        for (level, want) in [
+            (10, 1.437),
+            (20, 1.084),
+            (35, 1.0),
+            (50, 0.928),
+            (60, 0.886),
+            (70, 0.847),
+        ] {
+            let got = boss_health_scale(level);
+            assert!((got - want).abs() <= 0.001, "level {level}: {got}");
+        }
+        for level in [1, 5, 9] {
+            assert_eq!(boss_health_scale(level), boss_health_scale(10), "level {level}");
+        }
+        assert!(
+            boss_health_scale(80) < boss_health_scale(70),
+            "it stopped falling past 70"
+        );
+    }
 
     #[test]
     fn mobs_above_you_hit_harder_and_take_less() {

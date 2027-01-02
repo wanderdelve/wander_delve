@@ -10,8 +10,8 @@ use wanderdelve_ground::MOB_GAP_FT;
 use wanderdelve_nav::{KeptGround, NavGround, RADIUS_SHARE, STRIDE_SHARE, StrideGround};
 use wanderdelve_protocol::messages::Move;
 use wanderdelve_rules::combat::{
-    Class, Mod, START_DODGE, START_PARRY, Stats, StatusEffect, mob_ability_scale, mob_armor, plain,
-    start_resource,
+    Class, Mod, START_DODGE, START_PARRY, Stats, StatusEffect, boss_health_scale, mob_ability_scale,
+    mob_armor, mob_health, plain, start_resource,
 };
 use wanderdelve_world::{Creature, Placed, body_reach};
 
@@ -122,9 +122,15 @@ pub fn class_damage(c: &Creature, size: i64) -> f64 {
 }
 
 /// A creature's health at a level, for a group of `size`: a normal mob's, times what its
-/// classification, rarity and its own `health` give.
+/// classification, rarity and its own `health` give. A boss's is scaled too, so its fight lasts
+/// about as long at every level (boss_health_scale).
 pub fn creature_health(c: &Creature, level: i64, size: i64) -> f64 {
-    (wanderdelve_rules::combat::mob_health(level) * class_health(c, size) * share_of(c.health)).round()
+    let scale = if c.classification == "boss" {
+        boss_health_scale(level)
+    } else {
+        1.0
+    };
+    (mob_health(level) * class_health(c, size) * share_of(c.health) * scale).round()
 }
 
 /// What a creature's swing does at a level, before the target's stats: a normal mob's for its

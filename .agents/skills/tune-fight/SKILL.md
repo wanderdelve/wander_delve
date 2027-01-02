@@ -53,7 +53,7 @@ Change one thing at a time, and run again.
 
 1. **Sim the whole fight.** Include the escorts and adds as placed: a boss that's fine alone can be too hard with its two crossbowmen.
 2. **Tune the adds first.** When adds deal most of the damage, make them weaker or come less often before touching the boss. The log shows who dealt what.
-3. **Then the boss's numbers**: `health` for the length, `damage` for the health left.
+3. **Then the boss's numbers**: `health` for the length, `damage` for the health left. Tune `health` at level 35. The game scales a boss's health at other levels so its fight lasts about as long as at 35 ([bosses](../../../docs/balance.md#bosses)), so a boss that lands at 35 should land near the same length at 10 and 60. Change `health` for a gap there only when its layers change the fight; a gap every boss shares is the classes' to close.
 4. **Then its abilities' `params`**, such as a volley's damage or cooldown.
 
 Write each change and its result in the plan, under the boss.

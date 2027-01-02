@@ -191,3 +191,45 @@ fn a_boss_uses_an_ability_only_when_built_for_a_group_its_bounds_hold() {
         );
     }
 }
+
+#[test]
+fn a_bosss_health_holds_its_fight_length_at_every_level_and_an_elites_follows_the_base_line() {
+    use crate::creature_health;
+    use wanderdelve_rules::combat::mob_health;
+    let of = |classification: &str| {
+        let mut c = goblin("gobl0001", "Goblin", "hostile");
+        c.classification = classification.into();
+        c
+    };
+    let (boss, elite, normal) = (of("boss"), of("elite"), of(""));
+    for (level, scale) in [
+        (1, 1.437),
+        (5, 1.437),
+        (10, 1.437),
+        (35, 1.0),
+        (60, 0.886),
+        (70, 0.847),
+    ] {
+        let want = mob_health(level) * 6.0 * scale;
+        let got = creature_health(&boss, level, 1);
+        assert!(
+            (got - want).abs() <= want * 0.001 + 1.0,
+            "a boss at {level}: {got}, not {want}"
+        );
+        assert_eq!(
+            creature_health(&elite, level, 1),
+            (mob_health(level) * 1.25).round(),
+            "an elite at {level}"
+        );
+        assert_eq!(
+            creature_health(&normal, level, 1),
+            mob_health(level),
+            "a normal mob at {level}"
+        );
+    }
+    assert_eq!(
+        creature_health(&boss, 35, 1),
+        mob_health(35) * 6.0,
+        "a boss at 35 moved"
+    );
+}

@@ -583,3 +583,62 @@ fn a_mobs_fight_time_counts_from_its_pull_so_a_late_ability_waits() {
     pass(&mut f, 3.0);
     assert_eq!(adds(&f).len(), 1, "the late call never came");
 }
+
+#[test]
+fn a_bosss_add_classed_boss_follows_its_health_scale_and_one_classed_normal_doesnt() {
+    use crate::creature_health;
+    let (mut f, p) = add_fight(json!({"type": "summon", "creature": "imp0001", "count": 1, "radius": 10}));
+    let mut partner = goblin("imp0001", "Imp Lord", "hostile");
+    partner.classification = "boss".into();
+    f.cm.set_creatures(&[Arc::new(partner.clone())]);
+    pull(&mut f, p);
+    let u = f.cm.get(FIRST_ADDS[0]).unwrap();
+    let level = u.base.level;
+    assert_eq!(u.max_health, creature_health(&partner, level, 1), "the boss add");
+    assert!(
+        u.max_health > wanderdelve_rules::combat::mob_health(level) * 6.0,
+        "the boss add at {level} wasn't scaled up: {}",
+        u.max_health
+    );
+
+    let (mut f, p) = add_fight(json!({"type": "summon", "creature": "imp0001", "count": 1, "radius": 10}));
+    pull(&mut f, p);
+    let u = f.cm.get(FIRST_ADDS[0]).unwrap();
+    assert_eq!(
+        u.max_health,
+        wanderdelve_rules::combat::mob_health(u.base.level),
+        "the normal add"
+    );
+}
+
+#[test]
+fn a_summon_sized_as_a_share_of_a_bosss_health_follows_its_scale() {
+    use crate::creature_health;
+    use wanderdelve_rules::combat::mob_health;
+    let mut c = summoner(json!({"type": "summon", "unit": "shade"}));
+    let mut kit = (**c.kit.as_ref().unwrap()).clone();
+    kit.units = serde_json::from_value(
+        json!([{"id": "shade", "name": "Shade", "look": {"body": "wolf"}, "power": {"health": 0.25}}]),
+    )
+    .unwrap();
+    c.kit = Some(Arc::new(kit));
+    let mut f = Fight::goblins_alone(0.99, c.clone());
+    let p = f.enter(1, Some(class_of(frost())), 1);
+    pull(&mut f, p);
+    let boss = f.cm.get(BOSS).unwrap();
+    let level = boss.base.level;
+    assert_eq!(boss.max_health, creature_health(&c, level, 1));
+    let shade = f.cm.summons_of(BOSS, &[]);
+    assert_eq!(shade.len(), 1, "the shade came");
+    let shade = f.cm.get(shade[0]).unwrap();
+    assert_eq!(
+        shade.max_health,
+        (boss.max_health * 0.25).round(),
+        "the shade's share"
+    );
+    assert!(
+        shade.max_health > (mob_health(level) * 6.0 * 0.25).round(),
+        "the shade at {level} wasn't scaled up with its boss: {}",
+        shade.max_health
+    );
+}

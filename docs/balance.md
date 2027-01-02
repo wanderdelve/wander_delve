@@ -55,6 +55,19 @@ Heals are sized against the health of a tank of the same level in typical gear:
 - **Pace:** one healer casting main heals keeps up with about two same-level elites built for a group hitting the tank, and one such elite kills an unhealed tank in about 20 s. An elite is sized for the group it's built for (`groupSize`): alone, 1.25 times a normal mob's health and damage, for a dungeon for one's pulls of two or three, which end with a damage spec at a quarter to half its health; a solo pull (`soloPull` on its placement), such as a field elite or a dungeon's miniboss, has twice that and is half again as big; from 2 players, with a healer there, 5 times the damage, and health growing a little under one for one with each player, to 9 times for 5. Dungeons will get their own targets; this is what they should come to.
 - **Refilling:** out of combat, an empty bar fills in about 50 s.
 
+## Bosses
+
+A boss's fight lasts about as long at every level as it does at 35. Its health is a normal mob's, times what its group's size gives a boss (6 times alone), times its own `health`, times a scale: the base line's kill time at 35 over its kill time at the boss's level. So a boss's `health` is set for level 35, and holds its fight's length everywhere else.
+
+| Level | 10 and below | 15 | 20 | 25 | 30 | 35 | 40 | 50 | 60 | 70 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Scale | 1.44 | 1.23 | 1.08 | 1.05 | 1.03 | 1 | 0.97 | 0.93 | 0.89 | 0.85 |
+
+- Below 10 it holds at 10's, since dungeons start at 10. Past 60 it goes on falling as the base line goes on.
+- It's for creatures classed `boss`: a boss, its partners classed `boss`, and summons sized as a share of a boss's health. Elites and normal mobs, a boss's adds among them, follow the base line's growing kill time.
+- A boss's damage isn't scaled. It kills a player in a normal mob's time to live at every level, so health lost holds nearly flat as the fight's length does.
+- The game server works it out in `wanderdelve_rules::combat::boss_health_scale`, from the base line, so it changes when the base line does.
+
 ## Level gaps
 
 A mob above or below your level changes these numbers by the multipliers below, for every role. Lower levels feel gaps more, since each level is a bigger step there.
