@@ -627,6 +627,8 @@ pub(crate) fn hit_of<'a>(a: &'a Ability, target: i64, e: &Effect, on: i64, count
     let mut kinds = vec!["ability".to_string(), "direct".to_string()];
     if a.range.melee {
         kinds.push("melee".to_string());
+    } else {
+        kinds.push("ranged".to_string());
     }
     if e.affects == "enemies" || e.affects == "allies" {
         kinds.push("effectArea".to_string());
@@ -663,4 +665,21 @@ pub(crate) fn tally(d: &mut crate::unit::MobPart, n: f64, now: Time) {
 /// Damage a second since the first hit, counting that first hit as a full second.
 pub(crate) fn dps(d: &crate::unit::MobPart, now: Time) -> f64 {
     d.damage / secs(now.sub(d.first_hit)).max(1.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use wanderdelve_rules::combat::{Ability, Effect};
+
+    #[test]
+    fn an_abilitys_hit_is_melee_or_ranged_by_its_range() {
+        let mut a: Ability =
+            serde_json::from_value(serde_json::json!({"id": "cut", "range": "melee"})).unwrap();
+        let e = Effect::default();
+        let kinds = super::hit_of(&a, 1, &e, 1, 1).kinds;
+        assert!(kinds.contains(&"melee".into()) && !kinds.contains(&"ranged".into()));
+        a = serde_json::from_value(serde_json::json!({"id": "bolt", "range": 30})).unwrap();
+        let kinds = super::hit_of(&a, 1, &e, 1, 1).kinds;
+        assert!(kinds.contains(&"ranged".into()) && !kinds.contains(&"melee".into()));
+    }
 }

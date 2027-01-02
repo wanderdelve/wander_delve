@@ -461,6 +461,7 @@
               "auto",
               "ability",
               "melee",
+              "ranged",
               "direct",
               "effectArea",
               "main",

@@ -690,6 +690,8 @@ impl<S: CombatState> Combat<S> {
             .collect();
         if attack.range.melee || attack.range.feet <= 0.0 {
             kinds.push("melee".to_string());
+        } else {
+            kinds.push("ranged".to_string());
         }
         let ctx = HitContext {
             schools: vec![school],
