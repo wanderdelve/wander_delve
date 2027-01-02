@@ -199,7 +199,7 @@ impl Layer {
 
 /// What a boss can ask of its room beyond what every boss room has: `cover` to hide behind, a
 /// `platform` raised over the floor, and `openSky`, no roof over it.
-pub const ROOM_FEATURES: [&str; 3] = ["cover", "platform", "openSky"];
+pub const ROOM_FEATURES: [&str; 4] = ["cover", "platform", "openSky", "water"];
 
 /// A creature's tag for a boss that plays well alone, which a solo dungeon draws from.
 pub const SOLO_TAG: &str = "solo";

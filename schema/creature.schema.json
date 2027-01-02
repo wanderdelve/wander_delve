@@ -324,7 +324,7 @@
       "type": "array",
       "uniqueItems": true,
       "items": {
-        "enum": ["cover", "platform", "openSky"]
+        "enum": ["cover", "platform", "openSky", "water"]
       }
     },
     "intermissions": {

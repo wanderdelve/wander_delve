@@ -67,6 +67,7 @@ pub(super) fn draw(ui: &mut egui::Ui, v: &mut Value, kind: Kind, c: &Choices) {
                     ("cover", "Cover"),
                     ("platform", "Platform"),
                     ("openSky", "Open sky"),
+                    ("water", "Water"),
                 ]),
             )
             .label("Asks its room for"),

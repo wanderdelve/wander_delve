@@ -610,3 +610,49 @@ fn a_boss_says_what_its_room_lacks_of_what_it_asks() {
         .count();
     assert_eq!(rooms, 1, "only cover's left");
 }
+
+/// A boss asking for water lacks it on dry ground, and has it once a pool deep enough to swim in
+/// is dug and filled beside it.
+#[test]
+fn a_boss_asking_for_water_needs_water_to_swim_in_near() {
+    let (_dir, mut editing) = open();
+    let boss = json!({"id": "deepmaw", "name": "Deepmaw", "levels": [2, 4], "room": ["water"]});
+    editing
+        .package
+        .records
+        .insert("creatures", "deepmaw", fields(boss))
+        .unwrap();
+    let u = editing
+        .place_unit(&Who::Creature("deepmaw".into()), &[200.0, 200.0], 0.0)
+        .unwrap();
+    let rooms = |editing: &mut Editing, u| {
+        let said: Vec<String> = editing
+            .unit_problems(u)
+            .into_iter()
+            .filter(|p| p.code == "room")
+            .map(|p| p.say)
+            .collect();
+        said
+    };
+    assert_eq!(
+        rooms(&mut editing, &u),
+        ["it asks for water, and there's none deep enough to swim in within 45 ft of it"]
+    );
+    let ground = editing.terrain().height_at(225.0, 200.0).unwrap();
+    editing
+        .apply(&crate::ops::Op::Lower {
+            at: [225.0, 200.0],
+            radius: 20.0,
+            height: 30.0,
+        })
+        .unwrap();
+    editing.end_stroke();
+    let fill = crate::ops::Op::Fill {
+        at: [225.0, 200.0],
+        level: ground - 2.0,
+        kind: crate::water::Kind::Lake,
+    };
+    assert!(editing.apply(&fill).unwrap() > 0);
+    editing.end_stroke();
+    assert!(rooms(&mut editing, &u).is_empty(), "it has its water");
+}

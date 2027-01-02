@@ -903,7 +903,8 @@ impl Editing {
     /// What a boss placed as `u` asks of its room (ROOM_FEATURES) that it lacks there: `cover`, two
     /// objects that block fully and stand 5 ft tall or more, or structures, within ROOM_REACH_FT;
     /// a `platform`, a spot named `platform` on its placement, or ground PLATFORM_FT or more over
-    /// its own within ROOM_REACH_FT; and `openSky`, not in a cave or on a structure's floor.
+    /// its own within ROOM_REACH_FT; `openSky`, not in a cave or on a structure's floor; and
+    /// `water`, water deep enough to swim in within ROOM_REACH_FT.
     fn room_problems(&mut self, u: &Unit, asks: &[String]) -> Vec<UnitProblem> {
         let (x, y, z) = u.at;
         let Some(y) = y.or_else(|| self.terrain.height_at(x, z)) else {
@@ -915,6 +916,7 @@ impl Editing {
                 "cover" => self.cover_near([x, z]) < 2,
                 "platform" => !u.spots().contains_key("platform") && !self.raised_near([x, y, z]),
                 "openSky" => self.roofed([x, y, z]),
+                "water" => !self.deep_water_near([x, z]),
                 _ => false,
             };
             if lacks {
@@ -922,6 +924,9 @@ impl Editing {
                     "cover" => format!("it asks for cover, and there's none within {ROOM_REACH_FT} ft of it"),
                     "platform" => format!(
                         "it asks for a platform: raised ground within {ROOM_REACH_FT} ft of it, or a spot named platform"
+                    ),
+                    "water" => format!(
+                        "it asks for water, and there's none deep enough to swim in within {ROOM_REACH_FT} ft of it"
                     ),
                     _ => "it asks for open sky, and there's a roof over it".to_string(),
                 };
@@ -972,6 +977,22 @@ impl Editing {
                         .terrain
                         .height_at(px, pz)
                         .is_some_and(|h| h >= y + PLATFORM_FT)
+            })
+        })
+    }
+
+    /// Whether there's water deep enough to swim in within ROOM_REACH_FT of (x, z).
+    fn deep_water_near(&self, [x, z]: [f64; 2]) -> bool {
+        let r = ROOM_REACH_FT;
+        let steps = (r / 5.0) as i64;
+        (-steps..=steps).any(|i| {
+            (-steps..=steps).any(|j| {
+                let (px, pz) = (x + i as f64 * 5.0, z + j as f64 * 5.0);
+                let deep = match (self.terrain.water_at(px, pz), self.terrain.height_at(px, pz)) {
+                    (Some(w), Some(g)) => w - g > SWIM_FT,
+                    _ => false,
+                };
+                (px - x).hypot(pz - z) <= r && deep
             })
         })
     }
