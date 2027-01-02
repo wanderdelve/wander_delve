@@ -432,6 +432,21 @@ pub enum DungeonCommand {
         #[arg(long, value_name = "ID")]
         flow: Option<String>,
     },
+    /// Guesses, from their units' classifications and roles, which of the flow's groups are likely
+    /// under or over-tuned for each size: each unit weighs as many elites as it's like, against a
+    /// target the group's difficulty and the size set. Bosses are left to sims. Changes nothing.
+    Tuning {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+        /// The Land's flow whose groups to weigh, by id.
+        #[arg(long, value_name = "ID")]
+        flow: Option<String>,
+        /// The size to weigh them in; left out, every size.
+        #[arg(long)]
+        size: Option<i64>,
+    },
     /// Adds a size to the dungeon, with a copy of each unit in another size, each with an id of
     /// its own, in the same group, and saves the Land. Prints the copies.
     AddSize {
@@ -460,6 +475,16 @@ pub(super) fn dungeon(command: DungeonCommand) -> Result<Printed> {
             let mut e = opened_among(&land, &among)?;
             let copies = e.add_size(size, from).map_err(msg)?;
             super::saved(e, super::clockwise::units(serde_json::to_value(copies)?))
+        }
+        DungeonCommand::Tuning {
+            land,
+            among,
+            flow,
+            size,
+        } => {
+            let mut e = opened_among(&land, &among)?;
+            e.pick_flow(flow.as_deref()).map_err(msg)?;
+            Printed::json(&serde_json::to_value(e.group_tuning(size).map_err(msg)?)?)
         }
         DungeonCommand::Stages { land, among, flow } => {
             let mut e = opened_among(&land, &among)?;

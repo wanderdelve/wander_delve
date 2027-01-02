@@ -347,4 +347,9 @@ fn a_dungeon_gains_a_size_copied_from_another_and_its_units_are_placed_listed_an
     run(&["unit", "change", "--id", &a, "--size", "3"]).unwrap();
     assert!(ids(run(&["unit", "list", "--size", "1"]).unwrap()).is_empty());
     assert!(run(&["unit", "change", "--id", &a, "--size", "5"]).is_err());
+    let tuning = run(&["dungeon", "tuning", "--size", "3"]).unwrap_err();
+    assert!(
+        tuning.to_string().contains("--flow"),
+        "groups are a flow's: {tuning}"
+    );
 }

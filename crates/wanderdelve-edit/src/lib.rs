@@ -334,6 +334,9 @@ pub mod touching;
 pub mod traps;
 #[cfg(test)]
 mod traps_tests;
+pub mod tuning;
+#[cfg(test)]
+mod tuning_tests;
 pub mod units;
 #[cfg(test)]
 mod units_tests;

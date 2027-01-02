@@ -137,7 +137,11 @@ impl Editing {
         let mut out: Vec<Found> = self.boundary_noted().into_iter().collect();
         out.extend(self.elites_noted());
         out.extend(self.field_elites_noted());
-        let units = self.in_each_flow(|e| staged("units", e.groups_noted()).collect());
+        let units = self.in_each_flow(|e| {
+            let mut out: Vec<Found> = staged("units", e.groups_noted()).collect();
+            out.extend(staged("units", e.tuning_noted()));
+            out
+        });
         out.extend(units.unwrap_or_default());
         out
     }
