@@ -25,6 +25,9 @@ use super::look::{
 };
 use super::math::is_hex;
 
+/// The most a creature's look scales its body, four times its size, enough for a critter boss.
+pub const MAX_LOOK_SCALE: f64 = 4.0;
+
 /// The look every setting a recipe leaves out takes.
 static DEFAULT_LOOK: LazyLock<Map<String, Value>> = LazyLock::new(|| {
     serde_json::from_str(
@@ -565,7 +568,7 @@ pub fn resolve_recipe_value(
             lean,
             random,
         );
-        let scale = scale.as_f64().map_or(1.0, |s| s.clamp(0.5, 2.0));
+        let scale = scale.as_f64().map_or(1.0, |s| s.clamp(0.5, MAX_LOOK_SCALE));
         look.insert("scale".into(), Value::from(scale));
         let native = native_height(&Look::from_value(&Value::Object(look.clone())), bodies)
             .unwrap_or(NATIVE_FT)

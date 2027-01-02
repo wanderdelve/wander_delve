@@ -103,7 +103,8 @@ pub(in crate::screens) fn look_fields() -> Vec<Field> {
             .show(humanoid),
         number("scale")
             .min(0.5)
-            .hint("a creature's size against its body's, 0.5 to 2")
+            .max(4.0)
+            .hint("a creature's size against its body's, 0.5 to 4; past 2 for a boss, such as a critter's")
             .show(move |l| !humanoid(l)),
         text("coloration")
             .hint("one of its body's colorations, by name")

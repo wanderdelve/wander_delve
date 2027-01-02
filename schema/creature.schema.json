@@ -35,7 +35,7 @@
     },
     "look": {
       "type": "object",
-      "description": "a character recipe (client/src/character/recipe.js). Its lean, feminine or masculine, weighs what it leaves to chance, and one is picked at random without it. A creature body's look also takes scale (0.5 to 2, or a [low, high] range) and coloration (a name, or a list of names to pick from)."
+      "description": "a character recipe (client/src/character/recipe.js). Its lean, feminine or masculine, weighs what it leaves to chance, and one is picked at random without it. A creature body's look also takes scale (0.5 to 4, or a [low, high] range) and coloration (a name, or a list of names to pick from)."
     },
     "variants": {
       "type": "integer",

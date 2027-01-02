@@ -78,6 +78,25 @@ fn resolve_recipe_value(
     wanderdelve_models::recipe::resolve_recipe_value(own, bodies, &|_, _| None, random)
 }
 
+/// A look the old client held to twice its body's size, as ours grows it past that, up to
+/// MAX_LOOK_SCALE, its height and reach with it.
+fn scaled_past_two(recipe: &Value, mut look: Value) -> Value {
+    let (Some(asked), Some(old)) = (recipe["scale"].as_f64(), look["scale"].as_f64()) else {
+        return look;
+    };
+    let now = asked.clamp(0.5, wanderdelve_models::recipe::MAX_LOOK_SCALE);
+    if now == old || old <= 0.0 {
+        return look;
+    }
+    for key in ["height", "reach"] {
+        if let Some(v) = look[key].as_f64() {
+            look[key] = Value::from(v * now / old);
+        }
+    }
+    look["scale"] = Value::from(now);
+    look
+}
+
 #[test]
 fn recipes_resolve_to_the_looks_the_old_client_picks() {
     let bodies = sample_bodies();
@@ -85,8 +104,9 @@ fn recipes_resolve_to_the_looks_the_old_client_picks() {
     for case in looks["looks"].as_array().unwrap() {
         let mut random = lcg(case["seed"].as_u64().unwrap());
         let got = Value::Object(resolve_recipe_value(&case["recipe"], &bodies, &mut random));
+        let want = scaled_past_two(&case["recipe"], as_now(&case["look"]));
         assert!(
-            close(&got, &as_now(&case["look"])),
+            close(&got, &want),
             "{}:\n got {got}\nwant {}",
             case["name"],
             case["look"]

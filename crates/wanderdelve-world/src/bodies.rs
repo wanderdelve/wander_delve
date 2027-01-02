@@ -10,6 +10,10 @@ use serde_json::Value;
 use crate::creatures::Creature;
 use crate::source::Source;
 
+/// The most a creature's look scales its body, as wanderdelve-models draws it: four times its
+/// size, enough for a critter boss.
+pub const MAX_LOOK_SCALE: f64 = 4.0;
+
 /// How far a person's body reaches from its middle, in feet: a person's, where no package gives
 /// the size of the body `humanoid`.
 pub const PERSON_REACH: f64 = 4.5;
@@ -77,7 +81,7 @@ impl BodySizes {
         if let Some(s) = middle_of(look.get("scale"))
             && s > 0.0
         {
-            return size.reach * s.clamp(0.5, 2.0);
+            return size.reach * s.clamp(0.5, MAX_LOOK_SCALE);
         }
         size.reach
     }
@@ -160,7 +164,7 @@ pub(crate) fn own_reaches(source: &Source, creatures: &mut [&mut Creature]) {
         if let Some(s) = middle_of(c.look.get("scale"))
             && s > 0.0
         {
-            reach *= s.clamp(0.5, 2.0);
+            reach *= s.clamp(0.5, MAX_LOOK_SCALE);
         }
         c.reach = reach;
     }
@@ -226,11 +230,15 @@ mod tests {
         let mut cs = [
             looking(json!({"body": "tyrant"}), 0.0),
             looking(json!({"body": "tyrant"}), 3.0),
+            looking(json!({"body": "tyrant", "scale": 3.5}), 0.0),
+            looking(json!({"body": "tyrant", "scale": 9}), 0.0),
         ];
-        let [a, b] = &mut cs;
-        sizes.give_reaches(&mut [a, b]);
+        let [a, b, c, d] = &mut cs;
+        sizes.give_reaches(&mut [a, b, c, d]);
         assert_eq!(body_reach(Some(&cs[0])), 14.5, "its body's");
         assert_eq!(body_reach(Some(&cs[1])), 3.0, "its own");
+        assert_eq!(body_reach(Some(&cs[2])), 14.5 * 3.5, "a boss scaled past twice");
+        assert_eq!(body_reach(Some(&cs[3])), 14.5 * 4.0, "scaled past the most");
         assert_eq!(body_reach(None), PERSON_REACH, "no creature");
     }
 
