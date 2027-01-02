@@ -23,6 +23,12 @@ Each is a folder in `.agents/skills/`. Read its `SKILL.md` before you do that wo
 - [landform](.agents/skills/landform/SKILL.md): shape hills, ranges, cliffs, valleys and shores that read as real.
 - [build-caves](.agents/skills/build-caves/SKILL.md): design, carve and dress caves and mines.
 - [build-zone](.agents/skills/build-zone/SKILL.md): plan, build, fill and check a zone, beside an author or alone.
+- [build-dungeon](.agents/skills/build-dungeon/SKILL.md): build a whole dungeon alone from a short interview, running the five below in order.
+  - [dungeon-layout](.agents/skills/dungeon-layout/SKILL.md): turn an outline into a site and a route of wings.
+  - [dungeon-cast](.agents/skills/dungeon-cast/SKILL.md): make a dungeon's family, trash and bosses.
+  - [build-wing](.agents/skills/build-wing/SKILL.md): build one wing to done.
+  - [tune-fight](.agents/skills/tune-fight/SKILL.md): sim a boss or pull and tune it to the targets.
+  - [finish-dungeon](.agents/skills/finish-dungeon/SKILL.md): walk the whole route, join it to its World, and report.
 - [make-scene](.agents/skills/make-scene/SKILL.md): build a village, camp or ruin from its note.
 - [make-structure](.agents/skills/make-structure/SKILL.md): draw buildings and ships, and furnish them as templates.
 - [restyle-objects](.agents/skills/restyle-objects/SKILL.md): rebuild or add stock object collections, blend props into the ground, and review them on sheets.
