@@ -1006,7 +1006,13 @@ pub fn kit_of(
             ),
         }
     };
-    for pick in &c.abilities {
+    // Every pick that sets params comes before an ability only named, in a phase, a tactic or
+    // a layer, so the named one takes the pick's params, not its kit's defaults.
+    for pick in c
+        .abilities
+        .iter()
+        .chain(c.layers.iter().flat_map(|l| &l.abilities))
+    {
         add(&mut kit, &mut used, pick);
     }
     for id in c.phase_abilities() {
@@ -1017,9 +1023,6 @@ pub fn kit_of(
         add(&mut kit, &mut used, &pick);
     }
     for layer in &c.layers {
-        for pick in &layer.abilities {
-            add(&mut kit, &mut used, pick);
-        }
         for id in layer.ability_ids() {
             let pick = AbilityPick {
                 id,

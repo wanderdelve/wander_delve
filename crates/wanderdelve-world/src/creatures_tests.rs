@@ -463,3 +463,39 @@ fn a_placed_npc_of_another_packages_kind_is_found_among_the_worlds_own() {
     let placed: Vec<&str> = w.placed.iter().map(|p| p.npc.as_str()).collect();
     assert_eq!(placed, ["townhall", "mine:captive"], "a placed NPC went missing");
 }
+
+#[test]
+fn a_creature_sets_the_params_of_another_packages_kit_ability() {
+    let w = two_lands()
+        .record(
+            "creatures",
+            "wolf0001",
+            r#"{"id":"wolf0001","name":"Big Wolf","creatureType":"beast","abilities":[{"id":"stock-gameplay:beast/bite","params":{"damage":33,"cooldown":21}}],
+               "phases":[{"name":"Mad","starts":{"healthBelow":50},"enter":"stock-gameplay:beast/bite"}]}"#,
+        )
+        .open();
+    let kit = w.creature("wolf0001").unwrap().kit.clone().unwrap();
+    let bite = kit.ability("stock-gameplay:beast/bite").unwrap();
+    assert_eq!(bite.effects[0].amount.min, 33.0);
+    assert_eq!(bite.cooldown, 21.0);
+}
+
+#[test]
+fn a_layers_params_hold_though_a_phase_names_the_ability_too() {
+    let w = two_lands()
+        .record(
+            "creatures",
+            "wolf0002",
+            r#"{"id":"wolf0002","name":"Big Wolf","creatureType":"beast","abilities":[],
+               "phases":[{"name":"Mad","starts":{"healthBelow":50},"enter":"stock-gameplay:beast/bite"}],
+               "layers":[{"name":"teeth","minLevel":20,"abilities":[{"id":"stock-gameplay:beast/bite","params":{"damage":33}}]}]}"#,
+        )
+        .open();
+    let kit = w.creature("wolf0002").unwrap().kit.clone().unwrap();
+    assert_eq!(
+        kit.ability("stock-gameplay:beast/bite").unwrap().effects[0]
+            .amount
+            .min,
+        33.0
+    );
+}
