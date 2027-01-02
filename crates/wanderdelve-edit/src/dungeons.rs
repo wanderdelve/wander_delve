@@ -240,6 +240,74 @@ impl Editing {
         }
     }
 
+    /// Puts the units with ids `ids` in size `size` of the open dungeon, one it comes in. Gives
+    /// them as changed.
+    pub fn size_units(&mut self, ids: &[String], size: i64) -> Result<Vec<crate::units::Unit>, String> {
+        let sizes = self.sizes();
+        if !self.in_copies() {
+            return Err(format!(
+                "{} isn't a dungeon, so its units have no size",
+                self.land
+            ));
+        }
+        if !sizes.contains(&size) {
+            return Err(format!(
+                "the dungeon doesn't come in size {size} ({})",
+                listed(&sizes)
+            ));
+        }
+        let changes = Map::from_iter([("size".to_string(), Value::from(size))]);
+        self.change_units(ids, &changes)
+    }
+
+    /// Adds size `size` to the open dungeon, with a copy of each unit in size `from`, each given
+    /// an id of its own and kept in its group. Gives the copies.
+    pub fn add_size(&mut self, size: i64, from: i64) -> Result<Vec<crate::units::Unit>, String> {
+        let sizes = self.sizes();
+        if !self.in_copies() {
+            return Err(format!("{} isn't a dungeon", self.land));
+        }
+        if size < 1 {
+            return Err("a size is 1 or more".into());
+        }
+        if sizes.contains(&size) {
+            return Err(format!("the dungeon comes in size {size} already"));
+        }
+        if !sizes.contains(&from) {
+            return Err(format!(
+                "the dungeon doesn't come in size {from} ({})",
+                listed(&sizes)
+            ));
+        }
+        let mut taken = self.taken(crate::units::KIND);
+        let mut copies = Vec::new();
+        for u in self.units() {
+            if self.size_of(&u) != from {
+                continue;
+            }
+            let at = [u.at.0, u.at.1.unwrap_or(0.0), u.at.2];
+            let mut copy = u.clone();
+            copy.id = crate::building::new_id(u.kind(), at, &mut taken);
+            copy.settings.insert("size".into(), Value::from(size));
+            copies.push(copy);
+        }
+        self.put_units(&copies, &[])?;
+        let land = self
+            .package
+            .lands
+            .get_mut(&self.land)
+            .expect("the Land being edited");
+        let Some(Value::Object(settings)) = land.settings.get_mut(wanderdelve_world::source::INSTANCED)
+        else {
+            unreachable!("it's in copies");
+        };
+        let mut now = [sizes, vec![size]].concat();
+        now.sort_unstable();
+        settings.insert("sizes".into(), Value::from(now));
+        settings.remove("players");
+        Ok(copies)
+    }
+
     /// How far apart masses go by default here, feet: an instanced Land's own, or the usual.
     pub fn wall_width(&self) -> f64 {
         let land = &self.package.lands[&self.land];
@@ -248,4 +316,10 @@ impl Editing {
             _ => wanderdelve_world::masses::WALL_WIDTH_FT,
         }
     }
+}
+
+/// Sizes as a list to read: "1, 3".
+fn listed(sizes: &[i64]) -> String {
+    let words: Vec<String> = sizes.iter().map(i64::to_string).collect();
+    words.join(", ")
 }

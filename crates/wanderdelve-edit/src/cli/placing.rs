@@ -339,6 +339,9 @@ pub enum UnitCommand {
         /// Its own name, shown in place of its kind's.
         #[arg(long)]
         name: Option<String>,
+        /// The size of its dungeon it's in; left out, the smallest.
+        #[arg(long)]
+        size: Option<i64>,
     },
     /// Lists the creatures and NPC kinds that can be placed. Changes nothing.
     Kinds {
@@ -372,6 +375,9 @@ pub enum UnitCommand {
         /// The Land's flow its group is in, by id: where --group looks.
         #[arg(long, value_name = "ID")]
         flow: Option<String>,
+        /// Those in this size of their dungeon; a unit given no size is in the smallest.
+        #[arg(long)]
+        size: Option<i64>,
     },
     /// Lists the units within a radius of a point, nearest first. Changes nothing.
     Near {
@@ -426,7 +432,7 @@ pub enum UnitCommand {
         ids: Vec<String>,
         /// The settings to change, as a JSON object of the spawns schema's fields: {"levels": [3,
         /// 5], "wander": null, ...}. null takes one away.
-        #[arg(long, required_unless_present = "group")]
+        #[arg(long, required_unless_present_any = ["group", "size"])]
         set: Option<String>,
         /// The dungeon group they're in, by id; empty takes them out of theirs.
         #[arg(long)]
@@ -434,6 +440,9 @@ pub enum UnitCommand {
         /// The Land's flow its group is in, by id: where --group looks.
         #[arg(long, value_name = "ID")]
         flow: Option<String>,
+        /// The size of their dungeon they're in, one it comes in.
+        #[arg(long)]
+        size: Option<i64>,
     },
     /// Takes units away, and saves the Land. Prints how many.
     Remove {
@@ -1384,6 +1393,7 @@ pub(super) fn unit(command: UnitCommand) -> Result<Printed> {
             group,
             flow,
             name,
+            size,
         } => {
             let who = match (creature, npc) {
                 (Some(c), _) => Who::Creature(c),
@@ -1408,6 +1418,9 @@ pub(super) fn unit(command: UnitCommand) -> Result<Printed> {
             if let Some(group) = group {
                 placed = editing.group_units(&ids, &group).map_err(msg)?.remove(0);
             }
+            if let Some(size) = size {
+                placed = editing.size_units(&ids, size).map_err(msg)?.remove(0);
+            }
             saved(editing, clockwise::units(serde_json::to_value(placed)?))
         }
         UnitCommand::Kinds { land, among } => {
@@ -1423,6 +1436,7 @@ pub(super) fn unit(command: UnitCommand) -> Result<Printed> {
             role,
             group,
             flow,
+            size,
         } => {
             let mut editing = opened_among(&land, &among)?;
             editing.pick_flow(flow.as_deref()).map_err(msg)?;
@@ -1431,6 +1445,7 @@ pub(super) fn unit(command: UnitCommand) -> Result<Printed> {
                 npc: (npcs || creatures).then_some(npcs),
                 role,
                 group,
+                size,
             };
             Printed::json(&clockwise::units(serde_json::to_value(
                 editing.unit_list(&filter),
@@ -1478,6 +1493,7 @@ pub(super) fn unit(command: UnitCommand) -> Result<Printed> {
             set,
             group,
             flow,
+            size,
         } => {
             let mut editing = opened_among(&land, &among)?;
             editing.pick_flow(flow.as_deref()).map_err(msg)?;
@@ -1492,6 +1508,9 @@ pub(super) fn unit(command: UnitCommand) -> Result<Printed> {
             }
             if let Some(group) = group {
                 changed = editing.group_units(&ids, &group).map_err(msg)?;
+            }
+            if let Some(size) = size {
+                changed = editing.size_units(&ids, size).map_err(msg)?;
             }
             saved(editing, clockwise::units(serde_json::to_value(changed)?))
         }

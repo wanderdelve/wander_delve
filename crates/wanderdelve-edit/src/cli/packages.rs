@@ -432,11 +432,35 @@ pub enum DungeonCommand {
         #[arg(long, value_name = "ID")]
         flow: Option<String>,
     },
+    /// Adds a size to the dungeon, with a copy of each unit in another size, each with an id of
+    /// its own, in the same group, and saves the Land. Prints the copies.
+    AddSize {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+        /// The size to add: the most characters in one copy of it.
+        #[arg(long)]
+        size: i64,
+        /// The size whose units are copied, one it comes in.
+        #[arg(long)]
+        from: i64,
+    },
 }
 
 pub(super) fn dungeon(command: DungeonCommand) -> Result<Printed> {
     let msg = anyhow::Error::msg;
     match command {
+        DungeonCommand::AddSize {
+            land,
+            among,
+            size,
+            from,
+        } => {
+            let mut e = opened_among(&land, &among)?;
+            let copies = e.add_size(size, from).map_err(msg)?;
+            super::saved(e, super::clockwise::units(serde_json::to_value(copies)?))
+        }
         DungeonCommand::Stages { land, among, flow } => {
             let mut e = opened_among(&land, &among)?;
             e.pick_flow(flow.as_deref()).map_err(msg)?;

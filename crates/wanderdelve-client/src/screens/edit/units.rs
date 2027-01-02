@@ -366,6 +366,7 @@ impl EditScreen {
                     npc: self.uniting.npcs,
                     role: None,
                     group: self.uniting.in_group.clone().filter(|_| !groups.is_empty()),
+                    size: None,
                 };
                 let Some(editing) = &mut self.editing else {
                     return;

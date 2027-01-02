@@ -255,6 +255,8 @@ pub struct UnitEntry {
     /// The dungeon group it's in, if any.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub group: Option<String>,
+    /// The size of its dungeon it's in; 1 for a unit of a Land that isn't a dungeon.
+    pub size: i64,
 }
 
 /// Which units the list shows: those matching every part given.
@@ -272,6 +274,9 @@ pub struct UnitFilter {
     /// The dungeon group it's in.
     #[serde(default)]
     pub group: Option<String>,
+    /// The size of its dungeon it's in.
+    #[serde(default)]
+    pub size: Option<i64>,
 }
 
 /// What's wrong with a unit, a code and what to say.
@@ -600,7 +605,7 @@ impl Editing {
 
     /// Puts `now` in place of the units with their ids and takes `gone` away, in the stroke,
     /// refused where one of `now` can't be.
-    fn put_units(&mut self, now: &[Unit], gone: &[Unit]) -> Result<(), String> {
+    pub(crate) fn put_units(&mut self, now: &[Unit], gone: &[Unit]) -> Result<(), String> {
         for u in now {
             if let Some(why) = self.unit_refusal(u) {
                 return Err(why);
@@ -978,6 +983,7 @@ impl Editing {
                 roles,
                 at: [u.at.0, u.at.2],
                 group: u.settings.get("group").and_then(Value::as_str).map(String::from),
+                size: self.size_of(&u),
             };
             let text = filter.text.as_deref().map(str::to_lowercase);
             let matches = text.is_none_or(|t| {
@@ -992,6 +998,7 @@ impl Editing {
                     .group
                     .as_ref()
                     .is_none_or(|g| entry.group.as_ref() == Some(g))
+                && filter.size.is_none_or(|s| s == entry.size)
             {
                 out.push(entry);
             }

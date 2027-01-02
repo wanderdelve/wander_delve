@@ -286,3 +286,65 @@ fn a_land_lists_each_flow_s_stages_apart_and_sums_up_one_with_dungeon_stages() {
     let why = delvedit(&["dungeon", "stages", f]).unwrap_err();
     assert!(why.to_string().contains("--flow"), "{why}");
 }
+
+#[test]
+fn a_dungeon_gains_a_size_copied_from_another_and_its_units_are_placed_listed_and_moved_by_size() {
+    let dir = hills();
+    let mut package = Package::read(dir.path()).unwrap();
+    let serde_json::Value::Object(goblin) = json!({"id": "goblin", "name": "Goblin"}) else {
+        unreachable!()
+    };
+    package.records.insert("creatures", "goblin", goblin).unwrap();
+    package.write(dir.path()).unwrap();
+    crate::testing::instanced_saved(dir.path(), "cellar");
+    let f = dir.path().to_str().unwrap();
+    let run = |args: &[&str]| delvedit(&[args, &[f, "--land", "cellar"]].concat());
+    let place = [
+        "unit",
+        "place",
+        "--creature",
+        "goblin",
+        "--at",
+        "10,20",
+        "--y",
+        "0",
+    ];
+    let a = run(&[&place[..], &["--name", "Grub"]].concat()).unwrap();
+    let a = a["id"].as_str().unwrap().to_string();
+    assert!(
+        run(&[&place[..], &["--size", "3"]].concat()).is_err(),
+        "no size 3 yet"
+    );
+
+    let copies = run(&["dungeon", "add-size", "--size", "3", "--from", "1"]).unwrap();
+    let copy = &copies[0];
+    assert_eq!(
+        (copies.as_array().unwrap().len(), &copy["size"], &copy["name"]),
+        (1, &json!(3), &json!("Grub"))
+    );
+    let b = copy["id"].as_str().unwrap().to_string();
+    assert_ne!(a, b);
+    let land: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.path().join("lands/cellar/land.json")).unwrap()).unwrap();
+    assert_eq!(land["instanced"]["sizes"], json!([1, 3]));
+    assert!(
+        run(&["dungeon", "add-size", "--size", "3", "--from", "1"]).is_err(),
+        "it has 3"
+    );
+    assert!(
+        run(&["dungeon", "add-size", "--size", "5", "--from", "2"]).is_err(),
+        "it hasn't 2"
+    );
+
+    let ids = |list: serde_json::Value| -> Vec<String> {
+        let list = list.as_array().unwrap().iter();
+        list.map(|u| u["id"].as_str().unwrap().to_string()).collect()
+    };
+    assert_eq!(ids(run(&["unit", "list", "--size", "1"]).unwrap()), [a.as_str()]);
+    assert_eq!(ids(run(&["unit", "list", "--size", "3"]).unwrap()), [b.as_str()]);
+    let c = run(&[&place[..], &["--size", "3"]].concat()).unwrap();
+    assert_eq!(c["size"], 3);
+    run(&["unit", "change", "--id", &a, "--size", "3"]).unwrap();
+    assert!(ids(run(&["unit", "list", "--size", "1"]).unwrap()).is_empty());
+    assert!(run(&["unit", "change", "--id", &a, "--size", "5"]).is_err());
+}
