@@ -20,6 +20,7 @@ A config file names the World or package, the class, the level, the creature, an
 }
 ```
 
+- `creatureLevel` sets the boss's level apart from the bot's. A boss with layers fights differently at each level, so sim it at a low, a middle and a top level, and at each level where a layer switches on.
 - `alone: true` gives the fight a dungeon for one's solo buffs: a boss gets 6 times its health and 1.5 times its damage. Always set it for a solo dungeon. Without it, every boss looks unbeatable.
 - `level` is the dungeon's top level for its last boss, and the level a player would be at for the others.
 - `limit` is the longest a fight may run, in seconds. Make it past the enrage.

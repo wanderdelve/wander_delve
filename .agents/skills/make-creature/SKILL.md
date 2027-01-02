@@ -108,6 +108,21 @@ A boss fights as its own fields say until its `phases` take over, each in order.
 - An enrage is a phase that starts on `fightSeconds`, entering with an ability that puts a hard-hitting status on it.
 - To make players move, give an ability an `effectArea` that harms. It covers every surface facing up inside its `form`: a `circle` (the default, reaching `height` ft up and down, 10 when left out), a `line`, a `sphere`, a `tube` or a `cone`. Players see it as a red sheet over what it covers. `warning` shows it faintly for that many seconds before it lands, sweeping at 2, 1 and half a second left. `grows` sizes it from one share of its radius to another, evenly or by `growth` (`easeIn`, `easeOut`, or `pulse`, out and back), `path` or `chases` with `speed` move it, `areaColor` and `areaLook` (flames, mist, sparks or ripples) change how it's drawn, and `mobsAvoid` keeps the mobs it harms out of it. An area is harmful when it deals damage or puts on a debuff; `harmful` says otherwise. `from`, [along, across] in feet, lands an area that far from where its ability lands, turned the way it faces, and its `path` runs from there. Give one ability several areas with offsets and the same path to sweep a broken wave across a room, with gaps to step through.
 
+### Layers, for a boss that fights at many levels
+
+A boss's own fields are its base kit. Its `layers` switch more on by its mob's level: each has a `name`, a `minLevel` and maybe a `maxLevel`, and brings `abilities`, `tactics` (ability ids put first in its tactics, and in each of its phases' and intermissions' that has its own), `phases` and `intermissions`. A layer's phase comes after the creature's, or before the one it names in `before`. A layer with a `maxLevel` is a simpler stand-in that a later layer replaces, so give the two different abilities, not one ability with other params: each ability id has one set of params in a kit. Abilities of a layer that's off at the mob's level are never used.
+
+```json
+"layers": [
+  {"name": "plain slam", "maxLevel": 29, "abilities": ["giant/slam"], "tactics": ["giant/slam"]},
+  {"name": "quake", "minLevel": 30, "abilities": ["giant/quake"], "tactics": ["giant/quake"]},
+  {"name": "rocks", "minLevel": 20, "phases": [{"name": "Rockfall", "before": "Enraged",
+    "starts": {"healthBelow": 60}, "enter": "giant/callRocks"}]}
+]
+```
+
+Give each boss its own order: one gets adds first and a tank hazard later, another the reverse. Aim at 1 or 2 abilities at level 10 and up to 5 to 8 at the top. `unit check` checks a placement at each level where a layer switches, and says from which level a problem comes.
+
 Every boss room is at least 80 ft across. A boss that needs more asks for it in `room`: `cover` (pillars or walls to hide behind), `platform` (ground raised over the floor) or `openSky` (no roof). `unit check` and `check ready` list a placed boss that lacks one: cover is two objects that block fully and stand 5 ft tall or more, or structures, within 45 ft; a platform is a spot on its placement named `platform`, or ground 6 ft or more over its own within 45 ft; open sky is not in a cave or on a structure's floor. A cave's own rock pillars don't count as cover, so a cave boss room that has them should say so in the plan instead. Tag a boss that plays well alone `solo`, so a solo dungeon can draw on it; a boss whose twist needs a group goes without.
 
 A boss room has spots every boss can count on, named in families: `edge-1`, `edge-2` and on round its edge, where adds come in, and `far-1`, `far-2` and on, a few places far across it. A summon `at: ["edge"]` brings its adds at the placement's edge spots, each at the next in turn from one picked at random, and a phase or intermission with `spot: "far"` goes to the far spot farthest from whoever it's fighting. With none of the family on its placement, the summon spreads its adds round the boss by `radius` and the phase stays where it is, so a stock boss works in any room. `unit check` and `check ready` note a boss that uses a family its placement has none of, and the spots list offers `edge-1` or `far-1` to place.

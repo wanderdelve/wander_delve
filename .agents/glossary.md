@@ -54,6 +54,9 @@
 - **Mob:** a creature in play, any unit that isn't a player or an NPC. **NPC:** a unit that talks, sells or guards.
 - **Summon:** a unit an ability brings, which fights on its summoner's side. **Pet:** one that takes orders.
 - **Add:** a creature a mob's summon brings into its fight. It goes when its summoner gives up, and is worth nothing unless the summon says `skipRewards: false`.
+- **Layer:** a part of a boss's fight that switches on by its mob's level, adding abilities, tactics and phases to its base kit.
+- **Object (in a fight):** a creature marked `object`, a thing a boss brings such as a totem or a crystal, which never moves or swings. Not a placed object, which is a prop.
+- **Spot family:** a boss room's `edge-1`, `edge-2` and on, or `far-1` and on, which a summon or phase names as `edge` or `far`.
 - **Kit:** a named set of abilities any creature can pick from.
 - **Innkeeper:** an NPC a character can make their home. **Rest area:** where resting counts round one.
 - **Graveyard:** where a character goes as a **ghost** after **releasing** their body.
