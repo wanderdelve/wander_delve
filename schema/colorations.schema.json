@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "colorations.schema.json",
+  "title": "colorations/<body>.json",
+  "description": "A package's own looks for a body any package has, such as a Land's for a stock body: patterns and colorations added to the body's own wherever it's drawn. Each coloration is worn only by creatures that name it, whatever weight it gives, so it never turns up on creatures that don't ask for it. One with the name of a coloration or pattern the body has, or naming a pattern neither it nor the body has, is refused.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "patterns": {
+      "type": "object",
+      "description": "Patterns the body lacks, by name, for its colorations here to paint with",
+      "additionalProperties": {
+        "$ref": "body.schema.json#/$defs/pattern"
+      }
+    },
+    "colorations": {
+      "type": "array",
+      "items": {
+        "$ref": "body.schema.json#/$defs/coloration"
+      }
+    }
+  }
+}

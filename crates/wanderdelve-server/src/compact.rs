@@ -68,6 +68,7 @@ fn load(set: Arc<PackageSet>, package: &Package, problems: &mut Vec<String>) {
     ));
     problems.extend(undeclared(package, &set));
     problems.extend(unoffered(package, &set));
+    problems.extend(unfit_colorations(package, &set));
     problems.extend(unknown_icons(package, &set));
     if !package.is_world() {
         problems.extend(changes(package));
@@ -238,6 +239,56 @@ fn changes(package: &Package) -> Vec<String> {
                 out.push(format!(
                     "records/{kind}/{id}.json changes {target}, but only a World's records can change another package's"
                 ));
+            }
+        }
+    }
+    out
+}
+
+/// What of the package's own colorations for bodies (its `colorations` records, by body) can't
+/// be added to the bodies among `set`: a body no package has, or a coloration or pattern named as
+/// one the body has, or naming a pattern it hasn't. A body drawn from a model's preset is checked
+/// only against its own file, the preset's looks being the model's.
+fn unfit_colorations(package: &Package, set: &PackageSet) -> Vec<String> {
+    use wanderdelve_models::bodies::BodyDef;
+    let slug = &package.manifest.slug;
+    let Some(member) = set.get(slug) else {
+        return Vec::new();
+    };
+    let records =
+        match wanderdelve_source::records::Records::read_kind(&member.folder, "records", "colorations") {
+            Ok(records) => records,
+            Err(e) => return vec![format!("records/colorations: {e}")],
+        };
+    if records.is_empty() {
+        return Vec::new();
+    }
+    let mut bodies = std::collections::HashMap::new();
+    for m in set.members() {
+        let Ok(assets) = set.assets(m.slug(), &["bodies"]) else {
+            continue;
+        };
+        for (name, asset) in assets.of("bodies") {
+            if let Some(body) = std::str::from_utf8(&asset.bytes)
+                .ok()
+                .and_then(|t| BodyDef::parse(t).ok())
+            {
+                bodies.insert(name.to_string(), body);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for (name, record) in records {
+        let at = format!("records/colorations/{name}.json");
+        let Some(body) = bodies.get(name.strip_prefix("core:").unwrap_or(&name)) else {
+            out.push(format!("{at}: no package it's played among has the body {name}"));
+            continue;
+        };
+        let mut body = body.clone();
+        let preset = body.preset.is_some();
+        for why in body.add_colorations(&record) {
+            if !(preset && why.contains("has no pattern")) {
+                out.push(format!("{at}: {why}"));
             }
         }
     }

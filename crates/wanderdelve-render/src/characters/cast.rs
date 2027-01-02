@@ -54,7 +54,29 @@ impl Kit {
         }
         kit.say_unoffered(&kit.bodies);
         kit.lay_presets();
+        kit.add_colorations(set)?;
         Ok(kit)
+    }
+
+    /// Each package's own colorations and patterns for the bodies, its `colorations` records by
+    /// body, added to the bodies as worn only where named. What can't be added is said.
+    pub fn add_colorations(&mut self, set: &PackageSet) -> anyhow::Result<()> {
+        for member in set.members() {
+            let records =
+                wanderdelve_source::records::Records::read_kind(&member.folder, "records", "colorations")
+                    .map_err(|e| anyhow::anyhow!("{}'s colorations: {e}", member.slug()))?;
+            for (body, record) in records {
+                let slug = member.slug();
+                let Some(def) = self.bodies.get_mut(&body) else {
+                    tracing::warn!("{slug}'s colorations for {body}: no package has the body {body}");
+                    continue;
+                };
+                for why in def.add_colorations(&record) {
+                    tracing::warn!("{slug}'s colorations for {body}: {why}, so it's left out");
+                }
+            }
+        }
+        Ok(())
     }
 }
 

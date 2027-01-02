@@ -16,6 +16,9 @@ use std::collections::BTreeMap;
 
 const EXT: &str = ".json";
 
+/// One record: its fields, in order.
+pub type Record = Map<String, Value>;
+
 /// A records folder's records, by kind and then id. Two are equal when their records are, whatever
 /// their stamps.
 #[derive(Debug, Clone, Default)]
@@ -63,6 +66,33 @@ impl Records {
                     .or_default()
                     .insert(id.to_string(), record);
             }
+        }
+        Ok(out)
+    }
+
+    /// The records of kind `kind` under folder `dir` of the package, by id in order, reading no
+    /// other kind's; none when it hasn't got them.
+    pub fn read_kind(folder: &Folder, dir: &str, kind: &str) -> Result<Vec<(String, Record)>, Error> {
+        if let Some(contents) = folder.release_contents() {
+            let texts = contents?.texts_in(dir);
+            return Ok(texts.of(kind).map(|(id, r)| (id.to_string(), r)).collect());
+        }
+        if !folder.folders(dir)?.iter().any(|k| k == kind) {
+            return Ok(Vec::new());
+        }
+        let mut out = Vec::new();
+        for file in folder.walk(&format!("{dir}/{kind}"))? {
+            let path = format!("{dir}/{kind}/{file}");
+            let Some(id) = file.strip_suffix(EXT).filter(|id| is_id(id)) else {
+                return Err(Error::Name(path));
+            };
+            let bytes = folder.read(&path)?.expect("a file just listed is there");
+            let value: Value = serde_json::from_slice(&bytes).map_err(|e| Error::Json(path.clone(), e))?;
+            let Value::Object(mut record) = value else {
+                return Err(Error::Invalid(path, "a record is a JSON object".to_string()));
+            };
+            written::take(&mut record);
+            out.push((id.to_string(), record));
         }
         Ok(out)
     }

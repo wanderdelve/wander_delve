@@ -105,6 +105,59 @@ impl BodyDef {
     }
 }
 
+impl BodyDef {
+    /// Adds a package's colorations and patterns for the body, from its `colorations` record
+    /// (`{ colorations, patterns }`): each pattern the body lacks, and each coloration named for
+    /// none of its own whose pattern it then has, worn only by creatures that name it (weight 0),
+    /// so a Land's looks never turn up on creatures that don't ask for them. Says what it left out,
+    /// and why.
+    pub fn add_colorations(&mut self, record: &Map<String, Value>) -> Vec<String> {
+        let mut left_out = Vec::new();
+        for (name, pattern) in record
+            .get("patterns")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+        {
+            if self.patterns.contains_key(name) {
+                left_out.push(format!("pattern {name}: the body has one of that name"));
+            } else {
+                self.patterns.insert(name.clone(), pattern.clone());
+            }
+        }
+        for coloration in record
+            .get("colorations")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            let Some(name) = coloration.get("name").and_then(Value::as_str) else {
+                left_out.push("a coloration without a name".to_string());
+                continue;
+            };
+            if self.colorations.iter().any(|c| c["name"].as_str() == Some(name)) {
+                left_out.push(format!("coloration {name}: the body has one of that name"));
+                continue;
+            }
+            match coloration.get("pattern").and_then(Value::as_str) {
+                Some(p) if self.patterns.contains_key(p) => {}
+                Some(p) => {
+                    left_out.push(format!("coloration {name}: the body has no pattern {p}"));
+                    continue;
+                }
+                None => {
+                    left_out.push(format!("coloration {name}: it names no pattern"));
+                    continue;
+                }
+            }
+            let mut added = coloration.clone();
+            added["weight"] = Value::from(0);
+            self.colorations.push(added);
+        }
+        left_out
+    }
+}
+
 /// Whether a coloration is worn only by looks that name it, left out of random picks: its weight
 /// is 0.
 pub fn named_only(coloration: &Value) -> bool {
@@ -131,6 +184,12 @@ impl Bodies {
     /// Puts a body in use under `name`.
     pub fn insert(&mut self, name: impl Into<String>, body: BodyDef) {
         self.by_name.insert(name.into(), body);
+    }
+
+    /// The body of a name, the shipped ones answering to `core:<name>` too, to change.
+    pub fn get_mut(&mut self, name: &str) -> Option<&mut BodyDef> {
+        let name = name.strip_prefix("core:").unwrap_or(name);
+        self.by_name.get_mut(name)
     }
 
     /// Each body's name and body, by name, to change.

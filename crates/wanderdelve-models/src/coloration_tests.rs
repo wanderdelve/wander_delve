@@ -82,3 +82,48 @@ fn a_look_naming_no_coloration_is_painted_in_the_first_that_random_picks_can_lan
     let skin = colored.colors.iter().find(|(k, _)| k == "skin");
     assert_eq!(skin.map(|(_, v)| v.as_str()), Some("#4a3a30"));
 }
+
+#[test]
+fn a_packages_colorations_join_a_body_worn_only_where_named_with_the_patterns_they_bring() {
+    let mut body = BodyDef::from_value(&json!({
+        "skeleton": "quadruped",
+        "patterns": {"standard": {"areas": {}}},
+        "colorations": [{"name": "wild", "pattern": "standard", "colors": {}}]
+    }));
+    let record = json!({
+        "patterns": {
+            "blotched": {"areas": {"coat": {"color": "coat", "marks": [{"kind": "patches", "color": "blotch"}]}}},
+            "standard": {"areas": {"coat": "belly"}}
+        },
+        "colorations": [
+            {"name": "grey-touched", "pattern": "blotched", "weight": 5, "colors": {"blotch": "#94928a"}},
+            {"name": "moss", "pattern": "standard", "colors": {}},
+            {"name": "wild", "pattern": "standard", "colors": {}},
+            {"name": "lost", "pattern": "nowhere", "colors": {}},
+            {"name": "bare", "colors": {}},
+            {"pattern": "standard", "colors": {}}
+        ]
+    });
+    let left_out = body.add_colorations(record.as_object().unwrap());
+    assert_eq!(
+        left_out,
+        [
+            "pattern standard: the body has one of that name",
+            "coloration wild: the body has one of that name",
+            "coloration lost: the body has no pattern nowhere",
+            "coloration bare: it names no pattern",
+            "a coloration without a name",
+        ]
+    );
+    assert_eq!(
+        body.patterns["standard"],
+        json!({"areas": {}}),
+        "a body's own pattern stays"
+    );
+    assert!(body.patterns.contains_key("blotched"));
+    let added: Vec<(&str, &Value)> = body.colorations[1..]
+        .iter()
+        .map(|c| (c["name"].as_str().unwrap(), &c["weight"]))
+        .collect();
+    assert_eq!(added, [("grey-touched", &json!(0)), ("moss", &json!(0))]);
+}

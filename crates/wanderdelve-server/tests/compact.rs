@@ -1107,3 +1107,56 @@ fn a_body_naming_a_model_preset_or_option_its_models_dont_offer_is_refused() {
         ]
     );
 }
+
+#[test]
+fn a_packages_colorations_that_cant_join_their_body_are_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let package = copy(dir.path());
+    std::fs::create_dir_all(package.join("assets/bodies")).unwrap();
+    std::fs::write(
+        package.join("assets/bodies/newt.body.json"),
+        serde_json::json!({"skeleton": "lizard", "patterns": {"standard": {"areas": {}}},
+            "colorations": [{"name": "green", "pattern": "standard", "colors": {}}]})
+        .to_string(),
+    )
+    .unwrap();
+    std::fs::write(
+        package.join("assets/bodies/newt.json"),
+        serde_json::json!({"name": "newt", "file": "newt.body.json"}).to_string(),
+    )
+    .unwrap();
+    std::fs::create_dir_all(package.join("records/colorations")).unwrap();
+    let record = |name: &str, v: serde_json::Value| {
+        std::fs::write(
+            package.join(format!("records/colorations/{name}.json")),
+            v.to_string(),
+        )
+        .unwrap();
+    };
+    record(
+        "newt",
+        serde_json::json!({"colorations": [
+            {"name": "ash", "pattern": "standard", "colors": {}},
+            {"name": "green", "pattern": "standard", "colors": {}},
+            {"name": "lost", "pattern": "nowhere", "colors": {}}
+        ]}),
+    );
+    record("dodo", serde_json::json!({"colorations": []}));
+
+    let done = compact(&package, &packages(dir.path()));
+    assert!(done.release.is_none());
+    let mut found: Vec<&String> = done
+        .problems
+        .iter()
+        .filter(|p| p.starts_with("records/colorations/"))
+        .collect();
+    found.sort();
+    assert_eq!(
+        found,
+        [
+            "records/colorations/dodo.json: no package it's played among has the body dodo",
+            "records/colorations/newt.json: coloration green: the body has one of that name",
+            "records/colorations/newt.json: coloration lost: the body has no pattern nowhere",
+        ]
+    );
+}

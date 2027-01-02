@@ -71,9 +71,47 @@ fn kit() -> (tempfile::TempDir, Kit) {
     for entry in std::fs::read_dir(people).unwrap().flatten() {
         std::fs::copy(entry.path(), models.join(entry.file_name())).unwrap();
     }
+    // A Land's own looks for the wolf: one it can wear, and one naming a pattern nobody has.
+    let isle = dir.path().join("isle");
+    std::fs::create_dir_all(isle.join("records/colorations")).unwrap();
+    std::fs::write(
+        isle.join("package.json"),
+        r#"{"slug": "isle", "name": "Isle", "version": "0.1", "format": 3, "dependencies": []}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        isle.join("records/colorations/wolf.json"),
+        json!({
+            "patterns": {"blotched": {"areas": {"coat": {"color": "coat", "marks": [{"kind": "patches", "color": "blotch"}]}}}},
+            "colorations": [
+                {"name": "grey-touched", "pattern": "blotched", "weight": 3, "colors": {"coat": "#6a6a64", "blotch": "#94928a"}},
+                {"name": "lost", "pattern": "nowhere", "colors": {}}
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
     let set = wanderdelve_source::PackageSet::in_folder(dir.path()).unwrap();
     let kit = Kit::read(&set).unwrap();
     (dir, kit)
+}
+
+#[test]
+fn a_packages_own_colorations_join_the_body_worn_only_where_named() {
+    let (_dir, kit) = kit();
+    let wolf = kit.bodies.get("wolf").unwrap();
+    assert!(wolf.patterns.contains_key("blotched"));
+    let names: Vec<&str> = wolf
+        .colorations
+        .iter()
+        .filter_map(|c| c["name"].as_str())
+        .collect();
+    assert_eq!(
+        names,
+        ["grey-touched"],
+        "one naming a pattern nobody has is left out"
+    );
+    assert_eq!(wolf.colorations[0]["weight"], 0, "never picked at random");
 }
 
 fn unit(id: i64, look: &Value, stance: Stance) -> Unit<'_> {
