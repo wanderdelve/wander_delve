@@ -24,6 +24,7 @@ A config file names the World or package, the class, the level, the creature, an
 - `level` is the dungeon's top level for its last boss, and the level a player would be at for the others.
 - `limit` is the longest a fight may run, in seconds. Make it past the enrage.
 - A boss whose phases, intermissions or summons name spots needs them in the sim too, or those parts never run: give it as a unit with `spots`, each `[x, y, z]` feet from the arena's middle, as its placement has them round it, such as `{"creature": "kragg", "at": [0, 0], "spots": {"pool": [0, 0, 40]}}`. A spot high over the floor holds a boss in the air.
+- Set `arena` to the room's radius in feet, such as 50 for a 100 ft cavern. The default arena is 200 ft across, so a boss following the bot as it steps out of circle after circle can drift past its 150 ft leash, go home at full health, and never die. A fight that times out with the boss's health jumping back to full is that.
 - For a pull, or a boss with escorts, give `units`, each a `creature` and an `at` in feet from the first, and `"targeting": "focus"`. Give `classification` to class them, such as `"elite"` for a dungeon's pulls.
 
 Run it from the repo, with the packages it needs:
@@ -61,10 +62,12 @@ Write each change and its result in the plan, under the boss.
 - **Health jumps back near full**: the fight reset. A knockback the server undid put the bot back, or a sweep drew the fight past the boss's leash. Take the knockback away, fit the sweep to the room, or widen the leash.
 - **The fight drags far past 120 s, with little damage taken**: the boss is backing away to use a ranged ability. Take it away unless it's meant to kite.
 - **Losses from one ability**: that ability is too strong, or its warning is too short to step out of. Give it at least 1.5 s.
+- **No damage dealt, every run timed out**: the mob keeps its distance with a ranged `attack`, and the bot never reaches it. Give it a melee swing.
+- **Who hurt the bot**: `--log` a run and total the damage by who dealt it and with what. Tune whatever deals the most first.
 
 ## What the bot can't judge
 
-The bot steps out of marked circles, but it doesn't dodge travelling waves, cones or lines well. A boss built mostly on those sims harder than it plays. Don't tune it down to the sim: tune its other parts, and list it for a human play with what to watch for.
+The bot steps out of marked circles, but it doesn't dodge travelling waves, cones or lines well, and it stands in a lasting pool once it's landed. A boss built mostly on those sims harder than it plays. Don't tune it down to the sim: tune its other parts, and list it for a human play with what to watch for.
 
 ## Say what you found
 
